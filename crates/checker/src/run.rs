@@ -118,6 +118,9 @@ type Opened = (Vec<(Decl, bool)>, Vec<Hash32>);
 fn open_entries(entries: &[EnvEntry], arena: &mut Arena) -> Result<Opened, CheckError> {
     let mut leaves = Vec::with_capacity(entries.len());
     let mut decoded = Vec::with_capacity(entries.len());
+    // Axiom sets repeat (most declarations have one of a few): hash each distinct set once.
+    // Exact: the hash is a function of the (sorted) set.
+    let mut axiom_hashes: Vec<(&[Name], Hash32)> = Vec::new();
     for e in entries {
         let (decl, header_hash, full_hash, header_only) = match &e.opening {
             // The leaf binds the header hash, so it is taken as given (no re-encoding).
@@ -136,7 +139,18 @@ fn open_entries(entries: &[EnvEntry], arena: &mut Arena) -> Result<Opened, Check
         if e.axioms.windows(2).any(|w| w[0] >= w[1]) {
             return Err(CheckError::BadHeader);
         }
-        leaves.push(leaf_hash(&name_hash(&decl.key()), &header_hash, &full_hash, &axioms_hash(&e.axioms)));
+        let set: &[Name] = &e.axioms;
+        let ax_hash = match axiom_hashes.iter().find(|(s, _)| *s == set) {
+            Some((_, h)) => *h,
+            None => {
+                let h = axioms_hash(set);
+                if axiom_hashes.len() < 64 {
+                    axiom_hashes.push((set, h));
+                }
+                h
+            }
+        };
+        leaves.push(leaf_hash(&name_hash(&decl.key()), &header_hash, &full_hash, &ax_hash));
         decoded.push((decl, header_only));
     }
     Ok((decoded, leaves))
