@@ -8,7 +8,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { components: clippy }
       - run: cargo test --workspace
-      - run: cargo clippy --workspace --all-features -- -D warnings
+      # chunks_exact_to_as_chunks: new in recent clippy; fixing it in the guest would change
+      # the released image ID (panic locations), so it is allowed until the next guest change.
+      - run: cargo clippy --workspace --all-features -- -D warnings -A clippy::chunks_exact_to_as_chunks
       - run: cargo check -p margin-checker --no-default-features
   web:
     runs-on: ubuntu-latest
