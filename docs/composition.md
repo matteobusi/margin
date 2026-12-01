@@ -19,9 +19,13 @@ an unverified module receipt, a tampered module opening, a hidden definition in 
 statement, `sorry` inside a module.
 
 Cheaper guest (step 1) on sample A: 2.55 G → 0.78 G padded cycles; later guest work
-(`be0200e`): 417 M real, 663 M padded (2^20), 564 M padded at 2^21.
+(`be0200e`): 417 M real, 663 M padded (2^20), 564 M padded at 2^21; release 0.0.2
+(`695edce`, LTO and inlining): 335 M real, 562 M padded (2^20).
 
-Sample B with the current guest (2026-12-01): **70.3 G real, 136 G padded cycles**, of
+Sample B, release 0.0.2 guest (fat LTO, inline threshold 3000): **59.6 G real, 124 G padded
+cycles** (2^20), type checking 56.5 G; journal identical to the run below.
+
+Sample B with the `be0200e` guest (2026-12-01): **70.3 G real, 136 G padded cycles**, of
 which nanoda's type checking is 66.4 G (94 %); decoding and Merkle checks of the library
 1.1 G, user declarations 1.0 G, feeding nanoda 0.9 G. The guest overhead is now small next
 to the kernel: what remains is type checking itself (natively 9.5 s, 51 G x86
