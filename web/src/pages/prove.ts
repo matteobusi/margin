@@ -5,6 +5,7 @@ interface Env {
   name: string;
   lean?: string;
   mathlib?: string;
+  legacy?: boolean;
 }
 
 export function renderProve(root: HTMLElement) {
@@ -32,7 +33,7 @@ export function renderProve(root: HTMLElement) {
   fetch("envs.json", { cache: "no-store" })
     .then((r) => r.json())
     .then((envs: Env[]) => {
-      versions.replaceChildren(...envs.map((e) => h("tr", {},
+      versions.replaceChildren(...envs.filter((e) => !e.legacy).map((e) => h("tr", {},
         h("td", {}, h("code", {}, e.lean ?? "?")),
         h("td", {}, e.mathlib ? h("span", {}, "Mathlib ", h("code", {}, e.mathlib.slice(0, 7))) : "core Lean only"),
       )));

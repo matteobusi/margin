@@ -28,7 +28,7 @@
 set -euo pipefail
 
 # ---- pinned versions ---------------------------------------------------------------
-MARGIN_VERSION="v0.0.1"
+MARGIN_VERSION="v0.0.2"
 MARGIN_REPO="matteobusi/margin"
 # SHA-256 of the release binaries. Filled in when a release is published; while empty,
 # the script checks against the release's SHA256SUMS file instead (and says so).
@@ -40,8 +40,9 @@ LEAN4EXPORT_REV="df81913eee5519d5a88ae5b0fd701b5298cc29ab"
 #   id | Lean toolchain | Mathlib commit ("-" = core Lean only) | env_root | export root module
 # Must agree with envs.json (checked by web/scripts/check-prove-sh.mjs at build time).
 ENVS="
-mathlib-5d3d31c|leanprover/lean4:v4.37.0-rc1|5d3d31c50c7b58ed18150f0b58034c12cf3c6afa|fb4484bb90919eaa79dd32ec980663284e6c09ca2bbec02bf00723ad8f727a67|Mathlib
-lean-v4.36.0-init|leanprover/lean4:v4.36.0|-|275127d992d75535efe7076f5b501dfed0faf59fca4d233c90c73220492bbb19|Init
+mathlib-5d3d31c|leanprover/lean4:v4.37.0-rc1|5d3d31c50c7b58ed18150f0b58034c12cf3c6afa|f75c9e41d45597b769eda65eb986fbc722f351cb3fb8791c08208d6fb9022b4d|Mathlib
+mathlib-56a0058|leanprover/lean4:v4.35.0|56a005855ea17e0b0958f73ec801ae140b0a1679|62e6e627c80e313ecec26d22a1ee5ace849a10806d75914447b7698765063b4c|Mathlib
+lean-v4.36.0-init|leanprover/lean4:v4.36.0|-|4294b723dc351996b85c6ec00db86ddb2775cf42bee36122e62cfafd8aaa8d0e|Init
 "
 # Rough CPU proving speed, for the estimate only (cycles per second).
 CYCLES_PER_SEC=8000

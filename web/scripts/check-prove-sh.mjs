@@ -1,7 +1,8 @@
 // Checks that the environment table in public/prove.sh agrees with public/envs.json.
 import fs from "node:fs";
 const sh = fs.readFileSync(new URL("../public/prove.sh", import.meta.url), "utf8");
-const envs = JSON.parse(fs.readFileSync(new URL("../public/envs.json", import.meta.url), "utf8"));
+// Legacy entries (older root formats) stay accepted for old receipts but are not offered.
+const envs = JSON.parse(fs.readFileSync(new URL("../public/envs.json", import.meta.url), "utf8")).filter((e) => !e.legacy);
 const table = sh.match(/^ENVS="\n([\s\S]*?)^"/m)?.[1];
 if (!table) throw new Error("prove.sh: ENVS table not found");
 const rows = table.trim().split("\n").map((l) => l.split("|"));
