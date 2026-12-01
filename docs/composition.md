@@ -18,7 +18,16 @@ without one of its module receipts fails. Unit tests cover: another image or env
 an unverified module receipt, a tampered module opening, a hidden definition in the
 statement, `sorry` inside a module.
 
-Cheaper guest (step 1) on sample A: 2.55 G → 0.78 G padded cycles.
+Cheaper guest (step 1) on sample A: 2.55 G → 0.78 G padded cycles; later guest work
+(`be0200e`): 417 M real, 663 M padded (2^20), 564 M padded at 2^21.
+
+Sample B with the current guest (2026-12-01): **70.3 G real, 136 G padded cycles**, of
+which nanoda's type checking is 66.4 G (94 %); decoding and Merkle checks of the library
+1.1 G, user declarations 1.0 G, feeding nanoda 0.9 G. The guest overhead is now small next
+to the kernel: what remains is type checking itself (natively 9.5 s, 51 G x86
+instructions; nanoda already caches inference, whnf and definitional equality like Lean's
+kernel). At about 1 M cycles/s per GPU, sample B is about 38 GPU-hours; splitting into
+modules spreads this across GPUs but does not reduce it.
 
 Still to measure: the cycle count of all of grh-compact (`margin build --check-only
 --cycles`), and a real Bento cluster run.
