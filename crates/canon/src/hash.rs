@@ -38,19 +38,29 @@ pub fn sha256_small(parts: &[&[u8]]) -> Hash32 {
     const H0: [u32; 8] = [
         0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
     ];
-    let mut buf = [0u8; 192];
-    let mut len = 0;
-    for p in parts {
-        buf[len..len + p.len()].copy_from_slice(p);
-        len += p.len();
+    type Block = sha2::digest::generic_array::GenericArray<u8, sha2::digest::consts::U64>;
+    // Write the message and its padding straight into the blocks that get compressed.
+    fn put(blocks: &mut [Block; 3], mut pos: usize, mut bytes: &[u8]) {
+        while !bytes.is_empty() {
+            let (b, off) = (pos / 64, pos % 64);
+            let n = bytes.len().min(64 - off);
+            blocks[b][off..off + n].copy_from_slice(&bytes[..n]);
+            pos += n;
+            bytes = &bytes[n..];
+        }
     }
+    let len: usize = parts.iter().map(|p| p.len()).sum();
     assert!(len <= 192 - 9, "sha256_small: input too long");
-    buf[len] = 0x80;
+    let mut blocks: [Block; 3] = Default::default();
+    let mut pos = 0;
+    for p in parts {
+        put(&mut blocks, pos, p);
+        pos += p.len();
+    }
+    put(&mut blocks, len, &[0x80]);
     let nblocks = (len + 9).div_ceil(64);
-    buf[nblocks * 64 - 8..nblocks * 64].copy_from_slice(&((len as u64) * 8).to_be_bytes());
+    put(&mut blocks, nblocks * 64 - 8, &((len as u64) * 8).to_be_bytes());
     let mut state = H0;
-    let blocks: [sha2::digest::generic_array::GenericArray<u8, sha2::digest::consts::U64>; 3] =
-        core::array::from_fn(|i| *sha2::digest::generic_array::GenericArray::from_slice(&buf[i * 64..i * 64 + 64]));
     sha2::compress256(&mut state, &blocks[..nblocks]);
     let mut out = [0u8; 32];
     for (o, w) in out.chunks_exact_mut(4).zip(state) {
