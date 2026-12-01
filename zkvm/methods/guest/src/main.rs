@@ -18,7 +18,42 @@ fn mark(phase: &str) {
     env::log(&format!("[cycles {:>12}] {phase}", env::cycle_count()));
 }
 
+/// Stack for the checker. The zkVM's own stack is about 2 MB (below the program text), and
+/// nanoda recurses deeper than that on large modules (grh-compact faulted at address 0).
+/// Taken from the heap; the zkVM only pages in what is used, so the size costs nothing.
+const STACK_BYTES: usize = 256 << 20;
+
 fn main() {
+    let layout = std::alloc::Layout::from_size_align(STACK_BYTES, 16).expect("stack layout");
+    // SAFETY: non-zero size; the block is never freed (the guest exits after `run`).
+    let base = unsafe { std::alloc::alloc(layout) };
+    assert!(!base.is_null(), "no memory for the checker stack");
+    // SAFETY: `top` is the 16-byte aligned end of a block owned by nothing else; `run`
+    // returns normally (panics abort the guest), after which the old stack is restored.
+    unsafe { call_on_stack(base.add(STACK_BYTES), run) };
+}
+
+/// Call `f` with the stack pointer set to `top`, then restore it.
+#[cfg(target_arch = "riscv32")]
+unsafe fn call_on_stack(top: *mut u8, f: extern "C" fn()) {
+    core::arch::asm!(
+        "mv s2, sp",
+        "mv sp, {top}",
+        "jalr {f}",
+        "mv sp, s2",
+        top = in(reg) top,
+        f = in(reg) f,
+        out("s2") _,
+        clobber_abi("C"),
+    );
+}
+
+#[cfg(not(target_arch = "riscv32"))]
+unsafe fn call_on_stack(_top: *mut u8, f: extern "C" fn()) {
+    f()
+}
+
+extern "C" fn run() {
     mark("start");
     // Raw framed read (length, then bytes): far cheaper than serde for a byte vector.
     let mut len: u32 = 0;
