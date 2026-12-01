@@ -114,11 +114,15 @@ pub(crate) fn execute_cycles(input: &[u8]) -> R<u64> {
 
 /// Run the guest without proving (fast): reports cycles, so users can estimate cost.
 fn execute(input: &[u8]) -> R<()> {
-    let env = ExecutorEnv::builder()
-        .segment_limit_po2(segment_po2())
-        .write_slice(&[u32::try_from(input.len())?])
-        .write_slice(input)
-        .build()?;
+    // A module input's imports are left as unresolved assumptions (as in `build --cycles`):
+    // execution does not need their receipts, only proving does.
+    let parsed = ProverInput::decode(input).map_err(|e| e.to_string())?;
+    let mut b = ExecutorEnv::builder();
+    b.segment_limit_po2(segment_po2()).write_slice(&[u32::try_from(input.len())?]).write_slice(input);
+    for d in &parsed.deps {
+        b.add_assumption(risc0_zkvm::ReceiptClaim::ok(Digest::from(parsed.self_id), d.journal.clone()));
+    }
+    let env = b.build()?;
     let t = std::time::Instant::now();
     let info = risc0_zkvm::default_executor().execute(env, MARGIN_GUEST_ELF)?;
     let cycles: u64 = info.segments.iter().map(|s| 1u64 << s.po2).sum();
