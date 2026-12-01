@@ -1,0 +1,49 @@
+diff --git a/risc0/groth16-sys/build.rs b/risc0/groth16-sys/build.rs
+index dd3006c..a0f986e 100644
+--- a/risc0/groth16-sys/build.rs
++++ b/risc0/groth16-sys/build.rs
+@@ -172,7 +172,11 @@ fn build_rocm_kernels() {
+     // Merge blst objects into our archive so that the linker can resolve
+     // blst symbols referenced by host-side fp2_t/xyzz_t/jacobian_t code
+     // in the same archive pass (avoids link-order issues with static libs).
+-    let build_dir = out_dir.parent().unwrap().parent().unwrap();
++    let mut build_dir = out_dir.parent().unwrap().parent().unwrap();
++    // New cargo layout: build/<crate>/<hash>/out, so one level further up.
++    if build_dir.file_name().is_some_and(|n| n == "risc0-groth16-sys") {
++        build_dir = build_dir.parent().unwrap();
++    }
+     let blst_lib_names: &[&str] = if cfg!(target_os = "windows") {
+         &["blst.lib", "libblst.a"]
+     } else {
+@@ -181,9 +185,19 @@ fn build_rocm_kernels() {
+     let mut blst_lib = None;
+     for entry in std::fs::read_dir(build_dir).unwrap() {
+         let entry = entry.unwrap();
+-        if entry.file_name().to_string_lossy().starts_with("blst-") {
++        let name = entry.file_name().to_string_lossy().into_owned();
++        // Old cargo layout: build/blst-<hash>/out; new layout: build/blst/<hash>/out.
++        let mut dirs = Vec::new();
++        if name.starts_with("blst-") {
++            dirs.push(entry.path());
++        } else if name == "blst" {
++            for sub in std::fs::read_dir(entry.path()).unwrap() {
++                dirs.push(sub.unwrap().path());
++            }
++        }
++        for dir in dirs {
+             for lib_name in blst_lib_names {
+-                let candidate = entry.path().join("out").join(lib_name);
++                let candidate = dir.join("out").join(lib_name);
+                 if candidate.exists() {
+                     blst_lib = Some(candidate);
+                     break;
+@@ -192,6 +206,9 @@ fn build_rocm_kernels() {
+             if blst_lib.is_some() {
+                 break;
+             }
++            if blst_lib.is_some() {
++                break;
++            }
+         }
+     }
+     let blst_lib = blst_lib.expect("could not find blst library in build directory");
