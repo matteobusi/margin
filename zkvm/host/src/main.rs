@@ -488,6 +488,11 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("error: {e}");
+            let mut src = std::error::Error::source(&*e);
+            while let Some(c) = src {
+                eprintln!("  caused by: {c}");
+                src = c.source();
+            }
             ExitCode::FAILURE
         }
     }
