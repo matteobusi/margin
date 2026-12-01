@@ -4,6 +4,11 @@ version = "0.0.1"
 edition = "2021"
 license = "Apache-2.0 OR MIT"
 
+# More inlining than -O3's default (225): grh-compact sample A 385M -> 335M real cycles
+# (500: 369M, 1000: 340M, 3000: 335M); journals byte-identical. Compiler settings only.
+[package.metadata.risc0]
+rustc-flags = ["-C", "llvm-args=-inline-threshold=3000"]
+
 [workspace]
 
 [features]
