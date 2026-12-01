@@ -55,7 +55,11 @@ fn image_id_hex() -> String {
 fn segment_po2() -> u32 {
     std::env::var("MARGIN_SEGMENT_PO2").ok().and_then(|v| v.parse().ok()).unwrap_or(DEFAULT_SEGMENT_PO2)
 }
-const DEFAULT_SEGMENT_PO2: u32 = 20;
+/// Segment size (log2 of cycles). Larger segments page memory in and out less often
+/// (fewer cycles, faster proving) but need more GPU and host memory. 2^21 on GPU builds
+/// (MI210: 16% fewer padded cycles, 25% faster than 2^20 on grh-compact sample A), 2^20 on
+/// CPU. Override with `MARGIN_SEGMENT_PO2`; it does not change the receipt or what it proves.
+const DEFAULT_SEGMENT_PO2: u32 = if cfg!(feature = "cuda") { 21 } else { 20 };
 
 /// Prove a prover input, with module receipts as assumptions, into a succinct receipt
 /// without assumptions (RISC Zero resolves them). Locally, or on a cluster.

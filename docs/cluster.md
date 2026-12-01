@@ -95,7 +95,9 @@ Later runs (checker at `fa69f39`, image `38b5affa…`, cycles from the cheaper g
 | grh-compact sample A | 2^21 | 564 M | AMD MI210 (ROCm) | 511 s | 1.10 M |
 | compose/A (old guest) | 2^20 / 2^21 / 2^22 | 56.6 M → 43 M | H100 | 123 / 96 / 82 s | ~0.45-0.5 M |
 
-Both MI210 receipts of sample A verify with the standard verifier. 2^22 needs more than
+Both MI210 receipts of sample A verify with the standard verifier. GPU builds use 2^21
+segments by default (CPU builds 2^20); set `MARGIN_SEGMENT_PO2` to change it (22 on GPUs
+with 40 GB or more and enough host RAM). 2^22 needs more than
 26 GB of host RAM with this prover (killed on the 31 GB test VM).
 
 ## AMD GPUs (ROCm, experimental)
