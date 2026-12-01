@@ -256,7 +256,9 @@ pub fn build(o: &BuildOpts) -> R<()> {
     let (arena, env) = (&arena, &env);
     std::thread::scope(|s| {
         for _ in 0..o.jobs.max(1) {
-            s.spawn(|| loop {
+            // The kernel recurses deeply on large proofs (grh-compact overflowed the default
+            // 2 MB thread stack); the main thread's `ulimit -s` does not apply here.
+            std::thread::Builder::new().stack_size(4 << 30).spawn_scoped(s, || loop {
                 let k = {
                     let mut st = state.lock().unwrap();
                     loop {
@@ -294,7 +296,7 @@ pub fn build(o: &BuildOpts) -> R<()> {
                     Err(e) => st.failed = Some(format!("module `{}`: {e}", modules[k].name)),
                 }
                 cv.notify_all();
-            });
+            }).expect("spawning a build worker");
         }
     });
     let st = state.into_inner().unwrap();
