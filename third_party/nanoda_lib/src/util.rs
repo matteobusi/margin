@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
 use crate::env::{DeclarMap, Env, NotationMap, EnvLimit};
 use crate::expr::{BinderStyle, Expr, FVarId};
 use crate::level::Level;
@@ -54,6 +55,10 @@ const TC_BIT: u32 = 1 << 31;
 const IDX_MASK: u32 = !TC_BIT;
 
 impl<A> Ptr<A> {
+    /// Whether this points into the type checker's temporary dag.
+    #[inline(always)]
+    pub(crate) fn is_tc(&self) -> bool { self.raw & TC_BIT != 0 }
+
     pub(crate) fn from(dag_marker: DagMarker, idx: usize) -> Self {
         let idx_u32 = u32::try_from(idx).unwrap();
         assert!(idx_u32 & TC_BIT == 0, "index {idx} exceeds 31-bit capacity");
@@ -188,31 +193,34 @@ pub struct ExprCache<'t> {
     /// Caches (e, offset) |-> output for instantiation. This cache is reset
     /// before every new call to `inst`, so there's no need to cache the sequence
     /// of substitutions.
-    pub(crate) inst_cache: FxHashMap<(ExprPtr<'t>, u16), ExprPtr<'t>>,
+    pub(crate) inst_cache: crate::slot_map::SlotMap<(ExprPtr<'t>, u16), ExprPtr<'t>>,
     /// Caches (e, ks, vs) |-> output for level substitution.
-    pub(crate) subst_cache: FxHashMap<(ExprPtr<'t>, LevelsPtr<'t>, LevelsPtr<'t>), ExprPtr<'t>>,
-    pub(crate) dsubst_cache: FxHashMap<(ExprPtr<'t>, LevelsPtr<'t>, LevelsPtr<'t>), ExprPtr<'t>>,
+    pub(crate) subst_cache: crate::slot_map::SlotMap<(ExprPtr<'t>, LevelsPtr<'t>, LevelsPtr<'t>), ExprPtr<'t>>,
+    pub(crate) dsubst_cache: crate::slot_map::SlotMap<(ExprPtr<'t>, LevelsPtr<'t>, LevelsPtr<'t>), ExprPtr<'t>>,
     /// Caches (e, offset) |-> output for abstraction (re-binding free variables).
     /// This cache is reset before every new call to `inst`, so there's no need to
     /// cache the sequence of free variables.
-    pub(crate) abstr_cache: FxHashMap<(ExprPtr<'t>, u16), ExprPtr<'t>>,
+    pub(crate) abstr_cache: crate::slot_map::SlotMap<(ExprPtr<'t>, u16), ExprPtr<'t>>,
     /// A cache for (expr, starting deBruijn level, current deBruijn level)
-    pub(crate) abstr_cache_levels: FxHashMap<(ExprPtr<'t>, u16, u16), ExprPtr<'t>>,
+    pub(crate) abstr_cache_levels: crate::slot_map::SlotMap<(ExprPtr<'t>, u16, u16), ExprPtr<'t>>,
     pub(crate) alpha_eq_visited: FxHashSet<SortedPair<'t>>,
 }
 
 impl<'t> ExprCache<'t> {
     fn new() -> Self {
         Self {
-            inst_cache: new_fx_hash_map(),
-            abstr_cache: new_fx_hash_map(),
-            subst_cache: new_fx_hash_map(),
-            dsubst_cache: new_fx_hash_map(),
-            abstr_cache_levels: new_fx_hash_map(),
+            inst_cache: crate::slot_map::SlotMap::new(),
+            abstr_cache: crate::slot_map::SlotMap::new(),
+            subst_cache: crate::slot_map::SlotMap::new(),
+            dsubst_cache: crate::slot_map::SlotMap::new(),
+            abstr_cache_levels: crate::slot_map::SlotMap::new(),
             alpha_eq_visited: new_fx_hash_set(),
         }
     }
 }
+
+/// Expression count of the last declaration's temporary dag (a sizing hint only).
+static LAST_DAG_EXPRS: AtomicUsize = AtomicUsize::new(0);
 
 pub struct ExportFile<'p> {
     /// The underlying storage for `Name`, `Level`, and `Expr` items (and Strings).
@@ -254,10 +262,15 @@ impl<'p> ExportFile<'p> {
     where
         F: FnOnce(&mut TypeChecker<'_, '_, 'p>) -> A, {
         let mut dag = LeanDag::new(&self.config);
+        // Size the declaration's expression array like the previous declaration's, so it
+        // rarely has to grow (each growth copies it). Cost only: no effect on results.
+        dag.exprs.reserve_entries(LAST_DAG_EXPRS.load(Ordering::Relaxed));
         let mut ctx = TcCtx::new(self, &mut dag);
         let env = self.new_env(EnvLimit::ByName(d.name));
         let mut tc = TypeChecker::new(&mut ctx, &env, Some(d));
-        f(&mut tc)
+        let out = f(&mut tc);
+        LAST_DAG_EXPRS.store(tc.ctx.dag.exprs.len(), Ordering::Relaxed);
+        out
     }
 
     pub fn with_pp<F, A>(&self, f: F) -> A
@@ -406,6 +419,10 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
     /// already stored, forego the allocation and return a pointer to the previously inserted
     /// element. Checks the longer-lived storage first.
     pub fn alloc_expr(&mut self, e: Expr<'t>) -> ExprPtr<'t> {
+        // Same result as probing the export file first: such an `e` is never found there.
+        if !e.may_equal_export_entry() {
+            return Ptr::from(DagMarker::TcCtx, self.dag.exprs.insert_full(e).0);
+        }
         if let Some(idx) = self.export_file.dag.exprs.get_index_of(&e) {
             Ptr::from(DagMarker::ExportFile, idx)
         } else {
@@ -685,7 +702,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
 pub struct LeanDag<'a> {
     pub names: UniqueIndexSet<Name<'a>>,
     pub levels: UniqueIndexSet<Level<'a>>,
-    pub exprs: UniqueIndexSet<Expr<'a>>,
+    pub(crate) exprs: crate::expr_set::ExprSet<'a>,
     pub uparams: FxIndexSet<Arc<[LevelPtr<'a>]>>,
     pub strings: FxIndexSet<CowStr<'a>>,
     pub bignums: Option<FxIndexSet<BigUint>>,
@@ -702,7 +719,7 @@ impl<'a> LeanDag<'a> {
         let mut out = Self {
             names: new_unique_index_set(),
             levels: new_unique_index_set(),
-            exprs: new_unique_index_set(),
+            exprs: crate::expr_set::ExprSet::new(),
             uparams: new_fx_index_set(),
             strings: new_fx_index_set(),
             bignums: if config.nat_extension { Some(new_fx_index_set()) } else { None },
@@ -843,15 +860,15 @@ impl<'t> SortedPair<'t> {
 }
 
 pub(crate) struct TcCache<'t> {
-    pub(crate) infer_cache_check: UniqueHashMap<ExprPtr<'t>, ExprPtr<'t>>,
-    pub(crate) infer_cache_no_check: UniqueHashMap<ExprPtr<'t>, ExprPtr<'t>>,
-    pub(crate) whnf_cache: UniqueHashMap<ExprPtr<'t>, ExprPtr<'t>>,
-    pub(crate) whnf_no_unfolding_cache: UniqueHashMap<ExprPtr<'t>, ExprPtr<'t>>,
-    pub(crate) eq_cache: FxHashSet<SortedPair<'t>>,
+    pub(crate) infer_cache_check: crate::slot_map::SlotMap<ExprPtr<'t>, ExprPtr<'t>>,
+    pub(crate) infer_cache_no_check: crate::slot_map::SlotMap<ExprPtr<'t>, ExprPtr<'t>>,
+    pub(crate) whnf_cache: crate::slot_map::SlotMap<ExprPtr<'t>, ExprPtr<'t>>,
+    pub(crate) whnf_no_unfolding_cache: crate::slot_map::SlotMap<ExprPtr<'t>, ExprPtr<'t>>,
+    pub(crate) eq_cache: crate::slot_map::SlotMap<SortedPair<'t>, ()>,
     /// A cache of congruence failures during the lazy delta step procedure.
-    pub(crate) congr_fail_cache: FxHashSet<SortedPair<'t>>,
+    pub(crate) congr_fail_cache: crate::slot_map::SlotMap<SortedPair<'t>, ()>,
     /// per-declaration memo of `def_eq` calls that returned `false` (keyed by the ordered pair and the eager-mode flag).
-    pub(crate) defeq_fail_cache: FxHashSet<(ExprPtr<'t>, ExprPtr<'t>, bool)>,
+    pub(crate) defeq_fail_cache: crate::slot_map::SlotMap<(ExprPtr<'t>, ExprPtr<'t>, bool), ()>,
     /// Strong reduction is not used during type-checking, this is more of a library/inspection feature.
     pub(crate) strong_cache: UniqueHashMap<(ExprPtr<'t>, bool, bool), ExprPtr<'t>>,
 }
@@ -859,13 +876,13 @@ pub(crate) struct TcCache<'t> {
 impl<'t> TcCache<'t> {
     pub(crate) fn new() -> Self {
         Self {
-            infer_cache_check: new_unique_hash_map(),
-            infer_cache_no_check: new_unique_hash_map(),
-            whnf_cache: new_unique_hash_map(),
-            whnf_no_unfolding_cache: new_unique_hash_map(),
-            eq_cache: new_fx_hash_set(),
-            congr_fail_cache: new_fx_hash_set(),
-            defeq_fail_cache: new_fx_hash_set(),
+            infer_cache_check: crate::slot_map::SlotMap::new(),
+            infer_cache_no_check: crate::slot_map::SlotMap::new(),
+            whnf_cache: crate::slot_map::SlotMap::new(),
+            whnf_no_unfolding_cache: crate::slot_map::SlotMap::new(),
+            eq_cache: crate::slot_map::SlotMap::new(),
+            congr_fail_cache: crate::slot_map::SlotMap::new(),
+            defeq_fail_cache: crate::slot_map::SlotMap::new(),
             strong_cache: new_unique_hash_map(),
         }
     }

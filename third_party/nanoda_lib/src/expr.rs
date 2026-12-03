@@ -127,6 +127,33 @@ impl<'a> Expr<'a> {
         }
     }
 }
+impl<'a> Expr<'a> {
+    /// False only if `self` cannot be equal (by the derived `PartialEq`, which compares
+    /// every field) to any entry of the export file's dag. Those entries are built by the
+    /// parser only: their pointers all point into the export file (no `TC_BIT`), and they
+    /// contain no free variables (the parser makes no `Local`, so `has_fvars` is false for
+    /// all of them). So an expression with free variables or with a pointer into the type
+    /// checker's dag is never found there, and the lookup can be skipped.
+    #[inline(always)]
+    pub(crate) fn may_equal_export_entry(&self) -> bool {
+        match *self {
+            Expr::Local { .. } => false,
+            Expr::StringLit { ptr, .. } => !ptr.is_tc(),
+            Expr::NatLit { ptr, .. } => !ptr.is_tc(),
+            Expr::Var { .. } => true,
+            Expr::Sort { level, .. } => !level.is_tc(),
+            Expr::Const { name, levels, .. } => !name.is_tc() && !levels.is_tc(),
+            Expr::Proj { ty_name, structure, has_fvars, .. } => !has_fvars && !ty_name.is_tc() && !structure.is_tc(),
+            Expr::App { fun, arg, has_fvars, .. } => !has_fvars && !fun.is_tc() && !arg.is_tc(),
+            Expr::Pi { binder_name, binder_type, body, has_fvars, .. }
+            | Expr::Lambda { binder_name, binder_type, body, has_fvars, .. } =>
+                !has_fvars && !binder_name.is_tc() && !binder_type.is_tc() && !body.is_tc(),
+            Expr::Let { binder_name, binder_type, val, body, has_fvars, .. } =>
+                !has_fvars && !binder_name.is_tc() && !binder_type.is_tc() && !val.is_tc() && !body.is_tc(),
+        }
+    }
+}
+
 impl<'a> std::hash::Hash for Expr<'a> {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) { state.write_u64(self.get_hash()) }
 }
@@ -216,7 +243,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
     /// Instantiate `e` with the substitutions in `substs`
     pub fn inst(&mut self, e: ExprPtr<'t>, substs: &[ExprPtr<'t>]) -> ExprPtr<'t> {
         if self.expr_cache.inst_cache.capacity() > 1024 { 
-            self.expr_cache.inst_cache = crate::util::new_fx_hash_map(); 
+            self.expr_cache.inst_cache = crate::slot_map::SlotMap::new(); 
         } else { 
             self.expr_cache.inst_cache.clear(); 
         }
@@ -328,7 +355,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
 
     pub fn abstr_levels(&mut self, e: ExprPtr<'t>, start_pos: u16) -> ExprPtr<'t> {
         if self.expr_cache.abstr_cache_levels.capacity() > 1024 { 
-            self.expr_cache.abstr_cache_levels = crate::util::new_fx_hash_map(); 
+            self.expr_cache.abstr_cache_levels = crate::slot_map::SlotMap::new(); 
         } else { 
             self.expr_cache.abstr_cache_levels.clear(); 
         } 
@@ -387,7 +414,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
     /// bound variable, if the free variable is in `locals`.
     pub fn abstr(&mut self, e: ExprPtr<'t>, locals: &[ExprPtr<'t>]) -> ExprPtr<'t> {
         if self.expr_cache.abstr_cache.capacity() > 1024 { 
-            self.expr_cache.abstr_cache = crate::util::new_fx_hash_map(); 
+            self.expr_cache.abstr_cache = crate::slot_map::SlotMap::new(); 
         } else { 
             self.expr_cache.abstr_cache.clear(); 
         } 
@@ -448,7 +475,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
             return cached
         }
         if self.expr_cache.subst_cache.capacity() > 1024 { 
-            self.expr_cache.subst_cache = crate::util::new_fx_hash_map(); 
+            self.expr_cache.subst_cache = crate::slot_map::SlotMap::new(); 
         } else { 
             self.expr_cache.subst_cache.clear(); 
         } 

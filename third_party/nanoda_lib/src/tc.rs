@@ -1034,9 +1034,9 @@ impl<'x, 't: 'x, 'p: 't> TypeChecker<'x, 't, 'p> {
             }
         };
         if result {
-            self.tc_cache.eq_cache.insert(SortedPair::new(x, y));
+            self.tc_cache.eq_cache.insert(SortedPair::new(x, y), ());
         } else {
-            self.tc_cache.defeq_fail_cache.insert(defeq_fail_cache_key);        
+            self.tc_cache.defeq_fail_cache.insert(defeq_fail_cache_key, ());        
         }
         result
     }
@@ -1217,7 +1217,7 @@ impl<'x, 't: 'x, 'p: 't> TypeChecker<'x, 't, 'p> {
             return Some(true)
         }
         if self.ctx.alpha_eq(x, y) {
-            self.tc_cache.eq_cache.insert(SortedPair::new(x, y));
+            self.tc_cache.eq_cache.insert(SortedPair::new(x, y), ());
             return Some(true)
         }
         if let Some(r) = self.def_eq_sort(x, y) {
@@ -1234,7 +1234,7 @@ impl<'x, 't: 'x, 'p: 't> TypeChecker<'x, 't, 'p> {
     }
 
     fn failure_cache_insert(&mut self, x: ExprPtr<'t>, y: ExprPtr<'t>) {
-        self.tc_cache.congr_fail_cache.insert(SortedPair::new(x, y));
+        self.tc_cache.congr_fail_cache.insert(SortedPair::new(x, y), ());
     }
 
     fn try_eq_const_app(
