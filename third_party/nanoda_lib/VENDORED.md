@@ -17,7 +17,26 @@
    validation step in the parser still runs. nanoda's own test suite passes.
 2. `Cargo.toml`: removed the `nanoda_bin` binary target and the release/test profiles. `src/main.rs` is removed.
 
-No change to the type checker itself. Check with:
+3. Performance changes for the zkVM (commits `6fbc078`, `2b16da1` and later; see
+   `git log -- third_party/nanoda_lib`). They change cost, not results: the same
+   declarations are accepted and rejected, and the guest's journals stay byte-identical on
+   the benchmark inputs. The latest:
+   - `src/expr_set.rs`: the expression hash-consing set (`LeanDag::exprs`) is a small
+     open-addressing table instead of `IndexSet`. Same interface and the same
+     insertion-order indices; each slot packs the index with the hash, so a lookup
+     touches one table page instead of two (zkVM paging is per 1 KB page).
+   - `TcCtx::alloc_expr` skips the export-file lookup for an expression that has free
+     variables or a pointer into the type checker's dag (`Expr::may_equal_export_entry`):
+     every export-file entry has neither, and expression equality compares all fields,
+     so that lookup could only miss.
+   - `src/slot_map.rs`: the expression caches (`inst`, `abstr`, `subst`) and the type
+     checker's per-declaration caches (`whnf`, `infer`, `eq`, failure caches) are a
+     small open-addressing map instead of `HashMap`/`HashSet`: same `get`/`insert`/`clear`
+     behaviour, one page per lookup, and `clear` costs as much as the entries.
+   - `ExportFile::with_tc_and_declar` pre-sizes each declaration's expression array to the
+     previous declaration's size (a hint; the lookup table is still sized by contents).
+
+No change to the type checker's rules. Check with:
 
 ```bash
 diff -r <upstream>/src third_party/nanoda_lib/src

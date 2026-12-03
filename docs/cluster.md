@@ -137,3 +137,17 @@ Run `margin build --check-only` first: it checks every module natively and write
 module's prover input to the cache. `margin execute <cache>/<key>/input.bin` gives the
 exact cycle count of a module without proving (`--cycles` sums them for you); divide the
 total by about 835,000 cycles per second per RTX 5090 (590,000 per 4090).
+
+Full GRH formalisation (grh-compact, 972 modules, checker at `2d528e2`, `margin build
+--check-only` with per-module `margin execute`, 2026-12-03): **10.02 T cycles padded at 2^20**
+(largest module 326 G, final composition 36 M). From sample A's ratios, about 6.0 T are the
+checker's own instructions and about 8.2 T would be proved at 2^21. The cost is spread out:
+the top 10 modules are 17%, the top 100 are 52%. At 2^20 that is about 3,300 hours of 5090
+time, or 2,650 MI210-hours; the native check-only build took 43 h on the 16-core VM
+(13.7 GB peak).
+
+The checker after the 2026-12-03 nanoda layout changes (packed-slot expression table and
+caches, skipped export lookups; see `third_party/nanoda_lib/VENDORED.md`), proved cycles
+of one checking-heavy GRH module (2.5 G before): 2.01 G at 2^20, 1.61 G at 2^21, 1.36 G at
+2^22 (-46% overall). Paging is about half of the proved cycles at 2^20 on such modules, so
+larger segments pay off: use 2^22 where the GPU (40 GB or more) and host RAM allow.
