@@ -152,3 +152,5 @@ caches, skipped export lookups; see `third_party/nanoda_lib/VENDORED.md`), prove
 of one checking-heavy GRH module (2.5 G before): 2.01 G at 2^20, 1.61 G at 2^21, 1.36 G at
 2^22 (-46% overall). Paging is about half of the proved cycles at 2^20 on such modules, so
 larger segments pay off: use 2^22 where the GPU (40 GB or more) and host RAM allow.
+grh-compact sample B (two theorems, 1,572 declarations): 124.1 G cycles at 2^20 before,
+87.1 G after (-30%; checker's own instructions 59.6 G -> 43.7 G), journal byte-identical.
