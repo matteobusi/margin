@@ -53,13 +53,48 @@ fn image_id_hex() -> String {
 /// less often (fewer total cycles) but need more prover memory (GPU memory on CUDA).
 /// The proved computation is the same; receipts are identical in meaning.
 fn segment_po2() -> u32 {
-    std::env::var("MARGIN_SEGMENT_PO2").ok().and_then(|v| v.parse().ok()).unwrap_or(DEFAULT_SEGMENT_PO2)
+    static PO2: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *PO2.get_or_init(|| {
+        if let Some(p) = std::env::var("MARGIN_SEGMENT_PO2").ok().and_then(|v| v.parse().ok()) {
+            return p;
+        }
+        let p = default_segment_po2();
+        if cfg!(feature = "cuda") {
+            eprintln!("segment size 2^{p} (set MARGIN_SEGMENT_PO2 to override)");
+        }
+        p
+    })
 }
+
 /// Segment size (log2 of cycles). Larger segments page memory in and out less often
-/// (fewer cycles, faster proving) but need more GPU and host memory. 2^21 on GPU builds
-/// (MI210: 16% fewer padded cycles, 25% faster than 2^20 on grh-compact sample A), 2^20 on
-/// CPU. Override with `MARGIN_SEGMENT_PO2`; it does not change the receipt or what it proves.
-const DEFAULT_SEGMENT_PO2: u32 = if cfg!(feature = "cuda") { 21 } else { 20 };
+/// (fewer cycles, faster proving) but need more GPU and host memory. On CUDA builds:
+/// 2^22 with at least 40 GB on every GPU and 60 GB of host RAM (a checking-heavy GRH
+/// module: 2.0 G cycles at 2^20, 1.6 G at 2^21, 1.36 G at 2^22), 2^20 below 16 GB of GPU
+/// memory, otherwise 2^21. 2^20 on CPU. Override with `MARGIN_SEGMENT_PO2`; it does not
+/// change the receipt or what it proves.
+fn default_segment_po2() -> u32 {
+    if !cfg!(feature = "cuda") {
+        return 20;
+    }
+    let gpu_mib = std::process::Command::new("nvidia-smi")
+        .args(["--query-gpu=memory.total", "--format=csv,noheader,nounits"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .and_then(|s| s.lines().filter_map(|l| l.trim().parse::<u64>().ok()).min());
+    let ram_gib = std::fs::read_to_string("/proc/meminfo").ok().and_then(|m| {
+        m.lines()
+            .find_map(|l| l.strip_prefix("MemTotal:"))
+            .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<u64>().ok())
+            .map(|kb| kb >> 20)
+    });
+    match (gpu_mib, ram_gib) {
+        (Some(g), Some(r)) if g >= 40_000 && r >= 60 => 22,
+        (Some(g), _) if g < 16_000 => 20,
+        _ => 21,
+    }
+}
 
 /// Prove a prover input, with module receipts as assumptions, into a succinct receipt
 /// without assumptions (RISC Zero resolves them). Locally, or on a cluster.
