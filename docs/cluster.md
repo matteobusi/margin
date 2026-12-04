@@ -154,3 +154,7 @@ of one checking-heavy GRH module (2.5 G before): 2.01 G at 2^20, 1.61 G at 2^21,
 larger segments pay off: use 2^22 where the GPU (40 GB or more) and host RAM allow.
 grh-compact sample B (two theorems, 1,572 declarations): 124.1 G cycles at 2^20 before,
 87.1 G after (-30%; checker's own instructions 59.6 G -> 43.7 G), journal byte-identical.
+
+With the expression table's slots packed into 32 bits (2026-12-04, release 0.0.3): the GRH
+module 1.89 G at 2^20 and 1.30 G at 2^22; sample B 81.6 G at 2^20 (-34% from 124.1 G);
+journals byte-identical.
