@@ -23,8 +23,8 @@
    the benchmark inputs. The latest:
    - `src/expr_set.rs`: the expression hash-consing set (`LeanDag::exprs`) is a small
      open-addressing table instead of `IndexSet`. Same interface and the same
-     insertion-order indices; each slot packs the index with the hash, so a lookup
-     touches one table page instead of two (zkVM paging is per 1 KB page).
+     insertion-order indices; each slot is one `u32` packing the index with the hash bits not used
+     for the home slot, so a lookup touches one (small) table page instead of two (zkVM paging is per 1 KB page).
    - `TcCtx::alloc_expr` skips the export-file lookup for an expression that has free
      variables or a pointer into the type checker's dag (`Expr::may_equal_export_entry`):
      every export-file entry has neither, and expression equality compares all fields,
