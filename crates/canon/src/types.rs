@@ -173,36 +173,117 @@ fn fx<T: Hash + ?Sized>(x: &T) -> u64 {
 }
 
 /// A hash-consing table: each distinct value is stored once and gets a dense `u32` id.
+///
+/// The index is open addressing with linear probing (at most 3/4 full) over `u32` slots,
+/// each packing the id with the hash bits not used for the home slot. One slot is one
+/// 4-byte word, so a lookup touches one table page (and the item's page when the stored
+/// hash bits match): in the zkVM every distinct 1 KB page a segment touches costs paging
+/// cycles, and `hashbrown` keeps control bytes and entries on separate pages.
 #[derive(Clone, Debug)]
 struct Interner<T> {
     items: Vec<T>,
-    index: HashTable<u32>,
+    /// 0 = free; otherwise, with `k = log2(slots.len())`, `(hash bits << k) | (id + 1)`
+    /// (`id + 1 <= items.len() < slots.len()` fits in `k` bits).
+    slots: Vec<u32>,
+    /// `32 - k`: the home slot is the top `k` bits of the mixed hash.
+    shift: u32,
 }
 
 impl<T> Default for Interner<T> {
     fn default() -> Self {
-        Self { items: Vec::new(), index: HashTable::new() }
+        Self { items: Vec::new(), slots: Vec::new(), shift: 32 }
     }
 }
 
+/// The value's hash folded to 32 bits.
+#[inline(always)]
+fn fold(h: u64) -> u32 {
+    (h ^ (h >> 32)) as u32
+}
+
 impl<T: Hash + Eq> Interner<T> {
+    #[inline(always)]
+    fn home(&self, t: u32) -> usize {
+        (t.wrapping_mul(0x9E37_79B9) >> self.shift) as usize
+    }
+
+    /// The slot bits holding the hash (`t`'s top `shift` bits, shifted into place).
+    #[inline(always)]
+    fn tag(&self, t: u32) -> u32 {
+        (t >> (32 - self.shift)) << (32 - self.shift)
+    }
+
     fn reserve(&mut self, n: usize) {
         self.items.reserve(n);
-        let items = &self.items;
-        self.index.reserve(n, |&j| fx(&items[j as usize]));
+        let need = self.items.len() + n;
+        if need * 4 > self.slots.len() * 3 {
+            self.rebuild((need * 4 / 3 + 1).next_power_of_two().max(16));
+        }
+    }
+
+    /// Re-insert every item into `cap` slots (a power of two, at most 3/4 full).
+    fn rebuild(&mut self, cap: usize) {
+        let cap = u32::try_from(cap).expect("interner too large") as usize;
+        self.slots = vec![0; cap];
+        self.shift = 32 - cap.trailing_zeros();
+        let mask = cap - 1;
+        for (id, v) in self.items.iter().enumerate() {
+            let t = fold(fx(v));
+            let mut i = (t.wrapping_mul(0x9E37_79B9) >> self.shift) as usize;
+            while self.slots[i] != 0 {
+                i = (i + 1) & mask;
+            }
+            self.slots[i] = self.tag(t) | (id as u32 + 1);
+        }
+    }
+
+    /// The id of an item with hash `h` satisfying `eq`, if any.
+    #[inline]
+    fn find(&self, h: u64, eq: impl Fn(&T) -> bool) -> Option<u32> {
+        if self.slots.is_empty() {
+            return None;
+        }
+        let t = fold(h);
+        let (want, mask, idmask) = (self.tag(t), self.slots.len() - 1, u32::MAX >> self.shift);
+        let mut i = self.home(t);
+        loop {
+            let s = self.slots[i];
+            if s == 0 {
+                return None;
+            }
+            if s & !idmask == want {
+                let id = (s & idmask) - 1;
+                if eq(&self.items[id as usize]) {
+                    return Some(id);
+                }
+            }
+            i = (i + 1) & mask;
+        }
     }
 
     fn get_or_insert(&mut self, value: T) -> u32 {
-        let h = fx(&value);
-        let items = &self.items;
-        if let Some(&i) = self.index.find(h, |&i| items[i as usize] == value) {
-            return i;
+        if (self.items.len() + 1) * 4 > self.slots.len() * 3 {
+            self.rebuild((self.slots.len() * 2).max(16));
         }
-        let i = self.items.len() as u32;
-        self.items.push(value);
-        let items = &self.items;
-        self.index.insert_unique(h, i, |&j| fx(&items[j as usize]));
-        i
+        let t = fold(fx(&value));
+        let (want, mask, idmask) = (self.tag(t), self.slots.len() - 1, u32::MAX >> self.shift);
+        let mut i = self.home(t);
+        loop {
+            let s = self.slots[i];
+            if s == 0 {
+                let id = self.items.len() as u32;
+                self.slots[i] = want | (id + 1);
+                self.items.push(value);
+                return id;
+            }
+            if s & !idmask == want {
+                let id = (s & idmask) - 1;
+                if self.items[id as usize] == value {
+                    return id;
+                }
+            }
+            i = (i + 1) & mask;
+        }
     }
 }
 
@@ -289,8 +370,7 @@ impl Arena {
     pub fn intern_name(&mut self, n: &Name) -> NameId {
         // Avoid cloning when the name is already present.
         let h = fx(n);
-        let items = &self.names.items;
-        if let Some(&i) = self.names.index.find(h, |&i| items[i as usize] == *n) {
+        if let Some(i) = self.names.find(h, |x| x == n) {
             return NameId(i);
         }
         NameId(self.names.get_or_insert(n.clone()))
