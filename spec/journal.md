@@ -1,4 +1,4 @@
-# Journal, version 2
+# Journal, version 3
 
 The journal is the public output of the guest. The receipt commits to it.
 
@@ -8,18 +8,24 @@ of accepted checkers (`checkers.json`).
 
 ## Encoding
 
-Magic `"JRN2"` (version 1: `"JRN1"`, no `assumed_id`), then:
+Magic `"JRN3"` (version 2: `"JRN2"`, same fields; version 1: `"JRN1"`, no `assumed_id`), then:
 
 | Field | Encoding | Meaning |
 |---|---|---|
-| `version` | `uvar` | `2` |
+| `version` | `uvar` | `3` |
 | `checker` | `str` | Name and version of the checker (informational only) |
 | `env_root` | 32 bytes | Root of the trusted environment |
-| `owner` | 32 bytes | Ed25519 public key of the prover |
+| `owner` | 32 bytes | `SHA-256("ce1/owner/ml-dsa-87" ‖ pk)` for the prover's ML-DSA-87 public key `pk`, or zeros (anonymous). Versions 1 and 2: an Ed25519 public key |
 | `claims` | `uvar n`, `bytes×n` | CE `statement` declarations of the claimed theorems |
 | `stmt_cone` | `uvar n`, `bytes×n` | CE declarations that the statements depend on, outside the environment |
 | `axioms` | `uvar n`, `Name×n` | Axioms that the claims use, sorted by name (`Name` order in `crates/canon`) |
 | `assumed_id` | 32 bytes | Image ID of the module receipts this run assumed; zeros if none |
+
+**Authorship claims.** The journal version fixes the signature scheme. Version 3: ML-DSA-87
+(FIPS 204, pure, empty context) over `"ce1/authorship/v2" ‖ SHA-256(journal) ‖ u64le(len(note)) ‖ note`;
+the claim carries `pk`, and its hash must equal `owner`. Versions 1 and 2: Ed25519 over the
+same message with `"ce1/authorship/v1"`; not post-quantum. A verifier must use the scheme of
+the journal's version, never one named by the claim.
 
 **Verifier rule.** If `assumed_id` is not all zeros, it must equal the image ID that the
 receipt verifies against. Otherwise reject: the assumed module receipts could come from

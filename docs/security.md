@@ -60,6 +60,44 @@ Lake.
 - The `checker` text in the journal is informational only.
 - An authorship claim (`margin claim`) proves possession of the owner key. It does not prove
   identity unless the key was linked to an identity independently.
+- Check release binaries against the signed checksums (see "Release signatures").
+
+## Post-quantum status
+
+Margin uses no algorithm that a quantum computer breaks, except Ed25519 claims on old
+receipts. Inventory (in the format of the NSA's "Immediate Actions to Push Toward
+Post-Quantum", December 2026):
+
+| Where | Algorithm | Post-quantum | Notes |
+|---|---|---|---|
+| Receipts (proof of the check) | RISC Zero STARK (hashes only: SHA-256, Poseidon2) | yes | No pairings or elliptic curves; we never wrap in Groth16. Not covered by CNSA 2.0, which lists no proof systems. 98 bits of conjectured soundness (RISC Zero). |
+| `env_root`, Merkle proofs, declaration and journal hashes | SHA-256 | yes (128-bit against Grover) | CNSA 2.0 asks national security systems for SHA-384/512. We keep SHA-256: the zkVM accelerates only SHA-256, and SHA-384 in software would multiply the proving cost of every Merkle check. |
+| Authorship claims, journal version 3 (checker 0.0.5 and later) | ML-DSA-87 (FIPS 204) | yes | The CNSA 2.0 signature parameter set. The journal holds the hash of the public key. |
+| Authorship claims, journal versions 1 and 2 (checkers up to 0.0.4) | Ed25519 | **no** | Still verified, and labelled as forgeable by a quantum computer. The journal version fixes the scheme, so new receipts cannot be claimed with Ed25519. Re-prove to get a post-quantum owner. |
+| Release binaries | SHA-256 checksums, signed with ML-DSA-87 | yes | See "Release signatures". |
+| Website and downloads (TLS) | GitHub Pages / GitHub releases | depends on GitHub | Not configured by us. |
+
+Owner keys: `owner.key` holds a 32-byte seed. ML-DSA-87 uses it as the FIPS 204 key
+generation seed; Ed25519 (old receipts) used it as its secret key. A quantum attacker who
+breaks an Ed25519 public key learns the Ed25519 signing scalar (a hash of the seed), not
+the seed, so the ML-DSA key from the same file stays safe.
+
+## Release signatures
+
+Each release from v0.0.4 on has `SHA256SUMS-linux.ml-dsa-87.sig` and
+`SHA256SUMS-macos.ml-dsa-87.sig`: ML-DSA-87 signatures (pure, empty context) over the
+checksum files, made offline with the release key. Its public key is
+[`release-signing.pem`](../web/public/release-signing.pem) (also on the website). With
+OpenSSL 3.5 or later:
+
+```bash
+openssl pkeyutl -verify -pubin -inkey release-signing.pem -rawin \
+  -in SHA256SUMS-linux -sigfile SHA256SUMS-linux.ml-dsa-87.sig
+sha256sum -c SHA256SUMS-linux
+```
+
+`prove.sh` checks the signature too when its OpenSSL supports ML-DSA, besides the
+checksums pinned in the script.
 
 ## Known limitations
 

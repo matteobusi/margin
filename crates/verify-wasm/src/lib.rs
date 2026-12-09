@@ -48,12 +48,18 @@ fn verify(receipt: &[u8], checkers_json: &str, envs_json: &str, claim_json: Opti
             Err(e) => return (false, format!("not an authorship claim: {e}")),
         };
         match margin_verify::authorship::verify(&v.journal, &claim) {
-            Ok(()) => (
+            Ok(scheme) => (
                 true,
                 format!(
-                    "Signed by the owner key {}. Note: {:?}",
+                    "Signed by the owner key {} ({}). Note: {:?}{}",
                     hex::encode(v.journal.owner),
-                    claim.note
+                    scheme.name(),
+                    claim.note,
+                    if scheme.post_quantum() {
+                        ""
+                    } else {
+                        "\nThis receipt predates post-quantum claims: its Ed25519 claim could be forged by a quantum computer."
+                    }
                 ),
             ),
             Err(e) => (false, e.to_string()),

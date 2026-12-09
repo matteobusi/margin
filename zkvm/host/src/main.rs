@@ -219,7 +219,7 @@ fn keygen(out: &str) -> R<()> {
         writeln!(f, "{}", hex::encode(sk))?;
     }
     println!("wrote {out} (keep it secret)");
-    println!("public key (receipt owner): {}", hex::encode(margin_verify::authorship::public_key(&sk)));
+    println!("receipt owner (hash of the ML-DSA-87 public key): {}", hex::encode(margin_verify::authorship::owner(&sk)));
     Ok(())
 }
 
@@ -367,7 +367,7 @@ fn run(args: Vec<String>) -> R<()> {
         "prepare" => {
             let a = parse(rest, &["--key"], &["--open-theorems", "--reachable"])?;
             let owner = match a.opts.get("--key") {
-                Some(k) => margin_verify::authorship::public_key(&read_key(k)?),
+                Some(k) => margin_verify::authorship::owner(&read_key(k)?),
                 None => [0; 32],
             };
             match a.pos.as_slice() {
@@ -415,7 +415,7 @@ fn run(args: Vec<String>) -> R<()> {
                 return usage();
             }
             let owner = match a.opts.get("--key") {
-                Some(k) => margin_verify::authorship::public_key(&read_key(k)?),
+                Some(k) => margin_verify::authorship::owner(&read_key(k)?),
                 None => [0; 32],
             };
             let check_only = a.switches.contains("--check-only");
@@ -454,7 +454,7 @@ fn run(args: Vec<String>) -> R<()> {
             }
             let project = a.opts.get("--project").map(String::as_str).unwrap_or(".");
             let owner = match a.opts.get("--key") {
-                Some(k) => margin_verify::authorship::public_key(&read_key(k)?),
+                Some(k) => margin_verify::authorship::owner(&read_key(k)?),
                 None => {
                     eprintln!("note: no --key, the receipt will be anonymous (no authorship claims possible)");
                     [0; 32]
@@ -480,8 +480,11 @@ fn run(args: Vec<String>) -> R<()> {
             );
             if let Some(c) = a.opts.get("--claim") {
                 let claim: margin_verify::authorship::Authorship = serde_json::from_str(&std::fs::read_to_string(c)?)?;
-                margin_verify::authorship::verify(&v.journal, &claim)?;
+                let scheme = margin_verify::authorship::verify(&v.journal, &claim)?;
                 println!("AUTHORSHIP: valid claim by owner {} — note: {:?}", hex::encode(v.journal.owner), claim.note);
+                if !scheme.post_quantum() {
+                    println!("  (Ed25519 claim on a version {} receipt: not post-quantum, a quantum computer could forge it)", v.journal.version);
+                }
             }
             Ok(())
         }

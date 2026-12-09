@@ -8,6 +8,9 @@
 //! margin-envbuild check   <input.bin> [--journal-out journal.bin]
 //! margin-envbuild match   <receipt.bin> <checkers.json> <envs.json> <env> <statement.ndjson> <claim>...
 //! margin-envbuild match-journal <journal.bin> <env> <statement.ndjson> <claim>...
+//! margin-envbuild release-pubkey <release.key>                 release public key (PEM)
+//! margin-envbuild release-sign   <release.key> <file>...        writes <file>.ml-dsa-87.sig
+//! margin-envbuild release-verify <release.pem> <file> <sig>
 //! ```
 //!
 //! `*.ndjson` files are lean4export (format 3.1) outputs. An environment is either a
@@ -47,6 +50,21 @@ fn main() -> ExitCode {
     let strs: Vec<&str> = args.iter().map(String::as_str).collect();
     let claims_of = |c: &[&str]| c.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     let res: R<()> = match strs.as_slice() {
+        ["release-pubkey", k] => read_seed(k).map(|seed| print!("{}", margin_verify::release::public_key_pem(&seed))),
+        ["release-sign", k, files @ ..] if !files.is_empty() => read_seed(k).and_then(|seed| {
+            for f in files {
+                let sig = margin_verify::release::sign(&seed, &std::fs::read(f).map_err(|e| format!("{f}: {e}"))?);
+                std::fs::write(format!("{f}.ml-dsa-87.sig"), sig).map_err(|e| format!("{f}.ml-dsa-87.sig: {e}"))?;
+                println!("signed {f}");
+            }
+            Ok(())
+        }),
+        ["release-verify", pem, f, sig] => (|| -> R<()> {
+            let rd = |p: &str| std::fs::read(p).map_err(|e| format!("{p}: {e}"));
+            margin_verify::release::verify(&String::from_utf8_lossy(&rd(pem)?), &rd(f)?, &rd(sig)?)?;
+            println!("signature OK: {f}");
+            Ok(())
+        })(),
         ["root", p] => load_any_env(p, &mut Arena::new()).map(|env| {
             println!("declarations: {}", env.decls.len());
             println!("env_root:     {}", hex::encode(env.tree.root));
@@ -170,4 +188,11 @@ fn upgrade_inp4(b: &[u8]) -> Result<margin_checker::ProverInput, margin_canon::w
     let user_decls = (0..n).map(|_| r.bytes().map(<[u8]>::to_vec)).collect::<Result<_, _>>()?;
     r.finish()?;
     Ok(margin_checker::ProverInput { env_root, owner, self_id, module, claimed, env_decls, env_proof, deps, user_decls })
+}
+
+/// A 32-byte secret seed, hex on the first line of the file.
+fn read_seed(path: &str) -> R<[u8; 32]> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let bytes = hex::decode(text.trim()).map_err(|e| format!("{path}: {e}"))?;
+    <[u8; 32]>::try_from(bytes).map_err(|_| format!("{path}: expected 32 bytes of hex"))
 }

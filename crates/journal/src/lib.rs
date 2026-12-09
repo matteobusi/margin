@@ -10,8 +10,11 @@ use margin_canon::{Hash32, Name};
 /// Version 1 (`JRN1`): single-run receipts (checker v0.0.1).
 pub const MAGIC_V1: &[u8; 4] = b"JRN1";
 /// Version 2 (`JRN2`): adds `assumed_id` (receipts composed from module receipts).
-pub const MAGIC: &[u8; 4] = b"JRN2";
-pub const VERSION: u64 = 2;
+pub const MAGIC_V2: &[u8; 4] = b"JRN2";
+/// Version 3 (`JRN3`): same fields; `owner` is the hash of an ML-DSA-87 public key
+/// (post-quantum) instead of an Ed25519 public key.
+pub const MAGIC: &[u8; 4] = b"JRN3";
+pub const VERSION: u64 = 3;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Journal {
@@ -20,7 +23,9 @@ pub struct Journal {
     /// checker through the image ID it verifies the receipt against.
     pub checker: String,
     pub env_root: Hash32,
-    /// Ed25519 public key of the prover.
+    /// The prover's key, or all zeros for an anonymous receipt. Version 3:
+    /// `SHA-256("ce1/owner/ml-dsa-87" ‖ public key)` of an ML-DSA-87 (FIPS 204) key.
+    /// Versions 1 and 2: an Ed25519 public key (not post-quantum).
     pub owner: [u8; 32],
     /// CE `Statement` declarations of the claimed theorems.
     pub claims: Vec<Vec<u8>>,
@@ -37,7 +42,11 @@ pub struct Journal {
 impl Journal {
     pub fn encode(&self) -> Vec<u8> {
         let mut w = Writer::new();
-        w.raw(if self.version == 1 { MAGIC_V1 } else { MAGIC });
+        w.raw(match self.version {
+            1 => MAGIC_V1,
+            2 => MAGIC_V2,
+            _ => MAGIC,
+        });
         w.uvar(self.version);
         w.str(&self.checker);
         w.raw(&self.env_root);
@@ -61,7 +70,8 @@ impl Journal {
         let mut r = Reader::new(bytes);
         let expected = match r.raw(4)? {
             m if m == MAGIC_V1 => 1,
-            m if m == MAGIC => 2,
+            m if m == MAGIC_V2 => 2,
+            m if m == MAGIC => 3,
             _ => return Err(Error::BadMagic),
         };
         let version = r.uvar()?;
@@ -169,7 +179,11 @@ mod tests {
         let mut bad = b.clone();
         bad.push(0);
         assert!(Journal::decode(&bad).is_err());
-        // Version 1 still decodes (without assumed_id).
+        assert_eq!(&b[..4], b"JRN3");
+        // Versions 2 and 1 still decode (version 1 without assumed_id).
+        let v2 = Journal { version: 2, ..j.clone() };
+        assert_eq!(&v2.encode()[..4], b"JRN2");
+        assert_eq!(Journal::decode(&v2.encode()).unwrap(), v2);
         let v1 = Journal { version: 1, assumed_id: [0; 32], ..j };
         assert_eq!(Journal::decode(&v1.encode()).unwrap(), v1);
     }

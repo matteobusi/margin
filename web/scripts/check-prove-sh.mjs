@@ -15,3 +15,9 @@ for (const [id, lean, mathlib, root] of rows) {
   if ((e.mathlib ?? "-") !== mathlib) fail(`${id}: Mathlib ${mathlib} vs envs.json ${e.mathlib ?? "-"}`);
 }
 console.log(`check-prove-sh: ${rows.length} environments agree`);
+
+// The release signing key embedded in prove.sh must be the published one.
+const pem = fs.readFileSync(new URL("../public/release-signing.pem", import.meta.url), "utf8").trim();
+const embedded = sh.match(/^RELEASE_PEM="\n([\s\S]*?)\n"/m)?.[1]?.trim();
+if (embedded !== pem) throw new Error("prove.sh: RELEASE_PEM differs from public/release-signing.pem");
+console.log("check-prove-sh: release key agrees");

@@ -22,7 +22,7 @@ Any person can verify the receipt: in the browser, with a CLI, or with a library
 | Proving location | Browser first. Optional desktop helper later. |
 | Statement secrecy | Not in v1. Salted-hash mode is a future flag. |
 | Environment | One environment per Mathlib commit (includes Lean core). Cached in binary form. |
-| Prover identity | Pseudonymous Ed25519 owner key in the journal; signed authorship claims |
+| Prover identity | Pseudonymous ML-DSA-87 owner key (its hash) in the journal; signed authorship claims |
 
 ## Components
 
@@ -54,7 +54,7 @@ version, checker (informational), env_root,
 claims:     [statement]        -- claimed theorems (name + type)
 stmt_cone:  [decl]             -- user definitions that the statements use
 axioms:     [name]
-owner:      ed25519 public key
+owner:      SHA-256 of an ML-DSA-87 public key (journal v3; Ed25519 key in v1-v2)
 ```
 
 The journal cannot contain the checker image ID (the guest does not know its own ID).
@@ -107,10 +107,13 @@ Steps:
 
 ## Owner keys and authorship
 
-The journal's `owner` is an Ed25519 public key chosen by the prover (`margin keygen`). It is
-part of the proven statement. `margin claim` signs
-`"ce1/authorship/v1" ‖ SHA-256(journal) ‖ len(note) ‖ note` with the secret key; anyone can
-check the claim against the receipt (`margin verify --claim`). Copying a receipt does not let
+The journal's `owner` is `SHA-256("ce1/owner/ml-dsa-87" ‖ pk)` for an ML-DSA-87 (FIPS 204)
+public key `pk` chosen by the prover (`margin keygen`). It is part of the proven statement.
+`margin claim` signs `"ce1/authorship/v2" ‖ SHA-256(journal) ‖ len(note) ‖ note` with the
+secret key and attaches `pk`; anyone can check the claim against the receipt
+(`margin verify --claim`). Journal versions 1 and 2 (checkers up to 0.0.4) used an Ed25519
+public key as the owner and `"ce1/authorship/v1"`; those claims still verify but are not
+post-quantum. The journal version fixes the scheme, so a claim cannot downgrade it. Copying a receipt does not let
 someone claim it. The key is pseudonymous unless its holder links it to an identity.
 
 ## Trust model

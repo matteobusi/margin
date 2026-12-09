@@ -1,6 +1,7 @@
 //! Verify margin receipts and render their journal for humans.
 
 pub mod authorship;
+pub mod release;
 mod pretty;
 
 pub use pretty::render_decl;
@@ -123,7 +124,12 @@ pub fn render_journal(j: &Journal) -> Result<String, margin_canon::Error> {
     if j.owner == [0; 32] {
         writeln!(out, "owner:    none (anonymous receipt, authorship cannot be claimed)").unwrap();
     } else {
-        writeln!(out, "owner:    {} (Ed25519 public key)", hex::encode(j.owner)).unwrap();
+        let what = if j.version >= crate::authorship::ML_DSA_FROM_VERSION {
+            "hash of an ML-DSA-87 public key"
+        } else {
+            "Ed25519 public key, not post-quantum"
+        };
+        writeln!(out, "owner:    {} ({what})", hex::encode(j.owner)).unwrap();
     }
     let axioms: Vec<String> = j.axioms.iter().map(|a| a.to_string()).collect();
     writeln!(out, "axioms:   [{}]", axioms.join(", ")).unwrap();
