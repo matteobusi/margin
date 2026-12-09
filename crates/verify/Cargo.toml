@@ -21,6 +21,8 @@ serde_json.workspace = true
 risc0-zkvm = { version = "3", default-features = false, features = ["std"], optional = true }
 bincode = { version = "1", optional = true }
 ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+# Exact pin: ML-DSA-87 (FIPS 204) for authorship claims and release signatures.
+ml-dsa = { version = "=0.1.2", default-features = false, features = ["alloc"] }
 sha2 = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
