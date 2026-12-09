@@ -14,6 +14,13 @@
     "mathlib": "56a005855ea17e0b0958f73ec801ae140b0a1679"
   },
   {
+    "name": "Mathlib 8f9d9cf (v4.28.0, Lean v4.28.0, lean4export df81913, env_root v3)",
+    "env_root": "bb878a116f7787b00ad3b56a9ef2b12062db6f155332454b0081829db34b1af0",
+    "rebuild": "in mathlib4 at 8f9d9cf (tag v4.28.0): lake exe cache get && lake env lean4export Mathlib > mathlib.ndjson && margin env root mathlib.ndjson",
+    "lean": "leanprover/lean4:v4.28.0",
+    "mathlib": "8f9d9cff6bd728b17a24e163c9402775d9e6a365"
+  },
+  {
     "name": "Lean v4.36.0 Init (lean4export df81913, env_root v3)",
     "env_root": "4294b723dc351996b85c6ec00db86ddb2775cf42bee36122e62cfafd8aaa8d0e",
     "rebuild": "LEAN_PATH=$(lean --print-libdir) lean4export Init > init.ndjson && margin env root init.ndjson",

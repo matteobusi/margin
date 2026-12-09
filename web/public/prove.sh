@@ -104,6 +104,7 @@ LEAN4EXPORT_REV="df81913eee5519d5a88ae5b0fd701b5298cc29ab"
 ENVS="
 mathlib-5d3d31c|leanprover/lean4:v4.37.0-rc1|5d3d31c50c7b58ed18150f0b58034c12cf3c6afa|f75c9e41d45597b769eda65eb986fbc722f351cb3fb8791c08208d6fb9022b4d|Mathlib
 mathlib-56a0058|leanprover/lean4:v4.35.0|56a005855ea17e0b0958f73ec801ae140b0a1679|62e6e627c80e313ecec26d22a1ee5ace849a10806d75914447b7698765063b4c|Mathlib
+mathlib-8f9d9cf|leanprover/lean4:v4.28.0|8f9d9cff6bd728b17a24e163c9402775d9e6a365|bb878a116f7787b00ad3b56a9ef2b12062db6f155332454b0081829db34b1af0|Mathlib
 lean-v4.36.0-init|leanprover/lean4:v4.36.0|-|4294b723dc351996b85c6ec00db86ddb2775cf42bee36122e62cfafd8aaa8d0e|Init
 "
 # Rough CPU proving speed, for the estimate only (cycles per second).
