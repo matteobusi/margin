@@ -32,8 +32,8 @@ MARGIN_VERSION="v0.0.4"
 MARGIN_REPO="matteobusi/margin"
 # SHA-256 of the release binaries. Filled in when a release is published; while empty,
 # the script checks against the release's SHA256SUMS file instead (and says so).
-SHA_LINUX_X86_64=""
-SHA_MACOS_ARM64=""
+SHA_LINUX_X86_64="f116e2a5a8b80f447e38ba38c550fc6e2928df318f87fa24fc6787ca0fefa15a"
+SHA_MACOS_ARM64="c61cbe6bcd0b43d7c68556b222e30047fedc7bfde20feba0c306f59c0cff4fba"
 LEAN4EXPORT_URL="https://github.com/leanprover/lean4export"
 LEAN4EXPORT_REV="df81913eee5519d5a88ae5b0fd701b5298cc29ab"
 # Supported environments, one per line:
