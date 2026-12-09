@@ -1,9 +1,16 @@
 [
   {
-    "name": "nanoda_lib 0.4.32 (0da9f98) guest, release 0.0.3",
-    "image_id": "5452142b46b5ddbf481f4286c02c2281c7aacf3d0a9623157b7e5682564d7f7e",
+    "name": "nanoda_lib 0.4.32 (0da9f98) guest, release 0.0.4",
+    "image_id": "f5a5476a3d7cf0de25e62ee4a6c2c56d85bfc2a2ccddf00bd1d4dde76617040f",
     "status": "experimental: kernel not formally verified",
     "rebuild": "cd zkvm && MARGIN_REPRODUCIBLE=1 cargo build --release -p margin-host --features kernel-nanoda && ./target/release/margin image-id"
+  },
+  {
+    "name": "nanoda_lib 0.4.32 (0da9f98) guest, release 0.0.3",
+    "image_id": "5452142b46b5ddbf481f4286c02c2281c7aacf3d0a9623157b7e5682564d7f7e",
+    "status": "experimental: kernel not formally verified; superseded by 0.0.4 (still valid for its receipts)",
+    "rebuild": "cd zkvm && MARGIN_REPRODUCIBLE=1 cargo build --release -p margin-host --features kernel-nanoda && ./target/release/margin image-id",
+    "legacy": true
   },
   {
     "name": "nanoda_lib 0.4.32 (0da9f98) guest, release 0.0.2",

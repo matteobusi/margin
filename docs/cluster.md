@@ -158,3 +158,6 @@ grh-compact sample B (two theorems, 1,572 declarations): 124.1 G cycles at 2^20 
 With the expression table's slots packed into 32 bits (2026-12-04, release 0.0.3): the GRH
 module 1.89 G at 2^20 and 1.30 G at 2^22; sample B 81.6 G at 2^20 (-34% from 124.1 G);
 journals byte-identical.
+
+Release 0.0.4 (packed interner index for declaration loading): the GRH module 1.82 G at
+2^20, 1.50 G at 2^21, 1.30 G at 2^22; sample B 81.4 G at 2^20; journals byte-identical.
