@@ -28,12 +28,12 @@
 set -euo pipefail
 
 # ---- pinned versions ---------------------------------------------------------------
-MARGIN_VERSION="v0.0.3"
+MARGIN_VERSION="v0.0.4"
 MARGIN_REPO="matteobusi/margin"
 # SHA-256 of the release binaries. Filled in when a release is published; while empty,
 # the script checks against the release's SHA256SUMS file instead (and says so).
-SHA_LINUX_X86_64="9b81a40864eaed759037fde2b3ef9a43f5671560c1cc6233f6aee94b748eec96"
-SHA_MACOS_ARM64="f0bda022881fc07da48b768f482fe189873d197585d3e366c79f7baed87f5511"
+SHA_LINUX_X86_64=""
+SHA_MACOS_ARM64=""
 LEAN4EXPORT_URL="https://github.com/leanprover/lean4export"
 LEAN4EXPORT_REV="df81913eee5519d5a88ae5b0fd701b5298cc29ab"
 # Supported environments, one per line:
