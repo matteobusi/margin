@@ -597,7 +597,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
             .num_loose_bvars(binder_type)
             .max(self.num_loose_bvars(val).max(self.num_loose_bvars(body).saturating_sub(1)));
         let has_fvars = self.has_fvars(binder_type) || self.has_fvars(val) || self.has_fvars(body);
-        self.alloc_expr(Expr::Let { binder_name, binder_type, val, body, num_loose_bvars, has_fvars, hash: hash as usize, nondep })
+        self.alloc_expr(Expr::Let { binder_name, binder_type, val, body, num_loose_bvars, hash: hash as usize, flags: crate::expr::LetFlags::new(has_fvars, nondep) })
     }
 
     pub fn mk_proj(&mut self, ty_name: NamePtr<'t>, idx: usize, structure: ExprPtr<'t>) -> ExprPtr<'t> {
