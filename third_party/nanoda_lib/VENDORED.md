@@ -42,6 +42,11 @@
      whose state is a `usize`, so no bits are lost and `get_hash` returns the same value;
      in the zkVM an `Expr` no longer needs 8-byte alignment, so the expression arrays
      are smaller.
+   - `inst` memoizes whole calls with one or two substitutions per declaration
+     (`ExprCache::inst_memo`, keyed by the expression and substitution pointers of the
+     declaration's `TcCtx`); `inst` is a function of those arguments, so a hit returns what
+     the call computes. Expressions with no loose bound variables return early, as
+     `inst_aux` already did.
    - `ExportFile::with_tc_and_declar` pre-sizes each declaration's expression array to the
      previous declaration's size (a hint; the lookup table is still sized by contents).
 
