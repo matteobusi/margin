@@ -78,6 +78,11 @@ impl<A> Ptr<A> {
     pub(crate) fn get_hash(&self) -> u64 { self.raw as u64 }
 }
 
+/// Only a placeholder for unused cache slots (`SlotMap`); index 0 of the export file.
+impl<A> Default for Ptr<A> {
+    fn default() -> Self { Self { raw: 0, ph: PhantomData } }
+}
+
 impl<A> std::hash::Hash for Ptr<A> {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) { state.write_u64(self.raw as u64) }
 }
@@ -852,7 +857,7 @@ pub struct NameCache<'p> {
     pub(crate) list_cons: Option<NamePtr<'p>>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct SortedPair<'t>(ExprPtr<'t>, ExprPtr<'t>);
 
 impl<'t> SortedPair<'t> {
