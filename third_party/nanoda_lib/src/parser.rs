@@ -665,7 +665,7 @@ impl<'a, R: BufRead> Parser<'a, R> {
                 let num_ptr = BigUintPtr::from(DagMarker::ExportFile, self.dag.bignums.as_mut().unwrap().insert_full(big_uint).0);
                 let insert_result = {
                     let hash = hash64!(crate::expr::NAT_LIT_HASH, num_ptr);
-                    self.dag.exprs.insert_full(Expr::NatLit { ptr: num_ptr, hash })
+                    self.dag.exprs.insert_full(Expr::NatLit { ptr: num_ptr, hash: hash as usize })
                 };
                 if !self.config.nat_extension {
                     return Err(Box::<dyn Error>::from(
@@ -687,7 +687,7 @@ impl<'a, R: BufRead> Parser<'a, R> {
                 );
                 let insert_result = {
                     let hash = hash64!(crate::expr::STRING_LIT_HASH, string_ptr);
-                    self.dag.exprs.insert_full(Expr::StringLit { ptr: string_ptr, hash })
+                    self.dag.exprs.insert_full(Expr::StringLit { ptr: string_ptr, hash: hash as usize })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
             }
@@ -729,7 +729,7 @@ impl<'a, R: BufRead> Parser<'a, R> {
                 let level = self.get_level_ptr(level);
                 let insert_result = {
                     let hash = hash64!(crate::expr::SORT_HASH, level);
-                    self.dag.exprs.insert_full(Expr::Sort { level, hash })
+                    self.dag.exprs.insert_full(Expr::Sort { level, hash: hash as usize })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
             }
@@ -741,7 +741,7 @@ impl<'a, R: BufRead> Parser<'a, R> {
                 let levels = self.get_levels_ptr(&levels);
                 let insert_result = {
                     let hash = hash64!(crate::expr::CONST_HASH, name, levels);
-                    self.dag.exprs.insert_full(Expr::Const { name, levels, hash })
+                    self.dag.exprs.insert_full(Expr::Const { name, levels, hash: hash as usize })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
             }
@@ -752,14 +752,14 @@ impl<'a, R: BufRead> Parser<'a, R> {
                     let hash = hash64!(crate::expr::APP_HASH, fun, arg);
                     let num_bvars = self.num_loose_bvars(fun).max(self.num_loose_bvars(arg));
                     let locals = self.has_fvars(fun) || self.has_fvars(arg);
-                    self.dag.exprs.insert_full(Expr::App { fun, arg, num_loose_bvars: num_bvars, has_fvars: locals, hash })
+                    self.dag.exprs.insert_full(Expr::App { fun, arg, num_loose_bvars: num_bvars, has_fvars: locals, hash: hash as usize })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
             }
             ExprBVar(dbj_idx) => {
                 let insert_result = {
                     let hash = hash64!(crate::expr::VAR_HASH, dbj_idx);
-                    self.dag.exprs.insert_full(Expr::Var { dbj_idx, hash })
+                    self.dag.exprs.insert_full(Expr::Var { dbj_idx, hash: hash as usize })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
             }
@@ -778,7 +778,7 @@ impl<'a, R: BufRead> Parser<'a, R> {
                         body,
                         num_loose_bvars: num_bvars,
                         has_fvars: locals,
-                        hash,
+                        hash: hash as usize,
                     })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
@@ -798,7 +798,7 @@ impl<'a, R: BufRead> Parser<'a, R> {
                         body,
                         num_loose_bvars: num_bvars,
                         has_fvars: locals,
-                        hash,
+                        hash: hash as usize,
                     })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
@@ -821,7 +821,7 @@ impl<'a, R: BufRead> Parser<'a, R> {
                         body,
                         num_loose_bvars: num_bvars,
                         has_fvars: locals,
-                        hash,
+                        hash: hash as usize,
                         nondep
                     })
                 };
@@ -840,7 +840,7 @@ impl<'a, R: BufRead> Parser<'a, R> {
                         structure,
                         num_loose_bvars: num_bvars,
                         has_fvars: locals,
-                        hash,
+                        hash: hash as usize,
                     })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
