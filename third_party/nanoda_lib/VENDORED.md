@@ -32,7 +32,8 @@
    - `src/slot_map.rs`: the expression caches (`inst`, `abstr`, `subst`) and the type
      checker's per-declaration caches (`whnf`, `infer`, `eq`, failure caches) are a
      small open-addressing map instead of `HashMap`/`HashSet`: same `get`/`insert`/`clear`
-     behaviour, one page per lookup, and `clear` costs as much as the entries.
+     behaviour, one page per lookup; each slot carries a generation number, and `clear`
+     starts a new generation (O(1)) instead of emptying the used slots.
    - Instantiation and abstraction caches: `inst`, `abstr`, `abstr_levels` and `subst`
      keep their table between top-level calls up to 16384 slots (was 1024), so a large
      call does not rebuild it from empty; `inst_aux` answers a bound variable and
