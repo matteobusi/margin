@@ -547,8 +547,9 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
 
     pub fn mk_app(&mut self, fun: ExprPtr<'t>, arg: ExprPtr<'t>) -> ExprPtr<'t> {
         let hash = hash64!(crate::expr::APP_HASH, fun, arg);
-        let num_loose_bvars = self.num_loose_bvars(fun).max(self.num_loose_bvars(arg));
-        let has_fvars = self.has_fvars(fun) || self.has_fvars(arg);
+        let (f, a) = (self.read_expr(fun), self.read_expr(arg));
+        let num_loose_bvars = f.num_loose_bvars().max(a.num_loose_bvars());
+        let has_fvars = f.has_fvars() || a.has_fvars();
         self.alloc_expr(Expr::App { fun, arg, num_loose_bvars, has_fvars, hash })
     }
 

@@ -33,6 +33,11 @@
      checker's per-declaration caches (`whnf`, `infer`, `eq`, failure caches) are a
      small open-addressing map instead of `HashMap`/`HashSet`: same `get`/`insert`/`clear`
      behaviour, one page per lookup, and `clear` costs as much as the entries.
+   - Instantiation and abstraction caches: `inst`, `abstr`, `abstr_levels` and `subst`
+     keep their table between top-level calls up to 16384 slots (was 1024), so a large
+     call does not rebuild it from empty; `inst_aux` answers a bound variable and
+     `abstr_aux_levels` a free variable directly instead of through the cache (the same
+     result the cached path computes); `inst_aux` and `mk_app` read each node once.
    - `ExportFile::with_tc_and_declar` pre-sizes each declaration's expression array to the
      previous declaration's size (a hint; the lookup table is still sized by contents).
 
