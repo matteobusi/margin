@@ -208,7 +208,7 @@ pub struct ExprCache<'t> {
     pub(crate) abstr_cache: crate::slot_map::SlotMap<(ExprPtr<'t>, u16), ExprPtr<'t>>,
     /// A cache for (expr, starting deBruijn level, current deBruijn level)
     pub(crate) abstr_cache_levels: crate::slot_map::SlotMap<(ExprPtr<'t>, u16, u16), ExprPtr<'t>>,
-    pub(crate) alpha_eq_visited: FxHashSet<SortedPair<'t>>,
+    pub(crate) alpha_eq_visited: crate::slot_map::SlotMap<SortedPair<'t>, ()>,
     /// Memo of whole `inst` calls with one or two substitutions, `(e, n, s_0, s_1)` |-> output
     /// (`s_1 = s_0` when `n = 1`). `inst` is a function of its arguments within one `TcCtx`,
     /// whose pointers it is keyed by, so a hit returns what the call would compute.
@@ -223,7 +223,7 @@ impl<'t> ExprCache<'t> {
             subst_cache: crate::slot_map::SlotMap::new(),
             dsubst_cache: crate::slot_map::SlotMap::new(),
             abstr_cache_levels: crate::slot_map::SlotMap::new(),
-            alpha_eq_visited: new_fx_hash_set(),
+            alpha_eq_visited: crate::slot_map::SlotMap::new(),
             inst_memo: crate::slot_map::SlotMap::new(),
         }
     }
