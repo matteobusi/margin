@@ -820,9 +820,8 @@ impl<'a, R: BufRead> Parser<'a, R> {
                         val,
                         body,
                         num_loose_bvars: num_bvars,
-                        has_fvars: locals,
                         hash: hash as usize,
-                        nondep
+                        flags: crate::expr::LetFlags::new(locals, nondep),
                     })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
