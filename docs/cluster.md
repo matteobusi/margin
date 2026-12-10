@@ -161,3 +161,7 @@ journals byte-identical.
 
 Release 0.0.4 (packed interner index for declaration loading): the GRH module 1.82 G at
 2^20, 1.50 G at 2^21, 1.30 G at 2^22; sample B 81.4 G at 2^20; journals byte-identical.
+
+Release 0.0.6 (statement cone: one reusable constant scanner, hashed encoder table): the
+Heyting final run 423 M -> 321 M cycles (265 -> 203 segments at 2^21, 507 s -> 390 s on
+the MI210); module runs about 1% fewer; journals byte-identical.
