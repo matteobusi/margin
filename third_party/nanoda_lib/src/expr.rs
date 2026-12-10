@@ -17,20 +17,24 @@ pub(crate) const LOCAL_HASH: u64 = 211;
 pub(crate) const STRING_LIT_HASH: u64 = 1493;
 pub(crate) const NAT_LIT_HASH: u64 = 1583;
 
+/// An expression's stored hash: `hash64!` folded to `usize`. FxHash keeps a `usize` state,
+/// so this loses nothing; in the zkVM (32-bit) it keeps `Expr` at 4-byte alignment.
+pub type ExprHash = usize;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Expr<'a> {
     /// A string literal with a pointer to a utf-8 string.
     StringLit {
-        hash: u64,
+        hash: ExprHash,
         ptr: StringPtr<'a>,
     },
     /// A nat literal, holds a pointer to an arbitrary precision bignum.
     NatLit {
-        hash: u64,
+        hash: ExprHash,
         ptr: BigUintPtr<'a>,
     },
     Proj {
-        hash: u64,
+        hash: ExprHash,
         /// The name of the structure being projected. E.g. `Prod` if this is
         /// projection 0 of `Prod.mk ..`
         ty_name: NamePtr<'a>,
@@ -44,27 +48,27 @@ pub enum Expr<'a> {
     },
     /// A bound variable represented by a deBruijn index.
     Var {
-        hash: u64,
+        hash: ExprHash,
         dbj_idx: u16,
     },
     Sort {
-        hash: u64,
+        hash: ExprHash,
         level: LevelPtr<'a>,
     },
     Const {
-        hash: u64,
+        hash: ExprHash,
         name: NamePtr<'a>,
         levels: LevelsPtr<'a>,
     },
     App {
-        hash: u64,
+        hash: ExprHash,
         fun: ExprPtr<'a>,
         arg: ExprPtr<'a>,
         num_loose_bvars: u16,
         has_fvars: bool,
     },
     Pi {
-        hash: u64,
+        hash: ExprHash,
         binder_name: NamePtr<'a>,
         binder_style: BinderStyle,
         binder_type: ExprPtr<'a>,
@@ -73,7 +77,7 @@ pub enum Expr<'a> {
         has_fvars: bool,
     },
     Lambda {
-        hash: u64,
+        hash: ExprHash,
         binder_name: NamePtr<'a>,
         binder_style: BinderStyle,
         binder_type: ExprPtr<'a>,
@@ -82,7 +86,7 @@ pub enum Expr<'a> {
         has_fvars: bool,
     },
     Let {
-        hash: u64,
+        hash: ExprHash,
         binder_name: NamePtr<'a>,
         binder_type: ExprPtr<'a>,
         val: ExprPtr<'a>,
@@ -94,7 +98,7 @@ pub enum Expr<'a> {
     /// A free variable with binder information, and either a unique
     /// identifier, or a deBruijn level.
     Local {
-        hash: u64,
+        hash: ExprHash,
         binder_name: NamePtr<'a>,
         binder_style: BinderStyle,
         binder_type: ExprPtr<'a>,
@@ -123,7 +127,7 @@ impl<'a> Expr<'a> {
             | Local { hash, .. }
             | StringLit { hash, .. }
             | NatLit { hash, .. }
-            | Proj { hash, .. } => *hash,
+            | Proj { hash, .. } => *hash as u64,
         }
     }
 }
