@@ -246,12 +246,29 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
 
     /// Instantiate `e` with the substitutions in `substs`
     pub fn inst(&mut self, e: ExprPtr<'t>, substs: &[ExprPtr<'t>]) -> ExprPtr<'t> {
+        if self.read_expr(e).num_loose_bvars() == 0 {
+            return e;
+        }
+        let key = match *substs {
+            [s0] => Some((e, 1u8, s0, s0)),
+            [s0, s1] => Some((e, 2u8, s0, s1)),
+            _ => None,
+        };
+        if let Some(k) = key {
+            if let Some(out) = self.expr_cache.inst_memo.get(&k) {
+                return *out;
+            }
+        }
         if self.expr_cache.inst_cache.capacity() > 16384 {
             self.expr_cache.inst_cache = crate::slot_map::SlotMap::new();
         } else {
             self.expr_cache.inst_cache.clear();
         }
-        self.inst_aux(e, substs, 0)
+        let out = self.inst_aux(e, substs, 0);
+        if let Some(k) = key {
+            self.expr_cache.inst_memo.insert(k, out);
+        }
+        out
     }
 
     fn inst_aux(&mut self, e: ExprPtr<'t>, substs: &[ExprPtr<'t>], offset: u16) -> ExprPtr<'t> {
