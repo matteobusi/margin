@@ -14,30 +14,35 @@ use std::hash::{Hash, Hasher};
 
 #[derive(Debug)]
 pub(crate) struct SlotMap<K, V> {
-    slots: Vec<Option<(K, V)>>,
-    /// Indices of the occupied slots, so that `clear` costs as much as the entries.
-    used: Vec<u32>,
+    /// `(generation, key, value)`: a slot holds an entry only if its generation is `gen`, so
+    /// `clear` starts a new generation instead of emptying slots one by one.
+    slots: Vec<(u32, K, V)>,
+    gen: u32,
     len: usize,
     /// `32 - log2(slots.len())`, for the home slot (top bits of the mixed hash).
     shift: u32,
 }
 
-impl<K: Copy + Eq + Hash, V: Copy> Default for SlotMap<K, V> {
+impl<K: Copy + Eq + Hash + Default, V: Copy + Default> Default for SlotMap<K, V> {
     fn default() -> Self { Self::new() }
 }
 
-impl<K: Copy + Eq + Hash, V: Copy> SlotMap<K, V> {
-    pub(crate) fn new() -> Self { Self { slots: Vec::new(), used: Vec::new(), len: 0, shift: 32 } }
+impl<K: Copy + Eq + Hash + Default, V: Copy + Default> SlotMap<K, V> {
+    pub(crate) fn new() -> Self { Self { slots: Vec::new(), gen: 1, len: 0, shift: 32 } }
 
     /// How many entries fit before the table grows.
     pub(crate) fn capacity(&self) -> usize { self.slots.len() / 4 * 3 }
 
     pub(crate) fn clear(&mut self) {
-        for &i in &self.used {
-            self.slots[i as usize] = None;
-        }
-        self.used.clear();
         self.len = 0;
+        self.gen = self.gen.wrapping_add(1);
+        if self.gen == 0 {
+            // Generation 0 marks never-used slots: empty every slot and restart at 1.
+            for s in &mut self.slots {
+                s.0 = 0;
+            }
+            self.gen = 1;
+        }
     }
 
     #[inline(always)]
@@ -56,11 +61,14 @@ impl<K: Copy + Eq + Hash, V: Copy> SlotMap<K, V> {
         let mask = self.slots.len() - 1;
         let mut i = self.home(k);
         loop {
-            match &self.slots[i] {
-                None => return None,
-                Some((k2, v)) if k2 == k => return Some(v),
-                Some(_) => i = (i + 1) & mask,
+            let (g, k2, v) = &self.slots[i];
+            if *g != self.gen {
+                return None;
             }
+            if k2 == k {
+                return Some(v);
+            }
+            i = (i + 1) & mask;
         }
     }
 
@@ -73,35 +81,36 @@ impl<K: Copy + Eq + Hash, V: Copy> SlotMap<K, V> {
         let mask = self.slots.len() - 1;
         let mut i = self.home(&k);
         loop {
-            match &mut self.slots[i] {
-                slot @ None => {
-                    *slot = Some((k, v));
-                    self.used.push(i as u32);
-                    self.len += 1;
-                    return;
-                }
-                Some((k2, v2)) if *k2 == k => {
-                    *v2 = v;
-                    return;
-                }
-                Some(_) => i = (i + 1) & mask,
+            let gen = self.gen;
+            let slot = &mut self.slots[i];
+            if slot.0 != gen {
+                *slot = (gen, k, v);
+                self.len += 1;
+                return;
             }
+            if slot.1 == k {
+                slot.2 = v;
+                return;
+            }
+            i = (i + 1) & mask;
         }
     }
 
     fn grow(&mut self) {
         let cap = (self.slots.len() * 2).max(8);
-        let old = std::mem::replace(&mut self.slots, vec![None; cap]);
+        let old = std::mem::replace(&mut self.slots, vec![(0, K::default(), V::default()); cap]);
         self.shift = 32 - cap.trailing_zeros();
         let mask = cap - 1;
-        self.used.clear();
-        for (k, v) in old.into_iter().flatten() {
+        let gen = self.gen;
+        for (g, k, v) in old {
+            if g != gen {
+                continue;
+            }
             let mut i = self.home(&k);
-            while self.slots[i].is_some() {
+            while self.slots[i].0 == gen {
                 i = (i + 1) & mask;
             }
-            self.slots[i] = Some((k, v));
-            self.used.push(i as u32);
+            self.slots[i] = (gen, k, v);
         }
     }
 }
