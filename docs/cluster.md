@@ -165,3 +165,7 @@ Release 0.0.4 (packed interner index for declaration loading): the GRH module 1.
 Release 0.0.6 (statement cone: one reusable constant scanner, hashed encoder table): the
 Heyting final run 423 M -> 321 M cycles (265 -> 203 segments at 2^21, 507 s -> 390 s on
 the MI210); module runs about 1% fewer; journals byte-identical.
+
+Release 0.0.7 (nanoda: instantiation memo, 24-byte `Expr`, generation-stamped caches): the
+30 Heyting modules 4.99 G -> 4.52 G user cycles, the largest 1.47 G -> 1.30 G with paging
+(2^21); journals byte-identical.
