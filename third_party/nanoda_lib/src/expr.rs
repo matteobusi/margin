@@ -242,21 +242,25 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
 
     /// Instantiate `e` with the substitutions in `substs`
     pub fn inst(&mut self, e: ExprPtr<'t>, substs: &[ExprPtr<'t>]) -> ExprPtr<'t> {
-        if self.expr_cache.inst_cache.capacity() > 1024 { 
-            self.expr_cache.inst_cache = crate::slot_map::SlotMap::new(); 
-        } else { 
-            self.expr_cache.inst_cache.clear(); 
+        if self.expr_cache.inst_cache.capacity() > 16384 {
+            self.expr_cache.inst_cache = crate::slot_map::SlotMap::new();
+        } else {
+            self.expr_cache.inst_cache.clear();
         }
         self.inst_aux(e, substs, 0)
     }
 
     fn inst_aux(&mut self, e: ExprPtr<'t>, substs: &[ExprPtr<'t>], offset: u16) -> ExprPtr<'t> {
-        if self.num_loose_bvars(e) <= offset {
+        let node = self.read_expr(e);
+        if node.num_loose_bvars() <= offset {
             e
+        } else if let Var { dbj_idx, .. } = node {
+            // A lookup in `substs` is cheaper than the cache (same result).
+            substs.iter().rev().nth((dbj_idx - offset) as usize).copied().unwrap_or(e)
         } else if let Some(cached) = self.expr_cache.inst_cache.get(&(e, offset)) {
             *cached
         } else {
-            let calcd = match self.read_expr(e) {
+            let calcd = match node {
                 // These expressions should be unreachable since they return `n_loose_bvars() == 0`
                 Sort { .. } | Const { .. } | Local { .. } | StringLit { .. } | NatLit { .. } => panic!(),
                 Var { dbj_idx, .. } => {
@@ -307,8 +311,15 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
 
     /// Abstraction with deBruijn levels instead of unique identifiers.
     fn abstr_aux_levels(&mut self, e: ExprPtr<'t>, start_pos: u16, num_open_binders: u16) -> ExprPtr<'t> {
-        if !self.has_fvars(e) {
+        let node = self.read_expr(e);
+        if !node.has_fvars() {
             e
+        } else if let Local { id, .. } = node {
+            // Computed directly rather than cached (same result).
+            match id {
+                FVarId::DbjLevel(serial) if serial >= start_pos => self.fvar_to_bvar(num_open_binders, serial),
+                _ => e,
+            }
         } else if let Some(cached) = self.expr_cache.abstr_cache_levels.get(&(e, start_pos, num_open_binders)) {
             *cached
         } else {
@@ -354,10 +365,10 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
     }
 
     pub fn abstr_levels(&mut self, e: ExprPtr<'t>, start_pos: u16) -> ExprPtr<'t> {
-        if self.expr_cache.abstr_cache_levels.capacity() > 1024 { 
-            self.expr_cache.abstr_cache_levels = crate::slot_map::SlotMap::new(); 
-        } else { 
-            self.expr_cache.abstr_cache_levels.clear(); 
+        if self.expr_cache.abstr_cache_levels.capacity() > 16384 {
+            self.expr_cache.abstr_cache_levels = crate::slot_map::SlotMap::new();
+        } else {
+            self.expr_cache.abstr_cache_levels.clear();
         } 
         self.abstr_aux_levels(e, start_pos, self.dbj_level_counter)
     }
@@ -413,10 +424,10 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
     /// Abstraction of unique identifiers; replaces free variables with the appropriate
     /// bound variable, if the free variable is in `locals`.
     pub fn abstr(&mut self, e: ExprPtr<'t>, locals: &[ExprPtr<'t>]) -> ExprPtr<'t> {
-        if self.expr_cache.abstr_cache.capacity() > 1024 { 
-            self.expr_cache.abstr_cache = crate::slot_map::SlotMap::new(); 
-        } else { 
-            self.expr_cache.abstr_cache.clear(); 
+        if self.expr_cache.abstr_cache.capacity() > 16384 {
+            self.expr_cache.abstr_cache = crate::slot_map::SlotMap::new();
+        } else {
+            self.expr_cache.abstr_cache.clear();
         } 
         self.abstr_aux(e, locals, 0u16)
     }
@@ -474,10 +485,10 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
         if let Some(cached) = self.expr_cache.dsubst_cache.get(&(e, ks, vs)).copied() {
             return cached
         }
-        if self.expr_cache.subst_cache.capacity() > 1024 { 
-            self.expr_cache.subst_cache = crate::slot_map::SlotMap::new(); 
-        } else { 
-            self.expr_cache.subst_cache.clear(); 
+        if self.expr_cache.subst_cache.capacity() > 16384 {
+            self.expr_cache.subst_cache = crate::slot_map::SlotMap::new();
+        } else {
+            self.expr_cache.subst_cache.clear();
         } 
         assert_eq!(self.read_levels(ks).len(), self.read_levels(vs).len());
         let out = self.subst_aux(e, ks, vs);
