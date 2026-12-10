@@ -162,6 +162,8 @@ fn execute(input: &[u8]) -> R<()> {
     let info = risc0_zkvm::default_executor().execute(env, MARGIN_GUEST_ELF)?;
     let cycles: u64 = info.segments.iter().map(|s| 1u64 << s.po2).sum();
     eprintln!("executed in {:.1?}: {} segments, ~{} cycles (padded)", t.elapsed(), info.segments.len(), cycles);
+    use risc0_zkvm::sha::Sha256;
+    eprintln!("journal sha256: {}", hex::encode(risc0_zkvm::sha::Impl::hash_bytes(&info.journal.bytes).as_bytes()));
     match margin_journal::Journal::decode(&info.journal.bytes) {
         Ok(journal) => println!("{}", margin_verify::render_journal(&journal)?),
         Err(_) => {
