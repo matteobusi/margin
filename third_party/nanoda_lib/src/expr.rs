@@ -196,15 +196,16 @@ pub enum BinderStyle {
 impl<'t, 'p: 't> TcCtx<'t, 'p> {
     pub(crate) fn alpha_eq(&mut self, x: ExprPtr<'t>, y: ExprPtr<'t>) -> bool {
         if self.expr_cache.alpha_eq_visited.capacity() > 1024 { 
-            self.expr_cache.alpha_eq_visited = crate::util::new_fx_hash_set(); 
+            self.expr_cache.alpha_eq_visited = crate::slot_map::SlotMap::new(); 
         } else { 
             self.expr_cache.alpha_eq_visited.clear(); 
         } 
         let mut todo = vec![(x, y)];
         while let Some((x, y)) = todo.pop() {
-            if x == y || !self.expr_cache.alpha_eq_visited.insert(SortedPair::new(x, y)) {
+            if x == y || self.expr_cache.alpha_eq_visited.contains(&SortedPair::new(x, y)) {
                 continue
             }
+            self.expr_cache.alpha_eq_visited.insert(SortedPair::new(x, y), ());
             match self.read_expr_pair(x, y) {
                 (Const { name: a, levels: u, .. }, Const { name: b, levels: v, .. }) => {
                     debug_assert!((a != b) || (u != v));

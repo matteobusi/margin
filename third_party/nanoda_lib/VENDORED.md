@@ -30,7 +30,8 @@
      every export-file entry has neither, and expression equality compares all fields,
      so that lookup could only miss.
    - `src/slot_map.rs`: the expression caches (`inst`, `abstr`, `subst`) and the type
-     checker's per-declaration caches (`whnf`, `infer`, `eq`, failure caches) are a
+     checker's per-declaration caches (`whnf`, `infer`, `eq`, failure caches) and
+     `alpha_eq`'s visited set are a
      small open-addressing map instead of `HashMap`/`HashSet`: same `get`/`insert`/`clear`
      behaviour, one page per lookup; each slot carries a generation number, and `clear`
      starts a new generation (O(1)) instead of emptying the used slots.
