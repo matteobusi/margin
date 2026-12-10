@@ -1,14 +1,37 @@
 use crate::types::*;
 use crate::wire::{Error, Reader, Writer};
-use alloc::{collections::BTreeMap, vec::Vec};
+use alloc::vec::Vec;
+use core::hash::{BuildHasherDefault, Hasher};
+
+/// Hasher for [`ExprId`] keys: one multiply (Fibonacci hashing). The table is local to
+/// one declaration, so only speed matters; iteration order is never observed.
+#[derive(Default)]
+struct IdHasher(u64);
+
+impl Hasher for IdHasher {
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0 << 8 | b as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        }
+    }
+    fn write_u32(&mut self, x: u32) {
+        self.0 = (x as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    }
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
+/// Expression → position in the local table.
+type LocalIndex = hashbrown::HashMap<ExprId, u64, BuildHasherDefault<IdHasher>>;
 
 const MAGIC: &[u8; 3] = b"CE1";
 
 /// Build the local expression table: post-order DFS over `roots`, children left to
 /// right, first occurrence wins. Iterative, so deep terms do not overflow the stack.
-fn build_table(arena: &Arena, roots: &[ExprId]) -> (Vec<ExprId>, BTreeMap<ExprId, u64>) {
+fn build_table(arena: &Arena, roots: &[ExprId]) -> (Vec<ExprId>, LocalIndex) {
     let mut table = Vec::new();
-    let mut local: BTreeMap<ExprId, u64> = BTreeMap::new();
+    let mut local = LocalIndex::default();
     let mut stack: Vec<(ExprId, bool)> = Vec::new();
     for &root in roots {
         stack.push((root, false));

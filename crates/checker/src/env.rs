@@ -173,12 +173,13 @@ impl Env {
                 }
             }
         }
+        let mut scan = ConstScan::new(arena);
         let deps: Vec<Vec<usize>> = decls
             .iter()
             .enumerate()
             .map(|(i, d)| {
                 let mut v: Vec<usize> = Vec::new();
-                for c in constants(arena, &d.exprs()) {
+                for c in scan.scan(arena, &d.exprs()) {
                     match by_name.get(&c) {
                         Some(&j) if j != i => v.push(j),
                         Some(_) => {}

@@ -6,7 +6,7 @@ use alloc::{
     string::String,
     vec::Vec,
 };
-use crate::env::{constants, EnvEntry, Opening};
+use crate::env::{EnvEntry, Opening};
 use margin_canon::merkle::{leaf_hash, MultiProof};
 use margin_canon::{axioms_hash, decl_hash, decode_decl_trusted, encode_decl, name_hash, Arena, Decl, Hash32, Name};
 use margin_journal::{Journal, ModJournal, VERSION};
@@ -264,6 +264,7 @@ pub fn run_profiled<K: Kernel>(
         let user: Vec<&Decl> = entries[first_user..].iter().map(|e| &e.decl).collect();
         kernel.check(&arena, &env, &user).map_err(|e| CheckError::Kernel { msg: e.0 })?;
     }
+    mark("run: kernel returned");
 
     // 5. Transitive axiom sets of the user declarations, by the environment's rule: the
     //    union over referenced constants (a user declaration is never an axiom). User
@@ -281,6 +282,7 @@ pub fn run_profiled<K: Kernel>(
         entries[i].axioms = alloc::borrow::Cow::Owned(set);
     }
     let user_axioms: Vec<Vec<Name>> = entries[first_user..].iter().map(|e| e.axioms.to_vec()).collect();
+    mark("run: axiom sets");
 
     // 6a. Module mode: commit the interface of the user declarations.
     if input.claimed.is_empty() {
@@ -304,6 +306,7 @@ pub fn run_profiled<K: Kernel>(
     let forbidden: BTreeSet<Name> = FORBIDDEN.iter().map(|s| Name::from_dotted(s)).collect();
     let lookup = |n: &Name| by_name.get(n).map(|&i| (&entries[i].decl, entries[i].origin));
     let (claims, stmt_cone) = public_statement(&arena, &lookup, &input.claimed)?;
+    mark("run: public statement");
 
     let mut axioms_used: BTreeSet<Name> = BTreeSet::new();
     for claim in &input.claimed {
@@ -346,6 +349,8 @@ pub fn public_statement<'d>(
     lookup: &dyn Fn(&Name) -> Option<(&'d Decl, Origin)>,
     claimed: &[Name],
 ) -> Result<PublicStatement, CheckError> {
+    // One scanner for all declarations: a fresh one zeroes a mark per arena node.
+    let mut scan = crate::env::ConstScan::new(arena);
     let mut claims = Vec::new();
     let mut roots: BTreeSet<Name> = BTreeSet::new();
     for claim in claimed {
@@ -358,7 +363,7 @@ pub fn public_statement<'d>(
         };
         let stmt = Decl::Statement { name: name.clone(), lparams: lparams.clone(), ty: *ty };
         claims.push(encode_decl(arena, &stmt));
-        roots.extend(constants(arena, &[*ty]));
+        roots.extend(scan.scan(arena, &[*ty]));
     }
 
     let mut cone: BTreeMap<Name, Vec<u8>> = BTreeMap::new();
@@ -383,7 +388,7 @@ pub fn public_statement<'d>(
             _ => (encode_decl(arena, d), d.exprs()),
         };
         cone.insert(d.key(), bytes);
-        work.extend(constants(arena, &follow));
+        work.extend(scan.scan(arena, &follow));
     }
     Ok((claims, cone.into_values().collect()))
 }
