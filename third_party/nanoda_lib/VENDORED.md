@@ -38,6 +38,10 @@
      call does not rebuild it from empty; `inst_aux` answers a bound variable and
      `abstr_aux_levels` a free variable directly instead of through the cache (the same
      result the cached path computes); `inst_aux` and `mk_app` read each node once.
+   - `Expr`'s stored hash is a `usize` (`ExprHash`) instead of `u64`: `hash64!` is FxHash,
+     whose state is a `usize`, so no bits are lost and `get_hash` returns the same value;
+     in the zkVM an `Expr` no longer needs 8-byte alignment, so the expression arrays
+     are smaller.
    - `ExportFile::with_tc_and_declar` pre-sizes each declaration's expression array to the
      previous declaration's size (a hint; the lookup table is still sized by contents).
 
