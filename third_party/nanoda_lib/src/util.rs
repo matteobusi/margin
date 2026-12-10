@@ -532,17 +532,17 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
 
     pub fn mk_var(&mut self, dbj_idx: u16) -> ExprPtr<'t> {
         let hash = hash64!(crate::expr::VAR_HASH, dbj_idx);
-        self.alloc_expr(Expr::Var { dbj_idx, hash })
+        self.alloc_expr(Expr::Var { dbj_idx, hash: hash as usize })
     }
 
     pub fn mk_sort(&mut self, level: LevelPtr<'t>) -> ExprPtr<'t> {
         let hash = hash64!(crate::expr::SORT_HASH, level);
-        self.alloc_expr(Expr::Sort { level, hash })
+        self.alloc_expr(Expr::Sort { level, hash: hash as usize })
     }
 
     pub fn mk_const(&mut self, name: NamePtr<'t>, levels: LevelsPtr<'t>) -> ExprPtr<'t> {
         let hash = hash64!(crate::expr::CONST_HASH, name, levels);
-        self.alloc_expr(Expr::Const { name, levels, hash })
+        self.alloc_expr(Expr::Const { name, levels, hash: hash as usize })
     }
 
     pub fn mk_app(&mut self, fun: ExprPtr<'t>, arg: ExprPtr<'t>) -> ExprPtr<'t> {
@@ -550,7 +550,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
         let (f, a) = (self.read_expr(fun), self.read_expr(arg));
         let num_loose_bvars = f.num_loose_bvars().max(a.num_loose_bvars());
         let has_fvars = f.has_fvars() || a.has_fvars();
-        self.alloc_expr(Expr::App { fun, arg, num_loose_bvars, has_fvars, hash })
+        self.alloc_expr(Expr::App { fun, arg, num_loose_bvars, has_fvars, hash: hash as usize })
     }
 
     pub fn mk_lambda(
@@ -563,7 +563,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
         let hash = hash64!(crate::expr::LAMBDA_HASH, binder_name, binder_style, binder_type, body);
         let num_loose_bvars = self.num_loose_bvars(binder_type).max(self.num_loose_bvars(body).saturating_sub(1));
         let has_fvars = self.has_fvars(binder_type) || self.has_fvars(body);
-        self.alloc_expr(Expr::Lambda { binder_name, binder_style, binder_type, body, num_loose_bvars, has_fvars, hash })
+        self.alloc_expr(Expr::Lambda { binder_name, binder_style, binder_type, body, num_loose_bvars, has_fvars, hash: hash as usize })
     }
 
     pub fn mk_pi(
@@ -576,7 +576,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
         let hash = hash64!(crate::expr::PI_HASH, binder_name, binder_style, binder_type, body);
         let num_loose_bvars = self.num_loose_bvars(binder_type).max(self.num_loose_bvars(body).saturating_sub(1));
         let has_fvars = self.has_fvars(binder_type) || self.has_fvars(body);
-        self.alloc_expr(Expr::Pi { binder_name, binder_style, binder_type, body, num_loose_bvars, has_fvars, hash })
+        self.alloc_expr(Expr::Pi { binder_name, binder_style, binder_type, body, num_loose_bvars, has_fvars, hash: hash as usize })
     }
 
     pub fn mk_let(
@@ -592,14 +592,14 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
             .num_loose_bvars(binder_type)
             .max(self.num_loose_bvars(val).max(self.num_loose_bvars(body).saturating_sub(1)));
         let has_fvars = self.has_fvars(binder_type) || self.has_fvars(val) || self.has_fvars(body);
-        self.alloc_expr(Expr::Let { binder_name, binder_type, val, body, num_loose_bvars, has_fvars, hash, nondep })
+        self.alloc_expr(Expr::Let { binder_name, binder_type, val, body, num_loose_bvars, has_fvars, hash: hash as usize, nondep })
     }
 
     pub fn mk_proj(&mut self, ty_name: NamePtr<'t>, idx: usize, structure: ExprPtr<'t>) -> ExprPtr<'t> {
         let hash = hash64!(crate::expr::PROJ_HASH, ty_name, idx, structure);
         let num_loose_bvars = self.num_loose_bvars(structure);
         let has_fvars = self.has_fvars(structure);
-        self.alloc_expr(Expr::Proj { ty_name, idx, structure, num_loose_bvars, has_fvars, hash })
+        self.alloc_expr(Expr::Proj { ty_name, idx, structure, num_loose_bvars, has_fvars, hash: hash as usize })
     }
 
     pub fn mk_string_lit(&mut self, string_ptr: StringPtr<'t>) -> Option<ExprPtr<'t>> {
@@ -607,7 +607,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
             return None
         }
         let hash = hash64!(crate::expr::STRING_LIT_HASH, string_ptr);
-        Some(self.alloc_expr(Expr::StringLit { ptr: string_ptr, hash }))
+        Some(self.alloc_expr(Expr::StringLit { ptr: string_ptr, hash: hash as usize }))
     }
 
     pub fn mk_string_lit_quick(&mut self, s: CowStr<'t>) -> Option<ExprPtr<'t>> {
@@ -623,7 +623,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
             return None
         }
         let hash = hash64!(crate::expr::NAT_LIT_HASH, num_ptr);
-        Some(self.alloc_expr(Expr::NatLit { ptr: num_ptr, hash }))
+        Some(self.alloc_expr(Expr::NatLit { ptr: num_ptr, hash: hash as usize }))
     }
 
     /// Shortcut to make an `Expr::NatLit` directly from a `BigUint`, rather than
@@ -645,7 +645,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
         self.dbj_level_counter += 1;
         let id = FVarId::DbjLevel(level);
         let hash = hash64!(crate::expr::LOCAL_HASH, binder_name, binder_style, binder_type, id);
-        self.alloc_expr(Expr::Local { binder_name, binder_style, binder_type, id, hash })
+        self.alloc_expr(Expr::Local { binder_name, binder_style, binder_type, id, hash: hash as usize })
     }
 
     /// Construct a free variable expression representing a deBruijn level, reusing
@@ -660,7 +660,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
     ) -> ExprPtr<'t> {
         let id = FVarId::DbjLevel(level);
         let hash = hash64!(crate::expr::LOCAL_HASH, binder_name, binder_style, binder_type, id);
-        self.alloc_expr(Expr::Local { binder_name, binder_style, binder_type, id, hash })
+        self.alloc_expr(Expr::Local { binder_name, binder_style, binder_type, id, hash: hash as usize })
     }
 
     /// Construct a free variable with a unique ID, incrementing the monotonic counter
@@ -675,7 +675,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
         self.unique_counter += 1;
         let id = FVarId::Unique(unique_id);
         let hash = hash64!(crate::expr::LOCAL_HASH, binder_name, binder_style, binder_type, id);
-        self.alloc_expr(Expr::Local { binder_name, binder_style, binder_type, id, hash })
+        self.alloc_expr(Expr::Local { binder_name, binder_style, binder_type, id, hash: hash as usize })
     }
 
     /// "replace" a free variable when closing a binder, decrementing the deBruijn level
