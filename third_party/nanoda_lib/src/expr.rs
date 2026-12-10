@@ -92,8 +92,8 @@ pub enum Expr<'a> {
         val: ExprPtr<'a>,
         body: ExprPtr<'a>,
         num_loose_bvars: u16,
-        has_fvars: bool,
-        nondep: bool
+        /// `has_fvars` and `nondep` in one byte, so that `Let` fits in 24 bytes with the tag.
+        flags: LetFlags,
     },
     /// A free variable with binder information, and either a unique
     /// identifier, or a deBruijn level.
@@ -105,6 +105,19 @@ pub enum Expr<'a> {
         id: FVarId,
     },
 }
+
+/// A `Let`'s two flags: bit 0 `has_fvars`, bit 1 `nondep`. Equal exactly when both flags are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LetFlags(u8);
+
+impl LetFlags {
+    pub fn new(has_fvars: bool, nondep: bool) -> Self { Self(has_fvars as u8 | (nondep as u8) << 1) }
+    pub fn has_fvars(self) -> bool { self.0 & 1 != 0 }
+    pub fn nondep(self) -> bool { self.0 & 2 != 0 }
+}
+
+#[cfg(target_pointer_width = "32")]
+const _: () = assert!(std::mem::size_of::<Expr<'static>>() == 24);
 
 /// Free variable identifiers, which are either unique IDs taken from
 /// a monotonically increasing counter, or a deBruijn level.
@@ -152,8 +165,8 @@ impl<'a> Expr<'a> {
             Expr::Pi { binder_name, binder_type, body, has_fvars, .. }
             | Expr::Lambda { binder_name, binder_type, body, has_fvars, .. } =>
                 !has_fvars && !binder_name.is_tc() && !binder_type.is_tc() && !body.is_tc(),
-            Expr::Let { binder_name, binder_type, val, body, has_fvars, .. } =>
-                !has_fvars && !binder_name.is_tc() && !binder_type.is_tc() && !val.is_tc() && !body.is_tc(),
+            Expr::Let { binder_name, binder_type, val, body, flags, .. } =>
+                !flags.has_fvars() && !binder_name.is_tc() && !binder_type.is_tc() && !val.is_tc() && !body.is_tc(),
         }
     }
 }
@@ -207,9 +220,9 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
                     todo.push((b, d));
                 }
                 (
-                    Let { binder_type: a, val: v, body: b, nondep: n, .. },
-                    Let { binder_type: c, val: w, body: d, nondep: m, .. },
-                ) if n == m => {
+                    Let { binder_type: a, val: v, body: b, flags: n, .. },
+                    Let { binder_type: c, val: w, body: d, flags: m, .. },
+                ) if n.nondep() == m.nondep() => {
                     todo.push((a, c));
                     todo.push((v, w));
                     todo.push((b, d));
@@ -303,11 +316,11 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
                     let body = self.inst_aux(body, substs, offset + 1);
                     self.mk_lambda(binder_name, binder_style, binder_type, body)
                 }
-                Let { binder_name, binder_type, val, body, nondep, .. } => {
+                Let { binder_name, binder_type, val, body, flags, .. } => {
                     let binder_type = self.inst_aux(binder_type, substs, offset);
                     let val = self.inst_aux(val, substs, offset);
                     let body = self.inst_aux(body, substs, offset + 1);
-                    self.mk_let(binder_name, binder_type, val, body, nondep)
+                    self.mk_let(binder_name, binder_type, val, body, flags.nondep())
                 }
                 Proj { ty_name, idx, structure, .. } => {
                     let structure = self.inst_aux(structure, substs, offset);
@@ -367,11 +380,11 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
                     let body = self.abstr_aux_levels(body, start_pos, num_open_binders + 1);
                     self.mk_lambda(binder_name, binder_style, binder_type, body)
                 }
-                Let { binder_name, binder_type, val, body, nondep, .. } => {
+                Let { binder_name, binder_type, val, body, flags, .. } => {
                     let binder_type = self.abstr_aux_levels(binder_type, start_pos, num_open_binders);
                     let val = self.abstr_aux_levels(val, start_pos, num_open_binders);
                     let body = self.abstr_aux_levels(body, start_pos, num_open_binders + 1);
-                    self.mk_let(binder_name, binder_type, val, body, nondep)
+                    self.mk_let(binder_name, binder_type, val, body, flags.nondep())
                 }
                 StringLit { .. } | NatLit { .. } => panic!(),
                 Proj { ty_name, idx, structure, .. } => {
@@ -423,11 +436,11 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
                     let body = self.abstr_aux(body, locals, offset + 1);
                     self.mk_lambda(binder_name, binder_style, binder_type, body)
                 }
-                Let { binder_name, binder_type, val, body, nondep, .. } => {
+                Let { binder_name, binder_type, val, body, flags, .. } => {
                     let binder_type = self.abstr_aux(binder_type, locals, offset);
                     let val = self.abstr_aux(val, locals, offset);
                     let body = self.abstr_aux(body, locals, offset + 1);
-                    self.mk_let(binder_name, binder_type, val, body, nondep)
+                    self.mk_let(binder_name, binder_type, val, body, flags.nondep())
                 }
                 StringLit { .. } | NatLit { .. } => panic!(),
                 Proj { ty_name, idx, structure, .. } => {
@@ -482,11 +495,11 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
                     let body = self.subst_aux(body, ks, vs);
                     self.mk_lambda(binder_name, binder_style, binder_type, body)
                 }
-                Let { binder_name, binder_type, val, body, nondep, .. } => {
+                Let { binder_name, binder_type, val, body, flags, .. } => {
                     let binder_type = self.subst_aux(binder_type, ks, vs);
                     let val = self.subst_aux(val, ks, vs);
                     let body = self.subst_aux(body, ks, vs);
-                    self.mk_let(binder_name, binder_type, val, body, nondep)
+                    self.mk_let(binder_name, binder_type, val, body, flags.nondep())
                 }
                 // Level subst is only used in const inference, and when unfolding definitions;
                 // in both cases you're substituting in expressions that were just pulled out of the
@@ -977,8 +990,8 @@ impl<'t> Expr<'t> {
             App { has_fvars, .. }
             | Pi { has_fvars, .. }
             | Lambda { has_fvars, .. }
-            | Let { has_fvars, .. }
             | Proj { has_fvars, .. } => *has_fvars,
+            Let { flags, .. } => flags.has_fvars(),
         }
     }
 }
