@@ -1,0 +1,28 @@
+# Weekly triage of trusted upstreams (third_party/UPSTREAMS.md): lists new releases,
+# commits and advisories since each pin in one issue, "Upstream triage", for the
+# maintainer to classify. Pins never move automatically.
+name: upstreams
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check-upstreams.py
+      - name: List upstream changes
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/check-upstreams.py --triage > triage.md
+      - name: Update the triage issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          n=$(gh issue list --state open --search 'in:title "Upstream triage"' --json number --jq '.[0].number')
+          if [ -n "$n" ]; then gh issue edit "$n" --body-file triage.md
+          else gh issue create --title "Upstream triage" --body-file triage.md; fi
