@@ -29,10 +29,11 @@ The site is static: HTML, JS, the WASM verifier, and two trust lists
 
 ## Deploy
 
-The site is served by GitHub Pages at <https://matteobusi.github.io/margin/>, built by
+The site is served by GitHub Pages at <https://lean-margin.dev/>, built by
 `.github/workflows/deploy.yml` on every push to `main`. One-time setup: in the repository,
-Settings → Pages → Source: "GitHub Actions". All URLs in the site are relative, so it works
-under any sub-path or a custom domain (add `web/public/CNAME` for the latter).
+Settings → Pages → Source: "GitHub Actions", custom domain `lean-margin.dev` (DNS on
+Cloudflare; `www.lean-margin.dev` redirects to it). All URLs in the site are relative, so the
+same build also works under a sub-path.
 
 `web/public/_headers` (cross-origin isolation) is ignored by GitHub Pages. The verifier does
 not need it; a future multi-threaded in-browser prover would.

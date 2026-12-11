@@ -12,6 +12,7 @@ export default defineConfig({
   preview: { headers: isolation },
   worker: { format: "es" },
   build: { target: "es2022" },
-  // Relative asset URLs: the site is served from a sub-path (https://matteobusi.github.io/margin/).
+  // Relative asset URLs: the build works at the domain root (https://lean-margin.dev/) and
+  // from any sub-path.
   base: "./",
 });

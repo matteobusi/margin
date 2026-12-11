@@ -29,8 +29,8 @@ scripts/          helper scripts (rename, etc.)
 
 ## Use
 
-The easy way: in your Lake project, run the script served by the website
-([`web/public/prove.sh`](web/public/prove.sh)). It downloads `margin`, builds lean4export,
+The easy way: in your Lake project, run the script served by the website,
+<https://lean-margin.dev/prove.sh> ([`web/public/prove.sh`](web/public/prove.sh)). It downloads `margin`, builds lean4export,
 gets the environment cache, creates an owner key in `~/.margin`, pre-checks, and proves:
 
 ```bash

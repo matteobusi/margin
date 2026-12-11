@@ -2,6 +2,6 @@
 export const BRAND = {
   name: "Margin",
   tagline: "The proof fits in the margin, and stays there.",
-  domain: "matteobusi.github.io/margin",
+  domain: "lean-margin.dev",
   status: "pre-alpha",
 };
