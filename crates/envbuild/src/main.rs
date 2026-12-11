@@ -15,9 +15,8 @@
 //!
 //! `*.ndjson` files are lean4export (format 3.1) outputs. An environment is either a
 //! lean4export file of the trusted library (for example `lean4export Mathlib`) or a cache
-//! built from one with `cache`. By default, `prepare` opens in full only the library
-//! declarations the kernel consults (found by a recorded native run) and everything else
-//! as a statement. `--reachable` opens everything reachable (theorems as statements);
+//! built from one with `cache`. `prepare` opens every library declaration reachable from
+//! the user declarations, theorems as statements (the default; `--reachable` is the same);
 //! `--open-theorems` also opens theorems in full.
 
 use margin_canon::Arena;
