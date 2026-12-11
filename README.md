@@ -74,7 +74,7 @@ cd web && npm ci && npm run wasm && npm run dev                         # web ap
 ```
 
 Release builds: see [docs/DEPLOY.md](docs/DEPLOY.md) and `.github/workflows/release.yml`.
-Security model: [docs/security.md](docs/security.md). Environments (Mathlib): [docs/environments.md](docs/environments.md). Measurements: [docs/m0-spike.md](docs/m0-spike.md).
+Security model: [docs/security.md](docs/security.md). Roadmap to production: [docs/roadmap.md](docs/roadmap.md). Environments (Mathlib): [docs/environments.md](docs/environments.md). Measurements: [docs/m0-spike.md](docs/m0-spike.md).
 
 Rename the project:
 

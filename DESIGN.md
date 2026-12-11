@@ -144,4 +144,7 @@ Known gap: no checker is fully verified yet. Label the project **alpha**.
 | M5 | Mathlib environments |
 | M6 | Second checker (`lean4lean`), two-checker policy |
 | M7 | Registry and challenge pages |
-| M8 | Compact certificate (Groth16 wrap) |
+| M8 | ~~Compact certificate (Groth16 wrap)~~ dropped: Margin stays STARK-only (post-quantum) |
+
+The road from here to production (trust reduction, verification, operations) is in
+[docs/roadmap.md](docs/roadmap.md).
