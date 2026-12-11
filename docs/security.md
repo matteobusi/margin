@@ -41,7 +41,9 @@ We rely on RISC Zero's construction and analysis; we have not verified it indepe
 ## What you trust
 
 1. **The checker** named by the image ID: our guest (decoder, policy, statement cone) and
-   nanoda_lib. Open source, reproducible build, not formally verified.
+   nanoda_lib. Open source, reproducible build, not formally verified. nanoda_lib is
+   unmodified upstream at a pinned commit (`third_party/NANODA.md`); Margin never patches
+   the kernel.
 2. **RISC Zero**: soundness of the STARK and the recursion circuit; correctness of the
    verifier library you run.
 3. **`env_root`**: the environment declarations (checked by the official Lean kernel when
@@ -100,6 +102,11 @@ sha256sum -c SHA256SUMS-linux
 checksums pinned in the script.
 
 ## Known limitations
+
+- Releases 0.0.1 to 0.0.7 are no longer accepted. Their guests used nanoda_lib from before
+  upstream fixes [#93](https://github.com/ammkrn/nanoda_lib/pull/93) (rejects unsafe and
+  partial declarations) and [#98](https://github.com/ammkrn/nanoda_lib/pull/98)
+  (nested-inductive constructor shadowing). Their receipts must be re-proved.
 
 - nanoda_lib is not formally verified. A soundness bug would let a false theorem through.
   A second, independent checker (lean4lean) with a two-checker policy is planned.

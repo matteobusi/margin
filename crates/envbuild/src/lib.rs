@@ -130,10 +130,14 @@ pub struct Prepared {
 /// Which library declarations to open in full.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpenMode {
-    /// Only what the kernel uses: a recorded native run decides (the default).
-    Minimal,
     /// Everything reachable, theorems as statements unless `open_theorems`.
     Reachable { open_theorems: bool },
+}
+
+impl Default for OpenMode {
+    fn default() -> Self {
+        OpenMode::Reachable { open_theorems: false }
+    }
 }
 
 /// A proved module: its interface (an [`Env`] of its own declarations with their axiom
@@ -190,14 +194,13 @@ type Loc = (usize, usize);
 
 /// Library declarations a run needs for `user`, as `(full, header_only)` sets: every
 /// constant reachable from the user declarations; through full openings also from
-/// definition bodies and inductive blocks. `used` (minimal mode) lists what the kernel
-/// consulted; `force_full` must be opened in full whatever the mode.
+/// definition bodies and inductive blocks. `force_full` must be opened in full whatever the
+/// mode.
 fn cone(
     lib: &Library,
     arena: &Arena,
     user: &[Decl],
     mode: OpenMode,
-    used: &BTreeSet<Loc>,
     force_full: &BTreeSet<Loc>,
 ) -> (BTreeSet<Loc>, BTreeSet<Loc>) {
     let mut full = BTreeSet::new();
@@ -213,7 +216,6 @@ fn cone(
             && !force_full.contains(&loc)
             && match mode {
                 OpenMode::Reachable { open_theorems } => !open_theorems && matches!(d, Decl::Theorem { .. }),
-                OpenMode::Minimal => !used.contains(&loc),
             };
         if as_header {
             header.insert(loc);
@@ -300,61 +302,13 @@ fn build_input(lib: &Library, arena: &Arena, job: &Job, full: &BTreeSet<Loc>, he
     }
 }
 
-/// Build the prover input of `job` over `lib`. With [`OpenMode::Minimal`]: prepare
-/// everything reachable, run the checker natively while recording which library
-/// declarations the kernel consults, prepare again opening only those in full, and check
-/// that input natively too (falling back to the reachable input if it is rejected).
-/// Soundness does not depend on this choice: the guest checks whatever it is given.
+/// Build the prover input of `job` over `lib`: every library declaration reachable from
+/// the user declarations, opened as `mode` says. Soundness does not depend on this
+/// choice: the guest checks whatever it is given.
 pub fn prepare_job(lib: &Library, arena: &Arena, job: &Job, mode: OpenMode) -> R<Prepared> {
     let force = if job.claims.is_empty() { BTreeSet::new() } else { statement_modules(lib, arena, job.user, job.claims) };
-    let none = BTreeSet::new();
-    let reach_mode = match mode {
-        OpenMode::Minimal => OpenMode::Reachable { open_theorems: false },
-        m => m,
-    };
-    let (full, header) = cone(lib, arena, job.user, reach_mode, &none, &force);
-    let reachable = build_input(lib, arena, job, &full, &header);
-    if mode != OpenMode::Minimal {
-        return Ok(reachable);
-    }
-    let t = Instant::now();
-    let mut kernel = NanodaKernel { record_value_uses: true, ..Default::default() };
-    run(&reachable.input, &mut kernel).map_err(|e| format!("REJECTED: {e:?}"))?;
-    // The kernel's environment is the opened entries in input order: environment, then
-    // each module's entries.
-    let opened: Vec<&margin_checker::EnvEntry> =
-        reachable.input.env_decls.iter().chain(reachable.input.deps.iter().flat_map(|d| d.entries.iter())).collect();
-    let used: BTreeSet<Loc> = kernel
-        .value_uses
-        .iter()
-        .filter_map(|&i| {
-            let bytes = match &opened.get(i)?.opening {
-                margin_checker::Opening::Full { bytes, .. } => bytes,
-                margin_checker::Opening::Header { header, .. } => header,
-            };
-            let mut a = Arena::new();
-            lib.lookup(&decode_decl_trusted(bytes, &mut a).ok()?.key())
-        })
-        .collect();
-    eprintln!(
-        "native check (recording): accepted, kernel consulted {} of {} opened declarations ({:.1?})",
-        used.len(),
-        reachable.env_full,
-        t.elapsed()
-    );
-    let (full, header) = cone(lib, arena, job.user, OpenMode::Minimal, &used, &force);
-    let minimal = build_input(lib, arena, job, &full, &header);
-    let t = Instant::now();
-    match run(&minimal.input, &mut NanodaKernel::default()) {
-        Ok(_) => {
-            eprintln!("native check (minimal openings): accepted ({:.1?})", t.elapsed());
-            Ok(minimal)
-        }
-        Err(e) => {
-            eprintln!("warning: minimal openings rejected ({e:?}); using all reachable declarations");
-            Ok(reachable)
-        }
-    }
+    let (full, header) = cone(lib, arena, job.user, mode, &force);
+    Ok(build_input(lib, arena, job, &full, &header))
 }
 
 /// Single-run prover input over the environment alone (no modules): the claims are

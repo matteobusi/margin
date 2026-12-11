@@ -8,8 +8,6 @@
 pub mod debug_printer;
 pub mod env;
 pub mod expr;
-mod expr_set;
-mod slot_map;
 pub mod inductive;
 pub mod level;
 pub mod name;

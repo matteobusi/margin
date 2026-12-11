@@ -31,7 +31,7 @@ fn main() -> ExitCode {
     let mode = match (flag("--open-theorems"), flag("--reachable")) {
         (true, _) => OpenMode::Reachable { open_theorems: true },
         (false, true) => OpenMode::Reachable { open_theorems: false },
-        _ => OpenMode::Minimal,
+        _ => OpenMode::default(),
     };
     let owner = match args.iter().position(|a| a == "--owner") {
         Some(p) if p + 1 < args.len() => {

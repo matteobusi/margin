@@ -17,24 +17,20 @@ pub(crate) const LOCAL_HASH: u64 = 211;
 pub(crate) const STRING_LIT_HASH: u64 = 1493;
 pub(crate) const NAT_LIT_HASH: u64 = 1583;
 
-/// An expression's stored hash: `hash64!` folded to `usize`. FxHash keeps a `usize` state,
-/// so this loses nothing; in the zkVM (32-bit) it keeps `Expr` at 4-byte alignment.
-pub type ExprHash = usize;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Expr<'a> {
     /// A string literal with a pointer to a utf-8 string.
     StringLit {
-        hash: ExprHash,
+        hash: u64,
         ptr: StringPtr<'a>,
     },
     /// A nat literal, holds a pointer to an arbitrary precision bignum.
     NatLit {
-        hash: ExprHash,
+        hash: u64,
         ptr: BigUintPtr<'a>,
     },
     Proj {
-        hash: ExprHash,
+        hash: u64,
         /// The name of the structure being projected. E.g. `Prod` if this is
         /// projection 0 of `Prod.mk ..`
         ty_name: NamePtr<'a>,
@@ -48,27 +44,27 @@ pub enum Expr<'a> {
     },
     /// A bound variable represented by a deBruijn index.
     Var {
-        hash: ExprHash,
+        hash: u64,
         dbj_idx: u16,
     },
     Sort {
-        hash: ExprHash,
+        hash: u64,
         level: LevelPtr<'a>,
     },
     Const {
-        hash: ExprHash,
+        hash: u64,
         name: NamePtr<'a>,
         levels: LevelsPtr<'a>,
     },
     App {
-        hash: ExprHash,
+        hash: u64,
         fun: ExprPtr<'a>,
         arg: ExprPtr<'a>,
         num_loose_bvars: u16,
         has_fvars: bool,
     },
     Pi {
-        hash: ExprHash,
+        hash: u64,
         binder_name: NamePtr<'a>,
         binder_style: BinderStyle,
         binder_type: ExprPtr<'a>,
@@ -77,7 +73,7 @@ pub enum Expr<'a> {
         has_fvars: bool,
     },
     Lambda {
-        hash: ExprHash,
+        hash: u64,
         binder_name: NamePtr<'a>,
         binder_style: BinderStyle,
         binder_type: ExprPtr<'a>,
@@ -86,38 +82,25 @@ pub enum Expr<'a> {
         has_fvars: bool,
     },
     Let {
-        hash: ExprHash,
+        hash: u64,
         binder_name: NamePtr<'a>,
         binder_type: ExprPtr<'a>,
         val: ExprPtr<'a>,
         body: ExprPtr<'a>,
         num_loose_bvars: u16,
-        /// `has_fvars` and `nondep` in one byte, so that `Let` fits in 24 bytes with the tag.
-        flags: LetFlags,
+        has_fvars: bool,
+        nondep: bool
     },
     /// A free variable with binder information, and either a unique
     /// identifier, or a deBruijn level.
     Local {
-        hash: ExprHash,
+        hash: u64,
         binder_name: NamePtr<'a>,
         binder_style: BinderStyle,
         binder_type: ExprPtr<'a>,
         id: FVarId,
     },
 }
-
-/// A `Let`'s two flags: bit 0 `has_fvars`, bit 1 `nondep`. Equal exactly when both flags are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LetFlags(u8);
-
-impl LetFlags {
-    pub fn new(has_fvars: bool, nondep: bool) -> Self { Self(has_fvars as u8 | (nondep as u8) << 1) }
-    pub fn has_fvars(self) -> bool { self.0 & 1 != 0 }
-    pub fn nondep(self) -> bool { self.0 & 2 != 0 }
-}
-
-#[cfg(target_pointer_width = "32")]
-const _: () = assert!(std::mem::size_of::<Expr<'static>>() == 24);
 
 /// Free variable identifiers, which are either unique IDs taken from
 /// a monotonically increasing counter, or a deBruijn level.
@@ -140,37 +123,10 @@ impl<'a> Expr<'a> {
             | Local { hash, .. }
             | StringLit { hash, .. }
             | NatLit { hash, .. }
-            | Proj { hash, .. } => *hash as u64,
+            | Proj { hash, .. } => *hash,
         }
     }
 }
-impl<'a> Expr<'a> {
-    /// False only if `self` cannot be equal (by the derived `PartialEq`, which compares
-    /// every field) to any entry of the export file's dag. Those entries are built by the
-    /// parser only: their pointers all point into the export file (no `TC_BIT`), and they
-    /// contain no free variables (the parser makes no `Local`, so `has_fvars` is false for
-    /// all of them). So an expression with free variables or with a pointer into the type
-    /// checker's dag is never found there, and the lookup can be skipped.
-    #[inline(always)]
-    pub(crate) fn may_equal_export_entry(&self) -> bool {
-        match *self {
-            Expr::Local { .. } => false,
-            Expr::StringLit { ptr, .. } => !ptr.is_tc(),
-            Expr::NatLit { ptr, .. } => !ptr.is_tc(),
-            Expr::Var { .. } => true,
-            Expr::Sort { level, .. } => !level.is_tc(),
-            Expr::Const { name, levels, .. } => !name.is_tc() && !levels.is_tc(),
-            Expr::Proj { ty_name, structure, has_fvars, .. } => !has_fvars && !ty_name.is_tc() && !structure.is_tc(),
-            Expr::App { fun, arg, has_fvars, .. } => !has_fvars && !fun.is_tc() && !arg.is_tc(),
-            Expr::Pi { binder_name, binder_type, body, has_fvars, .. }
-            | Expr::Lambda { binder_name, binder_type, body, has_fvars, .. } =>
-                !has_fvars && !binder_name.is_tc() && !binder_type.is_tc() && !body.is_tc(),
-            Expr::Let { binder_name, binder_type, val, body, flags, .. } =>
-                !flags.has_fvars() && !binder_name.is_tc() && !binder_type.is_tc() && !val.is_tc() && !body.is_tc(),
-        }
-    }
-}
-
 impl<'a> std::hash::Hash for Expr<'a> {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) { state.write_u64(self.get_hash()) }
 }
@@ -196,16 +152,15 @@ pub enum BinderStyle {
 impl<'t, 'p: 't> TcCtx<'t, 'p> {
     pub(crate) fn alpha_eq(&mut self, x: ExprPtr<'t>, y: ExprPtr<'t>) -> bool {
         if self.expr_cache.alpha_eq_visited.capacity() > 1024 { 
-            self.expr_cache.alpha_eq_visited = crate::slot_map::SlotMap::new(); 
+            self.expr_cache.alpha_eq_visited = crate::util::new_fx_hash_set(); 
         } else { 
             self.expr_cache.alpha_eq_visited.clear(); 
         } 
         let mut todo = vec![(x, y)];
         while let Some((x, y)) = todo.pop() {
-            if x == y || self.expr_cache.alpha_eq_visited.contains(&SortedPair::new(x, y)) {
+            if x == y || !self.expr_cache.alpha_eq_visited.insert(SortedPair::new(x, y)) {
                 continue
             }
-            self.expr_cache.alpha_eq_visited.insert(SortedPair::new(x, y), ());
             match self.read_expr_pair(x, y) {
                 (Const { name: a, levels: u, .. }, Const { name: b, levels: v, .. }) => {
                     debug_assert!((a != b) || (u != v));
@@ -221,9 +176,9 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
                     todo.push((b, d));
                 }
                 (
-                    Let { binder_type: a, val: v, body: b, flags: n, .. },
-                    Let { binder_type: c, val: w, body: d, flags: m, .. },
-                ) if n.nondep() == m.nondep() => {
+                    Let { binder_type: a, val: v, body: b, nondep: n, .. },
+                    Let { binder_type: c, val: w, body: d, nondep: m, .. },
+                ) if n == m => {
                     todo.push((a, c));
                     todo.push((v, w));
                     todo.push((b, d));
@@ -260,42 +215,21 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
 
     /// Instantiate `e` with the substitutions in `substs`
     pub fn inst(&mut self, e: ExprPtr<'t>, substs: &[ExprPtr<'t>]) -> ExprPtr<'t> {
-        if self.read_expr(e).num_loose_bvars() == 0 {
-            return e;
+        if self.expr_cache.inst_cache.capacity() > 1024 { 
+            self.expr_cache.inst_cache = crate::util::new_fx_hash_map(); 
+        } else { 
+            self.expr_cache.inst_cache.clear(); 
         }
-        let key = match *substs {
-            [s0] => Some((e, 1u8, s0, s0)),
-            [s0, s1] => Some((e, 2u8, s0, s1)),
-            _ => None,
-        };
-        if let Some(k) = key {
-            if let Some(out) = self.expr_cache.inst_memo.get(&k) {
-                return *out;
-            }
-        }
-        if self.expr_cache.inst_cache.capacity() > 16384 {
-            self.expr_cache.inst_cache = crate::slot_map::SlotMap::new();
-        } else {
-            self.expr_cache.inst_cache.clear();
-        }
-        let out = self.inst_aux(e, substs, 0);
-        if let Some(k) = key {
-            self.expr_cache.inst_memo.insert(k, out);
-        }
-        out
+        self.inst_aux(e, substs, 0)
     }
 
     fn inst_aux(&mut self, e: ExprPtr<'t>, substs: &[ExprPtr<'t>], offset: u16) -> ExprPtr<'t> {
-        let node = self.read_expr(e);
-        if node.num_loose_bvars() <= offset {
+        if self.num_loose_bvars(e) <= offset {
             e
-        } else if let Var { dbj_idx, .. } = node {
-            // A lookup in `substs` is cheaper than the cache (same result).
-            substs.iter().rev().nth((dbj_idx - offset) as usize).copied().unwrap_or(e)
         } else if let Some(cached) = self.expr_cache.inst_cache.get(&(e, offset)) {
             *cached
         } else {
-            let calcd = match node {
+            let calcd = match self.read_expr(e) {
                 // These expressions should be unreachable since they return `n_loose_bvars() == 0`
                 Sort { .. } | Const { .. } | Local { .. } | StringLit { .. } | NatLit { .. } => panic!(),
                 Var { dbj_idx, .. } => {
@@ -317,11 +251,11 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
                     let body = self.inst_aux(body, substs, offset + 1);
                     self.mk_lambda(binder_name, binder_style, binder_type, body)
                 }
-                Let { binder_name, binder_type, val, body, flags, .. } => {
+                Let { binder_name, binder_type, val, body, nondep, .. } => {
                     let binder_type = self.inst_aux(binder_type, substs, offset);
                     let val = self.inst_aux(val, substs, offset);
                     let body = self.inst_aux(body, substs, offset + 1);
-                    self.mk_let(binder_name, binder_type, val, body, flags.nondep())
+                    self.mk_let(binder_name, binder_type, val, body, nondep)
                 }
                 Proj { ty_name, idx, structure, .. } => {
                     let structure = self.inst_aux(structure, substs, offset);
@@ -346,15 +280,8 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
 
     /// Abstraction with deBruijn levels instead of unique identifiers.
     fn abstr_aux_levels(&mut self, e: ExprPtr<'t>, start_pos: u16, num_open_binders: u16) -> ExprPtr<'t> {
-        let node = self.read_expr(e);
-        if !node.has_fvars() {
+        if !self.has_fvars(e) {
             e
-        } else if let Local { id, .. } = node {
-            // Computed directly rather than cached (same result).
-            match id {
-                FVarId::DbjLevel(serial) if serial >= start_pos => self.fvar_to_bvar(num_open_binders, serial),
-                _ => e,
-            }
         } else if let Some(cached) = self.expr_cache.abstr_cache_levels.get(&(e, start_pos, num_open_binders)) {
             *cached
         } else {
@@ -381,11 +308,11 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
                     let body = self.abstr_aux_levels(body, start_pos, num_open_binders + 1);
                     self.mk_lambda(binder_name, binder_style, binder_type, body)
                 }
-                Let { binder_name, binder_type, val, body, flags, .. } => {
+                Let { binder_name, binder_type, val, body, nondep, .. } => {
                     let binder_type = self.abstr_aux_levels(binder_type, start_pos, num_open_binders);
                     let val = self.abstr_aux_levels(val, start_pos, num_open_binders);
                     let body = self.abstr_aux_levels(body, start_pos, num_open_binders + 1);
-                    self.mk_let(binder_name, binder_type, val, body, flags.nondep())
+                    self.mk_let(binder_name, binder_type, val, body, nondep)
                 }
                 StringLit { .. } | NatLit { .. } => panic!(),
                 Proj { ty_name, idx, structure, .. } => {
@@ -400,10 +327,10 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
     }
 
     pub fn abstr_levels(&mut self, e: ExprPtr<'t>, start_pos: u16) -> ExprPtr<'t> {
-        if self.expr_cache.abstr_cache_levels.capacity() > 16384 {
-            self.expr_cache.abstr_cache_levels = crate::slot_map::SlotMap::new();
-        } else {
-            self.expr_cache.abstr_cache_levels.clear();
+        if self.expr_cache.abstr_cache_levels.capacity() > 1024 { 
+            self.expr_cache.abstr_cache_levels = crate::util::new_fx_hash_map(); 
+        } else { 
+            self.expr_cache.abstr_cache_levels.clear(); 
         } 
         self.abstr_aux_levels(e, start_pos, self.dbj_level_counter)
     }
@@ -437,11 +364,11 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
                     let body = self.abstr_aux(body, locals, offset + 1);
                     self.mk_lambda(binder_name, binder_style, binder_type, body)
                 }
-                Let { binder_name, binder_type, val, body, flags, .. } => {
+                Let { binder_name, binder_type, val, body, nondep, .. } => {
                     let binder_type = self.abstr_aux(binder_type, locals, offset);
                     let val = self.abstr_aux(val, locals, offset);
                     let body = self.abstr_aux(body, locals, offset + 1);
-                    self.mk_let(binder_name, binder_type, val, body, flags.nondep())
+                    self.mk_let(binder_name, binder_type, val, body, nondep)
                 }
                 StringLit { .. } | NatLit { .. } => panic!(),
                 Proj { ty_name, idx, structure, .. } => {
@@ -459,10 +386,10 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
     /// Abstraction of unique identifiers; replaces free variables with the appropriate
     /// bound variable, if the free variable is in `locals`.
     pub fn abstr(&mut self, e: ExprPtr<'t>, locals: &[ExprPtr<'t>]) -> ExprPtr<'t> {
-        if self.expr_cache.abstr_cache.capacity() > 16384 {
-            self.expr_cache.abstr_cache = crate::slot_map::SlotMap::new();
-        } else {
-            self.expr_cache.abstr_cache.clear();
+        if self.expr_cache.abstr_cache.capacity() > 1024 { 
+            self.expr_cache.abstr_cache = crate::util::new_fx_hash_map(); 
+        } else { 
+            self.expr_cache.abstr_cache.clear(); 
         } 
         self.abstr_aux(e, locals, 0u16)
     }
@@ -496,11 +423,11 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
                     let body = self.subst_aux(body, ks, vs);
                     self.mk_lambda(binder_name, binder_style, binder_type, body)
                 }
-                Let { binder_name, binder_type, val, body, flags, .. } => {
+                Let { binder_name, binder_type, val, body, nondep, .. } => {
                     let binder_type = self.subst_aux(binder_type, ks, vs);
                     let val = self.subst_aux(val, ks, vs);
                     let body = self.subst_aux(body, ks, vs);
-                    self.mk_let(binder_name, binder_type, val, body, flags.nondep())
+                    self.mk_let(binder_name, binder_type, val, body, nondep)
                 }
                 // Level subst is only used in const inference, and when unfolding definitions;
                 // in both cases you're substituting in expressions that were just pulled out of the
@@ -520,10 +447,10 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
         if let Some(cached) = self.expr_cache.dsubst_cache.get(&(e, ks, vs)).copied() {
             return cached
         }
-        if self.expr_cache.subst_cache.capacity() > 16384 {
-            self.expr_cache.subst_cache = crate::slot_map::SlotMap::new();
-        } else {
-            self.expr_cache.subst_cache.clear();
+        if self.expr_cache.subst_cache.capacity() > 1024 { 
+            self.expr_cache.subst_cache = crate::util::new_fx_hash_map(); 
+        } else { 
+            self.expr_cache.subst_cache.clear(); 
         } 
         assert_eq!(self.read_levels(ks).len(), self.read_levels(vs).len());
         let out = self.subst_aux(e, ks, vs);
@@ -991,8 +918,8 @@ impl<'t> Expr<'t> {
             App { has_fvars, .. }
             | Pi { has_fvars, .. }
             | Lambda { has_fvars, .. }
+            | Let { has_fvars, .. }
             | Proj { has_fvars, .. } => *has_fvars,
-            Let { flags, .. } => flags.has_fvars(),
         }
     }
 }

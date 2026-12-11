@@ -20,7 +20,7 @@ The guest needs exactly one kernel feature:
 
 | Feature | Status |
 |---|---|
-| `kernel-nanoda` | Works. nanoda_lib (vendored, `third_party/nanoda_lib`) via its own lean4export parser |
+| `kernel-nanoda` | Works. unmodified upstream nanoda_lib (`third_party/nanoda_lib`, see `third_party/NANODA.md`) via its own lean4export parser |
 | `unsound-skip-typecheck` | Pipeline tests only. Never list its image ID in `checkers.json`. |
 
 ## Reproducible builds

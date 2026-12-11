@@ -317,7 +317,7 @@ pub fn build(o: &BuildOpts) -> R<()> {
         module: Name::from_dotted(&o.root),
         self_id: image_id(),
     };
-    let p = eb::prepare_job(&lib, arena, &job, eb::OpenMode::Minimal)?;
+    let p = eb::prepare_job(&lib, arena, &job, eb::OpenMode::default())?;
     let journal = eb::check(&p.input)?;
     eprintln!(
         "final run: {} declarations, {} modules assumed; native pre-check ACCEPTED ({:.1?} total)",
@@ -443,7 +443,7 @@ fn module_run(
     } else {
         let lib = eb::Library::new(env, deps.iter().map(|d| d.as_ref()).collect())?;
         let job = eb::Job { user: &decls, claims: &[], owner: [0; 32], module: m.name.clone(), self_id: image_id() };
-        let p = eb::prepare_job(&lib, arena, &job, eb::OpenMode::Minimal)?;
+        let p = eb::prepare_job(&lib, arena, &job, eb::OpenMode::default())?;
         let (j, iface) = eb::check_module(&p.input, arena, &decls)?;
         let input = p.input.encode();
         let journal = j.encode();

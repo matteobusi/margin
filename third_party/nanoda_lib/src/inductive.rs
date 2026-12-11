@@ -119,7 +119,7 @@ impl<'t, 'p: 't> ExportFile<'p> {
             let recursor_extension = {
                 let mut out = ctor_extension;
                 for r in recursors.clone() {
-                    out.insert(r.info().name, r);
+                    assert!(out.insert(r.info().name, r).is_none());
                 }
                 out
             };
@@ -200,7 +200,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
                 all_ind_names: all_ind_names.clone(),
                 all_ctor_names: inductive.ctors.iter().map(|x| x.name).collect(),
             });
-            env_extension.insert(inductive.name, t);
+            assert!(env_extension.insert(inductive.name, t).is_none());
         }
         env_extension
     }
@@ -221,7 +221,7 @@ impl<'t, 'p: 't> TcCtx<'t, 'p> {
                     num_params,
                     num_fields,
                 });
-                env_ext.insert(ctor.name, d);
+                assert!(env_ext.insert(ctor.name, d).is_none());
             }
         }
         env_ext
@@ -690,6 +690,13 @@ impl<'x, 't: 'x, 'p: 't> TypeChecker<'x, 't, 'p> {
                     // Replace `Array.mk` with `_nested.Array_2.mk`
                     let auxj_ctor_name =
                         self.ctx.replace_pfx(j_ctor_name, nested_container_name, aux_nested_container_name);
+                    // A constructor outside its inductive's namespace keeps its original
+                    // name under replace_pfx. Installing it would hide the real constructor.
+                    assert!(
+                        self.env.get_declar(&auxj_ctor_name).is_none(),
+                        "specialized constructor {:?} would shadow an existing declaration",
+                        self.ctx.debug_print(auxj_ctor_name),
+                    );
                     let auxj_ctor_type = self.ctx.subst_expr_levels(j_ctor_info.ty, j_ctor_info.uparams, i_levels);
                     let auxj_ctor_type = self.ctx.inst_forall_params(
                         auxj_ctor_type,
@@ -731,11 +738,11 @@ impl<'x, 't: 'x, 'p: 't> TypeChecker<'x, 't, 'p> {
                     let body = self.replace_all_nested(body, st, outgoing_params);
                     self.ctx.mk_lambda(binder_name, binder_style, binder_type, body)
                 }
-                Let { binder_name, binder_type, val, body, flags, .. } => {
+                Let { binder_name, binder_type, val, body, nondep, .. } => {
                     let binder_type = self.replace_all_nested(binder_type, st, outgoing_params);
                     let val = self.replace_all_nested(val, st, outgoing_params);
                     let body = self.replace_all_nested(body, st, outgoing_params);
-                    self.ctx.mk_let(binder_name, binder_type, val, body, flags.nondep())
+                    self.ctx.mk_let(binder_name, binder_type, val, body, nondep)
                 }
                 App { fun, arg, .. } => {
                     let fun = self.replace_all_nested(fun, st, outgoing_params);
@@ -1535,7 +1542,7 @@ impl<'x, 't: 'x, 'p: 't> TypeChecker<'x, 't, 'p> {
                         self.restore_replace(body, local_params, st, specialized_rec_names_to_unspecialized_rec_names);
                     self.ctx.mk_pi(binder_name, binder_style, binder_type, body)
                 }
-                Let { binder_name, binder_type, val, body, flags, .. } => {
+                Let { binder_name, binder_type, val, body, nondep, .. } => {
                     let binder_type = self.restore_replace(
                         binder_type,
                         local_params,
@@ -1546,7 +1553,7 @@ impl<'x, 't: 'x, 'p: 't> TypeChecker<'x, 't, 'p> {
                         self.restore_replace(val, local_params, st, specialized_rec_names_to_unspecialized_rec_names);
                     let body =
                         self.restore_replace(body, local_params, st, specialized_rec_names_to_unspecialized_rec_names);
-                    self.ctx.mk_let(binder_name, binder_type, val, body, flags.nondep())
+                    self.ctx.mk_let(binder_name, binder_type, val, body, nondep)
                 }
                 Proj { ty_name, idx, structure, .. } => {
                     let structure = self.restore_replace(

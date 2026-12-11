@@ -801,8 +801,6 @@ dependencies = [
  "margin-canon",
  "margin-checker",
  "nanoda_lib",
- "num-bigint 0.5.1",
- "rustc-hash",
  "serde_json",
 ]
 
@@ -841,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "nanoda_lib"
-version = "0.4.32"
+version = "0.4.33"
 dependencies = [
  "indexmap",
  "num-bigint 0.5.1",
