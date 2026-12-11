@@ -51,9 +51,18 @@ We rely on RISC Zero's construction and analysis; we have not verified it indepe
    can recompute it from the official release with `margin env root`.
 4. **Your reading of the statement**: the checker proves the formal statement. Use
    `margin match` with your own statement file to be sure it is the statement you mean.
+5. **The trust lists you verify against** (`checkers.json`, `envs.json`): today published
+   by one maintainer. Rebuild the image IDs and environment roots yourself to remove this.
+6. **The verifier you run.** With the CLI (`margin verify`), that is the release binary
+   (check its signed checksums) or your own build. With the browser verifier, it is the
+   WebAssembly, the JavaScript and the trust lists that the website serves: you trust the
+   website and its host to serve the published files. For high stakes, use the CLI with
+   lists you have checked.
 
-You do not trust the prover, their machine, the website, its server, the elaborator, or
-Lake.
+You do not trust the prover, their machine, the elaborator, or Lake. With the CLI verifier
+and your own lists, you do not trust the website either.
+
+The roadmap to reduce this list is in [roadmap.md](roadmap.md).
 
 ## Rules for verifiers
 
