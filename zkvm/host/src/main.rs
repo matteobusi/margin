@@ -328,7 +328,7 @@ fn open_mode(a: &Args) -> eb::OpenMode {
     } else if a.switches.contains("--reachable") {
         eb::OpenMode::Reachable { open_theorems: false }
     } else {
-        eb::OpenMode::Minimal
+        eb::OpenMode::default()
     }
 }
 

@@ -1,23 +1,16 @@
 [package]
 name = "margin-kernel-nanoda"
-description = "Lean 4 kernel for margin, backed by the vendored nanoda_lib type checker"
+description = "Lean 4 kernel for margin, backed by the unmodified nanoda_lib type checker"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
-
-[features]
-# Record the environment declarations the kernel consults (native profiling, see
-# `NanodaKernel::record_value_uses`). Never enabled in the zkVM guest.
-record = ["nanoda_lib/record-value-uses"]
 
 [dependencies]
 margin-canon = { workspace = true, features = ["std"] }
 margin-checker = { path = "../checker", default-features = false, features = ["std"] }
 nanoda_lib = { path = "../../third_party/nanoda_lib" }
 serde_json.workspace = true
-num-bigint = "0.5.1"
-rustc-hash = "1.1.0"
 
 [dev-dependencies]
 hex.workspace = true

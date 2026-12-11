@@ -51,31 +51,31 @@ pub struct Parser<'a, R: BufRead> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
-pub struct LeanMeta<'a> {
-    pub version: Cow<'a, str>,
-    pub githash: Cow<'a, str>
+struct LeanMeta<'a> {
+    version: Cow<'a, str>,
+    githash: Cow<'a, str>
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
-pub struct ExporterMeta<'a> {
-    pub name: Cow<'a, str>,
-    pub version: Cow<'a, str>
+struct ExporterMeta<'a> {
+    name: Cow<'a, str>,
+    version: Cow<'a, str>
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
-pub struct FormatMeta<'a> {
-    pub version: Cow<'a, str>
+struct FormatMeta<'a> {
+    version: Cow<'a, str>
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct FileMeta<'a> {
-    pub lean: LeanMeta<'a>,
-    pub exporter: ExporterMeta<'a>,
-    pub format: FormatMeta<'a>
+struct FileMeta<'a> {
+    lean: LeanMeta<'a>,
+    exporter: ExporterMeta<'a>,
+    format: FormatMeta<'a>
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub enum BackRef {
+enum BackRef {
     #[serde(alias = "in")]
     In(u32),
     #[serde(alias = "il")]
@@ -87,7 +87,8 @@ pub enum BackRef {
 impl BackRef {
     fn assert_in(self, (idx, inserted): (usize, bool)) {
         if !inserted {
-            panic!("Attempted to insert duplicate Name");
+            eprintln!("Attempted to insert duplicate Name; not supported by this checker");
+            std::process::exit(2);
         }
         let lhs = u32::try_from(idx).unwrap();
         if self != BackRef::In(lhs) {
@@ -102,7 +103,8 @@ impl BackRef {
 
     fn assert_il(self, (idx, inserted): (usize, bool)) {
         if !inserted {
-            panic!("Attempted to insert duplicate Level");
+            eprintln!("Attempted to insert duplicate Level; not supported by this checker");
+            std::process::exit(2);
         }
         let lhs = u32::try_from(idx).unwrap();
         if self != BackRef::Il(lhs) {
@@ -117,7 +119,8 @@ impl BackRef {
 
     fn assert_ie(self, (idx, inserted): (usize, bool)) {
         if !inserted {
-            panic!("Attempted to insert duplicate Expr");
+            eprintln!("Attempted to insert duplicate Expr; not supported by this checker");
+            std::process::exit(2);
         }
         let lhs = u32::try_from(idx).unwrap();
         if self != BackRef::Ie(lhs) {
@@ -132,15 +135,15 @@ impl BackRef {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct ExportJsonObject<'a> {
+struct ExportJsonObject<'a> {
     #[serde(flatten)]
-    pub val: ExportJsonVal<'a>,
+    val: ExportJsonVal<'a>,
     #[serde(flatten)]
-    pub i: Option<BackRef>
+    i: Option<BackRef>
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
-pub enum DefinitionSafety {
+enum DefinitionSafety {
     #[serde(rename = "unsafe")]
     Unsafe,
     #[serde(rename = "safe")]
@@ -150,7 +153,7 @@ pub enum DefinitionSafety {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub enum QuotKind {
+enum QuotKind {
     #[serde(rename = "type")]
     Ty,
     #[serde(rename = "ctor")]
@@ -162,76 +165,76 @@ pub enum QuotKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
-pub struct RecursorRule {
-    pub ctor: u32,
-    pub nfields: u16,
-    pub rhs: u32,
+struct RecursorRule {
+    ctor: u32,
+    nfields: u16,
+    rhs: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
-pub struct IndInfo {
-    pub name: u32,
+struct IndInfo {
+    name: u32,
     #[serde(rename = "levelParams")]
-    pub uparams: Vec<u32>,
+    uparams: Vec<u32>,
     #[serde(rename = "type")]
-    pub ty: u32,
-    pub all: Vec<u32>,
-    pub ctors: Vec<u32>,
+    ty: u32,
+    all: Vec<u32>,
+    ctors: Vec<u32>,
     #[serde(rename = "isRec")]
-    pub is_rec: bool,
+    is_rec: bool,
     #[serde(rename = "isReflexive")]
-    pub is_reflexive: bool,
+    is_reflexive: bool,
     #[serde(rename = "numIndices")]
-    pub num_indices: u16,
+    num_indices: u16,
     #[serde(rename = "numNested")]
-    pub num_nested: u16,
+    num_nested: u16,
     #[serde(rename = "numParams")]
-    pub num_params: u16,
+    num_params: u16,
     #[serde(rename = "isUnsafe")]
-    pub is_unsafe: bool
+    is_unsafe: bool
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
-pub struct Constructor {
-    pub name: u32,
+struct Constructor {
+    name: u32,
     #[serde(rename = "levelParams")]
-    pub uparams: Vec<u32>,
+    uparams: Vec<u32>,
     #[serde(rename = "type")]
-    pub ty: u32,
+    ty: u32,
     #[serde(rename = "isUnsafe")]
-    pub is_unsafe: bool,
-    pub cidx: u16,
+    is_unsafe: bool,
+    cidx: u16,
     #[serde(rename = "numParams")]
-    pub num_params: u16,
+    num_params: u16,
     #[serde(rename = "numFields")]
-    pub num_fields: u16,
-    pub induct: u32
+    num_fields: u16,
+    induct: u32
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
-pub struct Recursor {
-    pub name: u32,
+struct Recursor {
+    name: u32,
     #[serde(rename = "levelParams")]
-    pub uparams: Vec<u32>,
+    uparams: Vec<u32>,
     #[serde(rename = "type")]
-    pub ty: u32,
+    ty: u32,
     #[serde(rename = "isUnsafe")]
-    pub is_unsafe: bool,
+    is_unsafe: bool,
     #[serde(rename = "numParams")]
-    pub num_params: u16,
+    num_params: u16,
     #[serde(rename = "numIndices")]
-    pub num_indices: u16,
+    num_indices: u16,
     #[serde(rename = "numMotives")]
-    pub num_motives: u16,
+    num_motives: u16,
     #[serde(rename = "numMinors")]
-    pub num_minors: u16,
-    pub rules: Vec<RecursorRule>,
-    pub all: Vec<u32>,
-    pub k: bool,
+    num_minors: u16,
+    rules: Vec<RecursorRule>,
+    all: Vec<u32>,
+    k: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub enum ExportJsonVal<'a> {
+enum ExportJsonVal<'a> {
     // The exporter metadata, incl. info about the lean, exporter, and format versions used
     // to create the export file.
     #[serde(rename = "meta")]
@@ -398,66 +401,58 @@ pub fn parse_export_file<'p, R: BufRead>(
         parser.line_num += 1;
         line_buffer.clear();
     }
-    parser.finish()
-}
-
-impl<'a, R: BufRead> Parser<'a, R> {
-    /// Finish parsing: run the end-of-file validation and build the `ExportFile`.
-    pub fn finish(self) -> Result<(crate::util::ExportFile<'a>, Vec<String>), Box<dyn Error>> {
-        let parser = self;
     
-        // If the execution config has `unknown_pp_declar_hard_error: true`, and a `pp_declars` 
-        // that includes `foo`, then we return early with an error if no `foo` declaration is present 
-        // in the export file.
-        if parser.config.unknown_pp_declar_hard_error {
-            if let Some(pp_declars) = parser.config.pp_declars.as_ref() {
-                let mut pp_declar_names = pp_declars.iter().map(|s| s.as_str()).collect::<crate::util::FxHashSet<&str>>();
-                for declar_name in parser.declars.keys() {
-                    let n = parser.name_to_string(*declar_name);
-                    pp_declar_names.remove(n.as_str());
-                }
-                if pp_declar_names.len() > 0 {
-                    let list = pp_declar_names.into_iter().collect::<Vec<&str>>();
-                    return Err(Box::from(format!("these pp_declars were not found in the exported environment: {:#?}", list)))
-                }
+    // If the execution config has `unknown_pp_declar_hard_error: true`, and a `pp_declars` 
+    // that includes `foo`, then we return early with an error if no `foo` declaration is present 
+    // in the export file.
+    if parser.config.unknown_pp_declar_hard_error {
+        if let Some(pp_declars) = parser.config.pp_declars.as_ref() {
+            let mut pp_declar_names = pp_declars.iter().map(|s| s.as_str()).collect::<crate::util::FxHashSet<&str>>();
+            for declar_name in parser.declars.keys() {
+                let n = parser.name_to_string(*declar_name);
+                pp_declar_names.remove(n.as_str());
+            }
+            if pp_declar_names.len() > 0 {
+                let list = pp_declar_names.into_iter().collect::<Vec<&str>>();
+                return Err(Box::from(format!("these pp_declars were not found in the exported environment: {:#?}", list)))
             }
         }
-        
-        let name_cache = parser.dag.mk_name_cache();
-        // Maps inductive names to exported recursor names. This is later reused in the inductive
-        // module to require that the set of derived recursors matches the set of exported recursors,
-        // so that additional "unassociated" recursors cannot be added to the environment.
-        let mut ind_name_to_recursor_names = new_fx_hash_map();
-        for declar in parser.declars.values() {
-            match declar {
-                Declar::Constructor(ConstructorData {inductive_name, info, ..}) => {
-                    match parser.declars.get(inductive_name).unwrap() {
-                        Declar::Inductive(InductiveData {all_ctor_names, ..}) => {
-                            assert!(all_ctor_names.contains(&info.name))
-                        },
-                        _ => panic!("failed to find inductive {:?}", parser.name_to_string(*inductive_name))
-                    }
-                }
-                Declar::Recursor(RecursorData {all_inductives, info, ..}) => {
-                    for ind_name in all_inductives.iter().copied() {
-                        ind_name_to_recursor_names.entry(ind_name).or_insert(new_fx_hash_set()).insert(info.name);
-                    }
-                },
-                _ => continue
-            }
-        }
-        
-        let export_file = crate::util::ExportFile {
-            dag: parser.dag,
-            declars: parser.declars,
-            notations: parser.notations,
-            name_cache,
-            config: parser.config,
-            mutual_block_sizes: parser.mutual_block_sizes,
-            ind_name_to_recursor_names,
-        };
-        Ok((export_file, parser.skipped))
     }
+    
+    let name_cache = parser.dag.mk_name_cache();
+    // Maps inductive names to exported recursor names. This is later reused in the inductive
+    // module to require that the set of derived recursors matches the set of exported recursors,
+    // so that additional "unassociated" recursors cannot be added to the environment.
+    let mut ind_name_to_recursor_names = new_fx_hash_map();
+    for declar in parser.declars.values() {
+        match declar {
+            Declar::Constructor(ConstructorData {inductive_name, info, ..}) => {
+                match parser.declars.get(inductive_name).unwrap() {
+                    Declar::Inductive(InductiveData {all_ctor_names, ..}) => {
+                        assert!(all_ctor_names.contains(&info.name))
+                    },
+                    _ => panic!("failed to find inductive {:?}", parser.name_to_string(*inductive_name))
+                }
+            }
+            Declar::Recursor(RecursorData {all_inductives, info, ..}) => {
+                for ind_name in all_inductives.iter().copied() {
+                    ind_name_to_recursor_names.entry(ind_name).or_insert(new_fx_hash_set()).insert(info.name);
+                }
+            },
+            _ => continue
+        }
+    }
+    
+    let export_file = crate::util::ExportFile {
+        dag: parser.dag,
+        declars: parser.declars,
+        notations: parser.notations,
+        name_cache,
+        config: parser.config,
+        mutual_block_sizes: parser.mutual_block_sizes,
+        ind_name_to_recursor_names,
+    };
+    Ok((export_file, parser.skipped))
 }
 
 impl<'a, R: BufRead> Parser<'a, R> {
@@ -474,15 +469,6 @@ impl<'a, R: BufRead> Parser<'a, R> {
         }
     }
     
-    /// Reserve table capacity ahead of `add_record` calls (Margin patch: sizing only).
-    /// Growing hash tables one rehash at a time is expensive in the zkVM.
-    pub fn reserve(&mut self, names: usize, levels: usize, exprs: usize, declars: usize) {
-        self.dag.names.reserve(names);
-        self.dag.levels.reserve(levels);
-        self.dag.exprs.reserve(exprs);
-        self.declars.reserve(declars);
-    }
-
     fn axiom_permitted(&self, n: NamePtr<'a>) -> bool {
         self.config.unsafe_permit_all_axioms ||
             self.config.permitted_axioms.as_ref().map(|v| v.contains(&self.name_to_string(n))).unwrap_or(false)
@@ -520,8 +506,14 @@ impl<'a, R: BufRead> Parser<'a, R> {
             let name_ptr = self.get_name_ptr(name_idx);
             let hash = hash64!(crate::level::PARAM_HASH, name_ptr);
             // Has to already exist
-            let idx = self.dag.levels.get_index_of(&Level::Param(name_ptr, hash)).unwrap();
-            levels.push(LevelPtr::from(DagMarker::ExportFile, idx as usize));
+            match self.dag.levels.get_index_of(&Level::Param(name_ptr, hash)) {
+                Some(idx) => {
+                    levels.push(LevelPtr::from(DagMarker::ExportFile, idx as usize));
+                }
+                None => {
+                    panic!("universe parameter {:?} must already exist as a in export file", self.name_to_string(name_ptr))
+                }
+            }
         }
         LevelsPtr::from(DagMarker::ExportFile, self.dag.uparams.insert_full(Arc::from(levels)).0)
     }
@@ -622,14 +614,8 @@ impl<'a, R: BufRead> Parser<'a, R> {
     }
 
     fn go1(&mut self, line: &str) -> Result<(), Box<dyn Error>> {
-        let obj = serde_json::from_str::<ExportJsonObject>(line)?;
-        self.add_record(obj, line)
-    }
-
-    /// Process one export record (the body of a line). `line` is only used in error messages.
-    pub fn add_record(&mut self, obj: ExportJsonObject<'_>, line: &str) -> Result<(), Box<dyn Error>> {
         use ExportJsonVal::*;
-        let ExportJsonObject {val, i: assigned_idx} = obj;
+        let ExportJsonObject {val, i: assigned_idx} = serde_json::from_str::<ExportJsonObject>(line)?;
         match val {
             Metadata(json_val) => {
                 let _ = check_semver(&json_val)?;
@@ -665,7 +651,7 @@ impl<'a, R: BufRead> Parser<'a, R> {
                 let num_ptr = BigUintPtr::from(DagMarker::ExportFile, self.dag.bignums.as_mut().unwrap().insert_full(big_uint).0);
                 let insert_result = {
                     let hash = hash64!(crate::expr::NAT_LIT_HASH, num_ptr);
-                    self.dag.exprs.insert_full(Expr::NatLit { ptr: num_ptr, hash: hash as usize })
+                    self.dag.exprs.insert_full(Expr::NatLit { ptr: num_ptr, hash })
                 };
                 if !self.config.nat_extension {
                     return Err(Box::<dyn Error>::from(
@@ -687,7 +673,7 @@ impl<'a, R: BufRead> Parser<'a, R> {
                 );
                 let insert_result = {
                     let hash = hash64!(crate::expr::STRING_LIT_HASH, string_ptr);
-                    self.dag.exprs.insert_full(Expr::StringLit { ptr: string_ptr, hash: hash as usize })
+                    self.dag.exprs.insert_full(Expr::StringLit { ptr: string_ptr, hash })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
             }
@@ -729,19 +715,20 @@ impl<'a, R: BufRead> Parser<'a, R> {
                 let level = self.get_level_ptr(level);
                 let insert_result = {
                     let hash = hash64!(crate::expr::SORT_HASH, level);
-                    self.dag.exprs.insert_full(Expr::Sort { level, hash: hash as usize })
+                    self.dag.exprs.insert_full(Expr::Sort { level, hash })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
             }
             ExprMData {..} => {
-                panic!("Expr.mdata not supported");
+                eprintln!("Expr.mdata not supported");
+                std::process::exit(2);
             }
             ExprConst {name, levels} => {
                 let name = self.get_name_ptr(name);
                 let levels = self.get_levels_ptr(&levels);
                 let insert_result = {
                     let hash = hash64!(crate::expr::CONST_HASH, name, levels);
-                    self.dag.exprs.insert_full(Expr::Const { name, levels, hash: hash as usize })
+                    self.dag.exprs.insert_full(Expr::Const { name, levels, hash })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
             }
@@ -752,14 +739,14 @@ impl<'a, R: BufRead> Parser<'a, R> {
                     let hash = hash64!(crate::expr::APP_HASH, fun, arg);
                     let num_bvars = self.num_loose_bvars(fun).max(self.num_loose_bvars(arg));
                     let locals = self.has_fvars(fun) || self.has_fvars(arg);
-                    self.dag.exprs.insert_full(Expr::App { fun, arg, num_loose_bvars: num_bvars, has_fvars: locals, hash: hash as usize })
+                    self.dag.exprs.insert_full(Expr::App { fun, arg, num_loose_bvars: num_bvars, has_fvars: locals, hash })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
             }
             ExprBVar(dbj_idx) => {
                 let insert_result = {
                     let hash = hash64!(crate::expr::VAR_HASH, dbj_idx);
-                    self.dag.exprs.insert_full(Expr::Var { dbj_idx, hash: hash as usize })
+                    self.dag.exprs.insert_full(Expr::Var { dbj_idx, hash })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
             }
@@ -778,7 +765,7 @@ impl<'a, R: BufRead> Parser<'a, R> {
                         body,
                         num_loose_bvars: num_bvars,
                         has_fvars: locals,
-                        hash: hash as usize,
+                        hash,
                     })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
@@ -798,7 +785,7 @@ impl<'a, R: BufRead> Parser<'a, R> {
                         body,
                         num_loose_bvars: num_bvars,
                         has_fvars: locals,
-                        hash: hash as usize,
+                        hash,
                     })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
@@ -820,8 +807,9 @@ impl<'a, R: BufRead> Parser<'a, R> {
                         val,
                         body,
                         num_loose_bvars: num_bvars,
-                        hash: hash as usize,
-                        flags: crate::expr::LetFlags::new(locals, nondep),
+                        has_fvars: locals,
+                        hash,
+                        nondep
                     })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
@@ -839,12 +827,16 @@ impl<'a, R: BufRead> Parser<'a, R> {
                         structure,
                         num_loose_bvars: num_bvars,
                         has_fvars: locals,
-                        hash: hash as usize,
+                        hash,
                     })
                 };
                 assigned_idx.unwrap().assert_ie(insert_result);
             }
             Axiom {name, ty, uparams, is_unsafe} => {
+                if is_unsafe {
+                    eprintln!("unsafe axioms not supported");
+                    std::process::exit(2);
+                }
                 assert!(!is_unsafe);
                 let name = self.get_name_ptr(name);
                 let uparams = self.get_uparams_ptr(&uparams);
@@ -863,6 +855,10 @@ impl<'a, R: BufRead> Parser<'a, R> {
                 }
             }
             Defn {name, ty, uparams, value, hint, safety} => {
+                if matches!(safety, DefinitionSafety::Unsafe | DefinitionSafety::Partial) {
+                    eprintln!("unsafe and partial definitions not supported; found {:?}", safety);
+                    std::process::exit(2);
+                }
                 assert!(!matches!(safety, DefinitionSafety::Unsafe | DefinitionSafety::Partial));
                 let name = self.get_name_ptr(name);
                 let ty = self.get_expr_ptr(ty);
@@ -882,6 +878,10 @@ impl<'a, R: BufRead> Parser<'a, R> {
                 assert!(self.declars.insert(name, theorem).is_none());
             }
             Opaque {name, ty, uparams, value, is_unsafe} => {
+                if is_unsafe {
+                    eprintln!("unsafe opaques not supported");
+                    std::process::exit(2);
+                }
                 assert!(!is_unsafe);
                 let name = self.get_name_ptr(name);
                 let ty = self.get_expr_ptr(ty);

@@ -2781,8 +2781,6 @@ dependencies = [
  "margin-canon",
  "margin-checker",
  "nanoda_lib",
- "num-bigint 0.5.1",
- "rustc-hash 1.1.0",
  "serde_json",
 ]
 
@@ -2946,7 +2944,7 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
 name = "nanoda_lib"
-version = "0.4.32"
+version = "0.4.33"
 dependencies = [
  "indexmap 2.14.2",
  "num-bigint 0.5.1",

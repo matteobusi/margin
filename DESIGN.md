@@ -34,7 +34,7 @@ Any person can verify the receipt: in the browser, with a CLI, or with a library
 | `crates/checker` | Axiom policy, statement cone, kernel interface | WASM, RISC-V, native |
 | `crates/verify` | Receipt verifier, library + CLI | WASM, native |
 | `crates/envbuild` | Environments (export or cache), prepare, pre-check, statement matching | Native |
-| `crates/kernel-nanoda` | Kernel adapter for the vendored nanoda_lib | WASM, RISC-V, native |
+| `crates/kernel-nanoda` | Kernel adapter for unmodified upstream nanoda_lib | WASM, RISC-V, native |
 | `zkvm/methods/guest` | RISC Zero guest program | zkVM |
 | `zkvm/host` | The `margin` CLI: keygen, export, run, prove, verify, match, claim | Native |
 | `server/` | CDN layout and registry (later) | Server |
