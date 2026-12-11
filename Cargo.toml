@@ -10,7 +10,7 @@ members = [
     "crates/kernel-nanoda",
 ]
 # zkvm/ is a separate workspace: it needs the RISC Zero toolchain.
-exclude = ["zkvm", "third_party"]
+exclude = ["zkvm", "third_party", "fuzz"]
 
 [workspace.package]
 version = "0.0.1"

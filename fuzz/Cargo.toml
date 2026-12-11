@@ -1,0 +1,46 @@
+# Fuzz targets for the decoders and encoders that run in the guest (roadmap Phase 0.5).
+# Needs nightly and cargo-fuzz:  cargo +nightly fuzz run <target> -- -max_total_time=600
+[package]
+name = "margin-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+margin-canon = { path = "../crates/canon", features = ["std", "lean4export"] }
+margin-checker = { path = "../crates/checker", features = ["std", "unsound-skip-typecheck"] }
+margin-journal = { path = "../crates/journal", features = ["std"] }
+
+[workspace]
+
+[[bin]]
+name = "prover_input"
+path = "fuzz_targets/prover_input.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "decl"
+path = "fuzz_targets/decl.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "journal"
+path = "fuzz_targets/journal.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ndjson_roundtrip"
+path = "fuzz_targets/ndjson_roundtrip.rs"
+test = false
+doc = false
+bench = false
