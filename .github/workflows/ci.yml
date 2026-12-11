@@ -8,6 +8,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { components: clippy }
       - run: scripts/check-nanoda.sh
+      - run: python3 scripts/check-upstreams.py
       - run: cargo test --workspace
       # chunks_exact_to_as_chunks: new in recent clippy; fixing it in the guest would change
       # the released image ID (panic locations), so it is allowed until the next guest change.
