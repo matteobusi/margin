@@ -22,7 +22,7 @@ cargo +nightly fuzz run -O <target> -- -max_total_time=600
 | `decl` | strict CE decoder accepts only encoder output; trusted decoder output re-encodes canonically | 3.7M runs, 5 min, no failure |
 | `ndjson_roundtrip` | CE → lean4export writer (what nanoda reads in the guest) → reader gives the same declaration | 4.2M runs, 5 min, no failure |
 | `journal` | journal and module journal decoding is canonical (one journal, one byte string) | 11.3M runs, 5 min, no failure |
-| `prover_input` | input decoding is canonical; the checker (without the kernel) never panics | see below |
+| `prover_input` | input decoding is canonical; the checker (without the kernel) never panics | 0.3M runs, 5 min, no failure |
 
 ## Differential testing on the Lean Kernel Arena (`scripts/arena.sh`)
 
