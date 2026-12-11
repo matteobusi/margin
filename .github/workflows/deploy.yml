@@ -1,6 +1,6 @@
 name: deploy
 # Builds the static site (with the WASM verifier) and publishes it with GitHub Pages:
-# https://matteobusi.github.io/margin/
+# https://lean-margin.dev/
 # One-time setup: Settings → Pages → Source: "GitHub Actions".
 on:
   push:
