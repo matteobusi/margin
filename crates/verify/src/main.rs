@@ -1,14 +1,15 @@
 //! `margin-verify` — verify a receipt, or inspect a raw journal.
 //!
 //! ```text
-//! margin-verify receipt <receipt.bin> [--checkers checkers.json] [--envs envs.json]   (needs --features risc0)
+//! margin-verify receipt <receipt.bin> [--checkers checkers.json] [--envs envs.json]
+//!                       [--signers signers.json [--threshold K]]  (needs --features risc0)
 //! margin-verify journal <journal.bin>                              (no verification)
 //! ```
 
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage:\n  margin-verify receipt <receipt.bin> [--checkers checkers.json] [--envs envs.json]\n  margin-verify journal <journal.bin>");
+    eprintln!("usage:\n  margin-verify receipt <receipt.bin> [--checkers checkers.json] [--envs envs.json] [--signers signers.json [--threshold K]]\n  margin-verify journal <journal.bin>");
     ExitCode::from(2)
 }
 
@@ -18,15 +19,21 @@ fn main() -> ExitCode {
         Some("journal") if args.len() == 2 => journal(&args[1]),
         Some("receipt") if args.len() >= 2 => {
             let (mut checkers, mut envs) = ("checkers.json".to_string(), "envs.json".to_string());
+            let (mut signers, mut threshold) = (None, 1usize);
             let mut rest = args[2..].iter();
             while let Some(flag) = rest.next() {
                 match (flag.as_str(), rest.next()) {
                     ("--checkers", Some(v)) => checkers = v.clone(),
                     ("--envs", Some(v)) => envs = v.clone(),
+                    ("--signers", Some(v)) => signers = Some(v.clone()),
+                    ("--threshold", Some(v)) => match v.parse() {
+                        Ok(k) => threshold = k,
+                        Err(_) => return usage(),
+                    },
                     _ => return usage(),
                 }
             }
-            receipt(&args[1], &checkers, &envs)
+            receipt(&args[1], &checkers, &envs, signers.as_deref(), threshold)
         }
         _ => usage(),
     }
@@ -55,10 +62,21 @@ fn journal(path: &str) -> ExitCode {
 }
 
 #[cfg(feature = "risc0")]
-fn receipt(path: &str, checkers: &str, envs: &str) -> ExitCode {
+fn receipt(path: &str, checkers: &str, envs: &str, signers: Option<&str>, threshold: usize) -> ExitCode {
     let run = || -> Result<String, Box<dyn std::error::Error>> {
-        let accepted = margin_verify::load_checkers(&std::fs::read_to_string(checkers)?)?;
-        let envs = margin_verify::load_environments(&std::fs::read_to_string(envs)?)?;
+        let read = |list: &str| -> Result<String, Box<dyn std::error::Error>> {
+            match signers {
+                None => Ok(std::fs::read_to_string(list)?),
+                Some(s) => {
+                    let signers = margin_verify::lists::load_signers(&std::fs::read_to_string(s)?)?;
+                    let (text, names) = margin_verify::lists::read_signed(std::path::Path::new(list), &signers, threshold)?;
+                    eprintln!("{list}: signed by {}", names.join(", "));
+                    Ok(text)
+                }
+            }
+        };
+        let accepted = margin_verify::load_checkers(&read(checkers)?)?;
+        let envs = margin_verify::load_environments(&read(envs)?)?;
         let v = margin_verify::verify_receipt(&std::fs::read(path)?, &accepted, &envs)?;
         Ok(format!(
             "VALID — checker {} ({}), environment {}\n\n{}",
@@ -81,7 +99,7 @@ fn receipt(path: &str, checkers: &str, envs: &str) -> ExitCode {
 }
 
 #[cfg(not(feature = "risc0"))]
-fn receipt(_: &str, _: &str, _: &str) -> ExitCode {
+fn receipt(_: &str, _: &str, _: &str, _: Option<&str>, _: usize) -> ExitCode {
     eprintln!("error: built without receipt verification. Rebuild with `--features risc0`.");
     ExitCode::FAILURE
 }

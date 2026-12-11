@@ -12,8 +12,8 @@
 //!                <env> <RootModule> <receipt.bin> <claim>...  module by module, cached
 //! margin run     [--project DIR] [--key K] [--reachable] <env> <Module> <receipt.bin> <claim>...
 //!                                                           export + prepare + check + prove
-//! margin verify  [--checkers F] [--envs F] [--claim C] <receipt.bin>
-//! margin match   [--checkers F] [--envs F] <receipt.bin> <env> <statement.ndjson> <claim>...
+//! margin verify  [--checkers F --envs F [--signers S [--threshold K]]] [--claim C] <receipt.bin>
+//! margin match   [--checkers F --envs F [--signers S [--threshold K]]] <receipt.bin> <env> <statement.ndjson> <claim>...
 //! margin claim   [--note TEXT] <receipt.bin> <owner.key>       signed authorship claim (JSON)
 //! margin image-id | demo <receipt.bin>
 //! ```
@@ -21,7 +21,8 @@
 //! `<env>` is an environment cache (from `margin env cache`) or a lean4export file.
 //! `lean4export` is found via `$MARGIN_LEAN4EXPORT` or `PATH`.
 //! The default trust lists (accepted checkers and environments) are built in; override
-//! them with `--checkers` / `--envs`.
+//! them with `--checkers` / `--envs`. With `--signers S.json`, the lists must carry
+//! signatures from at least `--threshold` (default 1) of the signers in `S.json`.
 
 use margin_canon::*;
 use margin_checker::ProverInput;
@@ -262,6 +263,19 @@ fn check(input: &[u8]) -> R<margin_journal::Journal> {
 }
 
 fn trust(a: &Args) -> R<(Vec<margin_verify::Checker>, Vec<margin_verify::Environment>)> {
+    // --signers S.json [--threshold K]: accept the lists only if K signers from S signed
+    // them (signature files next to each list). Needs explicit list files.
+    if let Some(s) = a.opts.get("--signers") {
+        let signers = margin_verify::lists::load_signers(&std::fs::read_to_string(s)?)?;
+        let k: usize = a.opts.get("--threshold").map(|t| t.parse()).transpose()?.unwrap_or(1);
+        let (Some(c), Some(e)) = (a.opts.get("--checkers"), a.opts.get("--envs")) else {
+            return Err("--signers needs --checkers and --envs".into());
+        };
+        let (ct, cn) = margin_verify::lists::read_signed(std::path::Path::new(c), &signers, k)?;
+        let (et, en) = margin_verify::lists::read_signed(std::path::Path::new(e), &signers, k)?;
+        eprintln!("trust lists signed by: checkers {}; environments {}", cn.join(", "), en.join(", "));
+        return Ok((margin_verify::load_checkers(&ct)?, margin_verify::load_environments(&et)?));
+    }
     let read = |k: &str, d: &str| -> R<String> {
         Ok(match a.opts.get(k) {
             Some(p) => std::fs::read_to_string(p)?,
@@ -321,7 +335,7 @@ fn cluster(a: &Args) -> Option<Cluster> {
 }
 
 /// `--open-theorems`: everything reachable, theorems in full. `--reachable`: everything
-/// reachable, theorems as statements. Default: only what the kernel uses.
+/// reachable, theorems as statements (also the default).
 fn open_mode(a: &Args) -> eb::OpenMode {
     if a.switches.contains("--open-theorems") {
         eb::OpenMode::Reachable { open_theorems: true }
@@ -471,7 +485,7 @@ fn run(args: Vec<String>) -> R<()> {
             prove(&input, out, None)
         }
         "verify" => {
-            let a = parse(rest, &["--checkers", "--envs", "--claim"], &[])?;
+            let a = parse(rest, &["--checkers", "--envs", "--signers", "--threshold", "--claim"], &[])?;
             let v = verify(&a)?;
             println!(
                 "VALID: checker {} ({}), environment {}\n\n{}",
@@ -491,7 +505,7 @@ fn run(args: Vec<String>) -> R<()> {
             Ok(())
         }
         "match" => {
-            let a = parse(rest, &["--checkers", "--envs"], &[])?;
+            let a = parse(rest, &["--checkers", "--envs", "--signers", "--threshold"], &[])?;
             let [receipt, env, stmt, claims @ ..] = a.pos.as_slice() else { return usage() };
             if claims.is_empty() {
                 return usage();

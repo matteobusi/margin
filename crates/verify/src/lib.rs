@@ -1,6 +1,7 @@
 //! Verify margin receipts and render their journal for humans.
 
 pub mod authorship;
+pub mod lists;
 pub mod release;
 mod pretty;
 
