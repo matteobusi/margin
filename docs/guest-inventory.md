@@ -51,6 +51,12 @@ Dependencies with `unsafe` that are linked: `core`/`alloc`/`std`, `hashbrown`,
    an overflowing stack must place frames, each saving `ra`, inside the zone. Fix in the
    next guest release. Present in all releases so far.
 2. **Local allocator patch** in `risc0-zkvm-platform` (roadmap Phase 0.1).
-3. **The declared graph is far larger than the linked code.** A `cargo vet` policy should
+3. **nanoda rejects some inputs by exiting.** Its parser calls `std::process::exit(2)` on
+   unsupported input (for example unsafe or partial definitions) instead of returning an
+   error. In the guest this halts with `Halted(2)`. That is safe: `Receipt::verify` and the
+   guest's `env::verify` (assumed module receipts) both require `Halted(0)`. Still, the
+   checker should reject partial definitions itself, as it does unsafe ones, so that the
+   rejection is ours and explicit (next guest release).
+4. **The declared graph is far larger than the linked code.** A `cargo vet` policy should
    cover the linked crates first; the rest matter only through build scripts and proc
    macros (build-time code execution, covered by the reproducible Docker build).
