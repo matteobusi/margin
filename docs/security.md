@@ -117,6 +117,9 @@ checksums pinned in the script.
   upstream fixes [#93](https://github.com/ammkrn/nanoda_lib/pull/93) (rejects unsafe and
   partial declarations) and [#98](https://github.com/ammkrn/nanoda_lib/pull/98)
   (nested-inductive constructor shadowing). Their receipts must be re-proved.
+- Release 0.0.8 is no longer accepted. Its guest did not detect a stack overflow (the
+  zkVM has no guard pages, so deep recursion could overwrite other memory silently; see
+  [guest-inventory.md](guest-inventory.md)). Its receipts must be re-proved with 0.0.9.
 
 - nanoda_lib is not formally verified. A soundness bug would let a false theorem through.
   A second, independent checker (lean4lean) with a two-checker policy is planned.
