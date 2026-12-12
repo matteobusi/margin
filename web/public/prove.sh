@@ -33,8 +33,8 @@ MARGIN_VERSION="v0.0.8"
 MARGIN_REPO="matteobusi/margin"
 # SHA-256 of the release binaries. Filled in when a release is published; while empty,
 # the script checks against the release's SHA256SUMS file instead (and says so).
-SHA_LINUX_X86_64=""
-SHA_MACOS_ARM64=""
+SHA_LINUX_X86_64="4c9ba955b6eab31fa4980b6fccdde4282e4c2a23952137e34f7b6d2e73639e8f"
+SHA_MACOS_ARM64="8626ad4c4a019ee09e7a7bf81ba45345e9a8f06830a5f2c791ac6a7afe78f488"
 # ML-DSA-87 release signing key (same as release-signing.pem on the website). Releases
 # from v0.0.4 on sign their SHA256SUMS files with it; checked when OpenSSL >= 3.5 is found.
 RELEASE_PEM="
