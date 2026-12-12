@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "name": "nanoda_lib 0.4.33 (7aa17cf, unmodified upstream) guest, release 0.0.8",
+    "image_id": "2ef6210c9f7bfc76a7ed57f8dfee70d43b0051861c7c3ce5c6c399ed61463dd2",
+    "status": "experimental: kernel not formally verified",
+    "rebuild": "cd zkvm && MARGIN_REPRODUCIBLE=1 cargo build --release -p margin-host --features kernel-nanoda && ./target/release/margin image-id"
+  }
+]
