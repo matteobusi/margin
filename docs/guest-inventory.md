@@ -48,15 +48,16 @@ Dependencies with `unsafe` that are linked: `core`/`alloc`/`std`, `hashbrown`,
    input depth. The largest stack frame in the guest is 2,048 bytes and no function moves
    `sp` by a register amount, so a guard zone (for example 64 KB, filled with a pattern
    below the stack and checked before the journal is committed) detects any overflow:
-   an overflowing stack must place frames, each saving `ra`, inside the zone. Fix in the
-   next guest release. Present in all releases so far.
-2. **Local allocator patch** in `risc0-zkvm-platform` (roadmap Phase 0.1).
+   an overflowing stack must place frames, each saving `ra`, inside the zone. Present in
+   releases up to 0.0.8; **fixed in 0.0.9** (`zkvm/methods/guest/src/main.rs`).
+2. **Local allocator patch** in `risc0-zkvm-platform` (roadmap Phase 0.1). **Removed in
+   0.0.9**: the guest uses upstream's TLSF allocator.
 3. **nanoda rejects some inputs by exiting.** Its parser calls `std::process::exit(2)` on
    unsupported input (for example unsafe or partial definitions) instead of returning an
    error. In the guest this halts with `Halted(2)`. That is safe: `Receipt::verify` and the
    guest's `env::verify` (assumed module receipts) both require `Halted(0)`. Still, the
    checker should reject partial definitions itself, as it does unsafe ones, so that the
-   rejection is ours and explicit (next guest release).
+   rejection is ours and explicit. **Done in 0.0.9** (`CheckError::PartialDecl`).
 4. **The declared graph is far larger than the linked code.** A `cargo vet` policy should
    cover the linked crates first; the rest matter only through build scripts and proc
    macros (build-time code execution, covered by the reproducible Docker build).

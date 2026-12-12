@@ -20,6 +20,7 @@ pub enum CheckError {
     UnknownConstant { decl: Name, constant: Name },
     UserAxiom(Name),
     UnsafeDecl(Name),
+    PartialDecl(Name),
     StatementInInput,
     Kernel { msg: String },
     ClaimNotFound(Name),
@@ -242,6 +243,9 @@ pub fn run_profiled<K: Kernel>(
             // The quotient constants must come from the environment.
             Decl::Quot { .. } => return Err(CheckError::UserAxiom(key)),
             d if d.is_unsafe() => return Err(CheckError::UnsafeDecl(key)),
+            // Partial definitions are not checked for termination. nanoda rejects them by
+            // exiting; reject them here, explicitly.
+            Decl::Definition { safety: margin_canon::Safety::Partial, .. } => return Err(CheckError::PartialDecl(key)),
             _ => {}
         }
         // Every referenced constant must already exist (or be defined by this block).

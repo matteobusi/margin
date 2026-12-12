@@ -23,14 +23,40 @@ fn mark(phase: &str) {
 /// Taken from the heap; the zkVM only pages in what is used, so the size costs nothing.
 const STACK_BYTES: usize = 256 << 20;
 
+/// Guard zone below the checker stack. The zkVM has no guard pages, so a stack overflow
+/// would silently overwrite the memory below the stack. The zone is filled with a pattern
+/// and checked before the journal is committed: any overflow must write into it, because
+/// every stack frame in the guest is at most 2 KB (largest `addi sp, sp, -N` is 2,048;
+/// no function moves `sp` by a register amount) and each non-leaf frame saves `ra`, a
+/// code address, which never equals the pattern. Re-check the frame bound when the
+/// toolchain changes (docs/guest-inventory.md).
+const GUARD_BYTES: usize = 64 << 10;
+const GUARD_WORD: u32 = 0xA5C3_5A3C;
+
+/// The journal, set by `run` and committed by `main` after the guard check.
+static OUTPUT: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+
 fn main() {
-    let layout = std::alloc::Layout::from_size_align(STACK_BYTES, 16).expect("stack layout");
+    let layout = std::alloc::Layout::from_size_align(GUARD_BYTES + STACK_BYTES, 16).expect("stack layout");
     // SAFETY: non-zero size; the block is never freed (the guest exits after `run`).
     let base = unsafe { std::alloc::alloc(layout) };
     assert!(!base.is_null(), "no memory for the checker stack");
+    // The first GUARD_BYTES of the block: raw pointers and volatile accesses only (no
+    // reference), because an overflowing stack may write there.
+    let guard = base.cast::<u32>();
+    for i in 0..GUARD_BYTES / 4 {
+        // SAFETY: in bounds of the block, 4-byte aligned (the block is 16-byte aligned).
+        unsafe { guard.add(i).write_volatile(GUARD_WORD) };
+    }
     // SAFETY: `top` is the 16-byte aligned end of a block owned by nothing else; `run`
     // returns normally (panics abort the guest), after which the old stack is restored.
-    unsafe { call_on_stack(base.add(STACK_BYTES), run) };
+    unsafe { call_on_stack(base.add(GUARD_BYTES + STACK_BYTES), run) };
+    // SAFETY: as above.
+    let intact = (0..GUARD_BYTES / 4).all(|i| unsafe { guard.add(i).read_volatile() } == GUARD_WORD);
+    assert!(intact, "checker stack overflow");
+    let output = OUTPUT.get().expect("checker produced no output");
+    env::commit_slice(output);
+    mark("committed");
 }
 
 /// Call `f` with the stack pointer set to `top`, then restore it.
@@ -77,7 +103,7 @@ extern "C" fn run() {
     // A failed check panics: the prover gets no receipt.
     let result = run_profiled(&input, &mut kernel, &mark, &mut verify_dep).expect("check failed");
     mark("checker done");
-    // Either the public journal (claims) or a module journal (module mode).
-    env::commit_slice(&result.output.encode());
-    mark("committed");
+    // Either the public journal (claims) or a module journal (module mode). Committed by
+    // `main`, after the stack guard check.
+    OUTPUT.set(result.output.encode()).expect("output set once");
 }

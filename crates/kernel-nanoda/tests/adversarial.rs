@@ -253,39 +253,15 @@ fn unsafe_declarations_are_rejected() {
     assert!(matches!(check(&input), Err(CheckError::UnsafeDecl(_))));
 }
 
-fn partial_input() -> ProverInput {
+#[test]
+fn partial_definitions_are_rejected() {
+    // Rejected by the checker before the kernel (nanoda would exit the process).
     let mut input = good();
     edit_user(&mut input, "double", |_, d| {
         let Decl::Definition { name, lparams, ty, val, hints, .. } = d else { panic!() };
         Decl::Definition { name, lparams, ty, val, hints, safety: Safety::Partial }
     });
-    input
-}
-
-/// Runs in a child process (see `partial_definitions_are_rejected`).
-#[test]
-fn partial_definitions_child() {
-    if std::env::var_os("MARGIN_TEST_CHILD").is_none() {
-        return;
-    }
-    // Reaching this line with Ok would mean the partial definition was accepted.
-    let r = check(&partial_input());
-    assert!(r.is_err(), "partial definition accepted");
-    std::process::exit(3);
-}
-
-#[test]
-fn partial_definitions_are_rejected() {
-    // The checker leaves partial definitions to the kernel. nanoda rejects them (#93) by
-    // exiting the process with status 2, so in the guest the receipt would end with
-    // `Halted(2)`, which `Receipt::verify` rejects (it requires `Halted(0)`). Run the check
-    // in a child process: status 2 (nanoda's exit) or 3 (a rejection) are both fine.
-    let status = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["partial_definitions_child", "--exact", "--nocapture", "--test-threads=1"])
-        .env("MARGIN_TEST_CHILD", "1")
-        .status()
-        .unwrap();
-    assert!(matches!(status.code(), Some(2) | Some(3)), "{status:?}");
+    assert!(matches!(check(&input), Err(CheckError::PartialDecl(x)) if x == n("double")));
 }
 
 #[test]
