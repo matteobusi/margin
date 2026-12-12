@@ -1,50 +1,51 @@
-import { BRAND } from "../brand";
 import { h } from "../dom";
+
+function faq(question: string, ...answer: HTMLElement[]) {
+  return h("details", {}, h("summary", {}, question), ...answer);
+}
 
 export function renderHome(root: HTMLElement) {
   root.append(
-    h("h1", {}, BRAND.name),
-    h("p", { class: "subtitle" }, BRAND.tagline),
-
-    h("p", {},
-      "Margin produces a small certificate, a ", h("em", {}, "receipt"), ", stating that a Lean 4 proof passes " +
-      "the kernel's type check. The receipt names the theorems and the definitions their statements use. " +
-      "It does not contain the proof. Anyone can check a receipt in a browser in a fraction of a second, " +
-      "without installing Lean or Mathlib."),
-    h("p", {}, "This is useful in two situations:"),
-    h("ul", {},
-      h("li", {}, h("strong", {}, "Large developments. "),
-        "A reviewer of a paper can check the receipt attached to it instead of rebuilding the formalization, " +
-        "which for a large Mathlib project takes hours and tens of gigabytes of memory."),
-      h("li", {}, h("strong", {}, "Proofs you are not ready to publish. "),
-        "The receipt shows that a proof exists, and when, without revealing it, much like the sealed " +
-        "envelopes (", h("em", {}, "plis cachetés"), ") that mathematicians deposit with an academy. " +
-        "You can later sign a claim that you are its author."),
+    h("section", { class: "intro", "aria-labelledby": "headline" },
+      h("div", {},
+        h("h1", { id: "headline" }, "Show that your Lean 4 proof checks"),
+        h("p", { class: "lede" }, "Share a receipt that anyone can verify while keeping the proof private."),
+        h("div", { class: "actions" },
+          h("a", { class: "primary", href: "#/examples" }, "Try an example receipt"),
+          h("a", { href: "#/prove" }, "Create a receipt"),
+          h("a", { href: "#/verify" }, "Verify a receipt"),
+        ),
+      ),
+      h("aside", { class: "margin-note", "aria-label": "Project status" },
+        h("strong", {}, "Pre-alpha"),
+        h("p", {}, "Do not rely on Margin for critical work yet."),
+      ),
     ),
 
-    h("h2", {}, "How it works"),
-    h("p", {},
-      "You run a script in your Lean project. It exports your theorems with lean4export and checks them " +
-      "with a Lean kernel (nanoda) inside the RISC Zero zero-knowledge virtual machine, on your own computer. " +
-      "The virtual machine outputs a STARK proof that this checker accepted your declarations. That proof is " +
-      "the receipt, about 220 KB. ",
-      h("a", { href: "#/about" }, "More details"), "."),
-    h("p", {},
-      "Only the three standard axioms are allowed (", h("code", {}, "propext"), ", ", h("code", {}, "Quot.sound"),
-      ", ", h("code", {}, "Classical.choice"), "). ", h("code", {}, "sorry"), ", ", h("code", {}, "native_decide"),
-      " and new axioms are rejected. Mathlib is supported."),
-
-    h("h2", {}, "Use it"),
-    h("ul", {},
-      h("li", {}, h("a", { href: "#/prove" }, "Prove a theorem"), ": one script, run in your project folder."),
-      h("li", {}, h("a", { href: "#/verify" }, "Verify a receipt"), ": in this browser, nothing is uploaded."),
-      h("li", {}, h("a", { href: "#/examples" }, "Examples"), ": receipts you can check right now."),
+    h("section", { class: "lower", "aria-labelledby": "workflow-title" },
+      h("div", { class: "workflow" },
+        h("h2", { id: "workflow-title" }, "How it works"),
+        h("p", {}, "Create a receipt in your Lean project and share it with a reviewer. " +
+          "They can verify it in their browser without seeing your proof."),
+      ),
+      h("section", { class: "faq", id: "faq", "aria-labelledby": "faq-title" },
+        h("h2", { id: "faq-title" }, "FAQ"),
+        faq("What does a valid receipt establish?",
+          h("p", {}, "It certifies that Margin’s checker accepted the declarations under its axiom policy.")),
+        faq("What does the verifier need to trust?",
+          h("p", {}, "Verification relies on the Lean checker identified by the receipt, the Lean environment it used, " +
+            "and the soundness of RISC Zero’s proof system."),
+          h("p", {}, "Use checker IDs and environment roots from a source you trust. Check that the public theorem " +
+            "statement and its definitions match what you intend to verify. ",
+            h("a", { href: "#/about" }, "Read the trust model"), ".")),
+        faq("What can someone see in the receipt?",
+          h("p", {}, "The receipt includes the theorem statements and information about the definitions they use. " +
+            "It omits the proof terms.")),
+        faq("Does anything get uploaded during verification?",
+          h("p", {}, "The browser checks the receipt locally, without a Lean installation.")),
+        faq("Can I rely on Margin for critical work?",
+          h("p", {}, "Margin is pre-alpha. Use it for experiments and evaluation.")),
+      ),
     ),
-
-    h("h2", {}, "Status"),
-    h("p", {},
-      "Pre-alpha. The kernel that runs inside the virtual machine is not formally verified, and proving " +
-      "takes from minutes to about an hour per theorem on a CPU. Do not rely on receipts for anything " +
-      "important yet. The source code is on ", h("a", { href: "https://github.com/matteobusi/margin" }, "GitHub"), "."),
   );
 }

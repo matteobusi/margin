@@ -41,3 +41,28 @@ export function dropZone(
   });
   return zone;
 }
+
+/**
+ * The frame shared by the screens other than the landing page: a heading and lede with an optional
+ * note in the margin, then a single reading column. Returns the column to fill.
+ */
+export function docPage(
+  root: HTMLElement,
+  opts: { title: string; lede: string | (Node | string)[]; note?: { label: string; body: (Node | string)[] } },
+): HTMLElement {
+  const lede = typeof opts.lede === "string" ? [opts.lede] : opts.lede;
+  const head = h("section", { class: "doc-head", "aria-labelledby": "page-title" },
+    h("div", {}, h("h1", { id: "page-title" }, opts.title), h("p", { class: "lede" }, ...lede)));
+  if (opts.note) {
+    head.append(h("aside", { class: "margin-note", "aria-label": opts.note.label },
+      h("strong", {}, opts.note.label), h("p", {}, ...opts.note.body)));
+  }
+  const body = h("div", { class: "doc" });
+  root.append(head, body);
+  return body;
+}
+
+/** Text with `backticks` rendered as inline code. */
+export function withCode(text: string): (Node | string)[] {
+  return text.split(/`([^`]+)`/).map((part, i) => (i % 2 ? h("code", {}, part) : part));
+}

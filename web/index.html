@@ -4,20 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Margin</title>
-    <meta name="description" content="Prove that Lean accepts your proof, without showing the proof." />
+    <meta name="description" content="Share a receipt showing that your Lean 4 proof checked while keeping the proof private." />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <header class="top">
-      <a href="#/" class="logo" id="brand-name">margin</a>
-      <nav>
-        <a href="#/prove">Prove</a>
-        <a href="#/verify">Verify</a>
-        <a href="#/examples">Examples</a>
-        <a href="#/about">About</a>
-      </nav>
+    <a class="skip" href="#app">Skip to content</a>
+    <header class="page masthead">
+      <a class="brand" href="#/"><span class="mark" aria-hidden="true"></span><span id="brand-name">Margin</span></a>
+      <nav id="nav" aria-label="Main navigation"></nav>
     </header>
-    <main id="app"></main>
-    <footer class="foot">Margin is pre-alpha and open source (Apache-2.0 or MIT). <a href="https://github.com/matteobusi/margin">Source on GitHub</a>.</footer>
+    <main class="page" id="app" tabindex="-1"></main>
+    <footer class="page footer">
+      <p>Open source · Apache-2.0 or MIT</p>
+      <a href="https://github.com/matteobusi/margin">Source on GitHub ↗</a>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

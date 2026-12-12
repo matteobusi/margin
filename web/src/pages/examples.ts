@@ -1,4 +1,4 @@
-import { h } from "../dom";
+import { docPage, h, withCode } from "../dom";
 import { resultView } from "../result";
 import { verifyPublished } from "../verifier";
 
@@ -13,17 +13,16 @@ interface Example {
 
 export function renderExamples(root: HTMLElement) {
   const list = h("div", {}, h("p", { class: "note" }, "Loading…"));
-  root.append(
-    h("h1", {}, "Examples"),
-    h("p", { class: "subtitle" }, "Receipts made with the published checker."),
-    list,
-  );
+  docPage(root, {
+    title: "Example receipts",
+    lede: "Receipts made with the published checker. Verify one here, or download it with its statement.",
+  }).append(list);
   fetch("examples/index.json", { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : []))
     .then((items: Example[]) => {
       list.replaceChildren();
       if (items.length === 0) {
-        list.append(h("p", {}, "The examples are being re-made with the current checker and will be back shortly."));
+        list.append(h("p", {}, "The examples are being remade with the current checker. They will be back shortly."));
         return;
       }
       for (const ex of items) list.append(example(ex));
@@ -33,7 +32,7 @@ export function renderExamples(root: HTMLElement) {
 
 function example(ex: Example) {
   const out = h("div", { "aria-live": "polite" });
-  const button = h("button", { class: "link", type: "button" }, "verify it here");
+  const button = h("button", { class: "link", type: "button" }, "Verify it here");
   button.addEventListener("click", async () => {
     button.setAttribute("disabled", "");
     out.replaceChildren(h("p", { class: "note" }, "Checking…"));
@@ -51,15 +50,15 @@ function example(ex: Example) {
     }
   });
   const links: (Node | string)[] = [
-    button, " · ",
-    h("a", { href: `examples/${ex.receipt}`, download: "" }, "download the receipt"), " · ",
-    h("a", { href: `examples/${ex.statement}`, target: "_blank" }, "statement"),
+    button,
+    h("a", { href: `examples/${ex.receipt}`, download: "" }, "Download the receipt"),
+    h("a", { href: `examples/${ex.statement}`, target: "_blank" }, "Statement"),
   ];
-  if (ex.authorship) links.push(" · ", h("a", { href: `examples/${ex.authorship}`, target: "_blank" }, "authorship claim"));
+  if (ex.authorship) links.push(h("a", { href: `examples/${ex.authorship}`, target: "_blank" }, "Authorship claim"));
   return h("section", { class: "example" },
-    h("h2", {}, ex.title),
-    h("p", {}, ex.description),
-    h("p", { class: "small" }, ...links),
+    h("h2", {}, ...withCode(ex.title)),
+    h("p", {}, ...withCode(ex.description)),
+    h("p", { class: "actions small" }, ...links),
     out,
   );
 }

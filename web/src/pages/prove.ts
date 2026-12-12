@@ -1,4 +1,4 @@
-import { h } from "../dom";
+import { docPage, h } from "../dom";
 import { commandBlock, setCommand } from "../result";
 
 interface Env {
@@ -34,66 +34,73 @@ export function renderProve(root: HTMLElement) {
     .then((r) => r.json())
     .then((envs: Env[]) => {
       versions.replaceChildren(...envs.filter((e) => !e.legacy).map((e) => h("tr", {},
-        h("td", {}, h("code", {}, e.lean ?? "?")),
+        h("td", {}, h("code", { title: e.lean ?? "" }, (e.lean ?? "?").replace(/^leanprover\/lean4:/, ""))),
         h("td", {}, e.mathlib ? h("span", {}, "Mathlib ", h("code", {}, e.mathlib.slice(0, 7))) : "core Lean only"),
       )));
     })
     .catch(() => versions.replaceChildren(h("tr", {}, h("td", { colspan: "2" }, "Could not load envs.json."))));
 
-  root.append(
-    h("h1", {}, "Prove a theorem"),
-    h("p", { class: "subtitle" }, "On your own computer, with one script."),
-
+  const c = (s: string) => h("code", {}, s);
+  docPage(root, {
+    title: "Create a receipt",
+    lede: "Run one script in your Lean project. It proves on your own computer; nothing about your project leaves it.",
+    note: { label: "Pre-alpha", body: ["Do not rely on Margin for critical work yet."] },
+  }).append(
+    h("h2", {}, "Before you start"),
     h("p", {},
       "You need Linux (x86-64) or a Mac with Apple silicon, about 12 GB of memory, and a Lean 4 project built " +
-      "with Lake whose theorems compile without ", h("code", {}, "sorry"), ". The project must use one of the " +
-      "versions below; others need a published environment, so ",
-      h("a", { href: "https://github.com/matteobusi/margin/issues" }, "open an issue"), " if yours is missing."),
+      "with Lake. Your theorems must compile without ", c("sorry"), "."),
+    h("p", {},
+      "The project must use one of the versions below. If yours is missing, ",
+      h("a", { href: "https://github.com/matteobusi/margin/issues" }, "open an issue"), "."),
     h("table", {},
-      h("thead", {}, h("tr", {}, h("th", {}, "lean-toolchain"), h("th", {}, "library"))),
+      h("thead", {}, h("tr", {}, h("th", {}, "Lean version"), h("th", {}, "Library"))),
       versions),
 
     h("h2", {}, "Run the script"),
-    h("p", {}, "Fill in your module and theorems to get the commands:"),
+    h("p", {}, "Enter your module and theorems to fill in the commands."),
     h("div", { class: "builder" },
       h("label", { for: "module" }, "Module"), module,
       h("label", { for: "theorems" }, "Theorems"), theorems,
-      h("label", { class: "check" }, checkOnly, "Only pre-check (a couple of minutes, no proof)"),
+      h("label", { class: "check" }, checkOnly, "Only pre-check: a couple of minutes, no receipt"),
       h("label", { class: "check" }, anonymous, "Anonymous: no owner key, so nobody can ever claim authorship"),
     ),
-    h("p", {}, "Download the script, then run it in the folder that contains your lakefile:"),
+    h("p", {}, "Download the script, then run it in the folder that contains your lakefile."),
     download,
     run,
     h("p", {},
-      "The script is plain bash; ", h("a", { href: "prove.sh", target: "_blank" }, "read it"),
-      " before running it if you like. It only downloads; nothing about your project leaves your computer."),
+      "The script is plain bash, and it only downloads. ", h("a", { href: "prove.sh", target: "_blank" }, "Read it"),
+      " before you run it."),
 
-    h("h2", {}, "What happens"),
+    h("h2", {}, "What the script does"),
     h("ol", {},
-      h("li", {}, "It reads ", h("code", {}, "lean-toolchain"), " and ", h("code", {}, "lake-manifest.json"),
+      h("li", {}, "Reads ", c("lean-toolchain"), " and ", c("lake-manifest.json"),
         " to find your Lean and Mathlib versions."),
-      h("li", {}, "The first time only, it downloads the margin tool (checking its SHA-256), builds lean4export " +
-        "for your Lean version, downloads the library data for your Mathlib version (1.8 GB) and creates an owner key " +
-        "in ", h("code", {}, "~/.margin"), "."),
-      h("li", {}, "It builds your project, exports the theorems and runs the same checker natively. This rejects ",
-        h("code", {}, "sorry"), ", ", h("code", {}, "native_decide"), " and new axioms, and estimates the proving time."),
-      h("li", {}, "It asks before proving, then proves. Expect minutes for small theorems and about an hour for a " +
-        "typical Mathlib result on a 16-core machine. The receipt goes to ", h("code", {}, "margin-out/"), "."),
+      h("li", {}, "On first use, downloads the margin tool and checks its SHA-256, downloads the library data for " +
+        "your Mathlib version (1.8 GB) and creates an owner key in ", c("~/.margin"), ". Toolchains before " +
+        "v4.35.0 ship no ", c("leanexport"), ", so it also builds ", c("lean4export"), " once."),
+      h("li", {}, "Builds your project, exports the theorems and runs the same checker natively. This step rejects ",
+        c("sorry"), ", ", c("native_decide"), " and new axioms, and estimates the proving time."),
+      h("li", {}, "Asks before proving, then proves. Small theorems take minutes; a typical Mathlib result takes " +
+        "about an hour on a 16-core machine. The receipt goes to ", c("margin-out/"), "."),
     ),
 
-    h("h2", {}, "Publish"),
+    h("h2", {}, "Share the receipt"),
     h("p", {},
-      "Put the receipt wherever you like: next to a paper, on your web page, in a repository. It shows the " +
-      "statements and hides the proofs. Add a statement file, your theorems with ", h("code", {}, ":= by sorry"),
-      ", so that readers can check with ", h("code", {}, "margin match"), " that the receipt proves exactly what you claim."),
-    h("p", {}, "To show that you are the author, now or years later, sign the receipt with your owner key and publish the result:"),
+      "Put the receipt next to a paper, on your web page or in a repository. Readers see the statements, not the proofs."),
+    h("p", {},
+      "Add a statement file too: your theorems with ", c(":= by sorry"), ". Reviewers can then run ",
+      c("margin match"), " to confirm that the receipt proves exactly what you claim."),
+
+    h("h2", {}, "Claim authorship"),
+    h("p", {}, "To show that you wrote the proof, now or years later, sign the receipt with your owner key and publish the result."),
     claim,
     h("p", {},
-      "Keep ", h("code", {}, "~/.margin/owner.key"), " secret and backed up. Without it nobody, you included, can claim the receipt."),
+      "Keep ", c("~/.margin/owner.key"), " secret and backed up. Without it, nobody can claim the receipt, including you."),
 
     h("details", {},
-      h("summary", {}, "Using the margin tool directly"),
-      h("p", {}, "The script is a wrapper around a few commands:"),
+      h("summary", {}, "Use the margin tool directly"),
+      h("p", {}, "The script wraps a few commands:"),
       h("pre", {},
         "margin keygen  owner.key\n" +
         "margin run     --key owner.key <env.cache> <Module> <out.receipt> <theorem>...\n" +
