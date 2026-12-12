@@ -1,0 +1,229 @@
+diff --git a/src/parser.rs b/src/parser.rs
+index f97b91c..d1fd3d2 100644
+--- a/src/parser.rs
++++ b/src/parser.rs
+@@ -51,31 +51,31 @@ pub struct Parser<'a, R: BufRead> {
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+-struct LeanMeta<'a> {
++pub struct LeanMeta<'a> {
+     version: Cow<'a, str>,
+     githash: Cow<'a, str>
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+-struct ExporterMeta<'a> {
++pub struct ExporterMeta<'a> {
+     name: Cow<'a, str>,
+     version: Cow<'a, str>
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+-struct FormatMeta<'a> {
++pub struct FormatMeta<'a> {
+     version: Cow<'a, str>
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+-struct FileMeta<'a> {
++pub struct FileMeta<'a> {
+     lean: LeanMeta<'a>,
+     exporter: ExporterMeta<'a>,
+     format: FormatMeta<'a>
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+-enum BackRef {
++pub enum BackRef {
+     #[serde(alias = "in")]
+     In(u32),
+     #[serde(alias = "il")]
+@@ -135,15 +135,15 @@ impl BackRef {
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+-struct ExportJsonObject<'a> {
++pub struct ExportJsonObject<'a> {
+     #[serde(flatten)]
+-    val: ExportJsonVal<'a>,
++    pub val: ExportJsonVal<'a>,
+     #[serde(flatten)]
+-    i: Option<BackRef>
++    pub i: Option<BackRef>
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+-enum DefinitionSafety {
++pub enum DefinitionSafety {
+     #[serde(rename = "unsafe")]
+     Unsafe,
+     #[serde(rename = "safe")]
+@@ -153,7 +153,7 @@ enum DefinitionSafety {
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+-enum QuotKind {
++pub enum QuotKind {
+     #[serde(rename = "type")]
+     Ty,
+     #[serde(rename = "ctor")]
+@@ -165,76 +165,76 @@ enum QuotKind {
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+-struct RecursorRule {
+-    ctor: u32,
+-    nfields: u16,
+-    rhs: u32,
++pub struct RecursorRule {
++    pub ctor: u32,
++    pub nfields: u16,
++    pub rhs: u32,
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+-struct IndInfo {
+-    name: u32,
++pub struct IndInfo {
++    pub name: u32,
+     #[serde(rename = "levelParams")]
+-    uparams: Vec<u32>,
++    pub uparams: Vec<u32>,
+     #[serde(rename = "type")]
+-    ty: u32,
+-    all: Vec<u32>,
+-    ctors: Vec<u32>,
++    pub ty: u32,
++    pub all: Vec<u32>,
++    pub ctors: Vec<u32>,
+     #[serde(rename = "isRec")]
+-    is_rec: bool,
++    pub is_rec: bool,
+     #[serde(rename = "isReflexive")]
+-    is_reflexive: bool,
++    pub is_reflexive: bool,
+     #[serde(rename = "numIndices")]
+-    num_indices: u16,
++    pub num_indices: u16,
+     #[serde(rename = "numNested")]
+-    num_nested: u16,
++    pub num_nested: u16,
+     #[serde(rename = "numParams")]
+-    num_params: u16,
++    pub num_params: u16,
+     #[serde(rename = "isUnsafe")]
+-    is_unsafe: bool
++    pub is_unsafe: bool
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+-struct Constructor {
+-    name: u32,
++pub struct Constructor {
++    pub name: u32,
+     #[serde(rename = "levelParams")]
+-    uparams: Vec<u32>,
++    pub uparams: Vec<u32>,
+     #[serde(rename = "type")]
+-    ty: u32,
++    pub ty: u32,
+     #[serde(rename = "isUnsafe")]
+-    is_unsafe: bool,
+-    cidx: u16,
++    pub is_unsafe: bool,
++    pub cidx: u16,
+     #[serde(rename = "numParams")]
+-    num_params: u16,
++    pub num_params: u16,
+     #[serde(rename = "numFields")]
+-    num_fields: u16,
+-    induct: u32
++    pub num_fields: u16,
++    pub induct: u32
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+-struct Recursor {
+-    name: u32,
++pub struct Recursor {
++    pub name: u32,
+     #[serde(rename = "levelParams")]
+-    uparams: Vec<u32>,
++    pub uparams: Vec<u32>,
+     #[serde(rename = "type")]
+-    ty: u32,
++    pub ty: u32,
+     #[serde(rename = "isUnsafe")]
+-    is_unsafe: bool,
++    pub is_unsafe: bool,
+     #[serde(rename = "numParams")]
+-    num_params: u16,
++    pub num_params: u16,
+     #[serde(rename = "numIndices")]
+-    num_indices: u16,
++    pub num_indices: u16,
+     #[serde(rename = "numMotives")]
+-    num_motives: u16,
++    pub num_motives: u16,
+     #[serde(rename = "numMinors")]
+-    num_minors: u16,
+-    rules: Vec<RecursorRule>,
+-    all: Vec<u32>,
+-    k: bool,
++    pub num_minors: u16,
++    pub rules: Vec<RecursorRule>,
++    pub all: Vec<u32>,
++    pub k: bool,
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+-enum ExportJsonVal<'a> {
++pub enum ExportJsonVal<'a> {
+     // The exporter metadata, incl. info about the lean, exporter, and format versions used
+     // to create the export file.
+     #[serde(rename = "meta")]
+@@ -401,7 +401,27 @@ pub fn parse_export_file<'p, R: BufRead>(
+         parser.line_num += 1;
+         line_buffer.clear();
+     }
+-    
++    finish(parser)
++}
++
++/// Same as `parse_export_file`, for records that are already deserialized: each record
++/// goes through exactly the code a line of an export file goes through after
++/// `serde_json::from_str`.
++pub fn parse_export_records<'p, 's, I: IntoIterator<Item = ExportJsonObject<'s>>>(
++    records: I,
++    config: Config,
++) -> Result<(crate::util::ExportFile<'p>, Vec<String>), Box<dyn Error>> {
++    let mut parser = Parser::new(std::io::empty(), config);
++    for record in records {
++        parser.go_record(record, "")?;
++        parser.line_num += 1;
++    }
++    finish(parser)
++}
++
++fn finish<'p, R: BufRead>(
++    parser: Parser<'p, R>,
++) -> Result<(crate::util::ExportFile<'p>, Vec<String>), Box<dyn Error>> {
+     // If the execution config has `unknown_pp_declar_hard_error: true`, and a `pp_declars` 
+     // that includes `foo`, then we return early with an error if no `foo` declaration is present 
+     // in the export file.
+@@ -614,8 +634,13 @@ impl<'a, R: BufRead> Parser<'a, R> {
+     }
+ 
+     fn go1(&mut self, line: &str) -> Result<(), Box<dyn Error>> {
++        let record = serde_json::from_str::<ExportJsonObject>(line)?;
++        self.go_record(record, line)
++    }
++
++    fn go_record(&mut self, record: ExportJsonObject<'_>, line: &str) -> Result<(), Box<dyn Error>> {
+         use ExportJsonVal::*;
+-        let ExportJsonObject {val, i: assigned_idx} = serde_json::from_str::<ExportJsonObject>(line)?;
++        let ExportJsonObject {val, i: assigned_idx} = record;
+         match val {
+             Metadata(json_val) => {
+                 let _ = check_semver(&json_val)?;

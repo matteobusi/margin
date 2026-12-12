@@ -951,6 +951,7 @@ dependencies = [
  "margin-checker",
  "margin-journal",
  "nanoda_lib",
+ "num-bigint 0.5.1",
  "serde_json",
 ]
 

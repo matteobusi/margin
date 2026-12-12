@@ -28,7 +28,9 @@ cargo +nightly fuzz run -O <target> -- -max_total_time=600
 
 The [Lean Kernel Arena](https://arena.lean-lang.org/) test suite: exports that the
 official Lean kernel accepts (good) or rejects (bad). Each runs through nanoda directly and
-through Margin's path (lean4export reader → canonical form → lean4export writer → nanoda).
+through Margin's path (lean4export reader → canonical form → nanoda records → nanoda). The
+`records` column checks the patched input route (`third_party/NANODA.md`): every record
+Margin hands nanoda equals nanoda's serde parse of the JSON line for it.
 
 ```bash
 curl -LO https://arena.lean-lang.org/lean-arena-tests.tar.gz && mkdir t && tar -xzf lean-arena-tests.tar.gz -C t
@@ -44,5 +46,18 @@ scripts/arena.sh t
 | bad | reject | reject | 96 |
 | bad | decline | decline | 2 |
 
+Records route (0.0.9): the same verdicts, and the records were the same on every test that
+Margin's reader takes (236; the 2 it refuses have no records).
+
 No bad test is accepted on either path, and the two paths agree on every test. Declines
 and refusals produce no receipt; they only cost completeness.
+
+## Records route on whole environments (`records_equiv`)
+
+`cargo run --release -p margin-envbuild --example records_equiv <env.cache | export.ndjson>`
+runs the records-route equivalence check on every declaration of an environment.
+
+| Environment | Declarations | Records | Result |
+|---|---|---|---|
+| Lean v4.36.0 `Init` | 58,547 | 6,265,328 | same |
+| Mathlib 5d3d31c | 733,551 | 110,289,487 | same (3 min, 8 GB) |

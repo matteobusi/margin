@@ -8,13 +8,13 @@ between the two versions and passing tests; record the move in the log below.
 The pins are also in machine-readable form in `upstreams.json`. `scripts/check-upstreams.py`
 checks that every lockfile uses exactly those versions and that each git pin appears where it
 is pinned (CI runs it); `--triage` lists what upstream published since each pin, for review.
-`scripts/check-nanoda.sh` checks that `third_party/nanoda_lib` is byte-identical to its pin.
+`scripts/check-nanoda.sh` checks that `third_party/nanoda_lib` is its pin plus the parser-only patches in `third_party/nanoda-patches`.
 
 ## Pins
 
 | Upstream | Role | Pin | Where it is pinned | Source |
 |---|---|---|---|---|
-| nanoda_lib | kernel (guest) | `7aa17cf6d5aca6a298db935f5a317076db2d1e25` | `third_party/NANODA.md`, `third_party/nanoda_lib` (byte-identical) | https://github.com/ammkrn/nanoda_lib |
+| nanoda_lib | kernel (guest) | `7aa17cf6d5aca6a298db935f5a317076db2d1e25` | `third_party/NANODA.md`, `third_party/nanoda_lib` (pin + `nanoda-patches`, `src/parser.rs` only) | https://github.com/ammkrn/nanoda_lib |
 | risc0-zkvm | guest runtime, prover, verifier | `3.1.0` | `zkvm/methods/guest/Cargo.lock`, `Cargo.lock`, `zkvm/Cargo.lock` | https://github.com/risc0/risc0 |
 | risc0-zkvm-platform | guest runtime (syscalls, heap) | `2.2.3`, unpatched | `zkvm/methods/guest/Cargo.lock` | https://github.com/risc0/risc0 |
 | risc0-embedded-alloc, rlsf | guest allocator (TLSF) | `0.7.0`, `0.2.3` | `zkvm/methods/guest/Cargo.lock` | https://github.com/risc0/risc0, https://github.com/yvt/rlsf |
