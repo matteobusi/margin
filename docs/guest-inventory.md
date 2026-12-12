@@ -49,7 +49,7 @@ Dependencies with `unsafe` that are linked: `core`/`alloc`/`std`, `hashbrown`,
    `sp` by a register amount, so a guard zone (for example 64 KB, filled with a pattern
    below the stack and checked before the journal is committed) detects any overflow:
    an overflowing stack must place frames, each saving `ra`, inside the zone. Present in
-   releases up to 0.0.8; **fixed in 0.0.9** (`zkvm/methods/guest/src/main.rs`).
+   releases up to 0.0.8 (0.0.8 revoked); **fixed in 0.0.9** (`zkvm/methods/guest/src/main.rs`).
 2. **Local allocator patch** in `risc0-zkvm-platform` (roadmap Phase 0.1). **Removed in
    0.0.9**: the guest uses upstream's TLSF allocator.
 3. **nanoda rejects some inputs by exiting.** Its parser calls `std::process::exit(2)` on
