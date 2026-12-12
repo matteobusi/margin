@@ -59,7 +59,7 @@ their axiom sets.
 ## Published roots
 
 ```bash
-margin env root init.ndjson      # output of `lean4export Init`
+margin env root init.ndjson      # output of `leanexport Init` (Lean ≥ v4.35.0)
 ```
 
 ## Module interfaces

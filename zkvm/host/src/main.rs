@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! margin keygen  <owner.key>                                   new prover key (pseudonymous)
-//! margin export  [--project DIR] <Module> <out.ndjson> <decl>... export with lean4export
+//! margin export  [--project DIR] <Module> <out.ndjson> <decl>... export with Lean's leanexport
 //! margin env     cache <env.ndjson> <out.cache> | root <env>   environment cache / root
 //! margin prepare [--key K] [--reachable] <env> <project.ndjson> <input.bin> <claim>...
 //! margin check   <input.bin>                                   native pre-check, no proof
@@ -18,8 +18,11 @@
 //! margin image-id | demo <receipt.bin>
 //! ```
 //!
-//! `<env>` is an environment cache (from `margin env cache`) or a lean4export file.
-//! `lean4export` is found via `$MARGIN_LEAN4EXPORT` or `PATH`.
+//! `<env>` is an environment cache (from `margin env cache`) or an NDJSON export.
+//! Exports are written by `leanexport`, the exporter shipped with Lean (v4.35.0 and later),
+//! run with `lake env`. Set `$MARGIN_EXPORTER` to use another binary in the same format,
+//! such as the standalone lean4export for older toolchains (`$MARGIN_LEAN4EXPORT` is still
+//! read for compatibility).
 //! The default trust lists (accepted checkers and environments) are built in; override
 //! them with `--checkers` / `--envs`. With `--signers S.json`, the lists must carry
 //! signatures from at least `--threshold` (default 1) of the signers in `S.json`.
@@ -227,12 +230,18 @@ fn keygen(out: &str) -> R<()> {
 }
 
 fn export(project: &str, module: &str, out: &str, decls: &[String]) -> R<()> {
-    let tool = std::env::var("MARGIN_LEAN4EXPORT").unwrap_or_else(|_| "lean4export".into());
+    let tool = std::env::var("MARGIN_EXPORTER")
+        .or_else(|_| std::env::var("MARGIN_LEAN4EXPORT"))
+        .unwrap_or_else(|_| "leanexport".into());
     let mut cmd = Command::new("lake");
     cmd.current_dir(project).args(["env", &tool, module, "--"]).args(decls);
     let output = cmd.output().map_err(|e| format!("running `lake env {tool}`: {e}"))?;
     if !output.status.success() {
-        return Err(format!("lean4export failed:\n{}", String::from_utf8_lossy(&output.stderr)).into());
+        return Err(format!(
+            "`lake env {tool}` failed (Lean before v4.35.0 has no leanexport: set MARGIN_EXPORTER to a lean4export binary):\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        )
+        .into());
     }
     std::fs::write(out, &output.stdout)?;
     eprintln!("exported {module} ({} declarations requested) to {out}", decls.len());

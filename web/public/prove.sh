@@ -9,7 +9,8 @@
 #   1. checks that your project uses a supported Lean / Mathlib version;
 #   2. downloads the margin CLI for your platform and checks its SHA-256 (and, with
 #      OpenSSL >= 3.5, the release's ML-DSA-87 signature);
-#   3. builds lean4export for your Lean version (once);
+#   3. finds the exporter: leanexport, shipped with Lean v4.35.0 and later (older
+#      toolchains: builds the standalone lean4export once);
 #   4. gets the environment cache for your Lean / Mathlib version (once);
 #   5. builds your project, exports the theorems, pre-checks them natively and
 #      estimates the proving time;
@@ -25,7 +26,7 @@
 #   -y, --yes        do not ask before starting a long proof
 #
 # Environment overrides: MARGIN_HOME (default ~/.margin), MARGIN_BIN (use this margin binary),
-# MARGIN_LEAN4EXPORT (use this lean4export binary).
+# MARGIN_EXPORTER (use this exporter binary instead of leanexport / lean4export).
 set -euo pipefail
 
 # ---- pinned versions ---------------------------------------------------------------
@@ -96,6 +97,8 @@ KrvDG6C8GQOfiZ53vNwDYolxqob1ft6Ll9Pct339NmExMBX1gw6IdM4oc0Zkznhz
 f/zKCIPtePkrgQGOoLBRRcAbkNuzdA==
 -----END PUBLIC KEY-----
 "
+# Standalone exporter, only for toolchains before v4.35.0 (which ship no leanexport).
+# Upstream deprecated it in favour of leanexport; both write identical exports.
 LEAN4EXPORT_URL="https://github.com/leanprover/lean4export"
 LEAN4EXPORT_REV="df81913eee5519d5a88ae5b0fd701b5298cc29ab"
 # Supported environments, one per line:
@@ -180,7 +183,7 @@ if [ -z "$ENV_LINE" ]; then
 fi
 IFS='|' read -r ENV_ID ENV_ROOT ENV_MODULE <<< "$ENV_LINE"
 info "environment: $ENV_ID (root ${ENV_ROOT:0:16}…)"
-mkdir -p "$MARGIN_HOME/bin" "$MARGIN_HOME/envs" "$MARGIN_HOME/lean4export"
+mkdir -p "$MARGIN_HOME/bin" "$MARGIN_HOME/envs"
 
 # ---- 2. margin ------------------------------------------------------------------------
 step "Getting margin $MARGIN_VERSION"
@@ -222,24 +225,27 @@ else
 fi
 info "checker image ID: $("$MARGIN" image-id)"
 
-# ---- 3. lean4export ----------------------------------------------------------------
-step "Getting lean4export for $TOOLCHAIN"
-if [ -n "${MARGIN_LEAN4EXPORT:-}" ]; then
-  L4E="$MARGIN_LEAN4EXPORT"; info "using MARGIN_LEAN4EXPORT=$L4E"
+# ---- 3. exporter -------------------------------------------------------------------
+step "Finding the exporter for $TOOLCHAIN"
+[ -z "${MARGIN_EXPORTER:-}" ] && [ -n "${MARGIN_LEAN4EXPORT:-}" ] && MARGIN_EXPORTER="$MARGIN_LEAN4EXPORT"
+if [ -n "${MARGIN_EXPORTER:-}" ]; then
+  EXPORTER="$MARGIN_EXPORTER"; info "using MARGIN_EXPORTER=$EXPORTER"
+elif lake env sh -c 'command -v leanexport' >/dev/null 2>&1; then
+  EXPORTER="leanexport"; info "leanexport (shipped with $TOOLCHAIN)"
 else
   L4E_DIR="$MARGIN_HOME/lean4export/$(printf '%s' "$TOOLCHAIN" | tr '/:' '__')"
-  L4E="$L4E_DIR/.lake/build/bin/lean4export"
-  if [ ! -x "$L4E" ]; then
-    info "building lean4export ${LEAN4EXPORT_REV:0:7} (a few minutes, once)"
+  EXPORTER="$L4E_DIR/.lake/build/bin/lean4export"
+  if [ ! -x "$EXPORTER" ]; then
+    info "$TOOLCHAIN has no leanexport; building lean4export ${LEAN4EXPORT_REV:0:7} (a few minutes, once)"
     rm -rf "$L4E_DIR"
     git clone -q "$LEAN4EXPORT_URL" "$L4E_DIR"
     git -C "$L4E_DIR" -c advice.detachedHead=false checkout -q "$LEAN4EXPORT_REV"
     printf '%s\n' "$TOOLCHAIN" > "$L4E_DIR/lean-toolchain"
     (cd "$L4E_DIR" && lake build lean4export >&2) || die "building lean4export failed"
   fi
-  info "$L4E"
+  info "$EXPORTER"
 fi
-export MARGIN_LEAN4EXPORT="$L4E"
+export MARGIN_EXPORTER="$EXPORTER"
 
 # ---- 4. environment cache ----------------------------------------------------------
 step "Getting the environment cache ($ENV_ID)"
@@ -259,7 +265,7 @@ if [ ! -f "$CACHE" ]; then
     [ "$ENV_MODULE" = "Mathlib" ] && { lake exe cache get >&2 || warn "lake exe cache get failed; lake build may take long"; }
     [ "$ENV_MODULE" = "Mathlib" ] && { lake build Mathlib >&2 || die "lake build Mathlib failed"; }
     tmp="$MARGIN_HOME/envs/$ENV_ID.ndjson.part"
-    lake env "$L4E" "$ENV_MODULE" > "$tmp" || { rm -f "$tmp"; die "lean4export $ENV_MODULE failed"; }
+    lake env "$EXPORTER" "$ENV_MODULE" > "$tmp" || { rm -f "$tmp"; die "exporting $ENV_MODULE failed"; }
     got="$("$MARGIN" env cache "$tmp" "$CACHE.part" | awk '/env_root:/ { print $2 }')"
     rm -f "$tmp"
     [ "$got" = "$ENV_ROOT" ] || { rm -f "$CACHE.part"; die "your $ENV_MODULE gives root $got, expected $ENV_ROOT. Is your checkout modified?"; }

@@ -77,8 +77,9 @@ covered by adversarial tests; trusted lists are reproduced by a second party.
      version, why it moved last, and who reviewed it. The list: nanoda_lib, the risc0
      crates in the guest and verifier (`risc0-zkvm`, `risc0-zkvm-platform`, circuits,
      verifier), RISC Zero's `sha2` fork, the risc0 Rust toolchain that builds the guest,
-     `hashbrown`, the ML-DSA and SHA-256 code in the verifier, and the Lean toolchain
-     and `lean4export` that produce environments.
+     `hashbrown`, the ML-DSA and SHA-256 code in the verifier, and the Lean toolchain,
+     whose `leanexport` produces environments (lean4export only for toolchains before
+     v4.35.0).
    - **Pin checks.** Extend the `check-nanoda.sh` idea to every vendored or patched
      source; `Cargo.lock` with checksums and `--locked` builds cover crates.io; the image
      ID covers the guest as a whole.
