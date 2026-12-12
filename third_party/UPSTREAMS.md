@@ -16,7 +16,8 @@ is pinned (CI runs it); `--triage` lists what upstream published since each pin,
 |---|---|---|---|---|
 | nanoda_lib | kernel (guest) | `7aa17cf6d5aca6a298db935f5a317076db2d1e25` | `third_party/NANODA.md`, `third_party/nanoda_lib` (byte-identical) | https://github.com/ammkrn/nanoda_lib |
 | risc0-zkvm | guest runtime, prover, verifier | `3.1.0` | `zkvm/methods/guest/Cargo.lock`, `Cargo.lock`, `zkvm/Cargo.lock` | https://github.com/risc0/risc0 |
-| risc0-zkvm-platform | guest runtime (allocator, syscalls) | `2.2.3` | `zkvm/methods/guest/Cargo.lock` (locally patched: see `risc0-zkvm-platform/VENDORED.md`; Phase 0.1 removes the patch) | https://github.com/risc0/risc0 |
+| risc0-zkvm-platform | guest runtime (syscalls, heap) | `2.2.3`, unpatched | `zkvm/methods/guest/Cargo.lock` | https://github.com/risc0/risc0 |
+| risc0-embedded-alloc, rlsf | guest allocator (TLSF) | `0.7.0`, `0.2.3` | `zkvm/methods/guest/Cargo.lock` | https://github.com/risc0/risc0, https://github.com/yvt/rlsf |
 | risc0-circuit-rv32im, -recursion, -keccak | circuits (verifier) | `4.1.0` | lockfiles | https://github.com/risc0/risc0 |
 | risc0-zkp, risc0-core, risc0-binfmt | STARK verifier, field, image ID | `3.0.6`, `3.0.2`, `3.0.6` | lockfiles | https://github.com/risc0/risc0 |
 | sha2 (RISC Zero fork) | SHA-256 in the guest (accelerated) | tag `sha2-v0.10.9-risczero.0` (`8631fab`) | `zkvm/methods/guest/Cargo.toml`, `Cargo.lock` | https://github.com/risc0/RustCrypto-hashes |

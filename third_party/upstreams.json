@@ -4,6 +4,8 @@
   "crates": {
     "risc0-zkvm": ["3.1.0"],
     "risc0-zkvm-platform": ["2.2.3"],
+    "risc0-embedded-alloc": ["0.7.0"],
+    "rlsf": ["0.2.3"],
     "risc0-circuit-rv32im": ["4.1.0"],
     "risc0-circuit-recursion": ["4.1.0"],
     "risc0-circuit-keccak": ["4.1.0"],
