@@ -35,7 +35,8 @@
       "repo": "leanprover/lean4export",
       "branch": "master",
       "pin": "df81913eee5519d5a88ae5b0fd701b5298cc29ab",
-      "pinned_in": "docs/environments.md"
+      "pinned_in": "web/public/prove.sh",
+      "note": "deprecated upstream; only for toolchains before v4.35.0, which ship no leanexport"
     }
   }
 }

@@ -18,11 +18,25 @@ Either download it from the release assets (then check its root with
 git clone https://github.com/leanprover-community/mathlib4 && cd mathlib4
 git checkout 5d3d31c
 lake exe cache get
-# lean4export (df81913) built with Mathlib's toolchain (leanprover/lean4:v4.37.0-rc1)
-lake env lean4export Mathlib > mathlib.ndjson      # ~28 min, 13 GB RAM, 6.4 GB
+lake env leanexport Mathlib > mathlib.ndjson       # ~28 min, 13 GB RAM, 6.4 GB
 margin env cache mathlib.ndjson mathlib.cache         # ~4 min, 9.5 GB RAM
 margin env root mathlib.cache                         # must print fb4484bb…7a67
 ```
+
+## The exporter
+
+Environments and your project are exported with `leanexport`, the exporter shipped with
+Lean from v4.35.0 on. It replaced the standalone
+[lean4export](https://github.com/leanprover/lean4export), which upstream deprecated. For
+v4.35.0, v4.36.0 and v4.37.0-rc1 the two write byte-identical exports (checked on `Init`
+and on Mathlib 5d3d31c), so the published `env_root` values did not change. Their writers
+differ in one rule: lean4export skips `partial` declarations and leanexport keeps them.
+Lean gives that safety only to the internal `f._unsafe_rec` code of a `partial def`, which
+no kernel term refers to, and the checker rejects such declarations anyway.
+
+Toolchains before v4.35.0 (the Mathlib 8f9d9cf environment, Lean v4.28.0) have no
+`leanexport`; for them use lean4export `df81913`, built with that toolchain. `prove.sh`
+does this on its own.
 
 ## Your project
 

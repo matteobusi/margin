@@ -1,7 +1,7 @@
 //! `margin build`: prove a large development module by module.
 //!
 //! 1. Ask Lean which module defines each constant (a small script run with `lake env lean`).
-//! 2. Export the claimed theorems with lean4export; the declarations outside the
+//! 2. Export the claimed theorems with leanexport; the declarations outside the
 //!    environment are the user declarations; group them by module.
 //! 3. In dependency order, each module becomes a module run (`MOD1` journal): its own
 //!    declarations, checked against the environment and the interfaces of the modules it

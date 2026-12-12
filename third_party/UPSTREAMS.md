@@ -27,8 +27,8 @@ is pinned (CI runs it); `--triage` lists what upstream published since each pin,
 | ml-dsa | authorship claims (verifier) | `=0.1.2` | `crates/verify/Cargo.toml`, `Cargo.lock` | https://github.com/RustCrypto/signatures |
 | ed25519-dalek | old (v1/v2) authorship claims (verifier) | `2.2.0` | `Cargo.lock` | https://github.com/dalek-cryptography/curve25519-dalek |
 | risc0 guest toolchain | compiles the guest | rzup `rust 1.97.0`, `cargo-risczero 3.1.0`, `r0vm 3.1.0`; reproducible builds in RISC Zero's pinned Docker image | `rzup`; image ID | https://github.com/risc0/risc0 |
-| lean4export | writes environments | `df81913eee5519d5a88ae5b0fd701b5298cc29ab` | `docs/environments.md`, `web/public/envs.json` | https://github.com/leanprover/lean4export |
-| Lean toolchains | check the environments | per environment in `web/public/envs.json` | `envs.json` | https://github.com/leanprover/lean4 |
+| Lean toolchains | build the environments; their `leanexport` writes the exports | per environment in `web/public/envs.json` | `envs.json` | https://github.com/leanprover/lean4 |
+| lean4export (deprecated) | writes exports for toolchains before v4.35.0 only (Mathlib 8f9d9cf, Lean v4.28.0) | `df81913eee5519d5a88ae5b0fd701b5298cc29ab` | `docs/environments.md`, `web/public/prove.sh` | https://github.com/leanprover/lean4export |
 
 ## Log
 
@@ -38,7 +38,8 @@ mis-stated), **security** (other vulnerabilities), **needed** (a change Margin n
 
 | Date | Upstream | From → to | Class | Notes |
 |---|---|---|---|---|
-| 2026-12-12 | lean4export | `df81913` (no move yet) | needed | Upstream deprecated the standalone exporter: merged into Lean core as of v4.35.0, and only the core exporter gets further security fixes. **Open:** move environment export (`docs/environments.md`, `prove.sh`, `envs.json`) to the core exporter for Lean ≥ v4.35.0 and check that `env_root` is unchanged. |
+| 2026-12-12 | lean4export → `leanexport` (Lean core) | `df81913` → the toolchain's own `leanexport` (Lean ≥ v4.35.0) | needed | Environments and projects are now exported with `leanexport` (`margin export`, `prove.sh`, `envs.json`, `docs/environments.md`). Byte-identical exports: `Init` on v4.36.0 (SHA-256 `93b61a43…`) and Mathlib 5d3d31c on v4.37.0-rc1 (`ddadab28…`), so every published `env_root` is unchanged. The writer is the same in v4.35.0–v4.37.0-rc1; its one change from `df81913` is that `partial` declarations (Lean's internal `_unsafe_rec` code) are no longer skipped. No kernel term reaches them, and the checker rejects them from 0.0.9 on. lean4export `df81913` stays only for the v4.28.0 environment. |
+| 2026-12-12 | lean4export | `df81913` (no move yet) | needed | Upstream deprecated the standalone exporter: merged into Lean core as of v4.35.0, and only the core exporter gets further security fixes. Moved (see the entry above): move environment export (`docs/environments.md`, `prove.sh`, `envs.json`) to the core exporter for Lean ≥ v4.35.0 and check that `env_root` is unchanged. |
 | 2026-12-12 | ml-dsa | 0.1.2 (no move) | none | 0.1.3 fixes a timing side channel in key generation and signing on Arm Cortex-M3 only. Margin signs on x86-64 and arm64. |
 | 2026-12-12 | serde_json | 1.0.154 (no move) | none | 1.0.155–157: `RawValue` validation and nesting, arbitrary-precision numbers, an error message. nanoda parses with `Value` and typed structs, without those features, and in the guest it only reads JSON that the guest itself wrote. |
 | 2026-12-12 | sha2, ed25519-dalek, risc0 | (no move) | none | sha2 0.11 and ed25519-dalek 3.0 are new major versions; risc0 5.0.0-rc.1 is a release candidate. No fixes for the pinned lines. |

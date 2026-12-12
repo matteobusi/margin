@@ -1,15 +1,15 @@
 [
   {
-    "name": "Mathlib 5d3d31c (Lean v4.37.0-rc1, lean4export df81913, env_root v3)",
+    "name": "Mathlib 5d3d31c (Lean v4.37.0-rc1, leanexport, env_root v3)",
     "env_root": "f75c9e41d45597b769eda65eb986fbc722f351cb3fb8791c08208d6fb9022b4d",
-    "rebuild": "in mathlib4 at 5d3d31c: lake exe cache get && lake env lean4export Mathlib > mathlib.ndjson && margin env root mathlib.ndjson",
+    "rebuild": "in mathlib4 at 5d3d31c: lake exe cache get && lake env leanexport Mathlib > mathlib.ndjson && margin env root mathlib.ndjson",
     "lean": "leanprover/lean4:v4.37.0-rc1",
     "mathlib": "5d3d31c50c7b58ed18150f0b58034c12cf3c6afa"
   },
   {
-    "name": "Mathlib 56a0058 (Lean v4.35.0, lean4export df81913, env_root v3)",
+    "name": "Mathlib 56a0058 (Lean v4.35.0, leanexport, env_root v3)",
     "env_root": "62e6e627c80e313ecec26d22a1ee5ace849a10806d75914447b7698765063b4c",
-    "rebuild": "in mathlib4 at 56a0058: lake exe cache get && lake env lean4export Mathlib > mathlib.ndjson && margin env root mathlib.ndjson",
+    "rebuild": "in mathlib4 at 56a0058: lake exe cache get && lake env leanexport Mathlib > mathlib.ndjson && margin env root mathlib.ndjson",
     "lean": "leanprover/lean4:v4.35.0",
     "mathlib": "56a005855ea17e0b0958f73ec801ae140b0a1679"
   },
@@ -21,9 +21,9 @@
     "mathlib": "8f9d9cff6bd728b17a24e163c9402775d9e6a365"
   },
   {
-    "name": "Lean v4.36.0 Init (lean4export df81913, env_root v3)",
+    "name": "Lean v4.36.0 Init (leanexport, env_root v3)",
     "env_root": "4294b723dc351996b85c6ec00db86ddb2775cf42bee36122e62cfafd8aaa8d0e",
-    "rebuild": "LEAN_PATH=$(lean --print-libdir) lean4export Init > init.ndjson && margin env root init.ndjson",
+    "rebuild": "elan run leanprover/lean4:v4.36.0 leanexport Init > init.ndjson && margin env root init.ndjson",
     "lean": "leanprover/lean4:v4.36.0"
   },
   {

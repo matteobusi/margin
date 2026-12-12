@@ -30,7 +30,7 @@ scripts/          helper scripts (rename, etc.)
 ## Use
 
 The easy way: in your Lake project, run the script served by the website,
-<https://lean-margin.dev/prove.sh> ([`web/public/prove.sh`](web/public/prove.sh)). It downloads `margin`, builds lean4export,
+<https://lean-margin.dev/prove.sh> ([`web/public/prove.sh`](web/public/prove.sh)). It downloads `margin`, finds Lean's exporter,
 gets the environment cache, creates an owner key in `~/.margin`, pre-checks, and proves:
 
 ```bash
@@ -61,9 +61,9 @@ margin build --cluster http://localhost:8081 <env.cache> Main main.receipt thm1 
 
 See [docs/composition.md](docs/composition.md) and [docs/cluster.md](docs/cluster.md).
 
-`margin run` = `margin export` (lean4export) + `margin prepare` + `margin check` (native, milliseconds)
-+ `margin prove` (zkVM). `lean4export` must be built for your Lean version and found via
-`$MARGIN_LEAN4EXPORT` or `PATH`.
+`margin run` = `margin export` (`lake env leanexport`) + `margin prepare` + `margin check` (native,
+milliseconds) + `margin prove` (zkVM). `leanexport` ships with Lean v4.35.0 and later; for older
+toolchains, point `$MARGIN_EXPORTER` at a lean4export binary built for your Lean version.
 
 ## Build
 
