@@ -2,8 +2,10 @@
 //!
 //!   arena direct <test.ndjson>   nanoda on the file as given (nanoda's own path)
 //!   arena margin <test.ndjson>   Margin's path: lean4export reader -> canonical form
-//!                                (encoded and decoded) -> lean4export writer -> nanoda,
+//!                                (encoded and decoded) -> nanoda records -> nanoda,
 //!                                every declaration checked
+//!   arena equiv  <test.ndjson>   the records route against the JSON route
+//!                                (`records::check_equivalent`); exit 0 if equal, 3 if not
 //!
 //! Exit status: 0 accepted, 1 rejected by the kernel, 2 declined by nanoda (its own
 //! `exit(2)`), 4 rejected by Margin's reader or canonical form. `scripts/arena.sh` runs
@@ -49,13 +51,13 @@ fn direct(text: &str) -> i32 {
     }
 }
 
-fn margin(text: &str) -> i32 {
+fn canon(text: &str) -> Result<(Arena, Vec<Decl>), i32> {
     let mut arena = Arena::new();
     let decls = match read_ndjson(text, &mut arena) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("margin reader: {}", e.0);
-            return 4;
+            return Err(4);
         }
     };
     // Through the canonical form, as in the guest: encode, then decode strictly.
@@ -67,10 +69,36 @@ fn margin(text: &str) -> i32 {
             Ok(d) => canon.push(d),
             Err(e) => {
                 eprintln!("canonical form: {e:?}");
-                return 4;
+                return Err(4);
             }
         }
     }
+    Ok((ce, canon))
+}
+
+fn equiv(text: &str) -> i32 {
+    let (ce, canon) = match canon(text) {
+        Ok(x) => x,
+        Err(c) => return c,
+    };
+    let all: Vec<&Decl> = canon.iter().collect();
+    match margin_kernel_nanoda::records::check_equivalent(&ce, &all) {
+        Ok(n) => {
+            println!("{} declarations, {n} records: same", all.len());
+            0
+        }
+        Err(e) => {
+            eprintln!("DIFFERENT: {e}");
+            3
+        }
+    }
+}
+
+fn margin(text: &str) -> i32 {
+    let (ce, canon) = match canon(text) {
+        Ok(x) => x,
+        Err(c) => return c,
+    };
     let all: Vec<&Decl> = canon.iter().collect();
     match NanodaKernel::default().check(&ce, &[], &all) {
         Ok(()) => 0,
@@ -84,7 +112,7 @@ fn margin(text: &str) -> i32 {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let [_, mode, file] = &args[..] else {
-        eprintln!("usage: arena direct|margin <test.ndjson>");
+        eprintln!("usage: arena direct|margin|equiv <test.ndjson>");
         std::process::exit(64);
     };
     let text = std::fs::read_to_string(file).expect("read test");
@@ -92,7 +120,11 @@ fn main() {
     // The arena runs nanoda with a 256 MiB stack; some tests recurse deeply.
     let code = std::thread::Builder::new()
         .stack_size(256 << 20)
-        .spawn(move || if mode == "direct" { direct(&text) } else { margin(&text) })
+        .spawn(move || match mode.as_str() {
+            "direct" => direct(&text),
+            "equiv" => equiv(&text),
+            _ => margin(&text),
+        })
         .unwrap()
         .join()
         .unwrap_or(1);

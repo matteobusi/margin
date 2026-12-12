@@ -813,6 +813,7 @@ dependencies = [
  "margin-canon",
  "margin-checker",
  "nanoda_lib",
+ "num-bigint 0.5.1",
  "serde_json",
 ]
 

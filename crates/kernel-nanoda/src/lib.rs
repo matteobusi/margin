@@ -1,11 +1,12 @@
-//! [`Kernel`] backed by nanoda_lib: unmodified upstream, in `third_party/nanoda_lib` (see
-//! `third_party/NANODA.md`).
+//! [`Kernel`] backed by nanoda_lib: upstream plus one input-boundary patch, in
+//! `third_party/nanoda_lib` (see `third_party/NANODA.md`).
 //!
-//! The adapter uses only nanoda's public interface, exactly as nanoda's own binary does:
-//! it writes the declarations as a lean4export file
-//! ([`margin_canon::lean4export::write_ndjson`]), parses it with
-//! [`nanoda_lib::parser::parse_export_file`] and checks the user declarations with
-//! `ExportFile::check_declar`. The environment declarations are trusted (not checked).
+//! The adapter builds nanoda's export records directly ([`records`]), without JSON, and
+//! hands them to `nanoda_lib::parser::parse_export_records`. That function, added by
+//! `third_party/nanoda-patches/0001-parser-records.patch`, runs each record through the code
+//! nanoda runs for a line of an export file once serde has parsed it. The adapter then
+//! checks the user declarations with `ExportFile::check_declar`. The environment
+//! declarations are trusted (not checked).
 //!
 //! nanoda reports a type error by panicking (caught here and returned as an error) and
 //! declines unsupported input (unsafe or partial declarations, `mdata`, duplicates) by
@@ -17,8 +18,10 @@ use margin_checker::{Kernel, KernelError};
 use nanoda_lib::util::Config;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
+pub mod records;
+
 /// Name written to the journal.
-pub const NAME: &str = "nanoda_lib 0.4.33 @ 7aa17cf";
+pub const NAME: &str = "nanoda_lib 0.4.33 @ 7aa17cf + parser-records";
 
 /// Axioms are not filtered here: `margin-checker` enforces the axiom policy on claims.
 /// Nat and String literal extensions match the official Lean kernel.
@@ -59,14 +62,14 @@ impl Kernel for NanodaKernel {
         // in the same order as `Decl::defined_names`.
         let env_len: usize = env.iter().map(|d| d.defined_names().len()).sum();
         let user_len: usize = user.iter().map(|d| d.defined_names().len()).sum();
-        let text = margin_canon::lean4export::write_ndjson(arena, &all).map_err(|e| KernelError(e.0))?;
+        let recs = records::records(arena, &all).map_err(KernelError)?;
         drop(all);
-        self.mark("kernel: export written");
+        self.mark("kernel: records built");
 
         let res = catch_unwind(AssertUnwindSafe(|| -> Result<(), String> {
             let config: Config = serde_json::from_str(CONFIG).map_err(|e| e.to_string())?;
             let (export, skipped) =
-                nanoda_lib::parser::parse_export_file(text.as_bytes(), config).map_err(|e| e.to_string())?;
+                nanoda_lib::parser::parse_export_records(recs, config).map_err(|e| e.to_string())?;
             self.mark("kernel: nanoda parsed");
             if !skipped.is_empty() {
                 return Err(format!("nanoda skipped declarations: {skipped:?}"));

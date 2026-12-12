@@ -9,7 +9,7 @@ pub struct KernelError(pub String);
 /// Implementations must be deterministic.
 ///
 /// Implementations:
-/// - `margin-kernel-nanoda`: nanoda_lib (Rust), unmodified upstream in `third_party/`.
+/// - `margin-kernel-nanoda`: nanoda_lib (Rust), upstream kernel plus one parser-only patch, in `third_party/`.
 /// - `lean4lean`: later. Needs Lean's C output and runtime compiled for riscv32.
 pub trait Kernel {
     /// Name and version, written to the journal (informational).

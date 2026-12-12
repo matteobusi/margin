@@ -94,13 +94,13 @@ mod tests {
         let sig_a = crate::release::sign(&sa, list);
         let sig_b = crate::release::sign(&sb, list);
 
-        assert_eq!(check_signed(list, &[sig_a.clone()], &signers, 1).unwrap(), vec!["a"]);
-        assert!(check_signed(list, &[sig_a.clone()], &signers, 2).is_err());
+        assert_eq!(check_signed(list, std::slice::from_ref(&sig_a), &signers, 1).unwrap(), vec!["a"]);
+        assert!(check_signed(list, std::slice::from_ref(&sig_a), &signers, 2).is_err());
         // The same signature twice counts once.
         assert!(check_signed(list, &[sig_a.clone(), sig_a.clone()], &signers, 2).is_err());
         assert_eq!(check_signed(list, &[sig_b, sig_a.clone()], &signers, 2).unwrap(), vec!["a", "b"]);
         // A changed list, or a signer not in the set, does not count.
-        assert!(check_signed(b"[]", &[sig_a.clone()], &signers, 1).is_err());
+        assert!(check_signed(b"[]", std::slice::from_ref(&sig_a), &signers, 1).is_err());
         let (_, sx) = signer("x", 9);
         assert!(check_signed(list, &[crate::release::sign(&sx, list)], &signers, 1).is_err());
         assert!(check_signed(list, &[sig_a], &signers, 0).is_err());

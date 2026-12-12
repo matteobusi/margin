@@ -18,7 +18,7 @@ proof system) depends on upstream work and improves on production; it does not g
 | # | Component | Size / origin | Assurance today |
 |---|---|---|---|
 | T1 | Guest logic: `crates/canon`, `crates/checker`, `crates/journal`, `crates/kernel-nanoda`, `zkvm/methods/guest` | ~4.6k lines of ours, ~45 unit tests | reviewed, reproducible build |
-| T2 | Kernel: nanoda_lib | upstream, pinned, unmodified (`scripts/check-nanoda.sh`) | upstream tests, none of ours beyond `nanoda_exports.rs` |
+| T2 | Kernel: nanoda_lib | upstream, pinned; kernel unmodified, one parser-only patch (`scripts/check-nanoda.sh`) | upstream tests, none of ours beyond `nanoda_exports.rs` |
 | T3 | Guest runtime: `risc0-zkvm-platform` | upstream 2.2.3 **with a local allocator patch** | none |
 | T4 | Guest dependencies | `hashbrown`, `sha2` (RISC Zero fork), risc0 crates; 173 packages in the guest lockfile | lockfile pinned, not reviewed |
 | T5 | Proof system: RISC Zero 3.1 STARK, recursion circuit, verifier | upstream | ~98 bits conjectured; upstream audits |

@@ -42,8 +42,9 @@ We rely on RISC Zero's construction and analysis; we have not verified it indepe
 
 1. **The checker** named by the image ID: our guest (decoder, policy, statement cone) and
    nanoda_lib. Open source, reproducible build, not formally verified. nanoda_lib is
-   unmodified upstream at a pinned commit (`third_party/NANODA.md`); Margin never patches
-   the kernel.
+   upstream at a pinned commit plus one patch to its input parser, which hands it records
+   without JSON (`third_party/NANODA.md`; CI checks the patch and that it touches only
+   `src/parser.rs`). Margin never patches the kernel itself.
 2. **RISC Zero**: soundness of the STARK and the recursion circuit; correctness of the
    verifier library you run.
 3. **`env_root`**: the environment declarations (checked by the official Lean kernel when

@@ -480,6 +480,13 @@ fn binder(bi: BinderInfo) -> &'static str {
     }
 }
 
+/// One record as an export line (with its newline), exactly as [`write_ndjson`] writes it.
+pub fn json_line(r: &Record) -> Result<String, ExportError> {
+    let mut out = String::new();
+    json_record(&mut out, r)?;
+    Ok(out)
+}
+
 fn json_record(out: &mut String, r: &Record) -> Result<(), ExportError> {
     let lp = |v: &Vec<u32>| join(v);
     match r {

@@ -1,6 +1,6 @@
 [package]
 name = "margin-kernel-nanoda"
-description = "Lean 4 kernel for margin, backed by the unmodified nanoda_lib type checker"
+description = "Lean 4 kernel for margin, backed by the nanoda_lib type checker (upstream kernel, parser-only patch)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,6 +10,7 @@ authors.workspace = true
 margin-canon = { workspace = true, features = ["std"] }
 margin-checker = { path = "../checker", default-features = false, features = ["std"] }
 nanoda_lib = { path = "../../third_party/nanoda_lib" }
+num-bigint = "0.5.1"
 serde_json.workspace = true
 
 [dev-dependencies]

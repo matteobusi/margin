@@ -17,7 +17,7 @@ from only these crates (by symbol size, largest first):
 | `core`, `alloc`, `std`, `compiler_builtins` | Rust runtime |
 | `margin_canon`, `margin_checker`, `margin_guest`, `margin_kernel_nanoda`, `margin_journal` | ours |
 | `num_bigint` | nanoda: natural-number literals |
-| `serde`, `serde_json`, `zmij` | nanoda: parses the lean4export file our adapter writes |
+| `serde`, `serde_json`, `zmij` | nanoda: its export-file parser (linked; since 0.0.9 the guest hands nanoda records directly and parses no JSON) |
 | `hashbrown`, `indexmap` | ours and nanoda: maps |
 | `risc0_zkvm`, `risc0_zkvm_platform`, `risc0_zkp` (digest type only) | guest API: I/O, `env::verify`, allocator, SHA-256 syscall |
 | `anyhow`, `semver` | `risc0_zkvm` guest API internals |
