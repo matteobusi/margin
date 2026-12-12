@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "title": "double (a + b) = double (b + a) (core Lean)",
+    "description": "A small core-Lean theorem about a public definition `double`. Environment: Lean v4.36.0 Init. Anonymous receipt (no owner key). Checker 0.0.8.",
+    "receipt": "double_comm.receipt",
+    "statement": "double_comm.statement.lean",
+    "claims": ["double_comm"]
+  }
+]
