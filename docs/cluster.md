@@ -101,37 +101,6 @@ segment size from the machine: 2^22 when every GPU has 40 GB or more and the hos
 `margin` prints its choice; set `MARGIN_SEGMENT_PO2` to override it. 2^22 needs more than
 26 GB of host RAM with this prover (killed on the 31 GB test VM).
 
-## AMD GPUs (ROCm, experimental)
-
-Upstream RISC Zero accelerates only CUDA and Metal. The
-[hemilabs/risc0](https://github.com/hemilabs/risc0) fork (`release-3.1`) adds ROCm and
-produces ordinary RISC Zero 3.1 receipts: same image ID, verified by the unmodified
-verifier. Build recipe (tested on an MI210, gfx90a, ROCm 6.4.1):
-
-1. Clone the fork at `release-3.1` (tested at `eb847a1`) and fetch its Git LFS files
-   (`circuit/recursion-zkrs/src/zkrs.tar.xz`, `circuit/recursion-control-zkrs/src/zkrs.tar.xz`).
-2. If your Cargo uses the new build-directory layout (`target/release/build/<crate>/<hash>`),
-   apply `docs/rocm-groth16-sys-layout.patch` to the fork (its build script looks for
-   `blst` in the old layout).
-3. In `zkvm/Cargo.toml`, `[patch.crates-io]` every `risc0-*` crate to the fork and `sppark` to
-   `hemilabs/risc0-sppark` rev `5f68eb3e`; in `zkvm/host/Cargo.toml` add
-   `rocm = ["risc0-zkvm/rocm"]`.
-4. Build:
-
-   ```bash
-   export RISC0_HIP_ARCH=gfx90a PROTOC=<protoc 29+> PATH=/opt/rocm/bin:$PATH
-   # -DNDEBUG -mprintf-kind=buffered: needed when the GPU has no PCIe atomics (typical in
-   # VMs with GPU passthrough); otherwise every kernel with a device printf/assert fails
-   # with "the operation cannot be performed in the present state".
-   # --gcc-install-dir: only if clang picks a GCC without C++ headers ('cmath' not found).
-   export HIPCC_COMPILE_FLAGS_APPEND="-DNDEBUG -mprintf-kind=buffered --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13"
-   MARGIN_PREBUILT_GUEST=margin-guest.bin cargo build --release -p margin-host --features kernel-nanoda,rocm
-   ```
-
-   If you change these flags after a build, `cargo clean -p` the `sppark` and `risc0-*-sys`
-   crates: not all of them rebuild on their own. `AMD_LOG_LEVEL=1` shows the HIP runtime's
-   errors ("Pcie atomics not enabled, hostcall not supported" is the PCIe-atomics case).
-
 ## Cost estimate
 
 Run `margin build --check-only` first: it checks every module natively and writes each
