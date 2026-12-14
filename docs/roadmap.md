@@ -105,7 +105,10 @@ covered by adversarial tests; trusted lists are reproduced by a second party.
 Exit criterion: a single kernel bug is not enough to forge a receipt that the default
 verifier policy accepts.
 
-1. **Two kernels.** The verifier accepts a module only if receipts from two
+1. **Two kernels.** (Design v2: one image contains several kernels; each run checks with
+   the kernels the prover chooses, and the journal records them; see `docs/protocol.md`
+   and `docs/kernels.md`. The text below is the earlier two-receipt plan.) The verifier
+   accepts a module only if receipts from two
    independent kernels, over the same input commitment, both pass. Candidates: nanoda,
    the official Lean C++ kernel compiled for riscv32, lean4lean once it runs in the guest.
    This generalizes milestone M6 (`DESIGN.md`: lean4lean, two-checker policy), which
@@ -132,7 +135,9 @@ implement the spec.
    Plus composition: module receipts with `assumed_id` combine into the same guarantee.
    Assumptions are axioms: kernel soundness (if K accepts, the declaration is well-typed),
    collision resistance of SHA-256, STARK soundness.
-2. **Choose the route to verified code** (decide after the spike in 2.3):
+2. **Choose the route to verified code.** Decided 2026-12-14: Rust → Aeneas for now;
+   Lean-first stays the long-term preference, revisited after the spike in 2.3
+   (`docs/trusted-core.md`). The options:
    - **Rust → Aeneas → Lean.** Keep the Rust guest and prove its Lean translation
      against the spec. Works with today's guest and toolchain. Trusts Charon/Aeneas's
      model of Rust, and rustc/LLVM.
@@ -223,4 +228,9 @@ environment, and the reader.
 | 2026-12-12 | Soundness fixes: released as soon as possible, with manual approval (Phase 0.7). |
 | 2026-12-12 | Production needs Phases 0, 1, 2 and 4; Phase 3 is deferred. |
 | 2026-12-12 | Groth16 wrap (old M8) dropped. |
-| open | Verification route: Rust → Aeneas, or Lean → executable (Phase 2.2). |
+| 2026-12-14 | Verification route: Rust → Aeneas for now; Lean-first revisited after the Lean-in-the-guest spike (Phase 2.2). |
+| 2026-12-14 | One image with several kernels (nanoda, con-ron); journal records the kernels; verifier policy is an allow-list of exact kernel IDs (Phase 1.1). |
+| 2026-12-14 | Default kernel policy: nanoda, until con-ron's cycle cost is down. |
+| 2026-12-14 | Input path: CE stays the committed format; con-ron gets NDJSON from a proved writer (Phase 1.2). |
+| 2026-12-14 | Trust lists format 2; unsigned external lists refused by default (`docs/trust-lists-v2.md`). |
+| 2026-12-14 | The browser verifies only. |

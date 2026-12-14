@@ -1,0 +1,43 @@
+# Kernels (draft for DESIGN.md v2)
+
+Status: draft, 2026-12-14.
+
+## Candidates
+
+| Kernel | Language | Proof | In the guest | Input requirements |
+|---|---|---|---|---|
+| nanoda | Rust | none | yes (releases up to 0.0.9) | accepts statement-only openings (axioms) |
+| con-ron | Rust | refines con-leche through Aeneas (`main_no_False`) | yes (spike, `spike/con-ron`) | full openings only; no `sorry` in any declaration; re-checks the environment it is given |
+| con-leche | Lean | consistency proof | no: needs compiled Lean in the guest | as con-ron |
+| lean4lean | Lean | partial | no: as con-leche | — |
+
+## Decisions
+
+| Decision | Why |
+|---|---|
+| The image contains nanoda and con-ron | con-ron has a proof; nanoda is independent of it (code, author, algorithm) |
+| The prover chooses the kernels of each run (`docs/protocol.md`) | one image for cheap and strong proofs |
+| Input preparation follows the strictest kernel chosen | with con-ron: everything opened in full |
+| Default verifier policy: nanoda, for now | con-ron costs about 10–15 times more cycles today (spike); switch the default to "con-ron and nanoda" once that cost is down |
+| Forbidden constants (`sorryAx`, …) rejected in every user declaration of a module | one rule for every kernel |
+| Patches as for nanoda: in `third_party/`, checked by CI, the patch hash in the kernel ID; never inside what con-ron's theorem covers | keep each kernel's assurance |
+| con-leche and lean4lean later | after a spike that runs compiled Lean in the guest |
+
+## Spike results (con-ron in the guest, 2026-12-14)
+
+Lean v4.36.0, Init environment, everything opened in full; cycles from `margin execute`.
+
+| Input | nanoda | con-ron |
+|---|---|---|
+| demo (3 user, 37 environment declarations) | 4.4 M | 394 M |
+| `a` (3 user, 1,258 environment declarations) | 191 M | 2,808 M |
+| `lists` (15 user, 1,293 environment declarations) | 251 M | 2,906 M |
+
+Where con-ron's cycles go:
+
+1. start-up, about 390 M per run (being profiled);
+2. writing NDJSON, about 270 M on `a`: 58 % is our dependency sort, which the prover can
+   supply instead (a wrong order only makes con-ron reject);
+3. re-checking the environment declarations: the bulk; it grows with the environment
+   cone. No patch: a trusted prefix would void con-ron's theorem. Environment receipts
+   checked by con-ron are the way out.
