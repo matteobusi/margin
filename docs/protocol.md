@@ -318,12 +318,12 @@ What the guest guarantees about what it gives each kernel: the environment openi
 | A1 | RISC Zero succinct receipts are perfect: a receipt for `(I, J)` exists only if some run of `I` produced `J` (knowledge soundness), and it shows nothing except `J` (zero knowledge). |
 | A2 | SHA-256 is an injective free function: no collisions, no inversion; different tags or prefix bytes give different hashes. |
 | A3 | ML-DSA-87 is unforgeable: only the holder of `sk` can make a signature that verifies with `pk`. |
-| A4 | Fewer than `k` of the verifier's list signers are compromised, and honest signers sign only correct lists: each `accepted` image is the reproducible build of the published guest with the kernels it lists; each `accepted` environment is a release of Lean (and its packages) exported faithfully, in which every declaration with `ax(d) ⊆ Ax` holds, and every built-in name of a listed kernel means what that kernel assumes. |
+| A4 | Fewer than `k` of the verifier's list signers are compromised, and honest signers sign only correct lists: each `accepted` image is the reproducible build of the published guest with the kernels it lists; each `accepted` environment is a release of Lean (and its packages) exported faithfully: closed (its declarations mention only its names), every declaration with `ax(d) ⊆ Ax` holds, and every built-in name of a listed kernel means what that kernel assumes. |
 | A5 | The guest is correct (lemma from Phase 2): if a run of `I` produces `J`, every check of "Run" holds for its input. |
 | A6 | Kernels resolve names: given a context satisfying K1, a kernel accepts a module only if each of its declarations mentions only names defined before it, or by itself, and defines no name twice. |
 | A7 | Some kernel of every accepted journal is sound: at least one clause of the verifier's policy contains only sound kernels. A sound kernel, given a context satisfying K1–K5, accepts declaration `d` with `ax(d) ⊆ Ax` only if `d` holds whenever the context declarations with `ax ⊆ Ax` hold, names read as the kernel reads them. |
 | A8 | Meaning is local: whether a declaration holds depends only on the declarations of the names it reaches. |
-| A9 | Statement-only openings are weaker: if a declaration holds when a name is read as an unknown constant of its type, it holds when that name is read as its full declaration. |
+| A9 | Statement-only openings are weaker: what a kernel proves from a declaration's statement holds of any value that satisfies the context, in particular of the declaration's own value. (In the model, A7 holds over every completion of the kernel's reading.) |
 
 A1–A5 are the protocol's; A6 and A7 are the kernels'; A8 and A9 are Lean's, as A4's
 "holds" is. There is no probability: the real bounds (about 98 bits for RISC Zero, the
@@ -447,6 +447,7 @@ A strand space in Lean, on top of
 |---|---|
 | `userKinds`, `kernelsInImage` | none: the model has only definitions and theorems, and a kernel is a parameter of the image |
 | `kernelsAccept`'s kernel contract | `WellScoped` (K1), `BuiltinsStd` (K3), `axiomsOK` (K5), hypotheses of A6 and A7 |
+| statement-only environment openings | `Input.stmtOnly`; A9 is `Completes` in A7; each run is read in full (`fullMeaning`) |
 | `receiptOK` | A1: a receipt is a symbolic term made only by a run |
 | `envListed`'s `env_require` | A4: listed environments are correct |
 | `allLeaves` | `allLeaves`, `distinct`, `onRoot` |
@@ -481,13 +482,14 @@ names defined by inductive blocks, diamonds, per-leaf salts, the axiom rule, and
 stated for what kernels actually guarantee. Each of these is now in the model, with an
 attack for each new check (`envClosed`, `fresh`, `notReserved`, `namesUnique`,
 `axiomsOK` with `sorryAx` in the environment), except inductive blocks and per-leaf
-salts.
+salts. Statement-only environment openings and A9 are modelled too; they needed A4 to
+say that environments are closed (a statement-only opening hides the names its body
+mentions, which a reader still reads as the environment's).
 
 **Not modelled:**
 
 - a semantics for Lean (only a toy one is built); universes, recursors, literals;
 - inductive blocks: each declaration defines one name, so `names(d)` is a singleton;
-- statement-only openings and A9: environment declarations are opened in full;
 - private cones that follow proofs (the model follows statements and definition values,
   which is all soundness needs);
 - byte formats and per-leaf salts (one salt per run; secrecy is not modelled);
