@@ -44,7 +44,10 @@ Private input `w`:
 - `env_root`, and openings of environment declarations with one Merkle multi-proof;
 - the receipts of the assumed modules (`deps`), with openings against their interface roots;
 - the user declarations of the module, in dependency order;
-- `pk`, and `sig = ML-DSA-87.sign(sk, "ce1/run/v1" ‖ SHA-256(J))`: the owner's approval;
+- approvals, each `(pk, sig)` with `sig = ML-DSA-87.sign(sk, "ce1/run/v1" ‖ SHA-256(J))`:
+  - in a final run (`public`), the owner's approval of this run's `J`;
+  - for each dependency whose owner is not this run's `owner`, that owner's approval of
+    `J_dep`;
 - `kernels`: the kernels to run, a non-empty subset of the kernels in image `I`;
 - `exports`: the names that the module exports;
 - `public`: whether the interface is published (a final run) or private (a module run).
@@ -64,7 +67,11 @@ The guest:
 5. builds the interface: the cone of `exports` (rules below), and its root;
 6. builds `J` (next section), with `J.kernels = kernels ∩ ⋂ J_dep.kernels` over the
    dependencies;
-7. checks `SHA-256(pk)` against `owner` and verifies `sig` over `J`;
+7. checks the approvals **where the owner changes**: in a final run, the owner's approval
+   of `J`; in every run, for each dependency `d` with `d.owner ≠ owner`, an approval of
+   `J_d` by the key behind `d.owner` (`SHA-256` of the public key against the owner hash,
+   then the signature). A module run whose dependencies all have its own owner checks
+   no signature;
 8. commits `J`.
 
 ### Journal, version 4
@@ -156,6 +163,17 @@ trust lists. The two-kernel rule of the roadmap (Phase 1) is a policy with two c
 
 The approval in step 7 shows that the owner approved `J`. There is no separate
 authorship claim (journal version 3 had one).
+
+Approvals are checked only where the owner changes, because each check costs about
+13.6 M cycles (spike, 2026-12-14: 11.1 M to decode the public key, 2.4 M to verify),
+which is many times a small module run. One check per build, plus one per module of
+another owner. P2 still holds:
+
+- a module that names another owner reaches `uses` only through a run that checked that
+  owner's approval of it;
+- a final receipt names its owner only if the owner approved its `J`. That approval
+  covers the owner's own modules too: the guest checked each of them, and the owner
+  approves the result.
 
 ## Versioning
 
@@ -257,7 +275,7 @@ StrandsRocq core. This model becomes the penetrator part of that model.
 | Forbidden constants rejected in every user declaration, not only in exports | one rule for every kernel; con-ron already refuses `sorry` anywhere |
 | Axiom policy on every exported declaration | one rule for libraries and final receipts; each leaf carries its axiom set |
 | No separate authorship claim | the approval in the guest already binds the owner to `J` |
-| Owner approval checked in the guest | nobody can be named without consent; public libraries need it |
+| Owner approval checked in the guest, where the owner changes (final run; dependencies of another owner) | nobody can be named without consent; one check per build instead of one per run |
 | Dependencies: same image and same `env_root` | simple; revisit for environment receipts |
 | Private interfaces commit to full declarations; public theorem entries are proof-free; no salt in entries | kernels without axioms (con-ron) need full openings; published entries must not depend on proofs |
 | Public reuse deferred | it needs its own design session |
@@ -270,4 +288,5 @@ StrandsRocq core. This model becomes the penetrator part of that model.
 
 ## Open questions
 
-1. The cycle cost of ML-DSA-87 verification in the guest (step 7).
+None at the moment. Measured: ML-DSA-87 verification in the guest, about 13.6 M cycles
+(see "Authorship"); a Keccak accelerator for SHAKE may lower it.
