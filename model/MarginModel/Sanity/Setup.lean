@@ -378,7 +378,10 @@ def Good0 (i : ℕ) : Prop := i = 7
 def GoodEnv0 (e : ℕ) : Prop := e = 5
 def KP0 : ℕ → Prop := fun _ ↦ False
 
-theorem P_resolves : KernelsResolve P := fun _ _ _ h hws ↦ (h hws).1
+/-- Every toy kernel is sound. -/
+def AllSound : ℕ → Prop := fun _ ↦ True
+
+theorem P_resolves : KernelsResolve P AllSound := fun _ _ _ _ h hws ↦ (h hws).1
 
 /-- With built-in names standard, the kernels read names as declared. -/
 theorem kview_std {E : List Entry} (h : BuiltinsStd P E) : kview (resolve E) = resolve E := by
@@ -395,8 +398,8 @@ theorem kview_std {E : List Entry} (h : BuiltinsStd P E) : kview (resolve E) = r
     rw [hy]
   · rfl
 
-theorem P_sound : KernelsSound P toySem := by
-  intro k ctx user hacc hws hstd hctx d hd hrec hax
+theorem P_sound : KernelsSound P toySem AllSound := by
+  intro k ctx user _ hacc hws hstd hctx d hd hrec hax
   obtain ⟨hall, h⟩ := hacc hws
   unfold ToyAccepts at h; rw [kview_std hstd] at h
   rcases h d hd with h | ⟨n, hn, y, hy, rfl, hf⟩
@@ -426,8 +429,6 @@ def L0 : TrustLists := { sequence := 0, checkers := [(7, [0])], envs := [5] }
 
 /-- The verifier: trusts signer `2`, threshold 1, requires kernel `0`. -/
 def V0 : Policy := { signers := [2], threshold := 1, minSeq := 0, require := [[0]] }
-/-- A verifier with an empty kernel policy (it accepts any kernels). -/
-def V1 : Policy := { V0 with require := [] }
 
 /-- What honest principals sign in the sanity checks: signer `2` signs `L0`, and `extra`. -/
 def Ap (extra : ℕ → Msg → Prop) (a : ℕ) (m : Msg) : Prop :=

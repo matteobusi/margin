@@ -83,7 +83,7 @@ macro "verifier_checks" : tactic => `(tactic| (
   intro c hc
   cases c <;> first
     | exact absurd rfl hc
-    | (simp [VCheck.holds, V0, V1, L0, out, ifaceTree, HashFn.root, HashFn.climb,
+    | (simp [VCheck.holds, V0, L0, out, ifaceTree, HashFn.root, HashFn.climb,
         Tree.ofList, P, shown1, shown2, base, privRun, openIn, fakeDep]
        try exact ⟨[2], by simp⟩)))
 
@@ -231,18 +231,6 @@ theorem depReceipts_needed : Attack (without .depReceipts) V0 (fun _ ↦ True) P
   oneRunFalse (J := out P inpDR) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpDR]; verifier_checks)
 
-/-- **Without `kernelsNonempty`**, a run with no kernel publishes `False`, and a verifier
-with an empty policy accepts it. -/
-def inpKN : Input :=
-  { base with
-    kernels := []
-    user := [falseThm 1]
-    iface := [falseThm 1] }
-theorem kernelsNonempty_needed :
-    Attack (without .kernelsNonempty) V1 (fun _ ↦ True) ProvesFalse :=
-  oneRunFalse (J := out P inpKN) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
-    (by simp only [inpKN]; verifier_checks)
-
 /-- **Without `finalApproval`**, a final receipt names owner `1`, who never approved it. -/
 theorem finalApproval_needed :
     Attack (without .finalApproval) V0 (fun _ ↦ True) OwnerNotApproved :=
@@ -357,13 +345,17 @@ theorem signed_needed : Attack full V0 (· ≠ .signed) ProvesFalse :=
     L9, _, 9, 5, J9 [0], shown1 (falseThm 1), vNode_run1,
     by simp only [J9, L9]; verifier_checks, _, List.mem_singleton_self _, rfl⟩
 
-/-- **Without `imageListed`**, the attacker's image is accepted by a verifier with an
-empty policy. (With a policy, `kernelsListed` also refuses it.) -/
-theorem imageListed_needed : Attack full V1 (· ≠ .imageListed) ProvesFalse :=
-  ⟨fun _ _ ↦ False, run1 L0 2 9 (J9 []), by simp,
+/-- **Without `imageListed`**, the attacker's image is accepted by a verifier that also
+skips `kernelsListed`, which is not needed (it refuses the same receipts). -/
+theorem imageListed_needed :
+    Attack full V0 (fun c ↦ c ≠ .imageListed ∧ c ≠ .kernelsListed) ProvesFalse :=
+  ⟨fun _ _ ↦ False, run1 L0 2 9 (J9 [0]), by simp,
     run1_exec (.inl ⟨rfl, rfl⟩) (attackerProve (badRun (by decide))),
-    L0, _, 9, 5, J9 [], shown1 (falseThm 1), vNode_run1,
-    by simp only [J9]; verifier_checks, _, List.mem_singleton_self _, rfl⟩
+    L0, _, 9, 5, J9 [0], shown1 (falseThm 1), vNode_run1,
+    by simp only [J9]; intro c hc; cases c <;> simp at hc <;>
+      (simp [VCheck.holds, V0, L0, out, ifaceTree, HashFn.root, HashFn.climb, Tree.ofList, P,
+        shown1]; try exact ⟨[2], by simp⟩),
+    _, List.mem_singleton_self _, rfl⟩
 
 /-- **Without `isPublic`**, a module receipt of owner `1`, who never approved it as a
 result, is accepted as a final receipt. -/

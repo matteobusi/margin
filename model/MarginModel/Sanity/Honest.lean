@@ -80,19 +80,21 @@ theorem honest_true :
     ∀ e ∈ shown1 thm1, toySem.Holds (readerMeaning P JH.env ((shown1 thm1).map (·.1))) e.1 :=
   Properties.published_true execH V0
     ⟨fewer_compromised V0 rfl, signers_honest V0 rfl (by simp [apH])⟩ toySem toy_local
-    P_resolves P_sound P_envs_correct L0 _ 7 JH _ ⟨_, vNode_run1⟩ acceptsH
+    AllSound ⟨[0], by simp [V0], fun _ _ ↦ trivial⟩ P_resolves P_sound P_envs_correct L0 _ 7 JH _
+    ⟨_, vNode_run1⟩ acceptsH
 
 /-- **With every check, nothing proves `False`.** In any execution of Margin's image where
-nobody is compromised and signer `2` signs only `L0`, a verifier with policy `V0` or `V1`
-never accepts a published leaf stating `False`. The attacks drop one check each and get
-one. -/
+nobody is compromised and signer `2` signs only `L0`, a verifier with a non-empty kernel
+policy (such as `V0`) never accepts a published leaf stating `False`. The attacks drop
+one check each and get one. -/
 theorem no_false {B : Bundle Strand} {extra : ℕ → Msg → Prop} (hx : ∀ m, ¬ extra 2 m)
     (hE : Execution (guest P Good0) KP0 (Ap extra) B) {V : Policy} (hV : V.signers = [2])
-    (hV1 : V.threshold = 1) {L : TrustLists} {sigs : Msg} {i : ℕ} {J : Journal}
+    (hV1 : V.threshold = 1) {c : List ℕ} (hc : c ∈ V.require) {L : TrustLists} {sigs : Msg} {i : ℕ} {J : Journal}
     {shown : List Shown} (received : Received B sigs i J)
     (hacc : VAccepts P V L sigs i J shown) : ∀ e ∈ shown, e.1.stmt ≠ falseStmt :=
   fun e he h ↦ not_holds_false h (Properties.published_true hE V
-    ⟨fewer_compromised V hV1, signers_honest V hV hx⟩ toySem toy_local P_resolves P_sound
-    P_envs_correct L sigs i J shown received hacc e he)
+    ⟨fewer_compromised V hV1, signers_honest V hV hx⟩ toySem toy_local AllSound
+    ⟨c, hc, fun _ _ ↦ trivial⟩ P_resolves P_sound P_envs_correct L sigs i J shown received hacc
+    e he)
 
 end MarginModel.Sanity

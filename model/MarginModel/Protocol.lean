@@ -497,10 +497,11 @@ def guestWith (P : Params) (Good : ℕ → Prop) (run : Check → Prop) : Guest 
 guest) runs every check. -/
 def guest (P : Params) (Good : ℕ → Prop) : Guest := guestWith P Good fun _ ↦ True
 
-/-- The checks the properties need. The others (`depsPrivate`, `exportsIn`, `coneEnv`)
-are not needed: `Properties.lean` proves the properties for an image that skips them. -/
+/-- The checks the properties need. The others (`depsPrivate`, `exportsIn`, `coneEnv`,
+`kernelsNonempty`) are not needed: `Properties.lean` proves the properties for an image
+that skips them. -/
 abbrev Check.Needed (c : Check) : Prop :=
-  c ∉ [Check.depsPrivate, .exportsIn, .coneEnv]
+  c ∉ [Check.depsPrivate, .exportsIn, .coneEnv, .kernelsNonempty]
 
 /-! ## 7. What the verifier checks -/
 
@@ -605,28 +606,34 @@ inductive WellScoped : List Entry → Prop
   | snoc (E : List Entry) (e : Entry) : WellScoped E → e.name ∉ names E →
       (∀ n ∈ e.refs, n = e.name ∨ n ∈ names E) → WellScoped (E ++ [e])
 
-/-- **Assumption A6 (kernels resolve names).** Given a well-scoped context (K1, which
-the guest guarantees: kernels trust their context), a kernel accepts a module only if the
-context followed by the module is well scoped: it refuses unknown and duplicate names in
-the module. -/
-def KernelsResolve (P : Params) : Prop :=
-  ∀ k ctx user, P.Accepts k ctx user → WellScoped ctx → WellScoped (ctx ++ user.map meaning)
+/-- **Assumption A6 (kernels resolve names),** for the kernels in `Sound`. Given a
+well-scoped context (K1, which the guest guarantees: kernels trust their context), a
+sound kernel accepts a module only if the context followed by the module is well scoped:
+it refuses unknown and duplicate names in the module. -/
+def KernelsResolve (P : Params) (Sound : ℕ → Prop) : Prop :=
+  ∀ k ctx user, Sound k → P.Accepts k ctx user → WellScoped ctx →
+    WellScoped (ctx ++ user.map meaning)
 
 /-- K3: every entry that defines a built-in name is its standard declaration. -/
 def BuiltinsStd (P : Params) (E : List Entry) : Prop :=
   ∀ y ∈ E, y.name ∈ P.builtins.map (·.name) → ∃ b ∈ P.builtins, y = meaning b
 
-/-- **Assumption A7 (kernels are sound).** Read names as a kernel does (the first
-declaration of that name in the context, then in the module). Given a well-scoped context
-(K1) in which built-in names are standard (K3) and every declaration with allowed axioms
-holds, every accepted declaration that records the axioms of what it mentions, all
-allowed, holds. -/
-def KernelsSound (P : Params) (S : Semantics) : Prop :=
-  ∀ k ctx user, P.Accepts k ctx user → WellScoped ctx →
+/-- **Assumption A7 (kernels are sound),** for the kernels in `Sound`. Read names as a
+kernel does (the first declaration of that name in the context, then in the module).
+Given a well-scoped context (K1) in which built-in names are standard (K3) and every
+declaration with allowed axioms holds, every declaration a sound kernel accepts that
+records the axioms of what it mentions, all allowed, holds. -/
+def KernelsSound (P : Params) (S : Semantics) (Sound : ℕ → Prop) : Prop :=
+  ∀ k ctx user, Sound k → P.Accepts k ctx user → WellScoped ctx →
     BuiltinsStd P (ctx ++ user.map meaning) →
     (∀ y ∈ ctx, y.axioms ⊆ P.Ax → S.Holds (resolve (ctx ++ user.map meaning)) y) →
     ∀ d ∈ user, axiomsOf (resolve (ctx ++ user.map meaning)) d ⊆ d.axioms → d.axioms ⊆ P.Ax →
       S.Holds (resolve (ctx ++ user.map meaning)) (meaning d)
+
+/-- **Assumption A7, the verifier's part.** Some clause of the verifier's policy has only
+sound kernels, so every journal it accepts lists a sound kernel. -/
+def SoundPolicy (V : Policy) (Sound : ℕ → Prop) : Prop :=
+  ∃ c ∈ V.require, ∀ k ∈ c, Sound k
 
 /-- What correct environments are (part of A4): every declaration with allowed axioms
 holds, its names read as the environment's (every Lean environment has `sorryAx`, which
@@ -708,10 +715,11 @@ structure SameMeaning (P : Params) (inp : Input) (E : List Entry) : Prop where
 
 * the image is a build of Margin's guest, and the environment is correct;
 * the owner approved `J`, and every module of another owner in `uses` was approved;
-* `J` lists at least one kernel of each clause of the policy, and at least one kernel;
+* `J` lists at least one kernel of each clause of the policy;
 * `J` was committed by a run with input `inp`, whose tree is good for every kernel `J`
   lists; the leaves are exactly the meanings of its interface;
-* if kernels resolve names (A6), the leaves mean what the kernels checked. -/
+* if some clause of the policy has only kernels that resolve names (A6), the leaves mean
+  what the kernels checked. -/
 structure Accepted (P : Params) (Good GoodEnv : ℕ → Prop) (KP : ℕ → Prop)
     (Ap : ℕ → Msg → Prop) (V : Policy) (i : ℕ) (J : Journal) (shown : List Shown) : Prop where
   good_image : Good i
@@ -719,10 +727,10 @@ structure Accepted (P : Params) (Good GoodEnv : ℕ → Prop) (KP : ℕ → Prop
   owner_approved : ¬ KP J.owner → Ap J.owner (.jr J)
   uses_approved : UsesApproved KP Ap J
   policy : ∀ c ∈ V.require, ∃ k ∈ c, k ∈ J.kernels
-  kernels_nonempty : J.kernels ≠ []
   final_run : ∃ inp, J = out P inp ∧ RunOK P i KP Ap J.env J.kernels inp ∧
     (∀ e ∈ shown, ∃ d ∈ inp.iface, e.1 = meaning d) ∧
     (∀ d ∈ inp.iface, ∃ e ∈ shown, e.1 = meaning d) ∧
-    (KernelsResolve P → SameMeaning P inp (shown.map (·.1)))
+    (∀ Sound, SoundPolicy V Sound → KernelsResolve P Sound →
+      SameMeaning P inp (shown.map (·.1)))
 
 end MarginModel

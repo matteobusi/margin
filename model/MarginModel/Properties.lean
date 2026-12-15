@@ -96,13 +96,15 @@ as a reader reads them: as the environment's declarations, or as the other publi
 leaves. -/
 theorem published_true (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics) (meaning_local : S.Local)
-    (kernels_resolve : KernelsResolve P) (kernels_sound : KernelsSound P S)
+    (Sound : ℕ → Prop) (sound_policy : SoundPolicy V Sound)
+    (kernels_resolve : KernelsResolve P Sound) (kernels_sound : KernelsSound P S Sound)
     (envs_correct : EnvsCorrect P S GoodEnv) (L : TrustLists) (sigs : Msg) (i : ℕ) (J : Journal)
     (shown : List Shown) (received : Received B sigs i J)
     (hacc : VAccepts P V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env (shown.map (·.1))) e.1 :=
   let ⟨_, hv⟩ := received
-  shown_holds (fun _ _ ↦ trivial) hE.1 hE.2 lists.1 lists.2 meaning_local kernels_resolve
+  shown_holds (fun _ _ ↦ trivial) hE.1 hE.2 lists.1 lists.2 sound_policy meaning_local
+    kernels_resolve
     kernels_sound envs_correct hv (fun c _ ↦ hacc c)
 
 /-! ## Checks the properties do not need
@@ -121,13 +123,15 @@ theorem verifier_sound_needed_only (hE : Execution (guestWith P Good Check.Neede
 
 theorem published_true_needed_only (hE : Execution (guestWith P Good Check.Needed) KP Ap B)
     (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics)
-    (meaning_local : S.Local) (kernels_resolve : KernelsResolve P)
-    (kernels_sound : KernelsSound P S) (envs_correct : EnvsCorrect P S GoodEnv) (L : TrustLists)
+    (meaning_local : S.Local) (Sound : ℕ → Prop) (sound_policy : SoundPolicy V Sound)
+    (kernels_resolve : KernelsResolve P Sound) (kernels_sound : KernelsSound P S Sound)
+    (envs_correct : EnvsCorrect P S GoodEnv) (L : TrustLists)
     (sigs : Msg) (i : ℕ) (J : Journal) (shown : List Shown) (received : Received B sigs i J)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env (shown.map (·.1))) e.1 :=
   let ⟨_, hv⟩ := received
-  shown_holds (fun _ h ↦ h) hE.1 hE.2 lists.1 lists.2 meaning_local kernels_resolve
+  shown_holds (fun _ h ↦ h) hE.1 hE.2 lists.1 lists.2 sound_policy meaning_local
+    kernels_resolve
     kernels_sound envs_correct hv hacc
 
 end MarginModel.Properties

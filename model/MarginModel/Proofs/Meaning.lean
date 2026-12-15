@@ -68,15 +68,15 @@ theorem shown_exact {inp : Input} (hpub : inp.isPublic = true) {shown : List Sho
 /-- **The published leaves mean what the kernels checked**, if kernels resolve names
 (A6) and no declaration of the run is an environment declaration. -/
 theorem final_meaning {inp : Input} {w : Msg} (hc : ∀ c : Check, c.Needed → c.holds P w inp)
-    (hpub : inp.isPublic = true) (hres : KernelsResolve P)
+    (hpub : inp.isPublic = true) {Sound : ℕ → Prop} (hres : KernelsResolve P Sound) {k : ℕ}
+    (hk : k ∈ (out P inp).kernels) (hks : Sound k)
     (hfresh : ∀ d ∈ inp.pool, P.envDecl inp.env d.name = none) {shown : List Shown}
     (hall : shown.length = (out P inp).size) (hdist : (shown.map (·.1.name)).Nodup)
     (hroot : ∀ e ∈ shown, P.H.climb e.2 (P.H.leaf (.pub e.1)) = (out P inp).iface) :
     SameMeaning P inp (shown.map (·.1)) := by
   obtain ⟨hsound, hcomplete⟩ := shown_exact hpub hall hdist hroot
   -- some kernel accepted the module, so everything the kernels know is well scoped
-  obtain ⟨k, hk⟩ := List.exists_mem_of_ne_nil _ (hc .kernelsNonempty (by decide))
-  have hscope := hres k _ _ (hc .kernelsAccept (by decide) k (mem_out_kernels hk).1)
+  have hscope := hres k _ _ hks (hc .kernelsAccept (by decide) k (mem_out_kernels hk).1)
     (context_scoped (hc .envClosed (by decide))
       (fun o ho ↦ (hc .openedOnRoot (by decide) o ho).1) (hc .openedClosed (by decide))
       (hc .namesUnique (by decide)))
