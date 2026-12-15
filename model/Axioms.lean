@@ -5,6 +5,7 @@ open MarginModel
 #print axioms Properties.signatures_authentic
 #print axioms Properties.receipts_valid
 #print axioms Properties.proofs_not_transmitted
+#print axioms Properties.openings_show_one_leaf
 #print axioms Properties.public_entries_proof_free
 #print axioms Properties.openings_sound
 #print axioms Properties.verifier_sound

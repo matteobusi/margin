@@ -40,7 +40,7 @@ def thmT : Decl := thm 1 (.const 101) (.num 10)
 
 /-- Unfolds the leaf checks of a concrete run. -/
 macro "leaf_checks" : tactic => `(tactic| (
-  simp [shown1, shown2, out, ifaceTree, Tree.ofList, HashFn.root, HashFn.climb, P, base]
+  simp [shown1, shown2, out, ifaceTree, List.mapIdx, Tree.ofList, HashFn.root, HashFn.climb, P, base]
   try (rintro a b (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) <;> rfl)))
 
 /-- **Without `fresh`**, the module publishes its own `Real.pi`, and a statement about it

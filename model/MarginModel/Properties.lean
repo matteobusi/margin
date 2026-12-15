@@ -65,6 +65,21 @@ theorem proofs_not_transmitted (G : Guest) (hE : Execution G KP Ap B) (y : ℕ) 
     ¬ Seen B (.sec y) :=
   fun ⟨n, hn, h⟩ ↦ proofs_not_sent hE.1 hE.2 y n hn h
 
+/-- **An opening shows one leaf.** A run's salt is never seen, and the salt `s_k` of leaf
+`k` of the run with salt `m` is seen only if an honest owner opened that leaf. The other
+leaves of an audit path show only their hashes, and without their salts these confirm no
+guess about them (that a salted hash hides what it hashes is not modelled: hashes are
+numbers).
+
+`(m, k)` names one leaf only if no two runs share a salt: **each module run needs a fresh
+salt.** With a salt reused, leaf `k` of a later run has the salt of leaf `k` of an
+earlier one, and whoever had the earlier opening can confirm guesses about it. -/
+theorem openings_show_one_leaf (G : Guest) (hE : Execution G KP Ap B) :
+    (∀ m, ¬ Seen B (.salt m)) ∧
+    ∀ m k, Seen B (.leafSalt m k) → ∃ i, (⟨(i, [⊕ .leafSalt m k]), 0⟩ : Node Strand) ∈ B :=
+  ⟨fun m ⟨n, hn, h⟩ ↦ salt_not_sent hE.1 hE.2 m n hn h,
+    fun _ _ ⟨_, hn, h⟩ ↦ leafSalt_opened hE.1 hE.2 hn h⟩
+
 /-- Theorems mean their statement only: public entries carry no proof. -/
 theorem public_entries_proof_free (d : Decl) (hthm : d.isThm = true) :
     (meaning d).body = none :=

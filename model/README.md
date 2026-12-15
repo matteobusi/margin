@@ -24,6 +24,7 @@ A symbolic model of Margin's protocol (`docs/protocol.md`) as a strand space, on
 | `signatures_authentic` | a seen signature of an uncompromised principal was approved by it |
 | `receipts_valid` (P1, P2, P4) | every seen receipt is valid: a run made it, its approvals are genuine, its dependency receipts are valid |
 | `proofs_not_transmitted` | the proofs a prover keeps are never sent (weaker than P3, indistinguishability, which is not proved) |
+| `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened; with a fresh salt per run, unopened leaves on an audit path confirm no guess |
 | `public_entries_proof_free` | public entries carry no proof |
 | `openings_sound` | an audit path to the root proves the leaf is in the tree |
 | `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment; the approvals of the owner and of every other owner whose modules were used; a good tree of runs for every kernel the journal lists; leaves that are exactly the final interface; and, if a clause of the policy has only kernels that resolve names (A6), leaves that mean what the kernels checked |
@@ -88,8 +89,9 @@ Not needed (`…_needed_only`):
   always opened in full (the design forbids anything else), and private cones follow
   statements and definition values only (the design also follows proofs, for kernels
   without axioms).
-- **Formats.** Hashes are injective with disjoint ranges (A2); a private leaf has one
-  salt per run, not per leaf; absence proofs are their result (`fresh`).
+- **Formats.** Hashes are injective with disjoint ranges (A2), and numbers: that a
+  salted leaf hides its declaration from whoever lacks its salt is not modelled, only
+  who gets which salt. Absence proofs are their result (`fresh`).
 - **The rest.** Leaf origins; `note`; `env_require`; time, list expiry and rollback;
   revocation; P3 as indistinguishability.
 

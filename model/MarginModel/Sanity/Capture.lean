@@ -39,19 +39,27 @@ def modB : Input :=
     exports := [300]
     iface := [xB] }
 
+/-- The salt of leaf `k` of a run with salt `0`. -/
+def s0 (k : ℕ) : ℕ := hash.leafSalt 0 k
+
+/-- Opening `d`, leaf `k` of `dep`'s interface, with audit path `path`. -/
+def openAt (dep : Journal) (d : Decl) (k : ℕ) (path : Path) : Opening :=
+  { decl := d, sources := [⟨dep, s0 k, path⟩] }
+
 /-- Audit paths in `A`'s interface `[x, d, L]`. -/
 def pathD : Path :=
-  [(true, hash.leaf (.priv 0 xA)), (false, hash.root (Tree.ofList [.priv 0 lA]))]
+  [(true, hash.leaf (.priv (s0 0) xA)), (false, hash.root (Tree.ofList [.priv (s0 2) lA]))]
 def pathL : Path :=
-  [(true, hash.leaf (.priv 0 xA)), (true, hash.leaf (.priv 0 dA)), (false, hash.empty)]
+  [(true, hash.leaf (.priv (s0 0) xA)), (true, hash.leaf (.priv (s0 1) dA)),
+    (false, hash.empty)]
 
 /-- The final run opens `B`'s `x`, then `A`'s `d` and `L`. Here `d` is `1`, so `L` states
 `1 = 0`, and the kernels accept `False`. -/
 def finalAB : Input :=
   { base with
     deps := [out P modA, out P modB]
-    opened := [openIn (out P modB) xB privPath, openIn (out P modA) dA pathD,
-      openIn (out P modA) lA pathL]
+    opened := [openIn (out P modB) xB privPath, openAt (out P modA) dA 1 pathD,
+      openAt (out P modA) lA 2 pathL]
     user := [falseThm 2 [] 302]
     exports := [2]
     iface := [falseThm 2 [] 302] }
@@ -81,9 +89,10 @@ def modPi : Input :=
     iface := [piA, dPi, lPi] }
 
 def pathDPi : Path :=
-  [(true, hash.leaf (.priv 0 piA)), (false, hash.root (Tree.ofList [.priv 0 lPi]))]
+  [(true, hash.leaf (.priv (s0 0) piA)), (false, hash.root (Tree.ofList [.priv (s0 2) lPi]))]
 def pathLPi : Path :=
-  [(true, hash.leaf (.priv 0 piA)), (true, hash.leaf (.priv 0 dPi)), (false, hash.empty)]
+  [(true, hash.leaf (.priv (s0 0) piA)), (true, hash.leaf (.priv (s0 1) dPi)),
+    (false, hash.empty)]
 
 /-- The final run opens the environment's `Real.pi`, then `A'`'s `d` and `L`. Here `d` is
 `3`, so `L` states `3 = 0`, and the kernels accept `False`. -/
@@ -91,7 +100,7 @@ def finalPi : Input :=
   { base with
     envOpened := [piDecl]
     deps := [out P modPi]
-    opened := [openIn (out P modPi) dPi pathDPi, openIn (out P modPi) lPi pathLPi]
+    opened := [openAt (out P modPi) dPi 1 pathDPi, openAt (out P modPi) lPi 2 pathLPi]
     user := [falseThm 2 [] 302]
     exports := [2]
     iface := [falseThm 2 [] 302] }
@@ -110,8 +119,8 @@ theorem freshDep_needed :
 
 /-- `openedClosed` refuses the first final run; `fresh` refuses the second's dependency. -/
 theorem finalAB_refused : ¬ finalAB.openedClosed := fun h ↦ by
-  have := h [openIn (out P modB) xB privPath] (openIn (out P modA) dA pathD)
-    [openIn (out P modA) lA pathL] rfl ⟨out P modA, 0, pathD⟩ (by simp [openIn]) 300
+  have := h [openIn (out P modB) xB privPath] (openAt (out P modA) dA 1 pathD)
+    [openAt (out P modA) lA 2 pathL] rfl ⟨out P modA, s0 1, pathD⟩ (by simp [openAt]) 300
     (by decide +kernel)
   revert this; decide +kernel
 theorem modPi_refused : ¬ ∀ d ∈ modPi.user, P.envDecl modPi.env d.name = none := by

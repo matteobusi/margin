@@ -17,6 +17,8 @@ variable {a g h m j : Msg} {d x k i : ℕ} {J : Journal} {L : TrustLists}
 @[simp, term_simps] theorem sub_jr : a ⊏ Msg.jr J ↔ a = .jr J := Iff.rfl
 @[simp, term_simps] theorem sub_lists : a ⊏ Msg.lists L ↔ a = .lists L := Iff.rfl
 @[simp, term_simps] theorem sub_sec : a ⊏ Msg.sec x ↔ a = .sec x := Iff.rfl
+@[simp, term_simps] theorem sub_salt : a ⊏ Msg.salt x ↔ a = .salt x := Iff.rfl
+@[simp, term_simps] theorem sub_leafSalt : a ⊏ Msg.leafSalt x k ↔ a = .leafSalt x k := Iff.rfl
 @[simp, term_simps] theorem sub_priv : a ⊏ Msg.priv k ↔ a = .priv k := Iff.rfl
 @[simp, term_simps] theorem sub_sig : a ⊏ Msg.sig k m ↔ a = .sig k m ∨ a ⊏ m := Iff.rfl
 @[simp, term_simps] theorem sub_pair : a ⊏ Msg.pair g h ↔ a = .pair g h ∨ a ⊏ g ∨ a ⊏ h :=
@@ -46,6 +48,11 @@ theorem Plain.sub {j a : Msg} (hj : Plain j) (ha : a ⊏ j) : Plain a := by
 @[simp] theorem Plain.not_priv {j : Msg} {k : ℕ} (hj : Plain j) : ¬ Msg.priv k ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
 @[simp] theorem Plain.not_sec {j : Msg} {x : ℕ} (hj : Plain j) : ¬ Msg.sec x ⊏ j :=
+  fun h ↦ by simpa [Plain] using hj.sub h
+@[simp] theorem Plain.not_salt {j : Msg} {x : ℕ} (hj : Plain j) : ¬ Msg.salt x ⊏ j :=
+  fun h ↦ by simpa [Plain] using hj.sub h
+@[simp] theorem Plain.not_leafSalt {j : Msg} {x k : ℕ} (hj : Plain j) :
+    ¬ Msg.leafSalt x k ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
 
 /-! ### The minimal-node argument, packaged -/
@@ -179,6 +186,52 @@ theorem proofs_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (y
     | prover _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       exact (G.run_plain hr).not_sec hmpt.2.1
+    | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
+
+/-! ### Salts -/
+
+/-- No run's salt is ever sent: its owner keeps it, and a receipt does not show its
+witness (A1). -/
+theorem salt_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (m : ℕ) :
+    ∀ n ∈ B, ¬ Msg.salt m ⊏ unsTerm n := by
+  intro n hn hy
+  obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.salt m ⊏ ·) hn hy
+  rcases hS _ hm with hpen | hhon
+  · cases hpen with
+    | prove _ _ _ _ hr =>
+      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
+      exact (G.run_plain hr).not_salt hmpt.2.1
+    | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
+  · cases hhon with
+    | prover _ _ _ _ _ hr =>
+      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
+      exact (G.run_plain hr).not_salt hmpt.2.1
+    | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
+
+/-- A leaf's salt that occurs in a bundle was sent by an opening of that leaf. -/
+theorem leafSalt_opened (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {m k : ℕ}
+    {n : Node Strand} (hn : n ∈ B) (hy : Msg.leafSalt m k ⊏ unsTerm n) :
+    ∃ i, (⟨(i, [⊕ .leafSalt m k]), 0⟩ : Node Strand) ∈ B := by
+  obtain ⟨⟨s, j⟩, hm, hmpt⟩ := exists_mpt hB (Msg.leafSalt m k ⊏ ·) hn hy
+  rcases hS _ hm with hpen | hhon
+  · cases hpen with
+    | prove _ _ _ _ hr =>
+      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
+      exact absurd hmpt.2.1 (G.run_plain hr).not_leafSalt
+    | leafSalt m' k' i' =>
+      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
+      obtain ⟨-, -, rfl⟩ := hmpt
+      exact absurd (sub_refl (Msg.salt m')) <|
+        salt_not_sent hB hS m' _ (mem_of_mem_of_index_lt (i := 0) hB hm (by omega))
+    | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
+  · cases hhon with
+    | prover _ _ _ _ _ hr =>
+      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
+      exact absurd hmpt.2.1 (G.run_plain hr).not_leafSalt
+    | opening m' k' i' =>
+      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
+      obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hmpt
+      exact ⟨i', hm⟩
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
 
 end MarginModel

@@ -83,7 +83,7 @@ macro "verifier_checks" : tactic => `(tactic| (
   intro c hc
   cases c <;> first
     | exact absurd rfl hc
-    | (simp [VCheck.holds, V0, L0, out, ifaceTree, HashFn.root, HashFn.climb,
+    | (simp [VCheck.holds, V0, L0, out, ifaceTree, List.mapIdx, HashFn.root, HashFn.climb,
         Tree.ofList, P, shown1, shown2, base, privRun, openIn, fakeDep]
        try exact ⟨[2], by simp⟩)))
 
@@ -357,7 +357,7 @@ theorem imageListed_needed :
     run1_exec (.inl ⟨rfl, rfl⟩) (attackerProve (badRun (by decide))),
     L0, _, 9, 5, J9 [0], shown1 (falseThm 1), vNode_run1,
     by simp only [J9]; intro c hc; cases c <;> simp at hc <;>
-      (simp [VCheck.holds, V0, L0, out, ifaceTree, HashFn.root, HashFn.climb, Tree.ofList, P,
+      (simp [VCheck.holds, V0, L0, out, ifaceTree, List.mapIdx, HashFn.root, HashFn.climb, Tree.ofList, P,
         shown1]; try exact ⟨[2], by simp⟩),
     _, List.mem_singleton_self _, rfl⟩
 

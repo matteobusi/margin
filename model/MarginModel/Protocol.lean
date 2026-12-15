@@ -177,6 +177,9 @@ def Tree.ofList : List Leaf → Tree
 injective (a public and a private entry never hash alike), node hashes are
 injective, and hashes of different kinds never coincide. -/
 structure HashFn where
+  /-- `s_k = H("ce1/leaf-salt" ‖ salt ‖ k)`: the salt of leaf `k` of a private interface
+  whose run has salt `salt`. -/
+  leafSalt : ℕ → ℕ → ℕ
   leaf : Leaf → ℕ
   node : ℕ → ℕ → ℕ
   empty : ℕ
@@ -216,6 +219,11 @@ inductive Msg where
   | lists : TrustLists → Msg
   /-- A secret atom: a proof that a prover keeps. -/
   | sec : ℕ → Msg
+  /-- The salt of a module run (32 random bytes), which its owner keeps. -/
+  | salt : ℕ → Msg
+  /-- `leafSalt m k`: the salt `s_k` of leaf `k` of the run with salt `m`. A hash: it
+  shows neither `m` nor `k`'s other leaves. -/
+  | leafSalt : ℕ → ℕ → Msg
   /-- The signing key of principal `a`. -/
   | priv : ℕ → Msg
   /-- The signature of principal `a` on `m` (ML-DSA-87). It does not hide `m`. -/
@@ -239,7 +247,8 @@ def Subterm (a : Msg) : Msg → Prop
   | b => a = b
 
 instance instDecidableSubterm (a : Msg) : (b : Msg) → Decidable (Subterm a b)
-  | .τ | .data _ | .jr _ | .lists _ | .sec _ | .priv _ => inferInstanceAs (Decidable (a = _))
+  | .τ | .data _ | .jr _ | .lists _ | .sec _ | .salt _ | .leafSalt _ _ | .priv _ =>
+    inferInstanceAs (Decidable (a = _))
   | .sig _ m =>
     have := instDecidableSubterm a m
     inferInstanceAs (Decidable (_ ∨ _))
@@ -294,6 +303,8 @@ inductive Pen (G : Guest) (KP : ℕ → Prop) : Strand → Prop
   /-- Use the key of a compromised principal; sign with any key it has. -/
   | key (a i : ℕ) : KP a → Pen G KP (i, [⊕ .priv a])
   | sign (a : ℕ) (m : Msg) (i : ℕ) : Pen G KP (i, [⊖ .priv a, ⊖ m, ⊕ .sig a m])
+  /-- Compute the salt of any leaf from a run's salt. -/
+  | leafSalt (m k i : ℕ) : Pen G KP (i, [⊖ .salt m, ⊕ .leafSalt m k])
   /-- Read the message of a signature, the journal of a receipt. -/
   | unsign (a : ℕ) (m : Msg) (i : ℕ) : Pen G KP (i, [⊖ .sig a m, ⊕ m])
   | journal (img : ℕ) (j : Msg) (i : ℕ) : Pen G KP (i, [⊖ .zk img j, ⊕ j])
@@ -308,7 +319,10 @@ journal; a list signer signs trust lists).
   sent) comes from the network; `x` (its proofs, and approvals given to it directly) stays
   private. It holds only genuine approvals, and no receipts, in `x`.
 * `verifier`: receives signed trust lists and a receipt. What it checks is `VAccepts`
-  (section 7). -/
+  (section 7).
+* `opening`: an owner opens leaf `k` of its run with salt `m` to someone: the
+  declaration and its audit path (bytes, which the attacker may have anyway) and the
+  leaf's salt. It may be sent to anyone, compromised principals included. -/
 inductive Honest (G : Guest) (Ap : ℕ → Msg → Prop) : Strand → Prop
   | approve (a : ℕ) (m : Msg) (i : ℕ) : Ap a m → Honest G Ap (i, [⊖ m, ⊕ .sig a m])
   | prover (img : ℕ) (r x j : Msg) (i : ℕ) :
@@ -318,6 +332,7 @@ inductive Honest (G : Guest) (Ap : ℕ → Msg → Prop) : Strand → Prop
       Honest G Ap (i, [⊖ r, ⊕ .zk img j])
   | verifier (sigs : Msg) (img : ℕ) (j : Msg) (i : ℕ) :
       Honest G Ap (i, [⊖ sigs, ⊖ .zk img j])
+  | opening (m k : ℕ) (i : ℕ) : Honest G Ap (i, [⊕ .leafSalt m k])
 
 /-- The strand space: every strand of an execution (a bundle) is the attacker's or an
 honest role. -/
@@ -410,11 +425,11 @@ opened ones. -/
 def Input.context (inp : Input) : List Entry :=
   inp.envOpened.map inp.envEntry ++ inp.opened.map (meaning ·.decl)
 
-/-- The interface tree: public entries in a final run; salted declarations in a module
-run. -/
-def ifaceTree (inp : Input) : Tree :=
+/-- The interface tree: public entries in a final run; in a module run, declarations,
+each with its leaf's salt. -/
+def ifaceTree (H : HashFn) (inp : Input) : Tree :=
   if inp.isPublic then Tree.ofList (inp.iface.map fun d ↦ .pub (meaning d))
-  else Tree.ofList (inp.iface.map fun d ↦ .priv inp.salt d)
+  else Tree.ofList (inp.iface.mapIdx fun k d ↦ .priv (H.leafSalt inp.salt k) d)
 
 /-- What dependency `d` adds to the `uses` of a run of `owner`: `d` itself and what `d`
 uses, except the modules of `owner`. -/
@@ -431,7 +446,7 @@ def out (P : Params) (inp : Input) : Journal where
   uses := (inp.deps.flatMap (usesOf inp.owner)).dedup
   module := inp.module
   isPublic := inp.isPublic
-  iface := P.H.root (ifaceTree inp)
+  iface := P.H.root (ifaceTree P.H inp)
   size := inp.iface.length
 
 /-- **Openings are closed, in order, for each of their dependencies.** Every name an

@@ -94,6 +94,7 @@ theorem encLeaf_mod (l : Leaf) : encLeaf l % 5 < 3 := by
   cases l <;> simp [encLeaf]
 
 def hash : HashFn where
+  leafSalt := Nat.pair
   leaf := encLeaf
   node a b := 5 * Nat.pair a b + 3
   empty := 4

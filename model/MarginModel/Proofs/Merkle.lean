@@ -41,9 +41,9 @@ theorem climb_sound (l : Leaf) : ∀ (p : Path) (t : Tree),
 end HashFn
 
 /-- The leaves of an interface tree. -/
-theorem ifaceTree_leaves (inp : Input) : (ifaceTree inp).leaves =
+theorem ifaceTree_leaves (H : HashFn) (inp : Input) : (ifaceTree H inp).leaves =
     if inp.isPublic then inp.iface.map (fun d ↦ .pub (meaning d))
-    else inp.iface.map (fun d ↦ .priv inp.salt d) := by
+    else inp.iface.mapIdx (fun k d ↦ .priv (H.leafSalt inp.salt k) d) := by
   unfold ifaceTree; split <;> simp [Tree.leaves]
 
 /-- A private leaf on the root of a run's interface is a declaration of a private
@@ -56,10 +56,9 @@ theorem priv_on_root {P : Params} {inp : Input} {d : Decl} {r : ℕ} {p : Path}
   split at this
   · simp at this
   · rename_i hp
-    simp only [List.mem_map] at this
-    obtain ⟨q, hq, he⟩ := this
+    obtain ⟨k, hk, he⟩ := List.mem_mapIdx.1 this
     cases he
-    exact ⟨by simpa using hp, hq⟩
+    exact ⟨by simpa using hp, List.getElem_mem _⟩
 
 /-- A public leaf on the root of a public run's interface is the meaning of an interface
 declaration. -/
