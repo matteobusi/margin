@@ -511,8 +511,8 @@ def Check.holds (P : Params) (w : Msg) (inp : Input) : Check → Prop
   | .exportsIn => ∀ n ∈ inp.exports, ∃ d ∈ inp.iface, d.name = n
   | .ifaceInPool => inp.iface ⊆ inp.pool
   -- 7. The cone is closed. A name an interface entry mentions is, if the run declares it,
-  -- in the interface; otherwise an environment name. (`docs/protocol.md` follows proofs
-  -- too in module runs, for kernels without axioms; soundness does not need it.)
+  -- in the interface; otherwise an environment name. Cones follow statements and
+  -- definition values, never proofs: proofs stay with their owner.
   | .coneClosed => ∀ d ∈ inp.iface, ∀ n ∈ (meaning d).refs,
       n ∈ inp.names → ∃ d' ∈ inp.iface, d'.name = n
   | .coneEnv => ∀ d ∈ inp.iface, ∀ n ∈ (meaning d).refs,

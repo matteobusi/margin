@@ -86,9 +86,8 @@ Not needed (`…_needed_only`):
 - **Openings.** Environment declarations may be opened as statements only
   (`stmtOnly`); A9 is part of A7, which holds over every completion of the kernels'
   reading (the toy semantics satisfies it: `holds_mono`). Dependency definitions are
-  always opened in full (the design forbids anything else), and private cones follow
-  statements and definition values only (the design also follows proofs, for kernels
-  without axioms).
+  always opened in full (the design forbids anything else), dependency theorems as
+  statements; cones follow statements and definition values only, as in the design.
 - **Formats.** Hashes are injective with disjoint ranges (A2), and numbers: that a
   salted leaf hides its declaration from whoever lacks its salt is not modelled, only
   who gets which salt. Absence proofs are their result (`fresh`).
