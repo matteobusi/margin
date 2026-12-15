@@ -103,9 +103,12 @@ s_i     = H("ce1/leaf-salt" ‖ salt ‖ u32 i)
 leaf_i  = H(0x00 ‖ s_i ‖ name_hash(key(d)) ‖ decl_hash(header(d)) ‖ decl_hash(d) ‖ axioms_hash(ax(d)))
 ```
 
-`salt` is 32 random bytes chosen by the owner and kept with the module. An opening shows
-`s_i`, never `salt`. Each leaf is salted, so the hashes of unopened leaves on an audit
-path confirm no guess about them.
+`salt` is 32 random bytes chosen by the owner, **fresh for each module run**, and kept
+with that run's journal (to open its leaves later). An opening shows `s_i`, never
+`salt`. Each leaf is salted, so the hashes of unopened leaves on an audit path confirm
+no guess about them. A salt reused across runs gives leaf `i` of a later run the salt of
+leaf `i` of an earlier one: whoever had that opening could confirm guesses about the new
+leaf.
 
 A **public** interface (final run) has one leaf per declaration of its cone, sorted by
 `name_hash(key(d))`, strictly increasing:
@@ -395,9 +398,8 @@ check per build, plus one per module of another owner. P2 still holds:
 - An approval of `J_d` works for anyone who holds `J_d`, its receipt and the openings
   they need: it is how a module is cited.
 - An owner who reuses a module across builds with different keys makes it a module of
-  another owner: it appears in `uses` and links the builds. Reusing a `salt` across
-  builds of the same module with other images or environments links them too: use a
-  fresh salt per build.
+  another owner: it appears in `uses` and links the builds. A module run reused across
+  builds links them too (same journal, same salted leaves).
 - Proofs go to every owner a module is opened for (private cones follow proofs).
 
 ## Versioning
@@ -464,8 +466,8 @@ it by review and by tests.
 **Results.** `receipts_valid` (P1, P2, P4: every receipt in an execution was made by a
 run whose approvals are genuine and whose dependencies are valid); `verifier_sound` (P1
 and P2 for an accepted receipt); `published_true` (P1's last item, for any semantics of
-statements satisfying A8); `public_entries_proof_free`; `proofs_not_transmitted`
-(weaker than P3, which is not proved). No `sorry`, only Lean's standard axioms.
+statements satisfying A8); `public_entries_proof_free`; `proofs_not_transmitted`;
+`openings_show_one_leaf` (both weaker than P3, which is not proved). No `sorry`, only Lean's standard axioms.
 
 **Each check is needed.** For each check the properties use, `Sanity/` has an execution
 without it in which a published leaf states `False` or is false, an owner never
@@ -486,10 +488,13 @@ independent review found the rest of the changes in this version: built-in names
 names defined by inductive blocks, diamonds, per-leaf salts, the axiom rule, and A6/A7
 stated for what kernels actually guarantee. Each of these is now in the model, with an
 attack for each new check (`envClosed`, `fresh`, `notReserved`, `namesUnique`,
-`axiomsOK` with `sorryAx` in the environment), except inductive blocks and per-leaf
-salts. Statement-only environment openings and A9 are modelled too; they needed A4 to
+`axiomsOK` with `sorryAx` in the environment); inductive blocks are modelled as their
+names (below). Statement-only environment openings and A9 are modelled too; they needed A4 to
 say that environments are closed (a statement-only opening hides the names its body
-mentions, which a reader still reads as the environment's).
+mentions, which a reader still reads as the environment's). Per-leaf salts are modelled
+with who learns which salt (`openings_show_one_leaf`); stating that property showed that
+a run's salt must be fresh: the spec kept one salt per module, so leaf `i` of a rebuilt
+module had the salt of leaf `i` of the old build.
 
 **Inductive blocks** are modelled as their names, in order, each a separate declaration
 (types, then constructors, then the recursor: each mentions only earlier names). Every
@@ -505,7 +510,8 @@ catch.
 - a semantics for Lean (only a toy one is built); universes, recursors, literals;
 - private cones that follow proofs (the model follows statements and definition values,
   which is all soundness needs);
-- byte formats and per-leaf salts (one salt per run; secrecy is not modelled);
+- byte formats; that a salted hash hides what it hashes (the model has who gets which
+  salt, `openings_show_one_leaf`, not hiding);
 - time, revocation and list rollback; leaf origins; `note`; `env_require`; P3 as
   indistinguishability.
 
