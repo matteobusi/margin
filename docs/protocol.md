@@ -50,7 +50,9 @@ Private input `w`:
     `J_dep`;
 - `kernels`: the kernels to run, a non-empty subset of the kernels in image `I`;
 - `exports`: the names that the module exports;
-- `public`: whether the interface is published (a final run) or private (a module run).
+- `public`: whether the interface is published (a final run) or private (a module run);
+- in a module run, `salt`: 32 random bytes, chosen by the owner and kept with the module;
+- in a final run, one absence proof against `env_root` for each leaf (below).
 
 The guest:
 
@@ -64,7 +66,9 @@ The guest:
 4. rejects the module if **any** user declaration uses a forbidden constant (`sorryAx`,
    `Lean.ofReduceBool`, `Lean.trustCompiler`), and applies the axiom policy to every
    exported declaration;
-5. builds the interface: the cone of `exports` (rules below), and its root;
+5. builds the interface: the cone of `exports` (rules below), and its root. In a final
+   run it checks, for each leaf, that its name is absent from `env_root`; in a module run
+   it adds the salt leaf;
 6. builds `J` (next section), with `J.kernels = kernels ∩ ⋂ J_dep.kernels` over the
    dependencies;
 7. checks the approvals **where the owner changes**: in a final run, the owner's approval
@@ -118,27 +122,58 @@ checked stay valid.
 ### Interface
 
 The interface is the **cone** of `exports`: follow references from the exported
-declarations, transitively, and stop at the environment and at dependencies.
+declarations, transitively, **through the dependencies**, and stop only at the
+environment.
 
 - Theorems: the statement only.
 - Definitions, opaque constants, inductive blocks: in full. Their values fix what the
   statements mean.
-- Each leaf carries the axiom set of its declaration.
+- Each leaf carries the axiom set of its declaration and its **origin**: this module, or
+  the index of the module in `uses` that it comes from. Modules of the same owner all
+  count as "this module", so their number stays private.
 
 What dependents use and what readers see is the same thing. A declaration that is not in
 the cone stays private: dependents cannot use it.
+
+**Dependencies in the cone.** A declaration of a dependency that is in the cone must be
+opened in full if it is a definition, an opaque constant or an inductive block. A
+definition opened only as a statement would be an axiom whose meaning nobody sees; the
+guest rejects it. Theorems of dependencies may be opened as statements.
+
+**Closure.** The guest guarantees that the cone is closed: every name that a leaf
+mentions and that is not itself a leaf is a declaration of the environment. The verifier
+cannot check this without environment data; it gets all `iface_size` leaves and relies on
+the guest for the rest. A reader can therefore read every name in a statement as either
+a published leaf or an environment declaration, whose meaning `L.envs` vouches for.
+
+**No shadowing.** In a final run, the guest proves for each leaf that its name is absent
+from `env_root`: the environment tree is sorted by name hash, so an absence proof is the
+two adjacent leaves and their paths. A published name therefore never also names an
+environment declaration: a user's own `Real.pi` is refused. Names of dependencies that
+are not opened need no proof: they are not in the cone, so they change the meaning of
+nothing that is shown.
+
+**Consent.** An owner who approves `J_d` for another owner allows that owner to publish
+the definitions of `d` that its statements mention (never the proofs). A theorem about a
+definition cannot be stated without the definition.
 
 Theorem entries depend on whether the interface is public:
 
 | Interface | Theorem entry | Opened by |
 |---|---|---|
 | private (module run) | commits to the full declaration, as in version 3: `SHA-256(0x00 ‖ name ‖ H(header) ‖ H(full) ‖ axioms)` | the owner's later runs, in full or as a statement |
-| public (final run) | proof-free: `SHA-256(tag ‖ name ‖ header ‖ axioms)` | nobody: nothing builds on a final receipt |
+| public (final run) | proof-free: `SHA-256(tag ‖ name ‖ header ‖ axioms ‖ origin)` | nobody: nothing builds on a final receipt |
 
 Private entries must allow full openings: kernels such as con-ron accept no axioms, so a
 theorem of a dependency cannot be given to them as a statement. Public entries depend
 only on the statement: every proof of the same statement gives the same entry, so a
 published entry shows nothing about the proof and cannot link two receipts.
+
+**Salt.** A private interface has one more leaf, `SHA-256(0x02 ‖ salt)`. Without it,
+`iface_root` is a function of the proofs, and it is published in the `uses` of other
+owners' final journals: anyone who can guess the module could confirm the guess. The salt
+leaf is one more sibling hash in a dependent's audit paths and does not change full
+openings. Public interfaces have no salt: their entries do not depend on proofs.
 
 Definitions are in full in both cases: their values are public in a public interface.
 
@@ -152,7 +187,8 @@ Definitions are in full in both cases: their values are public in a public inter
 4. every kernel ID in `J.kernels` is listed for `I` in `L.checkers`;
 5. `J.kernels` satisfies the verifier's **kernel policy**;
 6. `J.env_root` is in `L.envs`;
-7. `leaves` hash to `J.iface_root` and `J.iface_size`, and they form a closed cone.
+7. `leaves` are all the `J.iface_size` leaves of `J.iface_root` (closure and absence from
+   the environment are guaranteed by the guest, step 5).
 
 The kernel policy is the verifier's choice: an allow-list of exact kernel IDs, as
 clauses that must all hold (`docs/trust-lists-v2.md`). For example "nanoda at commit `A`",
@@ -223,7 +259,9 @@ tree of runs of image `J.self_id` over `J.env_root`, with `J` at the root, such 
   the environment and the interfaces of its dependencies;
 - each theorem leaf `n : T` is a theorem of type `T` that these kernels accepted, and each
   definition leaf is the definition that they accepted;
-- the leaves form a closed cone, so they fix the meaning of every statement;
+- the leaves form a closed cone: every name a leaf mentions is a leaf or an environment
+  declaration, and no leaf names an environment declaration; so the leaves and the
+  environment fix the meaning of every statement;
 - the axioms of each leaf are a subset of `{propext, Quot.sound, Classical.choice}` and
   equal its recorded set.
 
@@ -290,7 +328,7 @@ Each proof uses the minimal-element method (Lemmas 2.6–2.8 of the strand-space
 P4 needs no separate induction: the minimal node with an invalid receipt is a run whose
 invalid dependency is already in its witness, earlier on the same strand.
 
-**Not yet in the model:** the statement cone and the content of environments, `sequence`
+**Not yet in the model:** the statement cone, closure and absence proofs, the salt, and the content of environments, `sequence`
 across time (rollback), revocation, the registry, challenges. A5, the link between
 `Spec` and `margin-core`, is Phase 2: `Spec` becomes the Lean specification that the
 Aeneas output must refine.
@@ -307,7 +345,13 @@ Aeneas output must refine.
 | No separate authorship claim | the approval in the guest already binds the owner to `J` |
 | Owner approval checked in the guest, where the owner changes (final run; dependencies of another owner) | nobody can be named without consent; one check per build instead of one per run |
 | Dependencies: same image and same `env_root` | simple; revisit for environment receipts |
-| Private interfaces commit to full declarations; public theorem entries are proof-free; no salt in entries | kernels without axioms (con-ron) need full openings; published entries must not depend on proofs |
+| Private interfaces commit to full declarations; public theorem entries are proof-free and unsalted | kernels without axioms (con-ron) need full openings; published entries must not depend on proofs |
+| The cone goes through dependencies and stops only at the environment; dependency definitions in the cone opened in full | a statement must not depend on a definition nobody sees (review finding C1) |
+| The guest guarantees that the cone is closed; the verifier checks that it has all leaves | the verifier has no environment data; the guest already holds every environment declaration it references |
+| Absence proof against `env_root` for every public leaf | a published name never shadows an environment name |
+| A salt leaf in every private interface | private roots are published in `uses`; without salt they confirm guesses about the proofs (review finding H4) |
+| Approving `J_d` for others allows publishing the definitions of `d` that statements mention | a theorem about a definition cannot be stated without it |
+| Each public leaf carries its origin (this module, or an index into `uses`) | attribution of published definitions; same-owner modules stay one origin |
 | Public reuse deferred | it needs its own design session |
 | Optional `note` in the journal | replaces the note of the old authorship claim |
 | One image with several kernels; the prover chooses which to run | one tree and one receipt; Merkle checks and decoding are shared |
