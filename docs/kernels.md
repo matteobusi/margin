@@ -7,7 +7,7 @@ Status: draft, 2026-12-14.
 | Kernel | Language | Proof | In the guest | Input requirements |
 |---|---|---|---|---|
 | nanoda | Rust | none | yes (releases up to 0.0.9) | accepts statement-only openings (axioms) |
-| con-ron | Rust | refines con-leche through Aeneas (`main_no_False`) | yes (spike, `spike/con-ron`) | full openings only; no `sorry` in any declaration; re-checks the environment it is given |
+| con-ron | Rust | refines con-leche through Aeneas (`main_no_False`) | yes (spike, `spike/con-ron`) | full openings only today (needs a statement-only mode, below); no `sorry` in any declaration; re-checks the environment it is given |
 | con-leche | Lean | consistency proof | no: needs compiled Lean in the guest | as con-ron |
 | lean4lean | Lean | partial | no: as con-leche | — |
 
@@ -17,7 +17,8 @@ Status: draft, 2026-12-14.
 |---|---|
 | The image contains nanoda and con-ron | con-ron has a proof; nanoda is independent of it (code, author, algorithm) |
 | The prover chooses the kernels of each run (`docs/protocol.md`) | one image for cheap and strong proofs |
-| Input preparation follows the strictest kernel chosen | with con-ron: everything opened in full |
+| Input preparation follows the strictest kernel chosen | with con-ron: environment openings in full (until environment receipts); dependency theorems are always statement-only (`docs/protocol.md`, "Interface") |
+| con-ron needs a mode that accepts theorems given as statements in its context, with its theorem restated relative to that context (what it accepts holds if the context does) and the Aeneas refinement redone; never as a patch | cones never carry proofs, so a run with dependencies opens their theorems statement-only; environment receipts need the same mode |
 | Default verifier policy: nanoda, for now | con-ron costs about 10–15 times more cycles today (spike); switch the default to "con-ron and nanoda" once that cost is down |
 | Two independent kernels stay the goal; the 2026-12-12 roadmap decision "two kernels must agree" is the target, not today's default | `docs/protocol.md`, "What a receipt guarantees today" |
 | con-ron's cost on large environments needs environment receipts | it re-checks every environment declaration in full in every run; open question in `docs/protocol.md` |

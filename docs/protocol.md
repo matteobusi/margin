@@ -89,9 +89,10 @@ last alone if it is greater than the last. Paths fix the indices, so adjacency i
 - An **environment opening** is a declaration of the declaration tree, full or
   statement-only (`header(d)` and `decl_hash(d)`), with its `ax(d)`. One multi-proof
   covers all of them.
-- A **dependency opening** is a declaration of a dependency's interface, full or
-  statement-only (theorems only), with its `ax(d)`, its leaf salt and its audit path, for
-  each dependency it is opened from (see "Diamonds").
+- A **dependency opening** is a declaration of a dependency's interface, with its
+  `ax(d)`, its leaf salt and its audit path, for each dependency it is opened from (see
+  "Diamonds"). A theorem is opened statement-only (`header(d)` and `decl_hash(d)`), any
+  other declaration in full: proofs never leave their owner.
 
 ### Interface leaves
 
@@ -226,9 +227,9 @@ of `Check` in the model.
    - `exportsIn`: every export is in the interface.
    - `ifaceInPool`: every interface declaration is a user declaration or a dependency
      opening.
-   - `coneClosed`: for every name that an interface declaration mentions (all of `refs`
-     in a module run; statement and definition values in a final run) and that a
-     declaration of the run defines, that declaration is in the interface.
+   - `coneClosed`: for every name that an interface declaration mentions in its
+     statement or, for a definition, its value, and that a declaration of the run
+     defines, that declaration is in the interface.
    - `coneEnv`: every other name it mentions is defined by an environment opening.
 8. Journal. `J` is built as in "Journal", with `J.kernels = kernels ∩ ⋂ J_dep.kernels`.
    - `kernelsNonempty`: `J.kernels` is not empty (fails early: no policy could accept
@@ -249,13 +250,23 @@ environment.
 
 | | Private (module run) | Public (final run) |
 |---|---|---|
-| follows | type, value and proof (all of `refs`) | type, and value of definitions |
+| follows | type, and value of definitions | type, and value of definitions |
 | leaves | salted, full declarations | unsalted; theorems as statements |
 | opened by | the owner's later runs, and runs of owners it approves | nobody: final receipts are not dependencies |
 
-A private cone follows proofs so that kernels without axioms (con-ron) can be given the
-full proof of every opened theorem, and everything it mentions. A declaration that is not
-in the cone stays private: dependents cannot use it.
+Both cones follow statements and definition values, never proofs: a dependent needs the
+statement of a theorem, not its proof, and the definitions its statement mentions, in
+full, to compute with them. A declaration that is not in the cone, such as a lemma used
+only in proofs, stays private: dependents cannot use it. A module run checks its own
+proofs and trusts the statements it opens, as Lean trusts imported files; the model
+proves this sound (A9, P4).
+
+**Proofs across modules.** A proof that unfolds a theorem of another module (the kernel
+can unfold theorems: `decide` on a function defined by well-founded recursion does) does
+not check, since the theorem is opened as its statement. Put such a proof in the same
+module as the theorem it unfolds. An owner who wants one kernel to check a whole
+development from the environment up (con-ron's theorem alone, with no composition
+argument) checks it as one module run.
 
 **Closure across runs.** Names are unique within a run, not across runs: two
 dependencies can each declare an `x`. `openedClosed` makes every name mean, in the run,
@@ -271,9 +282,12 @@ mentions, transitively, is opened from each of them too: the two dependencies ag
 it. Checking closure for one of them only would let a run open `x := y` from `A` and `B`
 and take `y` from `B` alone, while `A`'s `L : x = 0` was checked with `A`'s `y`.
 
-**Consent.** An owner who approves `J_d` for another owner allows that owner to open its
-cone, proofs included, and to publish the definitions of `d` that its statements mention
-(never the proofs). A theorem about a definition cannot be stated without it.
+**Consent.** An owner's `cite` approval of `J_d` lets whoever the owner gives openings to
+build on `d`: open its cone (statements, and definitions in full, never proofs) and
+publish the definitions of `d` that its statements mention. A theorem about a definition
+cannot be stated without it. The approval does not name who may cite: the openings,
+which only the owner has, decide that; whoever receives them can pass them on, with the
+right to cite (see "Possible extensions").
 
 ## Verification
 
@@ -380,8 +394,8 @@ its leaves show:
 
 The receipt does not show the cycle or segment count: in RISC Zero 3.1 the claim of a
 succinct receipt has no such field, its post-state is fixed, and the seal has a fixed
-size. An owner who opens a module to another owner shows that owner its cone (proofs
-included) and the salted hashes of the rest.
+size. An owner who opens a module to another owner shows that owner its cone
+(statements, and definitions in full) and the salted hashes of the rest.
 
 **P4 Composition.** If the receipts of the dependencies satisfy P1 and P2, the receipt
 of a run over them does too. P1 and P2 follow by induction on the tree.
@@ -410,7 +424,8 @@ check per build, plus one per module of another owner. P2 still holds:
 - An owner who reuses a module across builds with different keys makes it a module of
   another owner: it appears in `uses` and links the builds. A module run reused across
   builds links them too (same journal, same salted leaves).
-- Proofs go to every owner a module is opened for (private cones follow proofs).
+- Definitions in a cone go, in full, to every owner a module is opened for; proofs go
+  to nobody.
 
 ## Versioning
 
@@ -518,8 +533,6 @@ catch.
 **Not modelled:**
 
 - a semantics for Lean (only a toy one is built); universes, recursors, literals;
-- private cones that follow proofs (the model follows statements and definition values,
-  which is all soundness needs);
 - byte formats; that a salted hash hides what it hashes (the model has who gets which
   salt, `openings_show_one_leaf`, not hiding);
 - time, revocation and list rollback; leaf origins; `note`; `env_require`; P3 as
@@ -541,7 +554,8 @@ must refine.
 | Built-in names of each kernel in its kernel ID, refused in user declarations | kernels compute on them without reading their declarations |
 | The guest closes environment and dependency openings (K1) | kernels trust the context they are given |
 | Closure for each dependency a declaration is opened from | names are unique only within a run; diamonds must agree |
-| Private cones follow proofs | kernels without axioms need full proofs of opened theorems |
+| Cones follow statements and definition values, never proofs; theorems opened statement-only | modular checking (each run checks its own proofs), proofs stay private; con-ron needs a mode for statement-only context (`docs/kernels.md`) |
+| A cite approval names no citer | the openings decide who can cite; one signature per module |
 | Public leaves sorted by name hash; the verifier recomputes the root from all of them | positions and distinct names checked at once |
 | A salt per private leaf | unopened leaves on audit paths confirm no guesses |
 | Owner approval checked in the guest, where the owner changes | nobody named without consent; one signature per build instead of one per run |
@@ -553,13 +567,24 @@ must refine.
 | Verifiers mark non-environment names in statements | published definitions and instances change what a statement means |
 | Symbolic model on StrandsLean, receipts as `zk i j` without the witness as subterm | one framework now and for the stateful parts later |
 
+## Possible extensions
+
+Not designed; to add only if real developments need them.
+
+- **Theorems exported with their proof**, for proofs that unfold a theorem of another
+  module of the same owner. The owner marks the export; its leaf carries a flag, and the
+  guest opens it in full only in runs with the same `owner` (other owners get its
+  statement). What the proof mentions joins the cone under the usual rules.
+- **Cite approvals that name the citer**: `cite(J_d, owner')`. Passing openings on would
+  then leak their content but not the right to cite. One signature per citer instead of
+  one per module.
+
 ## Open questions
 
 - **Environment receipts.** con-ron needs every environment declaration in full and
   re-checks it in every run, which is out of reach for large environments
   (`docs/kernels.md`). Checking an environment once, in a receipt that runs can reuse,
   needs its own design. It would also replace trust in envbuild's conversion.
-- **Public reuse**, and with it statement-only consent (opening another owner's module
-  without receiving its proofs).
+- **Public reuse** of final receipts as dependencies.
 - **State**: approval expiry, owner-key revocation, the verifier's memory of list
   sequences.
