@@ -175,7 +175,9 @@ def Tree.ofList : List Leaf → Tree
 
 /-- **Assumption A2.** The hash of interface trees, with domain separation: leaf hashes are
 injective (a public and a private entry never hash alike), node hashes are
-injective, and hashes of different kinds never coincide. -/
+injective, and hashes of different kinds never coincide. For the real formats each field
+holds unless SHA-256 has a collision (`Formats/Hash.lean`): A2 is "nobody finds a SHA-256
+collision". -/
 structure HashFn where
   /-- `s_k = H("ce1/leaf-salt" ‖ salt ‖ k)`: the salt of leaf `k` of a private interface
   whose run has salt `salt`. -/

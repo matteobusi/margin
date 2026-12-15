@@ -44,3 +44,11 @@ open MarginModel
 #print axioms Sanity.modPi_refused
 #print axioms Sanity.allLeaves_needed
 #print axioms Sanity.distinct_needed
+#print axioms Formats.leaf_inj
+#print axioms Formats.node_inj
+#print axioms Formats.leaf_ne_node
+#print axioms Formats.empty_ne_node
+#print axioms Formats.empty_ne_leaf
+#print axioms Formats.approvalMsg_inj
+#print axioms Formats.owner_inj
+#print axioms Formats.instCodecJournal

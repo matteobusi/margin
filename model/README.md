@@ -11,7 +11,10 @@ A symbolic model of Margin's protocol (`docs/protocol.md`) as a strand space, on
    statement differed from what is proved, the file would not build.
 3. **`MarginModel/Sanity.lean`** and the files it lists: an honest execution that
    satisfies every hypothesis, and an attack for each check the properties need.
-4. **`lake env lean Axioms.lean`**: everything depends only on `propext`,
+4. **`MarginModel/Formats.lean`**: the byte formats, as Lean definitions, with proofs
+   that every encoding reads back one way and that A2 holds for them unless SHA-256 has
+   a collision.
+5. **`lake env lean Axioms.lean`**: everything depends only on `propext`,
    `Classical.choice` and `Quot.sound`. There is no `sorry`, `native_decide` or `axiom`.
 
 `MarginModel/Proofs/` needs no reading: Lean checks it.
@@ -88,9 +91,13 @@ Not needed (`…_needed_only`):
   reading (the toy semantics satisfies it: `holds_mono`). Dependency definitions are
   always opened in full (the design forbids anything else), dependency theorems as
   statements; cones follow statements and definition values only, as in the design.
-- **Formats.** Hashes are injective with disjoint ranges (A2), and numbers: that a
-  salted leaf hides its declaration from whoever lacks its salt is not modelled, only
-  who gets which salt. Absence proofs are their result (`fresh`).
+- **Formats.** In the protocol model, hashes are numbers, injective with disjoint
+  ranges (A2). `Formats/` defines the bytes and reduces A2 to SHA-256 collisions; the
+  two are connected by the field names of `HashFn`, not by an instance (the model's
+  toy declarations are not Lean's). That a salted leaf hides its declaration from
+  whoever lacks its salt is not modelled, only who gets which salt. Absence proofs are
+  their result (`fresh`); the guest's private input and the trust lists' JSON are not
+  in `Formats/`.
 - **The rest.** Leaf origins; `note`; `env_require`; time, list expiry and rollback;
   revocation; P3 as indistinguishability.
 

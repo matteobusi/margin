@@ -2,3 +2,4 @@
 import MarginModel.Protocol
 import MarginModel.Properties
 import MarginModel.Sanity
+import MarginModel.Formats
