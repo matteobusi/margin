@@ -42,7 +42,7 @@ theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
   obtain ⟨hsound, hcomplete⟩ := shown_exact hpub hall hdist hroot
   exact ⟨hG, hok.2 _ (hacc .envListed (by decide)), final_approved hG hrun hval hpub, huses,
     hacc .policy (by decide), hc' .kernelsNonempty (by decide), inp, rfl, hrunok, hsound,
-    hcomplete, hc' .ifaceInPool (by decide), fun hres ↦ final_meaning hc' hpub hres hall hdist hroot⟩
+    hcomplete, fun hres ↦ final_meaning hc' hpub hres hall hdist hroot⟩
 
 /-- **Published theorems hold**, read as a reader reads them, if meaning is local, kernels
 resolve names and are sound, and correct environments state only true things. -/
@@ -58,16 +58,15 @@ theorem shown_holds (hrun : ∀ c : Check, c.Needed → run c)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env (shown.map (·.1))) e.1 := by
   have hA := verifier_sound_with hrun hB hS hthr hsign hv hacc
-  obtain ⟨inp, rfl, hrunok, hsnd, -, hpool, hmean⟩ := hA.final_run
+  obtain ⟨inp, rfl, hrunok, hsnd, -, hmean⟩ := hA.final_run
+  have hpool := (hrunok.facts hres hA.kernels_nonempty).2.2
   have hsame := hmean hres
   have hall := runOK_holds hloc hres hsound henv hA.good_env hA.kernels_nonempty hrunok
   intro e he
   obtain ⟨q, hq, h⟩ := hsnd e he
   have hin : e.1 ∈ shown.map (·.1) := List.mem_map_of_mem he
-  refine hloc _ _ _ ?_ (kernelMeaning_wf inp) (fun n hn ↦ (hsame.read _ hin n (.inr hn)).symm)
-    (hall _ ?_)
-  · rw [h]; exact meaning_wf _ _
-  · rw [scope_eq, h]
-    exact List.mem_append_right _ (List.mem_map_of_mem (hpool hq))
+  refine hloc _ _ _ (fun n hn ↦ (hsame.read _ hin n (.inr hn)).symm) (hall _ ?_)
+  rw [scope_eq, h]
+  exact List.mem_append_right _ (List.mem_map_of_mem (hpool hq))
 
 end MarginModel

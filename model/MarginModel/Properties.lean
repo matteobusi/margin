@@ -66,9 +66,9 @@ theorem proofs_not_transmitted (G : Guest) (hE : Execution G KP Ap B) (y : ℕ) 
   fun ⟨n, hn, h⟩ ↦ proofs_not_sent hE.1 hE.2 y n hn h
 
 /-- Theorems mean their statement only: public entries carry no proof. -/
-theorem public_entries_proof_free (d : Decl) (hthm : d.isThm = true) (full : Bool) :
-    (meaning full d).body = none :=
-  meaning_thm hthm full
+theorem public_entries_proof_free (d : Decl) (hthm : d.isThm = true) :
+    (meaning d).body = none :=
+  meaning_thm hthm
 
 /-! ## Openings -/
 

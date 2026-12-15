@@ -68,8 +68,7 @@ theorem tree_ok (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {j : Ms
         (chk .axiomsOK (by decide))
         (fun d hd hne ha ↦ hsig _ _ (chk .depApprovals (by decide) d hd hne) ha)
         (fun d hd ↦ (hbelow d hd).choose_spec.1)
-        (chk .openedClosed (by decide)) (chk .openedDefsFull (by decide))
-        (chk .ifaceInPool (by decide))
+        (chk .openedClosed (by decide)) (chk .ifaceInPool (by decide))
         (fun d hd ↦ (hbelow d hd).choose_spec.2.2.1) ?_
       intro o ho
       obtain ⟨hod, hroot⟩ := chk .openedOnRoot (by decide) o ho

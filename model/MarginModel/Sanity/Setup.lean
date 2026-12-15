@@ -137,7 +137,7 @@ def toyHolds (M : ℕ → Option Entry) (e : Entry) : Prop :=
 def toySem : Semantics := ⟨toyHolds⟩
 
 theorem value_congr {M M' : ℕ → Option Entry} {x : Entry}
-    (hwf : ∀ n e, M n = some e → e.WF) (hag : ∀ n, DependsOn M x n → M n = M' n) :
+    (hwf : ∀ n e, M n = some e → ∀ b, e.body = some b → b.consts ⊆ e.refs) (hag : ∀ n, DependsOn M x n → M n = M' n) :
     ∀ {t v}, Value M t v → (∀ n ∈ t.consts, DependsOn M x n) → Value M' t v := by
   intro t v hv
   induction hv with
@@ -146,15 +146,24 @@ theorem value_congr {M M' : ℕ → Option Entry} {x : Entry}
     intro ht
     have hn : DependsOn M x n := ht n (by simp [Term.consts])
     refine .const n e b v (by rw [← hag n hn]; exact hM) hb (ih fun m hm ↦ ?_)
-    exact .step n m e hn hM ((hwf n e hM).2 b hb hm)
+    exact .step n m e hn hM (hwf n e hM b hb hm)
   | add a b x' y _ _ iha ihb =>
     intro ht
     exact .add a b x' y (iha fun n hn ↦ ht n (by simp [Term.consts, hn]))
       (ihb fun n hn ↦ ht n (by simp [Term.consts, hn]))
 
+/-- An entry mentions every name of its statement and of its body. -/
+theorem entry_wf (e : Entry) :
+    e.stmt.consts ⊆ e.refs ∧ ∀ b, e.body = some b → b.consts ⊆ e.refs := by
+  refine ⟨fun n hn ↦ by simp [Entry.refs, hn], fun b hb n hn ↦ ?_⟩
+  simp [Entry.refs, hb, hn]
+
 /-- **A8 holds for evaluated statements.** -/
 theorem toy_local : toySem.Local := by
-  intro M M' x hx hwf hag h
+  intro M M' x hag h
+  have hx := entry_wf x
+  have hwf : ∀ n e, M n = some e → e.stmt.consts ⊆ e.refs ∧
+      ∀ b, e.body = some b → b.consts ⊆ e.refs := fun _ e _ ↦ entry_wf e
   change toyHolds M x at h; change toyHolds M' x
   rcases hs : x.stmt with _ | ⟨a, b⟩
   · simp [toyHolds, hs]
@@ -162,10 +171,13 @@ theorem toy_local : toySem.Local := by
     obtain ⟨v, ha, hb⟩ := h
     have href : ∀ n ∈ (Stmt.eq a b).consts, DependsOn M x n :=
       fun n hn ↦ .ref n (hx.1 (by rw [hs]; exact hn))
-    exact ⟨v, value_congr hwf hag ha (fun n hn ↦ href n (by simp [Stmt.consts, hn])),
-      value_congr hwf hag hb (fun n hn ↦ href n (by simp [Stmt.consts, hn]))⟩
+    exact ⟨v, value_congr (fun n e h ↦ (hwf n e h).2) hag ha (fun n hn ↦ href n (by simp [Stmt.consts, hn])),
+      value_congr (fun n e h ↦ (hwf n e h).2) hag hb (fun n hn ↦ href n (by simp [Stmt.consts, hn]))⟩
 
 /-! ## Evaluating statements -/
+
+/-- `False`. -/
+def falseStmt : Stmt := .eq (.num 0) (.num 1)
 
 /-- The value of `t` when names mean `M`, in at most `fuel` steps. -/
 def eval (M : ℕ → Option Entry) : ℕ → Term → Option ℕ
@@ -285,7 +297,7 @@ def thm (n : ℕ) (a b : Term) (ax : List ℕ := []) : Decl :=
 /-- The environments. -/
 def piDecl : Decl := defn 100 (.num 3)
 def sinDecl : Decl := defn 101 (.add (.const 100) (.num 1))
-def badAxiom : Decl := { thm 102 (.num 0) (.num 1) with stmt := falseStmt }
+def badAxiom : Decl := thm 102 (.num 0) (.num 1)
 
 def envDecl : ℕ → ℕ → Option Decl
   | 5, 100 => some piDecl
@@ -297,12 +309,12 @@ def envDecl : ℕ → ℕ → Option Decl
 holds, or anything if its context states something false, or anything proved with axiom
 `0`. -/
 def ToyAccepts (ctx : List Entry) (user : List Decl) : Prop :=
-  ∀ d ∈ user, holdsB (resolve (ctx ++ user.map (meaning true))) (meaning true d) = true ∨
-    (∃ y ∈ ctx, falseB (resolve (ctx ++ user.map (meaning true))) y = true) ∨ 0 ∈ d.axioms
+  ∀ d ∈ user, holdsB (resolve (ctx ++ user.map meaning)) (meaning d) = true ∨
+    (∃ y ∈ ctx, falseB (resolve (ctx ++ user.map meaning)) y = true) ∨ 0 ∈ d.axioms
 
 /-- The parameters. Every kernel resolves names (A6) and is sound (A7). -/
 def P : Params :=
-  { Accepts := fun _ ctx user ↦ WellScoped (ctx ++ user.map (meaning true)) ∧ ToyAccepts ctx user
+  { Accepts := fun _ ctx user ↦ WellScoped (ctx ++ user.map meaning) ∧ ToyAccepts ctx user
     AxOK := fun d ↦ 0 ∉ d.axioms
     envDecl := envDecl
     H := hash }

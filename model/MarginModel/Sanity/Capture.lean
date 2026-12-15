@@ -29,7 +29,7 @@ def modA : Input :=
     module := 1
     user := [xA, dA, lA]
     exports := [302]
-    iface := [(xA, true), (dA, true), (lA, true)] }
+    iface := [xA, dA, lA] }
 
 /-- Module `B`: its own `x := 1`. -/
 def xB : Decl := defn 300 (.num 1)
@@ -38,7 +38,7 @@ def modB : Input :=
     module := 2
     user := [xB]
     exports := [300]
-    iface := [(xB, true)] }
+    iface := [xB] }
 
 /-- Audit paths in `A`'s interface `[salt, x, d, L]`. -/
 def pathD : Path :=
@@ -57,7 +57,7 @@ def finalAB : Input :=
       openIn (out P modA) lA pathL]
     user := [falseThm 2]
     exports := [2]
-    iface := [(falseThm 2, true)] }
+    iface := [falseThm 2] }
 
 /-- **Without `openedClosed`**, a theorem of `A` is read with `B`'s `x`, and `False` is
 published. -/
@@ -81,7 +81,7 @@ def modPi : Input :=
     module := 1
     user := [piA, dPi, lPi]
     exports := [302]
-    iface := [(piA, true), (dPi, true), (lPi, true)] }
+    iface := [piA, dPi, lPi] }
 
 def pathDPi : Path :=
   [(true, hash.leaf (.salt 0)), (true, hash.leaf (.priv piA [])),
@@ -99,12 +99,12 @@ def finalPi : Input :=
     opened := [openIn (out P modPi) dPi pathDPi, openIn (out P modPi) lPi pathLPi]
     user := [falseThm 2]
     exports := [2]
-    iface := [(falseThm 2, true)] }
+    iface := [falseThm 2] }
 
 /-- The obvious version of `openedClosed`, without tags: every name an opened declaration
 mentions is an environment name, or opened from the same dependency. -/
 def WeakClosed (inp : Input) : Prop :=
-  ∀ o ∈ inp.opened, ∀ n ∈ (meaning true o.decl).refs,
+  ∀ o ∈ inp.opened, ∀ n ∈ (meaning o.decl).refs,
     n ∈ inp.envOpened.map (·.name) ∨ ∃ o' ∈ inp.opened, o'.dep = o.dep ∧ o'.decl.name = n
 
 /-- **The tags are needed.** Without `openedClosed`, a theorem of `A'` about its own

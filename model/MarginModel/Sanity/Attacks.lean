@@ -52,9 +52,9 @@ def fakeDep (i : ℕ) : Journal :=
   { self := i, kernels := [0], env := 5, owner := 1, uses := [], module := 2,
     isPublic := false, iface := hash.leaf (.priv badAxiom []), size := 1 }
 
-/-- Opening `d` in full from `dep`, along `path`. -/
+/-- Opening `d` from `dep`, along `path`. -/
 def openIn (dep : Journal) (d : Decl) (path : Path) : Opening :=
-  { dep := dep, decl := d, full := true, fromEnv := [], path := path }
+  { dep := dep, decl := d, fromEnv := [], path := path }
 
 /-- The audit path of the one declaration of a private interface (after the salt). -/
 def privPath : Path := [(true, hash.leaf (.salt 0)), (false, hash.empty)]
@@ -105,7 +105,7 @@ theorem oneRunFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J : Journ
 def inpKA : Input :=
   { base with
     user := [falseThm 1]
-    iface := [(falseThm 1, true)] }
+    iface := [falseThm 1] }
 theorem kernelsAccept_needed : Attack (without .kernelsAccept) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpKA) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpKA]; verifier_checks)
@@ -114,14 +114,14 @@ theorem kernelsAccept_needed : Attack (without .kernelsAccept) V0 (fun _ ↦ Tru
 def inpAX : Input :=
   { base with
     user := [falseThm 1 [0]]
-    iface := [(falseThm 1 [0], true)] }
+    iface := [falseThm 1 [0]] }
 theorem axiomsOK_needed : Attack (without .axiomsOK) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpAX) (d := falseThm 1 [0]) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpAX]; verifier_checks)
 
 /-- **Without `ifaceInPool`**, the interface holds a theorem of `False` the run never
 declared. -/
-def inpIP : Input := { base with iface := [(falseThm 1, true)] }
+def inpIP : Input := { base with iface := [falseThm 1] }
 theorem ifaceInPool_needed : Attack (without .ifaceInPool) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpIP) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpIP]; verifier_checks)
@@ -132,7 +132,7 @@ def inpEO : Input :=
   { base with
     envOpened := [badAxiom]
     user := [falseThm 1]
-    iface := [(falseThm 1, true)] }
+    iface := [falseThm 1] }
 theorem envOpened_needed : Attack (without .envOpened) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpEO) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpEO]; verifier_checks)
@@ -143,7 +143,7 @@ def inpOR : Input :=
   { base with
     opened := [openIn (fakeDep 7) badAxiom []]
     user := [falseThm 1]
-    iface := [(falseThm 1, true)] }
+    iface := [falseThm 1] }
 theorem openedOnRoot_needed : Attack (without .openedOnRoot) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpOR) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpOR]; verifier_checks)
@@ -155,7 +155,7 @@ def inpDR : Input :=
     deps := [fakeDep 7]
     opened := [openIn (fakeDep 7) badAxiom []]
     user := [falseThm 1]
-    iface := [(falseThm 1, true)] }
+    iface := [falseThm 1] }
 theorem depReceipts_needed : Attack (without .depReceipts) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpDR) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpDR]; verifier_checks)
@@ -166,7 +166,7 @@ def inpKN : Input :=
   { base with
     kernels := []
     user := [falseThm 1]
-    iface := [(falseThm 1, true)] }
+    iface := [falseThm 1] }
 theorem kernelsNonempty_needed :
     Attack (without .kernelsNonempty) V1 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpKN) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
@@ -190,7 +190,7 @@ def finalOver (d : Journal) (thm : Decl) : Input :=
     opened := [openIn d thm privPath]
     user := [falseThm 2]
     exports := [2]
-    iface := [(falseThm 2, true)] }
+    iface := [falseThm 2] }
 
 /-- The usual ending of a two-run attack that publishes `False`. -/
 theorem twoRunsFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J J' : Journal}
@@ -209,7 +209,7 @@ def depEnv6 : Input :=
     env := 6
     envOpened := [badAxiom]
     user := [falseThm 1]
-    iface := [(falseThm 1, true)] }
+    iface := [falseThm 1] }
 theorem depsSameEnv_needed : Attack (without .depsSameEnv) V0 (fun _ ↦ True) ProvesFalse :=
   twoRunsFalse (J := out P (finalOver (out P depEnv6) (falseThm 1))) (i' := 7)
     (J' := out P depEnv6) rfl
@@ -223,7 +223,7 @@ def depOf3 : Input :=
   { privRun 3 with
     user := [thmA]
     exports := [3]
-    iface := [(thmA, true)] }
+    iface := [thmA] }
 def thm2 : Decl := thm 2 (.num 1) (.num 1)
 def inpDA : Input :=
   { base with
@@ -231,7 +231,7 @@ def inpDA : Input :=
     opened := [openIn (out P depOf3) thmA privPath]
     user := [thm2]
     exports := [2]
-    iface := [(thm2, true)] }
+    iface := [thm2] }
 theorem depApprovals_needed :
     Attack (without .depApprovals) V0 (fun _ ↦ True) UsesNotApproved := by
   refine ⟨approves (out P inpDA), run2 L0 2 7 (out P inpDA) 7 (out P depOf3),
@@ -256,7 +256,7 @@ def depVia9 : Input :=
     deps := [fakeDep 9]
     opened := [openIn (fakeDep 9) badAxiom []]
     user := [falseThm 1]
-    iface := [(falseThm 1, true)] }
+    iface := [falseThm 1] }
 theorem depsSameImage_needed :
     Attack (without .depsSameImage) V0 (fun _ ↦ True) ProvesFalse := by
   let J := out P (finalOver (out P depVia9) (falseThm 1))
@@ -272,7 +272,7 @@ theorem depsSameImage_needed :
 /-- A public journal of the attacker's image `9`, with one leaf: `False`. -/
 def J9 (kernels : List ℕ) : Journal :=
   { self := 9, kernels := kernels, env := 5, owner := 1, uses := [], module := 0,
-    isPublic := true, iface := hash.root (Tree.ofList [.pub (meaning true (falseThm 1))]),
+    isPublic := true, iface := hash.root (Tree.ofList [.pub (meaning (falseThm 1))]),
     size := 1 }
 /-- Lists that accept image `9`. -/
 def L9 : TrustLists := { sequence := 0, checkers := [(9, [0])], envs := [5] }
@@ -313,7 +313,7 @@ def inpSelf : Input :=
     deps := [fakeDep 9]
     opened := [openIn (fakeDep 9) badAxiom []]
     user := [falseThm 1]
-    iface := [(falseThm 1, true)] }
+    iface := [falseThm 1] }
 theorem selfId_needed : Attack full V0 (· ≠ .selfId) ProvesFalse :=
   ⟨approves (out P inpSelf), run2 L0 2 7 (out P inpSelf) 9 (fakeDep 9), approves_not2 _,
     run2_exec (.inl ⟨rfl, rfl⟩) (withApproval (goodRun (by run_checks)))
@@ -328,7 +328,7 @@ def inpEnv6 : Input :=
     env := 6
     envOpened := [badAxiom]
     user := [falseThm 1]
-    iface := [(falseThm 1, true)] }
+    iface := [falseThm 1] }
 theorem envListed_needed : Attack full V0 (· ≠ .envListed) ProvesFalse :=
   oneRunFalse (J := out P inpEnv6) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpEnv6]; verifier_checks)

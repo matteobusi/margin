@@ -23,8 +23,8 @@ macro "run_checks" : tactic => `(tactic| (
     | (simp only [Check.holds, P]; intro k hk; cases hk; done)
     | (simp only [Check.holds, Pns, P]; intro k _
        exact ⟨trivial, by unfold ToyAccepts; decide +kernel⟩)
-    | (simp only [Check.holds, Pns, P, Input.openedDefsFull, Input.openedClosed]; decide +kernel)
-    | (simp only [Check.holds, P, Input.openedDefsFull, Input.openedClosed]; decide +kernel)))
+    | (simp only [Check.holds, Pns, P, Input.openedClosed]; decide +kernel)
+    | (simp only [Check.holds, P, Input.openedClosed]; decide +kernel)))
 
 /-- A run of image `7` commits `out P inp` on `w`, if `inp` passes the checks `run`. -/
 theorem goodRun {run : Check → Prop} {i : ℕ} {inp : Input} {w : Msg}
@@ -46,10 +46,10 @@ def base : Input :=
     kernels := [0], exports := [1], iface := [], owner := 1, module := 0, isPublic := true,
     salt := 0 }
 
-def inpH : Input := { base with envOpened := [piDecl], user := [thm1], iface := [(thm1, true)] }
+def inpH : Input := { base with envOpened := [piDecl], user := [thm1], iface := [thm1] }
 def JH : Journal := out P inpH
 /-- The one leaf of a one-entry public interface. -/
-def shown1 (d : Decl) : List Shown := [(meaning true d, [(false, hash.empty)])]
+def shown1 (d : Decl) : List Shown := [(meaning d, [(false, hash.empty)])]
 
 /-- Owner `1` approves `JH`. -/
 def apH (a : ℕ) (m : Msg) : Prop := a = 1 ∧ m = .jr JH
