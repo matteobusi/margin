@@ -176,7 +176,7 @@ one kernel in `J.kernels` is in the clause.
 | The environment's own check (Lean's C++ kernel at export) was implicit | `checked_by` in each environment entry, and the `env_require` policy |
 | An old signed list could be replayed after a revocation | `not_after` (90 days), the release's `min_sequence`, and the verifier's memory |
 | A current list of one kind could be combined with an old list of the other | one signed manifest covers both files |
-| The same key could sign lists and approvals | distinct signing domains (`ce1/lists/v2`, `ce1/run/v1`); list keys are not owner keys |
+| The same key could sign lists and approvals | distinct signing domains (`ce1/lists/v2`, `ce1/publish/v1`, `ce1/cite/v1`); list keys are not owner keys |
 | An external list without signatures is used as given | **Refused by default.** An external list needs `--signers` (k of n); `--unsigned-lists` accepts it explicitly, and the result says so |
 | RISC Zero's verifier checks the recursion control root that its library version ships with | The verifier checks the receipt's control root against the image entry's `risc0.control_root` |
 | The browser verifier runs WebAssembly, JavaScript and lists served by the website | Documented (`docs/security.md`); the page also shows the lists' `sequence` and `SHA-256`, to compare with the CLI |

@@ -152,11 +152,20 @@ the image, not of the kernel ID.
 
 ### Approvals
 
-An approval of journal `J` is `(pk, sig)` with
-`sig = ML-DSA-87.sign(sk, "ce1/run/v1" ‖ H(CE(J)))` (FIPS 204, pure, empty context), and
-`H("ce1/owner/ml-dsa-87" ‖ pk)` must equal the owner it is checked against. The same
-domain serves for publishing (a final `J`) and for citing (a module `J`); `J.public` says
-which. Trust lists use `ce1/lists/v2`; list keys are never owner keys.
+An approval of journal `J` for a purpose is `(pk, sig)` with
+`sig = ML-DSA-87.sign(sk, domain ‖ H(CE(J)))` (FIPS 204, pure, empty context), and
+`H("ce1/owner/ml-dsa-87" ‖ pk)` must equal the owner it is checked against. There are two
+purposes, each its own domain:
+
+- `"ce1/publish/v1"`: the owner publishes a final `J` (`finalApproval`);
+- `"ce1/cite/v1"`: the owner lets another owner build on a module `J`
+  (`depApprovals`).
+
+The journal's `public` field already tells the two apart; the domain makes the purpose
+part of what the owner signs, so that an approval for one purpose is never accepted for
+the other, even by a guest that misreads `public`, and a signing tool can show the owner
+which one it is signing. Trust lists use `ce1/lists/v2`; list keys are never owner
+keys.
 
 ## Run
 
@@ -226,8 +235,9 @@ of `Check` in the model.
      the receipt).
 9. Approvals, where the owner changes.
    - `depApprovals`: for each dependency `D` with `D.owner ≠ owner`, an approval of
-     `J_D` by `D.owner`.
-   - `finalApproval`: in a final run, an approval of `J` by `owner`. A module run whose
+     `J_D` by `D.owner` in the `cite` domain.
+   - `finalApproval`: in a final run, an approval of `J` by `owner` in the `publish`
+     domain. A module run whose
      dependencies all have its own owner checks no signature.
 10. The guest commits `J`.
 
@@ -536,7 +546,7 @@ must refine.
 | A salt per private leaf | unopened leaves on audit paths confirm no guesses |
 | Owner approval checked in the guest, where the owner changes | nobody named without consent; one signature per build instead of one per run |
 | Dependencies: same image and same `env_root` | simple; revisit for environment receipts |
-| One approval domain; `J.public` tells publishing from citing | the journal already says which |
+| Two approval domains, `publish` and `cite` | the purpose is what the owner signs, not only a field of the journal; an approval for one purpose is never valid for the other |
 | Kernel IDs with version, source commit, patch hash and configuration hash | trust and distrust exact kernel versions over time |
 | `kernels` in the journal, as an intersection over the tree; the verifier's policy decides | distrusting a kernel needs no revocation |
 | Trust lists signed as one manifest | an old environment list cannot be combined with a new checker list |
