@@ -397,14 +397,24 @@ not needed (`Properties.…_needed_only`): `depsPrivate`, `exportsIn`, `coneEnv`
 
 **Findings.**
 
-- **A6 does not hold today.** Step 1 adds environment openings without checking that the
-  names they mention are opened too, and so does step 2 for dependency openings; the
-  nanoda adapter trusts environment declarations. A module can then declare a private
-  `Real.pi` and open `Real.sin` without `Real.pi`: the kernels read `Real.sin` with the
-  module's `Real.pi`, a reader with the environment's. No absence proof covers it, since
-  the module's `Real.pi` is not a leaf (`kernelsResolve_needed`). Fix: in steps 1 and 2,
-  check that every constant an opened declaration mentions was opened before it, as step 3
-  already does for user declarations.
+- **A6 did not hold.** Step 1 added environment openings without checking that the
+  names they mention are opened too, and so did step 2 for dependency openings; the
+  nanoda adapter trusts openings. A module could declare a private `Real.pi` and open
+  `Real.sin` without `Real.pi`: the kernels read `Real.sin` with the module's `Real.pi`, a
+  reader with the environment's (`kernelsResolve_needed`). The same works through a
+  dependency that declares `Real.pi`. Fixed on branch `fix/opened-closure`: environment
+  openings must be closed within the environment, dependency openings within the
+  environment and the dependencies, before any user declaration (two tests, one per
+  path).
+- **Open: capture across dependencies.** Names are unique within a run but not across
+  the tree. Dependency `A` has `X := 0`, `d := X` and `L : d = 0`; dependency `B` has its
+  own `X`. A run that opens `A`'s `d` and `L` (as a statement) with `B`'s `X` passes
+  every check of steps 1–3 (shown with the test kernel that accepts everything): the run
+  reads `d`, and so `L`'s statement, with `B`'s `X`, though `A` proved `L` about its own.
+  Kernels trust openings, so none would notice. The model misses it: its statements are
+  numbers whose truth does not depend on how names resolve. Candidate fixes: close each
+  dependency's openings within that dependency (needs the cone-closed interfaces of this
+  design), or commit each reference's origin.
 - `kernelsNonempty` and `imageListed` are needed only against a verifier with an empty
   policy; with a non-empty policy, the policy and `kernelsListed` refuse the same
   receipts.
