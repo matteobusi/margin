@@ -36,7 +36,7 @@ Margin's guarantee rests on three layers, each with its own assumptions:
 
 | Party | Has | Trusted for |
 |---|---|---|
-| Owner | an ML-DSA-87 key pair `(sk, pk)`; `owner = SHA-256("ce1/owner/ml-dsa-87" ‖ pk)` | nothing (may be malicious) |
+| Owner | an ML-DSA-87 key pair `(sk, pk)`; `owner = H_{ce1/owner/ml-dsa-87}(pk)` | nothing (may be malicious) |
 | Prover | a development `D` (private), the receipts of the modules it uses | nothing for soundness; secrecy of `D` is its own business |
 | Guest `I` | nothing; runs on any input | correctness of its code (A5; Phase 2 of the roadmap) |
 | Verifier | trust lists `L` (signed), a kernel policy | its own code |
@@ -49,9 +49,28 @@ guest accepts, or for images of its own.
 
 ## Formats
 
-`H` is SHA-256. `‖` is concatenation. `u32` is 4 bytes, little-endian. `CE` is Margin's
-canonical encoding of names, declarations and lists (`uvar` integers, length-prefixed
-strings and lists); it is to be specified with `margin-core`, and must be injective.
+The formats are defined in Lean, in `model/MarginModel/Formats/` (branch
+`model/strands`); this section describes them, and where the two differ the Lean is the
+specification. `margin-core`'s encoders and parsers must refine it.
+
+- `H` is SHA-256; `‖` is concatenation.
+- `u8` is a byte; `u32` is 4 bytes, little-endian; `uvar` is unsigned LEB128, shortest
+  form; `str` is the UTF-8 byte length (`uvar`), then the bytes; `list` is the count
+  (`uvar`), then the elements; a 32-byte digest is its bytes.
+- `CE` is the canonical encoding of Lean's names, levels, expressions and declarations,
+  in the form a kernel receives them (`Formats/CE.lean`): a tag byte, then the fields in
+  order. It leaves out `mdata` (the exporter strips it) and `mutualDefnDecl` (unsafe
+  and partial definitions are exported one at a time), and has one form of its own,
+  `stmt` (name, universe parameters, type), for `header(d)`.
+- **Every hash has a domain**: `H_dom(x) = H(str(dom) ‖ x)`. Every signed message starts
+  with its domain the same way. Domains are distinct strings, so hashes of different
+  kinds differ unless SHA-256 collides.
+
+Every encoding reads back one way: an encoding followed by any bytes determines the value
+and the rest (`Codec.unamb`), which is what a parser of untrusted bytes needs, and what
+makes hashing injective. For these formats every hash assumption of the model (A2) holds
+unless SHA-256 has a collision (`Formats/Hash.lean`). `Formats/Vectors.lean` has exact
+bytes for small values.
 
 ### Declarations and names
 
@@ -64,19 +83,21 @@ strings and lists); it is to be specified with `margin-core`, and must be inject
   theorem, a safe definition or a safe opaque constant; otherwise `d` itself.
 - `ax(d)`: the axioms that `d` depends on, transitively, through types, values and
   proofs, and `d` itself if it is an axiom. Sorted by `Name` order, no duplicates.
-- `name_hash(n) = H("ce1/name" ‖ CE(n))`, `decl_hash(d) = H("ce1/decl" ‖ CE(d))`,
-  `axioms_hash(A) = H("ce1/axioms" ‖ CE(A))`.
+- `name_hash(n) = H_{ce1/name}(CE(n))`, `decl_hash(d) = H_{ce1/decl}(CE(d))`,
+  `axioms_hash(A) = H_{ce1/axioms}(CE(A))`.
 
 ### Environment root
 
-Two RFC 9162 Merkle trees, interior nodes `H(0x01 ‖ l ‖ r)`:
+Two Merkle trees, shaped as in RFC 9162 (§2.1.1: `n ≥ 2` leaves split at the largest
+power of two below `n`), with interior nodes `H_{ce1/node}(l ‖ r)`, the root of no leaves
+`H_{ce1/empty}()`, and the root of one leaf its hash:
 
 - the **declaration tree**, one leaf per declaration, sorted by `name_hash(key(d))`:
-  `H(0x00 ‖ name_hash(key(d)) ‖ decl_hash(header(d)) ‖ decl_hash(d) ‖ axioms_hash(ax(d)))`;
+  `H_{ce1/leaf/env-decl}(name_hash(key(d)) ‖ decl_hash(header(d)) ‖ decl_hash(d) ‖ axioms_hash(ax(d)))`;
 - the **name tree**, one leaf per name `n` in `names(d)` of every declaration, sorted by
-  `name_hash(n)`, strictly increasing: `H(0x03 ‖ name_hash(n) ‖ name_hash(key(d)))`.
+  `name_hash(n)`, strictly increasing: `H_{ce1/leaf/env-name}(name_hash(n) ‖ name_hash(key(d)))`.
 
-`env_root = H(0x04 ‖ decl_root ‖ name_root)`. The name tree lets the guest prove that a
+`env_root = H_{ce1/env-root}(decl_root ‖ name_root)`. The name tree lets the guest prove that a
 name is **not** defined by the environment, constructors and recursors included.
 
 **Absence proof** of name `n` against `env_root`: `decl_root`, and two adjacent leaves of
@@ -100,8 +121,8 @@ A **private** interface (module run) has one leaf per declaration of its cone, i
 order of the run's declarations:
 
 ```
-s_i     = H("ce1/leaf-salt" ‖ salt ‖ u32 i)
-leaf_i  = H(0x00 ‖ s_i ‖ name_hash(key(d)) ‖ decl_hash(header(d)) ‖ decl_hash(d) ‖ axioms_hash(ax(d)))
+s_i     = H_{ce1/leaf-salt}(salt ‖ u32 i)
+leaf_i  = H_{ce1/leaf/private}(s_i ‖ name_hash(key(d)) ‖ decl_hash(header(d)) ‖ decl_hash(d) ‖ axioms_hash(ax(d)))
 ```
 
 `salt` is 32 random bytes chosen by the owner, **fresh for each module run**, and kept
@@ -116,7 +137,7 @@ A **public** interface (final run) has one leaf per declaration of its cone, sor
 
 ```
 entry(d) = header(d) if d is a theorem, else d
-leaf     = H(0x02 ‖ name_hash(key(d)) ‖ decl_hash(entry(d)) ‖ axioms_hash(ax(d)) ‖ u32 origin)
+leaf     = H_{ce1/leaf/public}(name_hash(key(d)) ‖ decl_hash(entry(d)) ‖ axioms_hash(ax(d)) ‖ u32 origin)
 ```
 
 `origin` is `0` for this owner's modules, `j + 1` for the module at index `j` of `uses`.
@@ -125,15 +146,17 @@ the leaves are published.
 
 ### Journal
 
-Magic `"MJ1"`, then the fields in this order:
+`CE(J)` (what the receipt commits) is the magic `"MJ1"`, then the fields in this order
+(`Formats/Journal.lean`). Sorted lists are sorted by their elements' encodings, as
+bytes:
 
 | Field | Encoding | Meaning |
 |---|---|---|
 | `self_id` | 32 bytes | image this run required of its dependencies; the verifier requires it to be the receipt's image. Never zero |
-| `kernels` | `uvar n`, kernel ID ×n, sorted | the kernels that accepted every run of the tree |
+| `kernels` | `list` of kernel IDs, sorted, no duplicates | the kernels that accepted every run of the tree |
 | `env_root` | 32 bytes | the environment |
 | `owner` | 32 bytes | hash of the owner's public key; never zero (anonymous: a fresh key) |
-| `uses` | `uvar n`, `(32 bytes, str, 32 bytes)` ×n, sorted, no duplicates | `(iface_root, module, owner)` of each module in the tree whose owner is not `owner` |
+| `uses` | `list` of `(32 bytes, str, 32 bytes)`, sorted, no duplicates | `(iface_root, module, owner)` of each module in the tree whose owner is not `owner` |
 | `module` | `str` | Lean module name (informational) |
 | `public` | `u8` (0 or 1) | final run (published interface) or module run |
 | `note` | `str` | text from the owner, public, covered by the approval; empty if none |
@@ -145,7 +168,7 @@ Magic `"MJ1"`, then the fields in this order:
 `owner`. Modules of the same owner are not listed: their count stays private.
 
 A **kernel ID** is `(name: str, version: str, source: 20 bytes, patches: 32 bytes,
-config: 32 bytes)`: the upstream name, release and git commit, `H` of Margin's patches
+config: 32 bytes)`, encoded in that order: the upstream name, release and git commit, `H` of Margin's patches
 (zeros if none), and `H` of the kernel's configuration in the image (for nanoda: its
 JSON configuration and its list of built-in names, K3). Its text form is
 `name@source+patches+config`. The adapter that connects the guest to a kernel is part of
@@ -154,8 +177,9 @@ the image, not of the kernel ID.
 ### Approvals
 
 An approval of journal `J` for a purpose is `(pk, sig)` with
-`sig = ML-DSA-87.sign(sk, domain ‖ H(CE(J)))` (FIPS 204, pure, empty context), and
-`H("ce1/owner/ml-dsa-87" ‖ pk)` must equal the owner it is checked against. There are two
+`sig = ML-DSA-87.sign(sk, str(domain) ‖ journal_hash(J))` (FIPS 204, pure, empty
+context), with `journal_hash(J) = H_{ce1/journal}(CE(J))`, and `H_{ce1/owner/ml-dsa-87}(pk)`
+(`pk`: 2592 bytes) must equal the owner it is checked against. There are two
 purposes, each its own domain:
 
 - `"ce1/publish/v1"`: the owner publishes a final `J` (`finalApproval`);
@@ -348,7 +372,7 @@ What the guest guarantees about what it gives each kernel: the environment openi
 | # | Assumption |
 |---|---|
 | A1 | RISC Zero succinct receipts are perfect: a receipt for `(I, J)` exists only if some run of `I` produced `J` (knowledge soundness), and it shows nothing except `J` (zero knowledge). |
-| A2 | SHA-256 is an injective free function: no collisions, no inversion; different tags or prefix bytes give different hashes. |
+| A2 | SHA-256 is an injective free function: no collisions, no inversion. That hashes of different domains differ is not assumed: it is proved for the formats (`Formats/Hash.lean`). |
 | A3 | ML-DSA-87 is unforgeable: only the holder of `sk` can make a signature that verifies with `pk`. |
 | A4 | Fewer than `k` of the verifier's list signers are compromised, and honest signers sign only correct lists: each `accepted` image is the reproducible build of the published guest with the kernels it lists; each `accepted` environment is a release of Lean (and its packages) exported faithfully: closed (its declarations mention only its names), every declaration with `ax(d) ⊆ Ax` holds, and every built-in name of a listed kernel means what that kernel assumes. |
 | A5 | The guest is correct (lemma from Phase 2): if a run of `I` produces `J`, every check of "Run" holds for its input. |
@@ -484,9 +508,13 @@ A strand space in Lean, on top of
 | `envListed`'s `env_require` | A4: listed environments are correct |
 | `allLeaves` | `allLeaves`, `distinct`, `onRoot` |
 
-The formats are abstract: hashes are injective with disjoint ranges per tag (A2), so the
-model checks the protocol's logic, and the byte formats above must be checked against
-it by review and by tests.
+In the protocol model, hashes are numbers, injective with disjoint ranges (A2), so it
+checks the protocol's logic. The formats are in `Formats/`: every encoding reads back one
+way, and each hash property the model assumes (the fields of `HashFn`) holds for them
+unless SHA-256 has a collision. The two are linked by those field names, not by an
+instance: the model's declarations are toy terms, the formats' are Lean's. Not in
+`Formats/`: the guest's private input (parsed, never hashed or signed whole) and the
+trust lists' JSON (signed as bytes).
 
 **Results.** `receipts_valid` (P1, P2, P4: every receipt in an execution was made by a
 run whose approvals are genuine and whose dependencies are valid); `verifier_sound` (P1
@@ -556,6 +584,8 @@ must refine.
 | Closure for each dependency a declaration is opened from | names are unique only within a run; diamonds must agree |
 | Cones follow statements and definition values, never proofs; theorems opened statement-only | modular checking (each run checks its own proofs), proofs stay private; con-ron needs a mode for statement-only context (`docs/kernels.md`) |
 | A cite approval names no citer | the openings decide who can cite; one signature per module |
+| Formats defined in Lean (`Formats/`), the prose describes them | encodings proved to read back one way; A2 reduced to SHA-256 collisions; the target `margin-core` refines |
+| Every hash and signed message starts with its domain as a `str` (no bare tag bytes, so no RFC 9162 `0x00`/`0x01`) | one rule for domain separation, proved once; RFC 9162 keeps only the tree shape |
 | Public leaves sorted by name hash; the verifier recomputes the root from all of them | positions and distinct names checked at once |
 | A salt per private leaf | unopened leaves on audit paths confirm no guesses |
 | Owner approval checked in the guest, where the owner changes | nobody named without consent; one signature per build instead of one per run |

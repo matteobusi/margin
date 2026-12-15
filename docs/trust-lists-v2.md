@@ -40,7 +40,7 @@ current list of one kind with an old one of the other (for example a current
 }
 ```
 
-Signers sign `"ce1/lists/v2" ‖ SHA-256(manifest bytes)`. The list files carry no
+Signers sign `str("ce1/lists/v2") ‖ SHA-256(manifest bytes)` (`str` as in `docs/protocol.md`, "Formats"). The list files carry no
 sequence, expiry or signature of their own.
 
 ## `checkers.json`
