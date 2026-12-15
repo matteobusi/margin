@@ -57,11 +57,17 @@ specification. `margin-core`'s encoders and parsers must refine it.
 - `u8` is a byte; `u32` is 4 bytes, little-endian; `uvar` is unsigned LEB128, shortest
   form; `str` is the UTF-8 byte length (`uvar`), then the bytes; `list` is the count
   (`uvar`), then the elements; a 32-byte digest is its bytes.
-- `CE` is the canonical encoding of Lean's names, levels, expressions and declarations,
-  in the form a kernel receives them (`Formats/CE.lean`): a tag byte, then the fields in
-  order. It leaves out `mdata` (the exporter strips it) and `mutualDefnDecl` (unsafe
-  and partial definitions are exported one at a time), and has one form of its own,
-  `stmt` (name, universe parameters, type), for `header(d)`.
+- `CE` is the canonical encoding of Lean's names and declarations. Its bytes are fixed
+  with `margin-core`, in the Aeneas phase, shaped to the implementation's types. The
+  protocol fixes only what it must satisfy (`DeclForm` in `Formats/Hash.lean`):
+  - encodings of names and declarations that read back one way;
+  - everything a kernel checks, in the form a kernel receives it (no recursors: kernels
+    generate them);
+  - a statement form for `header(d)` (name, universe parameters, type) that is not the
+    encoding of any full declaration;
+  - `key(d)`, `header(d)` and `entry(d)` as functions of `d`.
+
+  `Formats/Draft/CE.lean` is a non-normative CE that meets these.
 - **Every hash has a domain**: `H_dom(x) = H(str(dom) ‖ x)`. Every signed message starts
   with its domain the same way. Domains are distinct strings, so hashes of different
   kinds differ unless SHA-256 collides.
@@ -585,6 +591,7 @@ must refine.
 | Cones follow statements and definition values, never proofs; theorems opened statement-only | modular checking (each run checks its own proofs), proofs stay private; con-ron needs a mode for statement-only context (`docs/kernels.md`) |
 | A cite approval names no citer | the openings decide who can cite; one signature per module |
 | Formats defined in Lean (`Formats/`), the prose describes them | encodings proved to read back one way; A2 reduced to SHA-256 collisions; the target `margin-core` refines |
+| CE's bytes left to `margin-core`; the protocol fixes only its requirements | they depend on the exporter and the kernel interface; the refinement target should match the implementation's types |
 | Every hash and signed message starts with its domain as a `str` (no bare tag bytes, so no RFC 9162 `0x00`/`0x01`) | one rule for domain separation, proved once; RFC 9162 keeps only the tree shape |
 | Public leaves sorted by name hash; the verifier recomputes the root from all of them | positions and distinct names checked at once |
 | A salt per private leaf | unopened leaves on audit paths confirm no guesses |
