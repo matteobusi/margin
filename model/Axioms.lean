@@ -12,3 +12,6 @@ open MarginModel
 #print axioms Properties.verifier_sound
 #print axioms Sanity.A2_satisfiable
 #print axioms Sanity.honest_execution
+#print axioms Sanity.shadowing_refused
+#print axioms Sanity.hidden_definition_refused
+#print axioms Sanity.missing_definition_refused

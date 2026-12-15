@@ -49,20 +49,22 @@ theorem receipts_valid (G : Guest) (hE : Execution G KP Ap B) (i : ℕ) (j : Msg
   let ⟨n, hn, h⟩ := hs; receipt_valid hE.1 hE.2 i n hn j h
 
 /-- **The tree theorem.** A receipt of a good image (a build of Margin's guest) with
-journal `J` that is seen in an execution has a good tree of runs: every run passed steps
-1–4; every kernel that `J` lists accepted every run; every module of another owner in the
-tree is listed in `J.uses` and, if its owner is uncompromised, was approved by that
-owner. -/
+journal `J`, where `J.self` is that image, that is seen in an execution has a good tree of
+runs: every run was made by that image and passed its checks (steps 1–6); every kernel
+that `J` lists accepted every run; and wherever the owner changes, the new owner is
+accounted for in `J` (it is `J.owner`, or one of its modules is in `J.uses`) and, if
+uncompromised, approved the module. -/
 theorem receipt_tree_ok (hE : Execution (guest P Good) KP Ap B) (i : ℕ) (hG : Good i)
-    (J : Journal) (hs : Seen B (.zk i (.jr J))) : TreeOK P i KP Ap J.kernels J.uses J :=
-  let ⟨_, hn, h⟩ := hs; (receipt_tree hE.1 hE.2 hG hn h).1
+    (J : Journal) (hself : J.self = i) (hs : Seen B (.zk i (.jr J))) :
+    TreeOK P i KP Ap J.owner J.kernels J.uses J :=
+  let ⟨_, hn, h⟩ := hs; (receipt_tree hE.1 hE.2 hG hself hn h).1
 
-/-- **Final approval.** If that journal is public, its owner, if uncompromised, approved
+/-- **Final approval.** If a seen journal of a good image is public, its owner, if uncompromised, approved
 it. -/
 theorem final_owner_approved (hE : Execution (guest P Good) KP Ap B) (i : ℕ) (hG : Good i)
     (J : Journal) (hs : Seen B (.zk i (.jr J))) (hpub : J.isPublic = true)
     (ha : ¬ KP J.owner) : Ap J.owner (.jr J) :=
-  let ⟨_, hn, h⟩ := hs; (receipt_tree hE.1 hE.2 hG hn h).2 hpub ha
+  let ⟨_, hn, h⟩ := hs; final_approved hG (receipt_valid hE.1 hE.2 i _ hn _ h) hpub ha
 
 /-! ## P3: privacy -/
 
@@ -95,29 +97,35 @@ theorem openings_sound (H : HashFn) (e : Entry) (p : Path) (t : Tree)
 /-- **End-to-end soundness.** Assume (A4) that fewer than `threshold` of the verifier's
 list signers are compromised, and that honest list signers sign only correct lists. If a
 verifier strand in an execution accepts journal `J` of a receipt of image `i`, with lists
-`L`, signatures `sigs` and opened `leaves`, then:
+`L`, signatures `sigs` and `leaves`, then:
 
 1. image `i` is a build of Margin's guest, and the environment of `J` is correct;
 2. the tree of runs behind `J` is good for the kernels `J` lists; in particular, for every
    clause of the verifier's policy, some kernel of that clause accepted every run;
 3. the owner of `J`, if uncompromised, approved `J`;
-4. the final run had input `inp` with `J = out P i inp`; every kernel `J` lists accepted
-   its declarations; and every opened leaf is the public entry of one of its declarations,
-   which passed the axiom policy. -/
+4. **the leaves fix the meaning of every statement**: every name a leaf mentions is a
+   leaf or an environment declaration, no leaf shadows an environment declaration, and
+   every definition is shown with its body;
+5. the final run had input `inp` with `J = out P inp`, and passed its checks; every kernel
+   `J` lists accepted its declarations; and the leaves are exactly the entries of its
+   interface. -/
 theorem verifier_sound (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (fewer_compromised : ∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) →
       S.length < V.threshold)
     (signers_honest : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L)
-    (L : TrustLists) (sigs : Msg) (i n0 : ℕ) (J : Journal) (leaves : List (Entry × Path))
+    (L : TrustLists) (sigs : Msg) (i n0 : ℕ) (J : Journal) (leaves : List Leaf)
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : VAccepts P V L sigs i J leaves) :
     Good i ∧ GoodEnv J.env ∧
-    TreeOK P i KP Ap J.kernels J.uses J ∧
-    (∀ c ∈ V.require, ∃ k ∈ c, TreeOK P i KP Ap [k] J.uses J) ∧
+    TreeOK P i KP Ap J.owner J.kernels J.uses J ∧
+    (∀ c ∈ V.require, ∃ k ∈ c, TreeOK P i KP Ap J.owner [k] J.uses J) ∧
     (¬ KP J.owner → Ap J.owner (.jr J)) ∧
-    ∃ inp : Input, J = out P i inp ∧
-      (∀ k ∈ J.kernels, P.Accepts k inp.env inp.deps inp.user) ∧
-      ∀ e ∈ leaves, ∃ d ∈ inp.user, e.1 = entryOf true d ∧ P.AxOK d :=
+    FixesMeaning P J.env (leaves.map (·.1)) ∧
+    ∃ inp : Input, J = out P inp ∧ Checks P inp ∧
+      (∀ k ∈ J.kernels,
+        P.Accepts k inp.env (inp.opened.map fun o ↦ (o.decl, o.full)) inp.user) ∧
+      (∀ e ∈ leaves, ∃ d ∈ inp.iface, e.1 = entryOf true d) ∧
+      (∀ d ∈ inp.iface, ∃ e ∈ leaves, e.1 = entryOf true d) :=
   MarginModel.verifier_sound hE.1 hE.2 fewer_compromised signers_honest hv hacc
 
 end MarginModel.Properties
