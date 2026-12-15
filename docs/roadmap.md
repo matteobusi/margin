@@ -223,7 +223,7 @@ environment, and the reader.
 | Date | Decision |
 |---|---|
 | 2026-12-11 | Upstreams stay pinned; a pin moves only for a soundness or security fix, or a needed change (Phase 0.7). |
-| 2026-12-12 | Two kernels must agree (Phase 1.1). |
+| 2026-12-12 | Two kernels must agree (Phase 1.1). Superseded in part on 2026-12-15: the goal; the default policy is nanoda until con-ron's cost is down. |
 | 2026-12-12 | Rebuilders: one (the maintainer) to start; raise when others join (Phase 0.3). |
 | 2026-12-12 | Soundness fixes: released as soon as possible, with manual approval (Phase 0.7). |
 | 2026-12-12 | Production needs Phases 0, 1, 2 and 4; Phase 3 is deferred. |
@@ -234,3 +234,7 @@ environment, and the reader.
 | 2026-12-14 | Input path: CE stays the committed format; con-ron gets NDJSON from a proved writer (Phase 1.2). |
 | 2026-12-14 | Trust lists format 2; unsigned external lists refused by default (`docs/trust-lists-v2.md`). |
 | 2026-12-14 | The browser verifies only. |
+| 2026-12-15 | Review fixes: cone through dependencies, absence proofs, salted private roots (`docs/protocol.md`). |
+| 2026-12-15 | Kernel IDs gain a `config` hash; environment entries gain `checked_by`, exporter commit and Lake packages; policy gains `env_require`. |
+| 2026-12-15 | Trust lists expire after 90 days (`not_after`); releases carry `min_sequence`. |
+| 2026-12-15 | Next design session: environment receipts (con-ron's cost on large environments). |

@@ -70,7 +70,7 @@ The guest:
    run it checks, for each leaf, that its name is absent from `env_root`; in a module run
    it adds the salt leaf;
 6. builds `J` (next section), with `J.kernels = kernels ∩ ⋂ J_dep.kernels` over the
-   dependencies;
+   dependencies; it fails if `J.kernels` is empty (no policy could accept the receipt);
 7. checks the approvals **where the owner changes**: in a final run, the owner's approval
    of `J`; in every run, for each dependency `d` with `d.owner ≠ owner`, an approval of
    `J_d` by the key behind `d.owner` (`SHA-256` of the public key against the owner hash,
@@ -90,10 +90,10 @@ theorems.
 | `kernels` | sorted set of the kernels that accepted **every** run in the tree: the kernels this run used, intersected with `J_dep.kernels` of each dependency. Each entry is a kernel ID (below). |
 | `env_root` | root of the environment |
 | `owner` | hash of the owner's public key. Never zero (anonymous: a fresh key). |
-| `uses` | sorted set, no duplicates, of `(iface_root, module, owner)`: one entry for each module in the tree whose owner is not `owner` ("uses X by Y"). Modules of the same owner are not listed: their count stays private. |
+| `uses` | sorted set, no duplicates, of `(iface_root, module, owner)`: one entry for each module in the tree whose owner is not `owner` ("uses X by Y"). The guest computes it as the union, over the dependencies `d`, of `d.uses` and (if `d.owner ≠ owner`) `d` itself, minus the entries whose owner is `owner`. Modules of the same owner are not listed: their count stays private. |
 | `module` | Lean module name (informational) |
 | `public` | whether the interface is published (final run) or private (module run) |
-| `note` | optional text from the owner; public, and covered by the approval |
+| `note` | optional text from the owner; public, and covered by the approval. Verifiers show it as the owner's plain text (escaped), never as Margin's text |
 | `iface_root`, `iface_size` | Merkle root and size of the interface |
 
 The interface leaves are not in the journal. For a public interface they are published
@@ -110,6 +110,11 @@ A kernel ID names exactly the code that checked the development:
 | `version` | the upstream release, for example `0.4.33` |
 | `source` | the upstream git commit the image was built from (20 bytes) |
 | `patches` | `SHA-256` of Margin's patches to that source, zeros if none |
+| `config` | `SHA-256` of the kernel's configuration in the image (for nanoda: its JSON configuration, with `unsafe_permit_all_axioms` and the literal extensions) |
+
+The text form is `name@source+patches+config`. The code that connects Margin to the
+kernel (the adapter) is not part of the kernel ID: it is part of the image, and a bug in
+it is handled by revoking the image.
 
 The guest writes the kernel IDs from constants compiled into the image. The image ID
 binds the code, so the IDs are as trustworthy as the image (A4). `L.checkers` lists, for
@@ -211,6 +216,23 @@ another owner. P2 still holds:
   covers the owner's own modules too: the guest checked each of them, and the owner
   approves the result.
 
+**Limits.**
+
+- An approval never expires, and an owner key cannot be revoked yet. Both need state (a
+  registry); they wait for the stateful design.
+- An approval of `J_d` works for anyone who holds `J_d`, its receipt and the openings
+  they need: it is how a module is cited. An owner who gives these to one person
+  cannot stop that person from passing them on.
+- An owner who reuses a module across builds with different keys (for example a fresh
+  key per build, for anonymity) makes it a module of another owner: it appears in `uses`
+  and links the builds.
+- A dependent of another owner receives the openings it needs, and con-ron needs full
+  openings: proofs then go to that owner. Proofs stay with the owners who share them.
+
+**Signing domains.** Every signature carries a domain prefix that no other kind of
+signature uses: `ce1/run/v1` for approvals, `ce1/lists/v2` for trust lists. List signers
+use keys that are not owner keys.
+
 ## Versioning
 
 Rule: **every trusted component has an exact ID** (a content hash or a git commit, never
@@ -221,19 +243,35 @@ version, as time passes, without revoking anything else.
 | Component | Exact ID | Recorded in |
 |---|---|---|
 | Guest (Margin's checker code) | Margin release and git commit; the image ID | `L.checkers` entry |
-| Kernels | kernel IDs (name, version, source commit, patch hash) | journal `kernels`; `L.checkers` entry |
+| Kernels | kernel IDs (name, version, source commit, patch hash, configuration hash) | journal `kernels`; `L.checkers` entry |
 | Guest dependencies and runtime | `SHA-256` of the guest's `Cargo.lock`; `risc0-zkvm` version | `L.checkers` entry |
 | Guest toolchain | RISC Zero Rust toolchain version; digest of the build Docker image | `L.checkers` entry |
 | Proof system | RISC Zero version; recursion control root | `L.checkers` entry; the verifier |
-| Environment | `env_root`; Lean version and githash; exporter name and version; the Margin commit that computed the axiom sets; `env_root` format version | `L.envs` entry |
+| Environment | `env_root`; Lean version and githash; exporter name, version and commit; Lake packages and their commits, `lake-manifest.json` hash; the kernels that checked it (`checked_by`); the Margin commit that computed the axiom sets; `env_root` format version | `L.envs` entry |
 | Verifier | release, git commit, signed checksums | release signatures; printed by the verifier |
-| Trust lists | sequence number; `SHA-256` of the list file; signer keys | the list file and its signatures |
+| Trust lists | sequence number; expiry date (`not_after`); `SHA-256` of the list file; signer keys | the list file and its signatures |
 | Formal proofs (Phase 2) | commit of `spec/lean` and of the proofs | `L.checkers` entry |
 
 The journal carries only what the guest itself can attest (the kernel IDs, compiled into
 the image). Everything else is fixed by the image ID or by `env_root`, and the trust lists
 describe it. Today most of this is free text in the lists' `name` field; it becomes
 structured fields (`spec/trust-lists.md`).
+
+## What a receipt guarantees today
+
+The design allows several kernels; the default today is one. With the default policy, an
+accepted receipt means:
+
+- **nanoda** (not formally verified) accepted the user's declarations. con-ron is in the
+  image, but its cost is too high for the default (`docs/kernels.md`);
+- **Lean's C++ kernel** checked the environment when it was exported
+  (`checked_by` in `L.envs`); no kernel in the guest re-checks it;
+- **Margin's own code** (not yet formally verified) applied the axiom policy and the
+  forbidden constants, and built the interface; nanoda itself runs with
+  `unsafe_permit_all_axioms`.
+
+The goal stays two independent kernels (roadmap Phase 1); the default policy changes when
+con-ron's cost allows it.
 
 ## Assumptions
 
@@ -272,9 +310,21 @@ added to `owner` or `uses` without their signature, and no module of another own
 tree can be removed from `uses`.
 
 **P3 Zero knowledge.** For an honest prover, two developments that give the same `J` and
-the same leaves give receipts that the attacker cannot tell apart. The attacker learns
-the public interface, `owner`, `uses`, `kernels`, `note`, and nothing else about `D`.
-(Public theorem entries do not depend on proofs.)
+the same leaves give receipts that the attacker cannot tell apart. What a final receipt
+and its bundle show:
+
+- the public leaves: theorem statements, and definitions in full. A definition's body can
+  contain proof terms (structure fields that are proofs, `decreasing_by` proofs,
+  subtype values), and these are shown;
+- each leaf's axiom set: it shows, for example, whether a theorem's proof used
+  `Classical.choice`;
+- `iface_size`, `owner`, `uses` (with the module names of other owners), `kernels`,
+  `note`, `env_root`, the image ID, `module`.
+
+Nothing else about the development. Public theorem entries do not depend on proofs. The
+receipt does not show the cycle or segment count: in RISC Zero 3.1 the claim of a
+succinct receipt has no such field, its post-state is fixed (`pc 0`, zero root), and the
+seal has a fixed size.
 
 **P4 Composition.** If the receipts of the dependencies satisfy P1 and P2, the receipt of
 a run over them does too. P1 and P2 follow by induction on the tree.
@@ -352,6 +402,13 @@ Aeneas output must refine.
 | A salt leaf in every private interface | private roots are published in `uses`; without salt they confirm guesses about the proofs (review finding H4) |
 | Approving `J_d` for others allows publishing the definitions of `d` that statements mention | a theorem about a definition cannot be stated without it |
 | Each public leaf carries its origin (this module, or an index into `uses`) | attribution of published definitions; same-owner modules stay one origin |
+| Kernel IDs include a `config` hash | a kernel's configuration (for example nanoda's axiom setting) changes what it accepts |
+| The guest fails if `J.kernels` is empty | fail early instead of producing a receipt no policy accepts |
+| `uses` excludes entries of the run's own owner | as specified; the model and the code follow it |
+| Domain prefix on every kind of signature; list keys are not owner keys | a signature of one kind can never be read as another |
+| Approvals do not expire; owner keys cannot be revoked yet | needs state; deferred to the stateful design, stated as a limit |
+| "Proofs stay with the owners who share them" | cross-owner reuse with con-ron gives full proofs to the other owner |
+| A section "What a receipt guarantees today" | the default policy is one unverified kernel; say so plainly (review finding H5) |
 | Public reuse deferred | it needs its own design session |
 | Optional `note` in the journal | replaces the note of the old authorship claim |
 | One image with several kernels; the prover chooses which to run | one tree and one receipt; Merkle checks and decoding are shared |
@@ -363,5 +420,10 @@ Aeneas output must refine.
 
 ## Open questions
 
-None at the moment. Measured: ML-DSA-87 verification in the guest, about 13.6 M cycles
-(see "Authorship"); a Keccak accelerator for SHAKE may lower it.
+- **Environment receipts.** con-ron needs every environment declaration in full and
+  re-checks it in every run, which is out of reach for large environments
+  (`docs/kernels.md`). Checking an environment once, in a receipt that runs can reuse,
+  needs its own design (dependencies today require the same `env_root`).
+
+Measured: ML-DSA-87 verification in the guest, about 13.6 M cycles (see "Authorship"); a
+Keccak accelerator for SHAKE may lower it.

@@ -23,7 +23,7 @@ Prove that Lean kernels accept a Lean 4 development, without showing the proofs.
 | Never take a trust decision from the prover | image IDs and environment roots come from signed trust lists, never from the receipt |
 | No local patches inside what a kernel's assurance covers | patches only at input boundaries, checked by CI, hashed into the kernel ID |
 | Post-quantum | STARK receipts only (no Groth16 wrap), SHA-256, ML-DSA-87 |
-| Proofs stay with the prover | the prover's machines (including their cluster) see the proofs; nobody else does |
+| Proofs stay with the owners who share them | the prover's machines (including their cluster) see the proofs; another owner sees them only if it builds on the module (`docs/protocol.md`, "Authorship") |
 | One kind of journal, one rule set | a final receipt is a module run with a public interface |
 
 ## Map

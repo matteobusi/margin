@@ -30,9 +30,13 @@ allow-lists of exact IDs.
 {
   "format": 2,
   "sequence": 18,
+  "not_after": "2027-03-14",
   "default_policy": {
     "require": [
-      ["nanoda@<source commit>+<patch hash>"]
+      ["nanoda@<source>+<patches>+<config>"]
+    ],
+    "env_require": [
+      ["lean4@<githash>"]
     ]
   },
   "checkers": [{
@@ -42,8 +46,8 @@ allow-lists of exact IDs.
     "since": "2026-12-14",
     "margin": { "release": "0.1.0", "commit": "…" },
     "kernels": [
-      { "name": "nanoda",  "version": "0.4.33", "source": "…", "patches": "…" },
-      { "name": "con-ron", "version": "0.1.0",  "source": "…", "patches": "0…0" }
+      { "name": "nanoda",  "version": "0.4.33", "source": "…", "patches": "…", "config": "…" },
+      { "name": "con-ron", "version": "0.1.0",  "source": "…", "patches": "0…0", "config": "…" }
     ],
     "axioms": { "allowed": ["Classical.choice", "Quot.sound", "propext"],
                 "forbidden": ["Lean.ofReduceBool", "Lean.trustCompiler", "sorryAx"] },
@@ -70,21 +74,32 @@ allow-lists of exact IDs.
 {
   "format": 2,
   "sequence": 9,
+  "not_after": "2027-03-14",
   "envs": [{
     "env_root": "…",
     "root_format": 3,
     "status": "accepted",
     "lean": { "version": "4.36.0", "githash": "…" },
-    "exporter": { "name": "leanexport", "version": "3.1.0" },
+    "exporter": { "name": "lean4export", "version": "3.1.0", "commit": "…" },
     "envbuild": { "commit": "…" },
-    "mathlib": null,
+    "packages": [],
+    "lake_manifest": null,
+    "checked_by": ["lean4@<githash>"],
     "rebuild": "…"
   }]
 }
 ```
 
-`envbuild.commit`: the Margin code that computed the axiom sets, which `env_root`
-commits to.
+- `envbuild.commit`: the Margin code that computed the axiom sets, which `env_root`
+  commits to.
+- `packages`: every Lake package of the environment, `{ "name", "rev" }` with `rev` a
+  commit (Mathlib, Batteries, Aesop, …); empty for Lean core alone. `lake_manifest`: the
+  `SHA-256` of `lake-manifest.json`, `null` when `packages` is empty.
+- `checked_by`: the exact IDs of the kernels that checked every declaration of the
+  environment: Lean's C++ kernel at export time (`lean4@<githash>`), and, where run,
+  other kernels on the full export, off-chain (for example nanoda natively). The
+  verifier's `env_require` policy applies to it, with the same clause rules as
+  `require`.
 
 ## Statuses
 
@@ -96,17 +111,29 @@ commits to.
 
 A status, format or field the verifier does not know makes it refuse the list.
 
-## `sequence`
+## `sequence` and expiry
 
-Each published change increases `sequence`. A verifier that keeps state refuses a list
-with a lower `sequence` than the highest it has seen: this stops an attacker from serving
-an older signed list from before a revocation. This needs state, so it is outside the
-stateless protocol model.
+Each published change increases `sequence`. Three rules stop an attacker from serving an
+older signed list from before a revocation:
+
+- **Expiry.** Every list has `not_after`, a date covered by the signatures. The verifier
+  refuses a list after that date. Lists are valid for 90 days; the signers re-sign them
+  before they expire, even when nothing changed.
+- **Release floor.** Every Margin release has a `min_sequence` for each list, compiled in.
+  The verifier refuses lists below it.
+- **Memory.** A verifier that keeps state refuses a list with a lower `sequence` than the
+  highest it has seen.
+
+Lists built into a binary follow the same rules: they expire too.
+`--allow-expired-lists` accepts an expired list explicitly, and the result says so. The
+first two rules need only a clock; the third needs state, so it is outside the stateless
+protocol model.
 
 ## Kernel policy
 
 `require` is a list of clauses; each clause is a list of exact kernel IDs
-(`name@source+patches`). A journal satisfies the policy if, for every clause, at least
+(`name@source+patches+config`). `env_require` has the same form and applies to the
+`checked_by` of the environment entry. A journal satisfies the policy if, for every clause, at least
 one kernel in `J.kernels` is in the clause.
 
 | Policy | `require` |
@@ -127,7 +154,10 @@ one kernel in `J.kernels` is in the clause.
 
 | Implicit trust | Fix |
 |---|---|
-| The lists built into the binary are used when no list is given | Keep, but every result prints the lists used: their `sequence` and `SHA-256` |
+| The lists built into the binary are used when no list is given | Keep, but every result prints the lists used: their `sequence` and `SHA-256`; they expire like any list (`not_after`) |
+| The environment's own check (Lean's C++ kernel at export) was implicit | `checked_by` in each environment entry, and the `env_require` policy |
+| An old signed list could be replayed after a revocation | `not_after` (90 days), the release's `min_sequence`, and the verifier's memory |
+| The same key could sign lists and approvals | distinct signing domains (`ce1/lists/v2`, `ce1/run/v1`); list keys are not owner keys |
 | An external list without signatures is used as given | **Refused by default.** An external list needs `--signers` (k of n); `--unsigned-lists` accepts it explicitly, and the result says so |
 | RISC Zero's verifier checks the recursion control root that its library version ships with | The verifier checks the receipt's control root against the image entry's `risc0.control_root` |
 | The browser verifier runs WebAssembly, JavaScript and lists served by the website | Documented (`docs/security.md`); the page also shows the lists' `sequence` and `SHA-256`, to compare with the CLI |
