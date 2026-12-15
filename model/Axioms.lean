@@ -12,6 +12,7 @@ open MarginModel
 #print axioms Properties.verifier_sound_needed_only
 #print axioms Properties.published_true_needed_only
 #print axioms Sanity.A2_satisfiable
+#print axioms Sanity.toy_local
 #print axioms Sanity.honest_accepted
 #print axioms Sanity.honest_true
 #print axioms Sanity.no_false

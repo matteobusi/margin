@@ -15,7 +15,9 @@ The assumptions of `docs/protocol.md` are:
   `verifier_sound` below;
 * A5 (the guest is correct): `guest`, which runs every check for images in `Good`;
 * A6 (kernels resolve names) and A7 (kernels are sound): `KernelsResolve` and
-  `KernelsSound`, hypotheses of the properties that need them.
+  `KernelsSound`, hypotheses of the properties that need them;
+* A8 (meaning is local): `Semantics.Local`, a hypothesis of `published_true`, which holds
+  for every semantics `S` of statements that satisfies it.
 
 Other hypotheses are named in each statement: `KP` (compromised principals), `Ap` (what
 each honest signer decides to sign), `Good`, `GoodEnv`.
@@ -97,8 +99,9 @@ theorem verifier_sound (hE : Execution (guest P Good) KP Ap B) (V : Policy)
   verifier_sound_with (fun _ _ ↦ trivial) hE.1 hE.2 fewer_compromised signers_honest hv
     (fun c _ ↦ hacc c)
 
-/-- **Published theorems are true.** Under the hypotheses of `verifier_sound`, if kernels
-resolve names (A6) and are sound (A7), and correct environments state only true things,
+/-- **Published theorems are true**, for any semantics `S` of statements in which meaning
+is local (A8). Under the hypotheses of `verifier_sound`, if kernels resolve names (A6)
+and are sound for `S` (A7), and correct environments state only true things,
 every published leaf holds, its names read as a reader reads them: as the environment's
 declarations, or as the other published leaves. In particular, no published leaf states
 `False`. -/
@@ -106,13 +109,15 @@ theorem published_true (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (fewer_compromised : ∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) →
       S.length < V.threshold)
     (signers_honest : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L)
-    (kernels_resolve : KernelsResolve P) (kernels_sound : KernelsSound P)
-    (envs_true : EnvsTrue P GoodEnv)
+    (S : Semantics) (meaning_local : S.Local)
+    (kernels_resolve : KernelsResolve P) (kernels_sound : KernelsSound P S)
+    (envs_true : EnvsTrue P S GoodEnv)
     (L : TrustLists) (sigs : Msg) (i n0 : ℕ) (J : Journal) (shown : List Shown)
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : VAccepts P V L sigs i J shown) :
-    ∀ e ∈ shown, Holds (readerMeaning P J.env (shown.map (·.1))) e.1 :=
-  shown_holds (fun _ _ ↦ trivial) hE.1 hE.2 fewer_compromised signers_honest kernels_resolve
+    ∀ e ∈ shown, S.Holds (readerMeaning P J.env (shown.map (·.1))) e.1 :=
+  shown_holds (fun _ _ ↦ trivial) hE.1 hE.2 fewer_compromised signers_honest
+    meaning_local kernels_resolve
     kernels_sound envs_true hv (fun c _ ↦ hacc c)
 
 /-! ## Checks the properties do not need
@@ -138,13 +143,15 @@ theorem published_true_needed_only (hE : Execution (guestWith P Good Check.Neede
     (fewer_compromised : ∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) →
       S.length < V.threshold)
     (signers_honest : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L)
-    (kernels_resolve : KernelsResolve P) (kernels_sound : KernelsSound P)
-    (envs_true : EnvsTrue P GoodEnv)
+    (S : Semantics) (meaning_local : S.Local)
+    (kernels_resolve : KernelsResolve P) (kernels_sound : KernelsSound P S)
+    (envs_true : EnvsTrue P S GoodEnv)
     (L : TrustLists) (sigs : Msg) (i n0 : ℕ) (J : Journal) (shown : List Shown)
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
-    ∀ e ∈ shown, Holds (readerMeaning P J.env (shown.map (·.1))) e.1 :=
-  shown_holds (fun _ h ↦ h) hE.1 hE.2 fewer_compromised signers_honest kernels_resolve
+    ∀ e ∈ shown, S.Holds (readerMeaning P J.env (shown.map (·.1))) e.1 :=
+  shown_holds (fun _ h ↦ h) hE.1 hE.2 fewer_compromised signers_honest
+    meaning_local kernels_resolve
     kernels_sound envs_true hv hacc
 
 end MarginModel.Properties

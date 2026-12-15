@@ -15,7 +15,8 @@ Contents:
 5. Roles: the attacker, signers, provers, verifiers (assumption A3); executions.
 6. What Margin's image checks, one check at a time (assumption A5).
 7. What the verifier checks, one check at a time; correct trust lists (assumption A4).
-8. What statements say; kernels: how they resolve names (A6), when they are sound (A7).
+8. What statements mean (A8); kernels: how they resolve names (A6), when they are sound
+   (A7).
 9. The conclusions: good trees of runs, true theorems, statements that mean what was
    checked.
 
@@ -427,7 +428,8 @@ def Input.openedClosed (inp : Input) : Prop :=
 /-- The checks of a run, in the order of `docs/protocol.md`, "Run". -/
 inductive Check where
   | envOpened | depsSameImage | depsSameEnv | depsPrivate | depReceipts | openedOnRoot
-  | openedDefsFull | openedClosed | kernelsAccept | axiomsOK | exportsIn | ifaceInPool | coneClosed | coneEnv | defsInFull
+  | openedDefsFull | openedClosed | kernelsAccept | axiomsOK | exportsIn | ifaceInPool
+  | coneClosed | coneEnv | defsInFull
   | noShadowing | namesUnique | kernelsNonempty | depApprovals | finalApproval
   deriving DecidableEq
 
@@ -548,24 +550,32 @@ def ListOK (Good GoodEnv : ℕ → Prop) (L : TrustLists) : Prop :=
 
 /-! ## 8. Kernels
 
-What a statement says depends on what its names mean. Then two assumptions about kernels;
-the properties that need them take them as hypotheses. -/
+What a statement says depends on what its names mean (A8). Then two assumptions about
+kernels; the properties that need them take them as hypotheses. -/
 
-/-- When names mean `M`, term `t` has value `v`. A number is its own value; a name has the
-value of the body of what it means (a theorem, or a definition opened as a statement, has
-none); a sum adds. -/
-inductive Value (M : ℕ → Option Entry) : Term → ℕ → Prop
-  | num (k : ℕ) : Value M (.num k) k
-  | const (n : ℕ) (e : Entry) (b : Term) (v : ℕ) :
-      M n = some e → e.body = some b → Value M b v → Value M (.const n) v
-  | add (a b : Term) (x y : ℕ) : Value M a x → Value M b y → Value M (.add a b) (x + y)
+/-- An entry mentions every name of its statement and of its body. -/
+def Entry.WF (e : Entry) : Prop :=
+  e.stmt.consts ⊆ e.refs ∧ ∀ b, e.body = some b → b.consts ⊆ e.refs
 
-/-- Entry `e` holds when names mean `M`: a definition's statement `ℕ` always does; an
-equation does when both sides have the same value. -/
-def Holds (M : ℕ → Option Entry) (e : Entry) : Prop :=
-  match e.stmt with
-  | .nat => True
-  | .eq a b => ∃ v, Value M a v ∧ Value M b v
+/-- The meaning of `x` depends on name `n`, when names mean `M n`: `x` mentions `n`, or
+mentions a name whose meaning depends on `n`. -/
+inductive DependsOn (M : ℕ → Option Entry) (x : Entry) : ℕ → Prop
+  | ref (n : ℕ) : n ∈ x.refs → DependsOn M x n
+  | step (m n : ℕ) (y : Entry) : DependsOn M x m → M m = some y → n ∈ y.refs →
+      DependsOn M x n
+
+/-- What statements mean: whether entry `e` holds when names mean `M`. Any proposition:
+the model does not fix a logic. `Term` and `Stmt` are syntax, read by the protocol only
+for the names they mention. -/
+structure Semantics where
+  Holds : (ℕ → Option Entry) → Entry → Prop
+
+/-- **Assumption A8 (meaning is local).** Whether an entry holds depends only on what the
+names it reaches mean. (In Lean, a constant means what its declaration says, and the
+declaration mentions only the names in its `refs`.) -/
+def Semantics.Local (S : Semantics) : Prop :=
+  ∀ M M' e, Entry.WF e → (∀ n y, M n = some y → Entry.WF y) →
+    (∀ n, DependsOn M e n → M n = M' n) → S.Holds M e → S.Holds M' e
 
 /-- How a list of entries reads names: a name means the first entry of that name. -/
 def resolve (E : List Entry) (n : ℕ) : Option Entry := E.find? (·.name == n)
@@ -593,14 +603,14 @@ def KernelsResolve (P : Params) : Prop :=
 /-- **Assumption A7 (kernels are sound).** Read names as a kernel does (the first
 declaration of that name in the context, then in the module). If every declaration of
 the context holds, so does every accepted declaration that passes the axiom policy. -/
-def KernelsSound (P : Params) : Prop :=
+def KernelsSound (P : Params) (S : Semantics) : Prop :=
   ∀ k ctx user, P.Accepts k ctx user →
-    (∀ y ∈ ctx, Holds (resolve (ctx ++ user.map (meaning true))) y) →
-    ∀ d ∈ user, P.AxOK d → Holds (resolve (ctx ++ user.map (meaning true))) (meaning true d)
+    (∀ y ∈ ctx, S.Holds (resolve (ctx ++ user.map (meaning true))) y) →
+    ∀ d ∈ user, P.AxOK d → S.Holds (resolve (ctx ++ user.map (meaning true))) (meaning true d)
 
 /-- Correct environments state only true things, their names read as the environment's. -/
-def EnvsTrue (P : Params) (GoodEnv : ℕ → Prop) : Prop :=
-  ∀ e n d, GoodEnv e → P.envDecl e n = some d → Holds (envMeaning P e) (meaning true d)
+def EnvsTrue (P : Params) (S : Semantics) (GoodEnv : ℕ → Prop) : Prop :=
+  ∀ e n d, GoodEnv e → P.envDecl e n = some d → S.Holds (envMeaning P e) (meaning true d)
 
 /-! ## 9. The conclusions -/
 
@@ -651,13 +661,6 @@ def readerMeaning (P : Params) (e : ℕ) (E : List Entry) (n : ℕ) : Option Ent
   match P.envDecl e n with
   | some d => some (meaning true d)
   | none => E.find? (·.name == n)
-
-/-- The meaning of `x` depends on name `n`, when names mean `M n`: `x` mentions `n`, or
-mentions a name whose meaning depends on `n`. -/
-inductive DependsOn (M : ℕ → Option Entry) (x : Entry) : ℕ → Prop
-  | ref (n : ℕ) : n ∈ x.refs → DependsOn M x n
-  | step (m n : ℕ) (y : Entry) : DependsOn M x m → M m = some y → n ∈ y.refs →
-      DependsOn M x n
 
 /-- The published entries `E` of the final run `inp` **mean what the kernels checked**:
 

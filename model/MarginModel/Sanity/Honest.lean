@@ -77,9 +77,10 @@ theorem honest_accepted : Accepted P Good0 GoodEnv0 KP0 (Ap apH) V0 7 JH (shown1
 
 /-- **`published_true` is not vacuous.** -/
 theorem honest_true :
-    ∀ e ∈ shown1 thm1, Holds (readerMeaning P JH.env ((shown1 thm1).map (·.1))) e.1 :=
+    ∀ e ∈ shown1 thm1, toySem.Holds (readerMeaning P JH.env ((shown1 thm1).map (·.1))) e.1 :=
   Properties.published_true execH V0 (fewer_compromised V0 rfl)
-    (signers_honest V0 rfl (by simp [apH])) P_resolves P_sound P_envs_true L0 _ 7 5 JH _
+    (signers_honest V0 rfl (by simp [apH])) toySem toy_local P_resolves P_sound P_envs_true
+    L0 _ 7 5 JH _
     (vNode_run1) acceptsH
 
 /-- **With every check, nothing proves `False`.** In any execution of Margin's image where
@@ -92,6 +93,7 @@ theorem no_false {B : Bundle Strand} {extra : ℕ → Msg → Prop} (hx : ∀ m,
     {shown : List Shown} (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : VAccepts P V L sigs i J shown) : ∀ e ∈ shown, e.1.stmt ≠ falseStmt :=
   fun e he h ↦ not_holds_false h (Properties.published_true hE V (fewer_compromised V hV1)
-    (signers_honest V hV hx) P_resolves P_sound P_envs_true L sigs i n0 J shown hv hacc e he)
+    (signers_honest V hV hx) toySem toy_local P_resolves P_sound P_envs_true L sigs i n0 J
+    shown hv hacc e he)
 
 end MarginModel.Sanity

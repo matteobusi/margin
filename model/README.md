@@ -12,7 +12,7 @@ Read two files, in this order. Nothing else needs reading.
    with no proofs: data and what declarations mean, interface trees and their hash,
    messages, the attacker and the honest roles, each check of Margin's image and of the
    verifier, the assumptions about kernels, and the conclusions. Its header explains how
-   the checks connect to the strand space. The assumptions (A1–A7) are marked where they
+   the checks connect to the strand space. The assumptions (A1–A8) are marked where they
    enter.
 2. **`MarginModel/Properties.lean`: the properties.** Every property, its full statement
    and its named hypotheses. Each statement is checked against its proof: if it differed
@@ -40,7 +40,7 @@ nothing else is assumed:
 | `public_entries_proof_free` | theorems mean their statement: public entries carry no proof |
 | `openings_sound` | an audit path to the root proves the leaf is in the tree |
 | `verifier_sound` | under A4, an accepted receipt gives everything in `Accepted`: a listed image and environment; the owner's approval and that of every module of another owner in `uses`; a good tree of runs for every kernel the journal lists; leaves that are exactly the final interface; and, if kernels resolve names (A6), leaves that **mean what the kernels checked** |
-| `published_true` | under A4, if kernels resolve names (A6) and are sound (A7), and correct environments state only true things, every published leaf holds, its names read as a reader reads them: in particular never `False` |
+| `published_true` | for any semantics `S` of statements (each statement means a `Prop`, given what its names mean) in which meaning is local (A8): under A4, if kernels resolve names (A6) and are sound for `S` (A7), and correct environments state only true things, every published leaf holds in `S`, its names read as a reader reads them |
 | `…_needed_only` | the two above, for an image and a verifier that skip the checks the properties do not need |
 
 ## What each check is for
@@ -94,9 +94,11 @@ opens a definition as a statement.
 
 ## What is not modelled
 
-Lean's type theory: statements are equations between terms built from numbers, names and
-sums, and a kernel is assumed sound for them (A7), with the toy kernel of `Sanity/` as
-an instance; universes, inductive types (one declaration that defines several names),
+Lean's type theory. Statements are syntax that the protocol reads only for the names they
+mention; what they mean is a parameter `S` (any `Prop`-valued semantics), constrained
+only by A7 and A8. `Sanity/` instantiates it with evaluated equations over numbers, names
+and sums (`toySem`, local by `toy_local`), which is also how the attacks observe `False`.
+There is no instance for Lean itself: it would need Lean's type theory in the model; universes, inductive types (one declaration that defines several names),
 recursors and literals are not modelled. Diamonds (the same declaration opened from two
 dependencies) are not modelled: names must be unique in a run. How the guest checks an
 absence proof against the sorted environment tree (the check

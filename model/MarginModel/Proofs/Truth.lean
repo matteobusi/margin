@@ -3,13 +3,9 @@ import MarginModel.Proofs.Meaning
 
 namespace MarginModel
 
-variable {P : Params}
+variable {P : Params} {S : Semantics}
 
-/-! ### A value depends only on the names it reaches -/
-
-/-- An entry mentions every name of its statement and of its body. -/
-def Entry.WF (e : Entry) : Prop :=
-  e.stmt.consts ⊆ e.refs ∧ ∀ b, e.body = some b → b.consts ⊆ e.refs
+/-! ### Entries mention their names -/
 
 theorem meaning_wf (f : Bool) (d : Decl) : (meaning f d).WF := by
   by_cases h : (f && !d.isThm) = true
@@ -20,36 +16,6 @@ theorem meaning_wf (f : Bool) (d : Decl) : (meaning f d).WF := by
   · refine ⟨fun n hn ↦ ?_, fun b hb ↦ ?_⟩
     · simp only [meaning, h]; exact hn
     · simp [meaning, h] at hb
-
-theorem value_congr {M M' : ℕ → Option Entry} {x : Entry}
-    (hwf : ∀ n e, M n = some e → e.WF) (hag : ∀ n, DependsOn M x n → M n = M' n) :
-    ∀ {t v}, Value M t v → (∀ n ∈ t.consts, DependsOn M x n) → Value M' t v := by
-  intro t v hv
-  induction hv with
-  | num k => exact fun _ ↦ .num k
-  | const n e b v hM hb _ ih =>
-    intro ht
-    have hn : DependsOn M x n := ht n (by simp [Term.consts])
-    refine .const n e b v (by rw [← hag n hn]; exact hM) hb (ih fun m hm ↦ ?_)
-    exact .step n m e hn hM ((hwf n e hM).2 b hb hm)
-  | add a b x' y _ _ iha ihb =>
-    intro ht
-    exact .add a b x' y (iha fun n hn ↦ ht n (by simp [Term.consts, hn]))
-      (ihb fun n hn ↦ ht n (by simp [Term.consts, hn]))
-
-/-- **Truth is local.** If two readings agree on every name `x` depends on, `x` holds in
-one if it holds in the other. -/
-theorem holds_congr {M M' : ℕ → Option Entry} {x : Entry} (hx : x.WF)
-    (hwf : ∀ n e, M n = some e → e.WF) (hag : ∀ n, DependsOn M x n → M n = M' n)
-    (h : Holds M x) : Holds M' x := by
-  rcases hs : x.stmt with _ | ⟨a, b⟩
-  · simp [Holds, hs]
-  · simp only [Holds, hs] at h ⊢
-    obtain ⟨v, ha, hb⟩ := h
-    have href : ∀ n ∈ (Stmt.eq a b).consts, DependsOn M x n :=
-      fun n hn ↦ .ref n (hx.1 (by rw [hs]; exact hn))
-    exact ⟨v, value_congr hwf hag ha (fun n hn ↦ href n (by simp [Stmt.consts, hn])),
-      value_congr hwf hag hb (fun n hn ↦ href n (by simp [Stmt.consts, hn]))⟩
 
 /-- Two readings agree on what `x` depends on if they agree on a set of names `G` that
 holds `x`'s names and is closed under the first reading. -/
@@ -172,35 +138,36 @@ theorem mem_pool_of_names {inp : Input} {n : ℕ} (h : n ∈ inp.names) :
     ∃ p ∈ inp.pool, p.1.name = n := List.mem_map.1 h
 
 /-- **Every declaration of a good run holds**, read as the run's kernels read it, if
-kernels resolve names and are sound, the environment is correct, and `Ks` is not
-empty. -/
+meaning is local, kernels resolve names and are sound, the environment is correct, and
+`Ks` is not empty. -/
 theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : ℕ → Prop}
-    (hres : KernelsResolve P) (hsound : KernelsSound P) (henv : EnvsTrue P GoodEnv)
+    (hloc : S.Local) (hres : KernelsResolve P) (hsound : KernelsSound P S)
+    (henv : EnvsTrue P S GoodEnv)
     {i e : ℕ} {Ks : List ℕ} (hge : GoodEnv e) (hKs : Ks ≠ []) {inp : Input}
     (h : RunOK P i KP Ap e Ks inp) :
-    ∀ y ∈ inp.context ++ inp.user.map (meaning true), Holds inp.kernelMeaning y := by
+    ∀ y ∈ inp.context ++ inp.user.map (meaning true), S.Holds inp.kernelMeaning y := by
   induction h with
   | mk inp below _ _ henvd hacc hax _ _ hclosed hfull hiface hrun hopen ih =>
     have hws : WellScoped (inp.envE ++ inp.poolE) := by
       obtain ⟨k, hk⟩ := List.exists_mem_of_ne_nil _ hKs
       have := hres k _ _ (hacc k hk); rwa [scope_eq] at this
     -- the environment declarations hold
-    have hEnv : ∀ d ∈ inp.envOpened, Holds inp.kernelMeaning (meaning true d) := by
+    have hEnv : ∀ d ∈ inp.envOpened, S.Holds inp.kernelMeaning (meaning true d) := by
       intro d hd
       have hy : meaning true d ∈ inp.envE := List.mem_map_of_mem hd
-      refine holds_congr (meaning_wf _ _) (envMeaning_wf e) ?_ (henv e d.name d hge (henvd d hd))
+      refine hloc _ _ _ (meaning_wf _ _) (envMeaning_wf e) ?_ (henv e d.name d hge (henvd d hd))
       refine cone_agree (· ∈ names inp.envE) (refs_env hws hy)
         (fun m y n hm hy hn ↦ env_closed hws henvd hm hy hn)
         (fun n hn ↦ (kernelMeaning_env hws henvd hn).symm)
     -- the opened declarations hold: each holds in its dependency's run, and is read here
     -- as there
-    have hOpen : ∀ o ∈ inp.opened, Holds inp.kernelMeaning (meaning true o.decl) := by
+    have hOpen : ∀ o ∈ inp.opened, S.Holds inp.kernelMeaning (meaning true o.decl) := by
       intro o ho
       obtain ⟨hod, ⟨f, hf⟩, -⟩ := hopen o ho
       set a := below o.dep
       obtain ⟨hwsa, henva, hfulla, hifacea⟩ := (hrun o.dep hod).facts hres hKs
       have hpa : (o.decl, f) ∈ a.pool := hifacea hf
-      have hha : Holds a.kernelMeaning (meaning true o.decl) := by
+      have hha : S.Holds a.kernelMeaning (meaning true o.decl) := by
         refine ih o.dep hod _ ?_
         rw [scope_eq, ← pool_meaning hfulla hpa]
         exact List.mem_append_right _ (List.mem_map_of_mem hpa)
@@ -239,7 +206,7 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
             exact List.mem_append_right _ (List.mem_map_of_mem hpa')
           have hna' : n ∈ names a.envE := (refs_scope hwsa hya n hn).resolve_right hna
           exact ⟨hagree_env n hna' hni, .inl ⟨hna, hni⟩⟩
-      refine holds_congr (meaning_wf _ _) (kernelMeaning_wf a) ?_ hha
+      refine hloc _ _ _ (meaning_wf _ _) (kernelMeaning_wf a) ?_ hha
       refine cone_agree G (hrefs o ho rfl) ?_ (fun n hn ↦ hn.1)
       rintro m y n ⟨hm, (⟨hma, hmi⟩ | ⟨-, o', ho', hdep, rfl⟩)⟩ hy hn
       · -- `m` is an environment name of `a`: so is `n`, and of this run too
@@ -261,7 +228,7 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
         cases hy
         exact hrefs o' ho' hdep n hn
     -- the context holds, so the module holds (A7)
-    have hctx : ∀ y ∈ inp.context, Holds inp.kernelMeaning y := by
+    have hctx : ∀ y ∈ inp.context, S.Holds inp.kernelMeaning y := by
       intro y hy
       simp only [Input.context, List.mem_append, List.mem_map] at hy
       rcases hy with ⟨d, hd, rfl⟩ | ⟨o, ho, rfl⟩

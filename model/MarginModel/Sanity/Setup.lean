@@ -1,7 +1,8 @@
 /-
 # Sanity checks: the setting
 
-A hash satisfying A2, and toy parameters. Statements are evaluated: a kernel accepts a
+A hash satisfying A2, a semantics satisfying A8, and toy parameters. Statements are
+evaluated: a kernel accepts a
 declaration that holds, or anything if its context states something false, or anything
 proved with axiom `0` (`sorryAx`); the axiom policy refuses axiom `0`. Such a kernel is
 sound (A7), and resolves names (A6).
@@ -112,6 +113,58 @@ def hash : HashFn where
 
 theorem A2_satisfiable : Nonempty HashFn := ⟨hash⟩
 
+/-! ## A semantics: evaluated statements
+
+Statements mean what evaluation makes of them. This semantics is local (`toy_local`),
+so A8 can hold. -/
+
+/-- When names mean `M`, term `t` has value `v`. A number is its own value; a name has the
+value of the body of what it means (a theorem, or a definition opened as a statement, has
+none); a sum adds. -/
+inductive Value (M : ℕ → Option Entry) : Term → ℕ → Prop
+  | num (k : ℕ) : Value M (.num k) k
+  | const (n : ℕ) (e : Entry) (b : Term) (v : ℕ) :
+      M n = some e → e.body = some b → Value M b v → Value M (.const n) v
+  | add (a b : Term) (x y : ℕ) : Value M a x → Value M b y → Value M (.add a b) (x + y)
+
+/-- Entry `e` holds when names mean `M`: a definition's statement `ℕ` always does; an
+equation does when both sides have the same value. -/
+def toyHolds (M : ℕ → Option Entry) (e : Entry) : Prop :=
+  match e.stmt with
+  | .nat => True
+  | .eq a b => ∃ v, Value M a v ∧ Value M b v
+
+def toySem : Semantics := ⟨toyHolds⟩
+
+theorem value_congr {M M' : ℕ → Option Entry} {x : Entry}
+    (hwf : ∀ n e, M n = some e → e.WF) (hag : ∀ n, DependsOn M x n → M n = M' n) :
+    ∀ {t v}, Value M t v → (∀ n ∈ t.consts, DependsOn M x n) → Value M' t v := by
+  intro t v hv
+  induction hv with
+  | num k => exact fun _ ↦ .num k
+  | const n e b v hM hb _ ih =>
+    intro ht
+    have hn : DependsOn M x n := ht n (by simp [Term.consts])
+    refine .const n e b v (by rw [← hag n hn]; exact hM) hb (ih fun m hm ↦ ?_)
+    exact .step n m e hn hM ((hwf n e hM).2 b hb hm)
+  | add a b x' y _ _ iha ihb =>
+    intro ht
+    exact .add a b x' y (iha fun n hn ↦ ht n (by simp [Term.consts, hn]))
+      (ihb fun n hn ↦ ht n (by simp [Term.consts, hn]))
+
+/-- **A8 holds for evaluated statements.** -/
+theorem toy_local : toySem.Local := by
+  intro M M' x hx hwf hag h
+  change toyHolds M x at h; change toyHolds M' x
+  rcases hs : x.stmt with _ | ⟨a, b⟩
+  · simp [toyHolds, hs]
+  · simp only [toyHolds, hs] at h ⊢
+    obtain ⟨v, ha, hb⟩ := h
+    have href : ∀ n ∈ (Stmt.eq a b).consts, DependsOn M x n :=
+      fun n hn ↦ .ref n (hx.1 (by rw [hs]; exact hn))
+    exact ⟨v, value_congr hwf hag ha (fun n hn ↦ href n (by simp [Stmt.consts, hn])),
+      value_congr hwf hag hb (fun n hn ↦ href n (by simp [Stmt.consts, hn]))⟩
+
 /-! ## Evaluating statements -/
 
 /-- The value of `t` when names mean `M`, in at most `fuel` steps. -/
@@ -165,12 +218,11 @@ def falseB (M : ℕ → Option Entry) (e : Entry) : Bool :=
     | _, _ => false
 
 theorem holdsB_sound {M : ℕ → Option Entry} {e : Entry} (h : holdsB M e = true) :
-    Holds M e := by
-  unfold holdsB at h; unfold Holds
+    toyHolds M e := by
+  unfold holdsB at h; unfold toyHolds
   split at h
-  · rename_i hs; rw [hs]; trivial
+  · trivial
   · rename_i a b hs
-    rw [hs]
     split at h
     · rename_i x y hx hy
       simp only [beq_iff_eq] at h; subst h
@@ -178,12 +230,11 @@ theorem holdsB_sound {M : ℕ → Option Entry} {e : Entry} (h : holdsB M e = tr
     · cases h
 
 theorem falseB_sound {M : ℕ → Option Entry} {e : Entry} (h : falseB M e = true) :
-    ¬ Holds M e := by
-  unfold falseB at h; unfold Holds
+    ¬ toyHolds M e := by
+  unfold falseB at h; unfold toyHolds
   split at h
   · cases h
   · rename_i a b hs
-    rw [hs]
     split at h
     · rename_i x y hx hy
       rintro ⟨v, ha, hb⟩
@@ -195,8 +246,8 @@ theorem falseB_sound {M : ℕ → Option Entry} {e : Entry} (h : falseB M e = tr
 
 /-- No reading makes `False` hold. -/
 theorem not_holds_false {M : ℕ → Option Entry} {e : Entry} (h : e.stmt = falseStmt) :
-    ¬ Holds M e := by
-  simp only [Holds, h, falseStmt]
+    ¬ toySem.Holds M e := by
+  simp only [toySem, toyHolds, h, falseStmt]
   rintro ⟨v, h0, h1⟩
   cases h0; cases h1
 
@@ -266,17 +317,17 @@ def KP0 : ℕ → Prop := fun _ ↦ False
 
 theorem P_resolves : KernelsResolve P := fun _ _ _ h ↦ h.1
 
-theorem P_sound : KernelsSound P := by
+theorem P_sound : KernelsSound P toySem := by
   intro k ctx user ⟨_, h⟩ hctx d hd hax
   rcases h d hd with h | ⟨y, hy, hf⟩ | h0
   · exact holdsB_sound h
   · exact absurd (hctx y hy) (falseB_sound hf)
   · exact absurd h0 hax
 
-theorem P_envs_true : EnvsTrue P GoodEnv0 := by
+theorem P_envs_true : EnvsTrue P toySem GoodEnv0 := by
   rintro e n d rfl h
   simp only [P, envDecl] at h
-  split at h <;> cases h <;> simp_all [Holds, meaning, piDecl, sinDecl, defn]
+  split at h <;> cases h <;> simp_all [toySem, toyHolds, meaning, piDecl, sinDecl, defn]
 
 /-! ## Lists and verifiers -/
 

@@ -5,7 +5,8 @@ namespace MarginModel
 
 open StrandsLean Node Bundle
 
-variable {P : Params} {Good GoodEnv : ℕ → Prop} {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop}
+variable {P : Params} {S : Semantics} {Good GoodEnv : ℕ → Prop} {KP : ℕ → Prop}
+  {Ap : ℕ → Msg → Prop}
   {B : Bundle Strand} {run : Check → Prop}
 
 /-- **End-to-end soundness**, for an image that runs at least the needed checks and a
@@ -43,26 +44,27 @@ theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
     hacc .policy (by decide), hc' .kernelsNonempty (by decide), inp, rfl, hrunok, hsound,
     hcomplete, hc' .ifaceInPool (by decide), fun hres ↦ final_meaning hc' hpub hres hall hdist hroot⟩
 
-/-- **Published theorems hold**, read as a reader reads them, if kernels resolve names
-and are sound, and correct environments state only true things. -/
+/-- **Published theorems hold**, read as a reader reads them, if meaning is local, kernels
+resolve names and are sound, and correct environments state only true things. -/
 theorem shown_holds (hrun : ∀ c : Check, c.Needed → run c)
     (hB : IsBundle B) (hS : BundleInSS B (Space (guestWith P Good run) KP Ap))
     {V : Policy}
     (hthr : ∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) → S.length < V.threshold)
     (hsign : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L)
-    (hres : KernelsResolve P) (hsound : KernelsSound P) (henv : EnvsTrue P GoodEnv)
+    (hloc : S.Local) (hres : KernelsResolve P) (hsound : KernelsSound P S)
+    (henv : EnvsTrue P S GoodEnv)
     {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal} {shown : List Shown}
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
-    ∀ e ∈ shown, Holds (readerMeaning P J.env (shown.map (·.1))) e.1 := by
+    ∀ e ∈ shown, S.Holds (readerMeaning P J.env (shown.map (·.1))) e.1 := by
   have hA := verifier_sound_with hrun hB hS hthr hsign hv hacc
   obtain ⟨inp, rfl, hrunok, hsnd, -, hpool, hmean⟩ := hA.final_run
   have hsame := hmean hres
-  have hall := runOK_holds hres hsound henv hA.good_env hA.kernels_nonempty hrunok
+  have hall := runOK_holds hloc hres hsound henv hA.good_env hA.kernels_nonempty hrunok
   intro e he
   obtain ⟨q, hq, h⟩ := hsnd e he
   have hin : e.1 ∈ shown.map (·.1) := List.mem_map_of_mem he
-  refine holds_congr ?_ (kernelMeaning_wf inp) (fun n hn ↦ (hsame.read _ hin n (.inr hn)).symm)
+  refine hloc _ _ _ ?_ (kernelMeaning_wf inp) (fun n hn ↦ (hsame.read _ hin n (.inr hn)).symm)
     (hall _ ?_)
   · rw [h]; exact meaning_wf _ _
   · rw [scope_eq, h]
