@@ -57,6 +57,8 @@ strings and lists); it is to be specified with `margin-core`, and must be inject
 
 - `names(d)`: the names that declaration `d` adds to an environment: its name; for an
   inductive block, every type, constructor and recursor. `key(d)` is the first of them.
+  Every rule about names below is about every name in `names(d)`; `key(d)` only orders
+  and identifies leaves. A declaration *defines* `n` if `n ∈ names(d)`.
 - `refs(d)`: the names that `d` mentions, in its type, value and proof.
 - `header(d)`: the statement form of `d` (name, universe parameters, type) if `d` is a
   theorem, a safe definition or a safe opaque constant; otherwise `d` itself.
@@ -173,7 +175,7 @@ of `Check` in the model.
 1. Environment.
    - `envOpened`: every environment opening is on `env_root`.
    - `envClosed`: the environment openings are in dependency order: each mentions only
-     names of earlier openings, or its own.
+     names defined by earlier openings, or by itself.
 2. Dependencies.
    - `depReceipts`: the receipt of each dependency verifies
      (`env::verify(self_id, J_dep)`).
@@ -184,15 +186,16 @@ of `Check` in the model.
      from, all with the same declaration and `ax(d)`.
    - `openedClosed`: the dependency openings are in dependency order, and, for each
      opening `o` and each dependency `D` it is opened from, every name in `refs(o)` (of
-     what is opened: statement-only openings mention only their statement) is an
-     environment opening, or a name of an earlier opening also opened from `D`.
+     what is opened: statement-only openings mention only their statement) is defined by
+     an environment opening, by `o` itself, or by an earlier opening also opened from
+     `D`.
 3. Names.
    - `fresh`: every name in `names(d)` of every user declaration has an absence proof
      against `env_root`.
-   - `notReserved`: no user declaration defines a built-in name of any kernel in
-     `kernels` (K3).
-   - `namesUnique`: no name is defined twice among the environment openings, the
-     dependency openings and the user declarations.
+   - `notReserved`: no name in `names(d)` of a user declaration is a built-in name of any
+     kernel in `kernels` (K3).
+   - `namesUnique`: the names in `names(d)` of all environment openings, dependency
+     openings and user declarations, taken together, have no repetition.
 4. Declarations.
    - `userKinds`: every user declaration is a definition, a theorem, an opaque constant
      or an inductive block, and is safe: no axioms, `Quot`, `unsafe` or `partial`
@@ -211,10 +214,10 @@ of `Check` in the model.
    - `exportsIn`: every export is in the interface.
    - `ifaceInPool`: every interface declaration is a user declaration or a dependency
      opening.
-   - `coneClosed`: every name that an interface declaration mentions (all of `refs` in a
-     module run; statement and definition values in a final run) and that the run
-     defines is in the interface.
-   - `coneEnv`: every other name it mentions is an environment opening.
+   - `coneClosed`: for every name that an interface declaration mentions (all of `refs`
+     in a module run; statement and definition values in a final run) and that a
+     declaration of the run defines, that declaration is in the interface.
+   - `coneEnv`: every other name it mentions is defined by an environment opening.
 8. Journal. `J` is built as in "Journal", with `J.kernels = kernels ∩ ⋂ J_dep.kernels`.
    - `kernelsNonempty`: `J.kernels` is not empty (fails early: no policy could accept
      the receipt).
@@ -285,8 +288,10 @@ The kernel policy is the verifier's choice: an allow-list of exact kernel IDs, i
 clauses that must all hold (`docs/trust-lists-v2.md`). The default policy is part of the
 signed lists.
 
-A verifier shows every published leaf with its `origin` and axiom set, and marks every
-name in a statement that is not an environment name: a published definition or instance
+A verifier reads a name as the declaration that defines it: the environment's, or the
+published leaf whose `names(d)` contains it. It shows every published leaf with its
+`origin` and axiom set, and marks every name in a statement that is not an environment
+name: a published definition or instance
 changes what the statement means, and a reader must see that it is not the
 environment's.
 
@@ -486,10 +491,18 @@ salts. Statement-only environment openings and A9 are modelled too; they needed 
 say that environments are closed (a statement-only opening hides the names its body
 mentions, which a reader still reads as the environment's).
 
+**Inductive blocks** are modelled as their names, in order, each a separate declaration
+(types, then constructors, then the recursor: each mentions only earlier names). Every
+check is stated per name (over `names(d)`), so this loses nothing the properties use. The
+model allows more than the protocol (a block's names opened separately, or from
+different dependencies), so what it proves holds a fortiori. A property that needed a
+block's names to stay together would need blocks in the model. A check written over
+`key(d)` instead of `names(d)` is an implementation bug, for the refinement proof to
+catch.
+
 **Not modelled:**
 
 - a semantics for Lean (only a toy one is built); universes, recursors, literals;
-- inductive blocks: each declaration defines one name, so `names(d)` is a singleton;
 - private cones that follow proofs (the model follows statements and definition values,
   which is all soundness needs);
 - byte formats and per-leaf salts (one salt per run; secrecy is not modelled);
