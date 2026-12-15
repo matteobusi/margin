@@ -108,6 +108,20 @@ theorem RunOK.pool_fresh {e : ℕ} {Ks : List ℕ} {inp : Input}
       exact ih s.dep hsd _ ((hrun s.dep hsd).iface_pool hif)
     · exact hfresh d hd
 
+/-- In a good tree, every declaration of a run has allowed axioms. -/
+theorem RunOK.pool_axioms {e : ℕ} {Ks : List ℕ} {inp : Input}
+    (h : RunOK P i KP Ap e Ks inp) : ∀ d ∈ inp.pool, d.axioms ⊆ P.Ax := by
+  induction h with
+  | mk inp below _ _ _ _ hax _ _ _ _ _ _ hrun hopen ih =>
+    intro d hd
+    rcases List.mem_append.1 hd with hd | hd
+    · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hd
+      obtain ⟨hne, hsrc⟩ := hopen o ho
+      obtain ⟨s, hs⟩ := List.exists_mem_of_ne_nil _ hne
+      obtain ⟨hsd, hif⟩ := hsrc s hs
+      exact ih s.dep hsd _ ((hrun s.dep hsd).iface_pool hif)
+    · exact (hax d hd).2
+
 /-- **Final approval.** The owner of a valid public journal approved it. -/
 theorem final_approved (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {J : Journal}
     (hv : Valid (guestWith P Good run) KP Ap i (.jr J)) (hpub : J.isPublic = true)

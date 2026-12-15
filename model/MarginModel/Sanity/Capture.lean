@@ -52,9 +52,9 @@ def finalAB : Input :=
     deps := [out P modA, out P modB]
     opened := [openIn (out P modB) xB privPath, openIn (out P modA) dA pathD,
       openIn (out P modA) lA pathL]
-    user := [falseThm 2]
+    user := [falseThm 2 [] 302]
     exports := [2]
-    iface := [falseThm 2] }
+    iface := [falseThm 2 [] 302] }
 
 /-- **Without `openedClosed`**, a theorem of `A` is read with `B`'s `x`, and `False` is
 published. -/
@@ -64,7 +64,7 @@ theorem openedClosed_needed :
   exact ⟨approves J, runFork L0 2 7 J 7 (out P modA) 7 (out P modB), approves_not2 J,
     runFork_exec (.inl ⟨rfl, rfl⟩) (withApproval (goodRun (by run_checks)))
       (noApproval (goodRun (by run_checks))) (noApproval (goodRun (by run_checks))),
-    L0, _, 7, 5, J, shown1 (falseThm 2), vNode_runFork,
+    L0, _, 7, 5, J, shown1 (falseThm 2 [] 302), vNode_runFork,
     by simp only [J, finalAB, modA, modB]; verifier_checks, _, List.mem_singleton_self _, rfl⟩
 
 /-! ## A dependency with its own `Real.pi` -/
@@ -92,9 +92,9 @@ def finalPi : Input :=
     envOpened := [piDecl]
     deps := [out P modPi]
     opened := [openIn (out P modPi) dPi pathDPi, openIn (out P modPi) lPi pathLPi]
-    user := [falseThm 2]
+    user := [falseThm 2 [] 302]
     exports := [2]
-    iface := [falseThm 2] }
+    iface := [falseThm 2 [] 302] }
 
 /-- **Without `fresh` in module runs**, a theorem of `A'` about its own `Real.pi` is read
 with the environment's, and `False` is published. The final run passes `openedClosed`. -/
@@ -105,7 +105,7 @@ theorem freshDep_needed :
   exact ⟨approves J, run2 L0 2 7 J 7 (out P modPi), approves_not2 J,
     run2_exec (.inl ⟨rfl, rfl⟩) (withApproval (goodRun (by run_checks)))
       (noApproval (goodRun (by run_checks))),
-    L0, _, 7, 5, J, shown1 (falseThm 2), vNode_run2,
+    L0, _, 7, 5, J, shown1 (falseThm 2 [] 302), vNode_run2,
     by simp only [J, finalPi, modPi]; verifier_checks, _, List.mem_singleton_self _, rfl⟩
 
 /-- `openedClosed` refuses the first final run; `fresh` refuses the second's dependency. -/

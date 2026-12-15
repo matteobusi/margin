@@ -44,8 +44,10 @@ abbrev full : Guest := guest P Good0
 
 /-! ## Declarations used by the attacks -/
 
-/-- A theorem of `False`, named `n`, with axioms `ax`. -/
-def falseThm (n : ℕ) (ax : List ℕ := []) : Decl := thm n (.num 0) (.num 1) ax
+/-- A theorem of `False`, named `n`, with axioms `ax`, whose proof uses `uses` (by
+default `badAxiom`). -/
+def falseThm (n : ℕ) (ax : List ℕ := []) (uses : ℕ := 102) : Decl :=
+  thm n (.num 0) (.num 1) ax (.const uses)
 
 /-- A private journal claiming a module whose interface holds `badAxiom`, of image `i`. -/
 def fakeDep (i : ℕ) : Journal :=
@@ -113,10 +115,12 @@ theorem kernelsAccept_needed : Attack (without .kernelsAccept) V0 (fun _ ↦ Tru
 /-- **Without `axiomsOK`**, a theorem of `False` proved with `sorryAx` is published. -/
 def inpAX : Input :=
   { base with
-    user := [falseThm 1 [0]]
-    iface := [falseThm 1 [0]] }
+    envOpened := [sorryAx]
+    user := [falseThm 1 [0] 0]
+    iface := [falseThm 1 [0] 0] }
 theorem axiomsOK_needed : Attack (without .axiomsOK) V0 (fun _ ↦ True) ProvesFalse :=
-  oneRunFalse (J := out P inpAX) (d := falseThm 1 [0]) rfl (withApproval (goodRun (by run_checks)))
+  oneRunFalse (J := out P inpAX) (d := falseThm 1 [0] 0) rfl
+    (withApproval (goodRun (by run_checks)))
     (by simp only [inpAX]; verifier_checks)
 
 /-- **Without `ifaceInPool`**, the interface holds a theorem of `False` the run never
@@ -224,21 +228,22 @@ theorem finalApproval_needed :
 /-! Two runs: a module run makes dependency `d`; the final run opens a theorem from `d`
 and declares theorem `2`. -/
 
-/-- The final run, which opens `thm` from `d` and declares `False` as theorem `2`. -/
+/-- The final run, which opens `thm` from `d` and declares `False` as theorem `2`, proved
+with `thm`. -/
 def finalOver (d : Journal) (thm : Decl) : Input :=
   { base with
     deps := [d]
     opened := [openIn d thm privPath]
-    user := [falseThm 2]
+    user := [falseThm 2 [] thm.name]
     exports := [2]
-    iface := [falseThm 2] }
+    iface := [falseThm 2 [] thm.name] }
 
 /-- The usual ending of a two-run attack that publishes `False`. -/
 theorem twoRunsFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J J' : Journal}
-    {i' : ℕ} (hd : (falseThm 2).stmt = falseStmt)
+    {i' : ℕ} {d : Decl} (hd : d.stmt = falseStmt)
     (h4 : Space G KP0 (Ap (approves J)) (sProve 7 J 4 (.zk i' (.jr J'))))
     (h6 : Space G KP0 (Ap (approves J)) (sProve i' J' 6 (.data 0)))
-    (hacc : ∀ c, vrun c → c.holds P V L0 (.sig 2 (.lists L0)) 7 J (shown1 (falseThm 2))) :
+    (hacc : ∀ c, vrun c → c.holds P V L0 (.sig 2 (.lists L0)) 7 J (shown1 d)) :
     Attack G V vrun ProvesFalse :=
   ⟨approves J, run2 L0 2 7 J i' J', approves_not2 J, run2_exec (.inl ⟨rfl, rfl⟩) h4 h6,
     L0, _, 7, 5, J, _, vNode_run2, hacc, _, List.mem_singleton_self _, hd⟩
@@ -253,9 +258,9 @@ def depEnv6 : Input :=
     iface := [falseThm 1] }
 theorem depsSameEnv_needed : Attack (without .depsSameEnv) V0 (fun _ ↦ True) ProvesFalse :=
   twoRunsFalse (J := out P (finalOver (out P depEnv6) (falseThm 1))) (i' := 7)
-    (J' := out P depEnv6) rfl
+    (J' := out P depEnv6) (d := falseThm 2 [] 1) rfl
     (withApproval (goodRun (by run_checks))) (noApproval (goodRun (by run_checks)))
-    (by simp only [finalOver, depEnv6]; verifier_checks)
+    (by simp only [finalOver, depEnv6, falseThm, thm]; verifier_checks)
 
 /-- **Without `depApprovals`**, owner `1` uses a module of owner `3`, who never approved
 it. -/
@@ -304,8 +309,8 @@ theorem depsSameImage_needed :
   exact ⟨approves J, run3 L0 2 7 J 7 (out P depVia9) 9 (fakeDep 9), approves_not2 J,
     run3_exec (.inl ⟨rfl, rfl⟩) (withApproval (goodRun (by run_checks)))
       (noApproval (goodRun (by run_checks))) (attackerProve (badRun (by decide))),
-    L0, _, 7, 5, J, shown1 (falseThm 2), vNode_run3,
-    by simp only [J, finalOver, depVia9]; verifier_checks, _,
+    L0, _, 7, 5, J, shown1 (falseThm 2 [] 1), vNode_run3,
+    by simp only [J, finalOver, depVia9, falseThm, thm]; verifier_checks, _,
     List.mem_singleton_self _, rfl⟩
 
 /-! ## Checks of the verifier -/

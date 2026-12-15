@@ -65,8 +65,9 @@ theorem shown_holds (hrun : ∀ c : Check, c.Needed → run c)
   intro e he
   obtain ⟨q, hq, h⟩ := hsnd e he
   have hin : e.1 ∈ shown.map (·.1) := List.mem_map_of_mem he
-  refine hloc _ _ _ (fun n hn ↦ (hsame.read _ hin n (.inr hn)).symm) (hall _ ?_)
-  rw [scope_eq, h]
-  exact List.mem_append_right _ (List.mem_map_of_mem (hpool hq))
+  refine hloc _ _ _ (fun n hn ↦ (hsame.read _ hin n (.inr hn)).symm) (hall _ ?_ ?_)
+  · rw [scope_eq, h]
+    exact List.mem_append_right _ (List.mem_map_of_mem (hpool hq))
+  · rw [h]; exact hrunok.pool_axioms q (hpool hq)
 
 end MarginModel

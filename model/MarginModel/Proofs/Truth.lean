@@ -117,7 +117,7 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
     (henv : EnvsTrue P S GoodEnv)
     {i e : ℕ} {Ks : List ℕ} (hge : GoodEnv e) (hKs : Ks ≠ []) {inp : Input}
     (h : RunOK P i KP Ap e Ks inp) :
-    ∀ y ∈ inp.context ++ inp.user.map meaning, S.Holds inp.kernelMeaning y := by
+    ∀ y ∈ inp.context ++ inp.user.map meaning, y.axioms ⊆ P.Ax → S.Holds inp.kernelMeaning y := by
   have hfr := h.pool_fresh
   induction h with
   | mk inp below _ _ henvd hacc hax _ _ hctx_ws hclosed hfresh hiface hrun hopen ih =>
@@ -125,17 +125,19 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
       obtain ⟨k, hk⟩ := List.exists_mem_of_ne_nil _ hKs
       have := hres k _ _ (hacc k hk) hctx_ws; rwa [scope_eq] at this
     -- the environment declarations hold
-    have hEnv : ∀ d ∈ inp.envOpened, S.Holds inp.kernelMeaning (meaning d) := by
-      intro d hd
+    have hEnv : ∀ d ∈ inp.envOpened, d.axioms ⊆ P.Ax →
+        S.Holds inp.kernelMeaning (meaning d) := by
+      intro d hd hax
       have hy : meaning d ∈ inp.envE := List.mem_map_of_mem hd
-      refine hloc _ _ _ ?_ (henv e d.name d hge (henvd d hd))
+      refine hloc _ _ _ ?_ (henv e d.name d hge (henvd d hd) hax)
       refine cone_agree (· ∈ names inp.envE) (refs_env hws hy)
         (fun m y n hm hy hn ↦ env_closed hws henvd hm hy hn)
         (fun n hn ↦ (kernelMeaning_env hws henvd hn).symm)
     -- the opened declarations hold: each holds in the run of one of its dependencies, and
     -- is read here as there
-    have hOpen : ∀ o ∈ inp.opened, S.Holds inp.kernelMeaning (meaning o.decl) := by
-      intro o ho
+    have hOpen : ∀ o ∈ inp.opened, o.decl.axioms ⊆ P.Ax →
+        S.Holds inp.kernelMeaning (meaning o.decl) := by
+      intro o ho hoax
       obtain ⟨hne, hsrc⟩ := hopen o ho
       obtain ⟨s, hs⟩ := List.exists_mem_of_ne_nil _ hne
       obtain ⟨hod, hf⟩ := hsrc s hs
@@ -145,7 +147,7 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
       have hfra := (hrun D hod).pool_fresh
       have hpa : o.decl ∈ a.pool := hifacea hf
       have hha : S.Holds a.kernelMeaning (meaning o.decl) := by
-        refine ih D hod (hrun D hod).pool_fresh _ ?_
+        refine ih D hod (hrun D hod).pool_fresh _ ?_ hoax
         rw [scope_eq]
         exact List.mem_append_right _ (List.mem_map_of_mem hpa)
       -- the names reached: environment names of both runs, or names `a` declares and
@@ -217,7 +219,7 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
         cases hy
         exact hrefs o' ho' hD n hn
     -- the context holds, so the module holds (A7)
-    have hctx : ∀ y ∈ inp.context, S.Holds inp.kernelMeaning y := by
+    have hctx : ∀ y ∈ inp.context, y.axioms ⊆ P.Ax → S.Holds inp.kernelMeaning y := by
       intro y hy
       simp only [Input.context, List.map_append, List.map_map, Function.comp_def,
         List.mem_append, List.mem_map] at hy
@@ -230,6 +232,6 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
     rcases List.mem_append.1 hy with hy | hy
     · exact hctx y hy
     · obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hy
-      exact huser d hd (hax d hd)
+      exact fun _ ↦ huser d hd (hax d hd).1 (hax d hd).2
 
 end MarginModel

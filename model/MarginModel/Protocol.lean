@@ -101,8 +101,19 @@ def Entry.refs (e : Entry) : List ℕ :=
     | some b => b.consts
     | none => []
 
+/-- Every name a declaration mentions: in its statement, its body, and its proof. -/
+def Decl.refs (d : Decl) : List ℕ := d.stmt.consts ++ d.body.consts
+
 /-- The names of a list of entries. -/
 def names (E : List Entry) : List ℕ := E.map (·.name)
+
+/-- How a list of entries reads names: a name means the first entry of that name. -/
+def resolve (E : List Entry) (n : ℕ) : Option Entry := E.find? (·.name == n)
+
+/-- The axioms of the declarations `d` mentions (its own, if any, are in `d.axioms`), with
+names read as `M`: what the guest computes `ax(d)` from. -/
+def axiomsOf (M : ℕ → Option Entry) (d : Decl) : List ℕ :=
+  d.refs.flatMap fun n ↦ ((M n).map (·.axioms)).getD []
 
 /-- Entries in dependency order: each mentions only names of earlier entries, or its
 own. -/
@@ -326,12 +337,12 @@ def Seen (B : Bundle Strand) (t : Msg) : Prop :=
 
 * `Accepts k ctx user`: kernel `k` accepts the declarations `user`, added in order after
   the context `ctx` (the meanings of the declarations it is given first).
-* `AxOK d`: no forbidden constant in `d`, and its axioms follow the policy.
+* `Ax`: the allowed axioms (`propext`, `Quot.sound`, `Classical.choice`).
 * `envDecl e n`: the declaration named `n` in the environment with root `e`, if any.
 * `H`: the hash of interface trees (A2). -/
 structure Params where
   Accepts : ℕ → List Entry → List Decl → Prop
-  AxOK : Decl → Prop
+  Ax : List ℕ
   envDecl : ℕ → ℕ → Option Decl
   H : HashFn
 
@@ -449,8 +460,10 @@ def Check.holds (P : Params) (w : Msg) (inp : Input) : Check → Prop
   | .namesUnique => (inp.envNames ++ inp.names).Nodup
   -- 5. Each chosen kernel accepts the module, after the context.
   | .kernelsAccept => ∀ k ∈ inp.kernels, P.Accepts k inp.context inp.user
-  -- 6. The axiom policy.
-  | .axiomsOK => ∀ d ∈ inp.user, P.AxOK d
+  -- 6. Each declaration records at least the axioms of what it mentions, and only allowed
+  -- ones.
+  | .axiomsOK => ∀ d ∈ inp.user,
+      axiomsOf (resolve (inp.context ++ inp.user.map meaning)) d ⊆ d.axioms ∧ d.axioms ⊆ P.Ax
   -- 7. The interface holds the exports, and only declarations of the run.
   | .exportsIn => ∀ n ∈ inp.exports, ∃ d ∈ inp.iface, d.name = n
   | .ifaceInPool => inp.iface ⊆ inp.pool
@@ -577,9 +590,6 @@ declaration mentions only the names in its `refs`.) -/
 def Semantics.Local (S : Semantics) : Prop :=
   ∀ M M' e, (∀ n, DependsOn M e n → M n = M' n) → S.Holds M e → S.Holds M' e
 
-/-- How a list of entries reads names: a name means the first entry of that name. -/
-def resolve (E : List Entry) (n : ℕ) : Option Entry := E.find? (·.name == n)
-
 /-- How environment `e` reads names: as its declarations. -/
 def envMeaning (P : Params) (e n : ℕ) : Option Entry := (P.envDecl e n).map meaning
 
@@ -599,16 +609,20 @@ def KernelsResolve (P : Params) : Prop :=
 
 /-- **Assumption A7 (kernels are sound).** Read names as a kernel does (the first
 declaration of that name in the context, then in the module). Given a well-scoped context
-(K1) in which every declaration holds, every accepted declaration that passes the axiom
-policy holds. -/
+(K1) in which every declaration with allowed axioms holds, every accepted declaration
+that records the axioms of what it mentions, all allowed, holds. -/
 def KernelsSound (P : Params) (S : Semantics) : Prop :=
   ∀ k ctx user, P.Accepts k ctx user → WellScoped ctx →
-    (∀ y ∈ ctx, S.Holds (resolve (ctx ++ user.map meaning)) y) →
-    ∀ d ∈ user, P.AxOK d → S.Holds (resolve (ctx ++ user.map meaning)) (meaning d)
+    (∀ y ∈ ctx, y.axioms ⊆ P.Ax → S.Holds (resolve (ctx ++ user.map meaning)) y) →
+    ∀ d ∈ user, axiomsOf (resolve (ctx ++ user.map meaning)) d ⊆ d.axioms → d.axioms ⊆ P.Ax →
+      S.Holds (resolve (ctx ++ user.map meaning)) (meaning d)
 
-/-- Correct environments state only true things, their names read as the environment's. -/
+/-- In a correct environment, every declaration with allowed axioms holds, its names read
+as the environment's. (Every Lean environment has `sorryAx`, which states `False`; its
+axioms are not allowed.) -/
 def EnvsTrue (P : Params) (S : Semantics) (GoodEnv : ℕ → Prop) : Prop :=
-  ∀ e n d, GoodEnv e → P.envDecl e n = some d → S.Holds (envMeaning P e) (meaning d)
+  ∀ e n d, GoodEnv e → P.envDecl e n = some d → d.axioms ⊆ P.Ax →
+    S.Holds (envMeaning P e) (meaning d)
 
 /-! ## 9. The conclusions -/
 
@@ -624,7 +638,8 @@ inductive Valid (G : Guest) (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop) (i :
 
 * The run was made by image `i`, over environment `e`, and its environment declarations
   are `e`'s.
-* Every kernel in `Ks` accepted its module, and its declarations pass the axiom policy.
+* Every kernel in `Ks` accepted its module; its declarations record the axioms of what
+  they mention, all allowed.
 * Every dependency of another owner was approved by that owner, if uncompromised.
 * Its context is well scoped (K1), its openings are closed, its own names are not
   environment names, and its interface is its declarations.
@@ -635,7 +650,9 @@ inductive RunOK (P : Params) (i : ℕ) (KP : ℕ → Prop) (Ap : ℕ → Msg →
     (Ks : List ℕ) : Input → Prop
   | mk (inp : Input) (below : Journal → Input) :
       inp.self = i → inp.env = e → (∀ d ∈ inp.envOpened, P.envDecl e d.name = some d) →
-      (∀ k ∈ Ks, P.Accepts k inp.context inp.user) → (∀ d ∈ inp.user, P.AxOK d) →
+      (∀ k ∈ Ks, P.Accepts k inp.context inp.user) →
+      (∀ d ∈ inp.user, axiomsOf (resolve (inp.context ++ inp.user.map meaning)) d ⊆ d.axioms ∧
+        d.axioms ⊆ P.Ax) →
       (∀ d ∈ inp.deps, d.owner ≠ inp.owner → ¬ KP d.owner → Ap d.owner (.jr d)) →
       (∀ d ∈ inp.deps, d = out P (below d)) →
       WellScoped inp.context → inp.openedClosed →

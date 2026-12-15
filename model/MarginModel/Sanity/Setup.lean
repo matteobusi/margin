@@ -329,27 +329,31 @@ theorem openedClosed_of_decide {inp : Input} (h : closedGo inp.envNames [] inp.o
 /-- A definition `n := body`. -/
 def defn (n : ℕ) (body : Term) : Decl :=
   { name := n, stmt := .nat, body := body, isThm := false, axioms := [] }
-/-- A theorem `n : a = b`, with axioms `ax`. -/
-def thm (n : ℕ) (a b : Term) (ax : List ℕ := []) : Decl :=
-  { name := n, stmt := .eq a b, body := .num 0, isThm := true, axioms := ax }
+/-- A theorem `n : a = b`, with axioms `ax` and proof `proof`. -/
+def thm (n : ℕ) (a b : Term) (ax : List ℕ := []) (proof : Term := .num 0) : Decl :=
+  { name := n, stmt := .eq a b, body := proof, isThm := true, axioms := ax }
 
-/-- The environments. -/
+/-- The environments. `sorryAx` (`0`) is an axiom of `False`, as in every Lean
+environment; environment `6` also has `badAxiom`, a theorem of `False` with no axioms. -/
+def sorryAx : Decl := thm 0 (.num 0) (.num 1) [0]
 def piDecl : Decl := defn 100 (.num 3)
 def sinDecl : Decl := defn 101 (.add (.const 100) (.num 1))
 def badAxiom : Decl := thm 102 (.num 0) (.num 1)
 
 def envDecl : ℕ → ℕ → Option Decl
+  | 5, 0 => some sorryAx
   | 5, 100 => some piDecl
   | 5, 101 => some sinDecl
   | 6, 102 => some badAxiom
   | _, _ => none
 
 /-- A sound toy kernel. Reading names as a kernel does, it accepts a declaration that
-holds, or anything if its context states something false, or anything proved with axiom
-`0`. -/
+holds, or anything whose proof mentions a declaration of the context that states
+something false. It knows nothing of axiom sets: the guest computes them. -/
 def ToyAccepts (ctx : List Entry) (user : List Decl) : Prop :=
   ∀ d ∈ user, holdsB (resolve (ctx ++ user.map meaning)) (meaning d) = true ∨
-    (∃ y ∈ ctx, falseB (resolve (ctx ++ user.map meaning)) y = true) ∨ 0 ∈ d.axioms
+    ∃ n ∈ d.body.consts, ∃ y ∈ ctx, y.name = n ∧
+      falseB (resolve (ctx ++ user.map meaning)) y = true
 
 /-- The parameters. Like nanoda, every kernel trusts its context: given a context that
 is not well scoped, it may accept anything. Given a well-scoped one, it resolves names
@@ -357,7 +361,7 @@ is not well scoped, it may accept anything. Given a well-scoped one, it resolves
 def P : Params :=
   { Accepts := fun _ ctx user ↦
       WellScoped ctx → WellScoped (ctx ++ user.map meaning) ∧ ToyAccepts ctx user
-    AxOK := fun d ↦ 0 ∉ d.axioms
+    Ax := []
     envDecl := envDecl
     H := hash }
 
@@ -368,17 +372,23 @@ def KP0 : ℕ → Prop := fun _ ↦ False
 theorem P_resolves : KernelsResolve P := fun _ _ _ h hws ↦ (h hws).1
 
 theorem P_sound : KernelsSound P toySem := by
-  intro k ctx user hacc hws hctx d hd hax
-  obtain ⟨_, h⟩ := hacc hws
-  rcases h d hd with h | ⟨y, hy, hf⟩ | h0
+  intro k ctx user hacc hws hctx d hd hrec hax
+  obtain ⟨hall, h⟩ := hacc hws
+  rcases h d hd with h | ⟨n, hn, y, hy, rfl, hf⟩
   · exact holdsB_sound h
-  · exact absurd (hctx y hy) (falseB_sound hf)
-  · exact absurd h0 hax
+  · have hM : resolve (ctx ++ user.map meaning) y.name = some y :=
+      find_name_of_nodup hall.nodup (List.mem_append_left _ hy)
+    have hsub : y.axioms ⊆ P.Ax := fun a ha ↦ hax (hrec (by
+      simp only [axiomsOf, List.mem_flatMap]
+      exact ⟨y.name, by simp [Decl.refs, hn], by simp [hM, ha]⟩))
+    exact absurd (hctx y hy hsub) (falseB_sound hf)
 
 theorem P_envs_true : EnvsTrue P toySem GoodEnv0 := by
-  rintro e n d rfl h
+  rintro e n d rfl h hax
   simp only [P, envDecl] at h
-  split at h <;> cases h <;> simp_all [toySem, toyHolds, meaning, piDecl, sinDecl, defn]
+  split at h <;> cases h
+  · exact absurd (hax (a := 0) (by simp [sorryAx, thm])) (by simp [P])
+  all_goals simp_all [toySem, toyHolds, meaning, piDecl, sinDecl, defn]
 
 /-! ## Lists and verifiers -/
 
