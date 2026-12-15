@@ -345,26 +345,28 @@ the proofs); `model/README.md` explains the rest.
 never the witness. This is how the model states zero knowledge (A1).
 
 **Declarations.** Each declaration has a name, a statement, a body, and the names its
-statement and its body mention. The names a declaration's meaning depends on are those of
-its statement, plus those of its body if it is a definition (`coneRefs`). An environment
-is modelled by the names it declares (`envHas`).
+statement and its body mention. Its meaning (`meaning`) is its statement, plus its body
+if it is a definition and the body is known; a definition opened only as a statement is
+an unknown constant. An environment maps names to declarations (`envDecl`).
 
-**Hash.** Interface trees are hashed with domain separation (leaf, node, salt, empty),
-and the hash is injective with disjoint ranges: this is A2. An audit path that takes a
-leaf to a root proves that the leaf is in the tree (`climb_sound`). A private interface
-has the salt leaf; a public one has none.
+**Hash.** Interface trees have three kinds of leaf (public entry, private declaration,
+salt) and are hashed with domain separation; the hash is injective with disjoint ranges:
+this is A2. An audit path that takes a leaf to a root proves that the leaf is in the
+tree (`climb_sound`).
 
 **Guest.** Any image commits bytes; the attacker can run images of its own. An image in
 `Good` (a build of Margin's guest) commits only `out P inp` for an input `inp` that passes
-`Checks` and whose witness has what `InWitness` asks for. `Checks` names each check of
-steps 1–6: dependencies of image `self`, same environment, private; opened declarations
-on their dependency's root; each chosen kernel accepts; axiom policy; the interface holds
-the exports and is closed (a name the run declares is in the interface, any other name is
-an environment name); definitions in the interface are in full; in a final run, no
-interface name is an environment name; `kernels` is not empty. `uses` is filtered (no
-modules of the run's owner) and has no duplicates. `InWitness`: dependency receipts,
-approvals where the owner changes, and the owner's approval of a final journal. Kernel
-acceptance (`Accepts`) and the axiom policy (`AxOK`) stay abstract.
+its checks. Each check of "Run" is one constructor of `Check` (18 of them), so the model
+can drop one at a time. `uses` is filtered (no modules of the run's owner) and has no
+duplicates. Kernel acceptance (`Accepts`) and the axiom policy (`AxOK`) stay abstract.
+
+**Kernels.** Two assumptions, as hypotheses of the properties that need them:
+
+- A6 (kernels resolve names): a kernel accepts only a well-scoped context, in which every
+  declaration mentions only names declared before it, and no name twice.
+- A7 (kernels are sound), for any notion of truth `T`: if every declaration of the
+  context states something true, so does every accepted declaration that passes the
+  axiom policy.
 
 **Roles.**
 
@@ -373,32 +375,50 @@ acceptance (`Accepts`) and the axiom policy (`AxOK`) stay abstract.
 - Signer (owner or list signer): signs only what it decides to (`Ap`).
 - Prover: gets dependency receipts from the network; keeps its proofs and approvals
   private; publishes a receipt.
-- Verifier: receives signed lists and a receipt; its checks are `VAccepts`.
+- Verifier: receives signed lists and a receipt; its checks are `VAccepts`, one
+  constructor of `VCheck` each.
 
 **Results** (no `sorry`, only the standard axioms):
 
 | Theorem | Statement in the model |
 |---|---|
-| `receipt_valid` (P1, P2, P4) | every receipt in a bundle is valid: a run made it, each signature in its witness by an uncompromised signer was approved, and the receipts in its witness are valid |
-| `receipt_tree_ok` | a seen receipt of a good image whose `self` is that image has a tree of runs in which every run passed its checks, every kernel the journal lists accepted every run, and every module of another owner is accounted for in `uses` and approved by its owner |
-| `final_owner_approved` | the owner approved a public journal |
-| `verifier_sound` | if fewer than `k` of the verifier's list signers are compromised and honest signers sign only correct lists (A4), an accepted receipt gives: a good image, a correct environment, the tree above for at least one kernel of every policy clause, the owner's approval, leaves that are exactly the final run's interface, and leaves that **fix the meaning of every statement** (`FixesMeaning`: every name a leaf mentions is a leaf or an environment name, no leaf name is an environment name, every definition has its body) |
-| `public_entries_proof_free` | public theorem leaves carry no proof |
+| `receipts_valid` (P1, P2, P4) | every receipt in a bundle is valid: a run made it, each signature in its witness by an uncompromised signer was approved, and the receipts in its witness are valid |
+| `verifier_sound` | if fewer than `k` of the verifier's list signers are compromised and honest signers sign only correct lists (A4), an accepted receipt gives: a good image and environment; the owner's approval, and that of every module of another owner in `uses`; a good tree of runs for every kernel the journal lists; leaves that are exactly the final interface; and, under A6, leaves that **mean what the kernels checked**: every leaf, and every name its meaning depends on (transitively, through the environment), means the same to a reader as to the kernels, and every definition is shown with its body |
+| `published_true` | under A4 and A7, if correct environments state only true things, every published leaf states something true; no published leaf states `False` |
+| `public_entries_proof_free` | theorems mean their statement: public entries carry no proof |
 | `proofs_not_transmitted` | the proofs a prover keeps are never sent. This is weaker than P3: it follows from the roles and says nothing about what commitments reveal; P3 (indistinguishability) is not proved |
 
-`Sanity.lean` shows the hypotheses of `verifier_sound` hold in a concrete honest
-execution, and that the guest refuses a module's own `Real.pi`, a definition opened only
-as a statement, and a definition left out of the cone.
+**Each check is needed.** `Sanity/` has an honest execution that satisfies every
+hypothesis, and, for each check the properties use, an attack without it: an execution
+in which a published leaf states `False` or an owner never approved, or a final run whose
+leaves do not mean what the kernels checked. `model/README.md` lists them. Six checks are
+not needed (`Properties.…_needed_only`): `depsPrivate`, `exportsIn`, `coneEnv`,
+`namesUnique` and, in the verifier, `kernelsListed` and `recent` (the model has no time).
+
+**Findings.**
+
+- **A6 does not hold today.** Step 1 adds environment openings without checking that the
+  names they mention are opened too, and so does step 2 for dependency openings; the
+  nanoda adapter trusts environment declarations. A module can then declare a private
+  `Real.pi` and open `Real.sin` without `Real.pi`: the kernels read `Real.sin` with the
+  module's `Real.pi`, a reader with the environment's. No absence proof covers it, since
+  the module's `Real.pi` is not a leaf (`kernelsResolve_needed`). Fix: in steps 1 and 2,
+  check that every constant an opened declaration mentions was opened before it, as step 3
+  already does for user declarations.
+- `kernelsNonempty` and `imageListed` are needed only against a verifier with an empty
+  policy; with a non-empty policy, the policy and `kernelsListed` refuse the same
+  receipts.
+- `coneEnv` and `namesUnique` are implied by A6; once A6 holds they are defence in depth.
 
 Each proof uses the minimal-element method (Lemmas 2.6–2.8 of the strand-space paper).
 P4 needs no separate induction: the minimal node with an invalid receipt is a run whose
 invalid dependency is already in its witness, earlier on the same strand.
 
 **Not yet in the model:** how an absence proof is checked against the sorted environment
-tree (the model has its result, `no_shadowing`), leaf origins, the content of
-environments beyond their names, `sequence` across time (rollback), revocation, the
-registry, challenges. A5, the link between `Spec` and `margin-core`, is Phase 2: `Spec`
-becomes the Lean specification that the Aeneas output must refine.
+tree (the model has its result, the check `noShadowing`), leaf origins, `note`,
+`env_require`, `sequence` across time (rollback), revocation, the registry, challenges.
+A5, the link between the guest's checks and `margin-core`, is Phase 2: `Check` becomes
+the Lean specification that the Aeneas output must refine.
 
 ## Decisions
 
