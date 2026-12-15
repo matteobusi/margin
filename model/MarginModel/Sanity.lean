@@ -3,8 +3,8 @@
 
 The properties are not vacuous, and each check is needed.
 
-* `Sanity/Setup.lean`: a hash satisfying A2 (`A2_satisfiable`); toy parameters in which
-  proving `False` is observable, with sound kernels (`P_sound`) that resolve names
+* `Sanity/Setup.lean`: a hash satisfying A2 (`A2_satisfiable`); a semantics satisfying A8
+  (`toySem`, `toy_local`); toy kernels that are sound (`P_sound`) and resolve names
   (`P_resolves`).
 * `Sanity/Shapes.lean`: four executions: a chain of one, two or three receipts, and a
   final receipt over two dependencies.

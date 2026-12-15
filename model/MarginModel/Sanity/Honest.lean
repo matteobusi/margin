@@ -72,28 +72,27 @@ theorem acceptsH : VAccepts P V0 L0 (.sig 2 (.lists L0)) 7 JH (shown1 thm1) := b
 
 /-- **`verifier_sound` is not vacuous.** -/
 theorem honest_accepted : Accepted P Good0 GoodEnv0 KP0 (Ap apH) V0 7 JH (shown1 thm1) :=
-  Properties.verifier_sound execH V0 (fewer_compromised V0 rfl)
-    (signers_honest V0 rfl (by simp [apH])) L0 _ 7 5 JH _ (vNode_run1) acceptsH
+  Properties.verifier_sound execH V0
+    ⟨fewer_compromised V0 rfl, signers_honest V0 rfl (by simp [apH])⟩ L0 _ 7 JH _ ⟨_, vNode_run1⟩ acceptsH
 
 /-- **`published_true` is not vacuous.** -/
 theorem honest_true :
     ∀ e ∈ shown1 thm1, toySem.Holds (readerMeaning P JH.env ((shown1 thm1).map (·.1))) e.1 :=
-  Properties.published_true execH V0 (fewer_compromised V0 rfl)
-    (signers_honest V0 rfl (by simp [apH])) toySem toy_local P_resolves P_sound P_envs_true
-    L0 _ 7 5 JH _
-    (vNode_run1) acceptsH
+  Properties.published_true execH V0
+    ⟨fewer_compromised V0 rfl, signers_honest V0 rfl (by simp [apH])⟩ toySem toy_local
+    P_resolves P_sound P_envs_true L0 _ 7 JH _ ⟨_, vNode_run1⟩ acceptsH
 
 /-- **With every check, nothing proves `False`.** In any execution of Margin's image where
 nobody is compromised and signer `2` signs only `L0`, a verifier with policy `V0` or `V1`
-never accepts a published leaf stating `False`. The attacks in `Attacks.lean` each drop
-one check and get one. -/
+never accepts a published leaf stating `False`. The attacks drop one check each and get
+one. -/
 theorem no_false {B : Bundle Strand} {extra : ℕ → Msg → Prop} (hx : ∀ m, ¬ extra 2 m)
     (hE : Execution (guest P Good0) KP0 (Ap extra) B) {V : Policy} (hV : V.signers = [2])
-    (hV1 : V.threshold = 1) {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal}
-    {shown : List Shown} (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
+    (hV1 : V.threshold = 1) {L : TrustLists} {sigs : Msg} {i : ℕ} {J : Journal}
+    {shown : List Shown} (received : Received B sigs i J)
     (hacc : VAccepts P V L sigs i J shown) : ∀ e ∈ shown, e.1.stmt ≠ falseStmt :=
-  fun e he h ↦ not_holds_false h (Properties.published_true hE V (fewer_compromised V hV1)
-    (signers_honest V hV hx) toySem toy_local P_resolves P_sound P_envs_true L sigs i n0 J
-    shown hv hacc e he)
+  fun e he h ↦ not_holds_false h (Properties.published_true hE V
+    ⟨fewer_compromised V hV1, signers_honest V hV hx⟩ toySem toy_local P_resolves P_sound
+    P_envs_true L sigs i J shown received hacc e he)
 
 end MarginModel.Sanity

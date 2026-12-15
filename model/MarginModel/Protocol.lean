@@ -8,17 +8,16 @@ that each check is needed; `Proofs/` holds the proofs and needs no reading.
 
 Contents:
 
-1. Data: declarations and what they mean, interface entries, journals, trust lists.
+1. Data: statements, declarations and what they mean, journals, trust lists.
 2. Interface trees and their hash (assumption A2).
 3. Messages; the receipt `zk i j` (assumption A1).
 4. Guests: what an image may commit.
 5. Roles: the attacker, signers, provers, verifiers (assumption A3); executions.
 6. What Margin's image checks, one check at a time (assumption A5).
-7. What the verifier checks, one check at a time; correct trust lists (assumption A4).
+7. What the verifier checks, one check at a time; trusted lists (assumption A4).
 8. What statements mean (A8); kernels: how they resolve names (A6), when they are sound
    (A7).
-9. The conclusions: good trees of runs, true theorems, statements that mean what was
-   checked.
+9. The conclusions: good trees of runs, leaves that mean what was checked.
 
 **How the pieces connect.** Sections 3–5 are the strand space: who can send what. A receipt
 `zk i j` can only be made by `prove` or by an honest prover, and both need `G.Run i w j`
@@ -126,8 +125,8 @@ structure TrustLists where
 
 /-! ## 2. Interface trees and their hash -/
 
-/-- A leaf of an interface tree: a public entry (final run); a full declaration and the
-names it mentions that are the environment's (module run); or the salt of a private
+/-- A leaf of an interface tree: a public entry (final run); a declaration and the names
+it mentions that are the environment's (module run); or the salt of a private
 interface. -/
 inductive Leaf where
   | pub : Entry → Leaf
@@ -377,11 +376,12 @@ opened ones. -/
 def Input.context (inp : Input) : List Entry :=
   (inp.envOpened ++ inp.opened.map (·.decl)).map meaning
 
-/-- The interface tree: public entries in a final run; full declarations and the salt in a
+/-- The interface tree: public entries in a final run; declarations and the salt in a
 module run. -/
 def ifaceTree (inp : Input) : Tree :=
   if inp.isPublic then Tree.ofList (inp.iface.map fun d ↦ .pub (meaning d))
-  else .node (.leaf (.salt inp.salt)) (Tree.ofList (inp.iface.map fun d ↦ .priv d (inp.envRefs d)))
+  else .node (.leaf (.salt inp.salt))
+    (Tree.ofList (inp.iface.map fun d ↦ .priv d (inp.envRefs d)))
 
 /-- What dependency `d` adds to the `uses` of a run of `owner`: `d` itself and what `d`
 uses, except the modules of `owner`. -/
@@ -528,6 +528,19 @@ abbrev VCheck.Needed (c : VCheck) : Prop := c ∉ [VCheck.recent, .kernelsListed
 is a build of Margin's guest, and every listed root is a correct environment. -/
 def ListOK (Good GoodEnv : ℕ → Prop) (L : TrustLists) : Prop :=
   (∀ c ∈ L.checkers, Good c.1) ∧ ∀ e ∈ L.envs, GoodEnv e
+
+/-- **Assumption A4 (trust lists),** for verifier configuration `V`: fewer than
+`threshold` of its list signers are compromised, and honest list signers sign only
+correct lists. -/
+def TrustedLists (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop) (Good GoodEnv : ℕ → Prop)
+    (V : Policy) : Prop :=
+  (∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) → S.length < V.threshold) ∧
+  ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L
+
+/-- A verifier strand of execution `B` received signatures `sigs` and the receipt
+`zk i (jr J)`. -/
+def Received (B : Bundle Strand) (sigs : Msg) (i : ℕ) (J : Journal) : Prop :=
+  ∃ n0, (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B
 
 /-! ## 8. Kernels
 
