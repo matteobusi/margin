@@ -1,3 +1,4 @@
-import MarginModel.Basic
+/- Margin protocol model. Read `MarginModel/Protocol.lean`, then `MarginModel/Properties.lean`; see `README.md`. -/
 import MarginModel.Protocol
-import MarginModel.Verifier
+import MarginModel.Properties
+import MarginModel.Sanity

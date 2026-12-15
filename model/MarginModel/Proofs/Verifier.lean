@@ -1,42 +1,10 @@
-/-
-The verifier: signed trust lists, kernel policy, and leaves opened against the interface
-root. The end-to-end theorem.
--/
-import MarginModel.Protocol
+/- Proofs: end-to-end soundness of the verifier. -/
+import MarginModel.Proofs.Tree
+import MarginModel.Proofs.Merkle
 
 namespace MarginModel
 
 open StrandsLean Node Bundle
-
-/-- A verifier's configuration: the list signers it trusts and the threshold `k` of `k`
-of `n`, the lowest list `sequence` it accepts, and its kernel policy (allow-list
-clauses: a journal passes if it lists every kernel of some clause). -/
-structure Policy where
-  signers : List ℕ
-  threshold : ℕ
-  minSeq : ℕ
-  require : List (List ℕ)
-
-/-- An audit path, from the root down. -/
-abbrev Path := List (Bool × ℕ)
-
-/-- What the verifier checks before it accepts journal `J` of receipt `zk i (jr J)` with
-the trust lists `L`, the signatures `sigs` on them, and the opened `leaves`. -/
-def VAccepts (P : Params) (V : Policy) (L : TrustLists) (sigs : Msg) (i : ℕ) (J : Journal)
-    (leaves : List (Entry × Path)) : Prop :=
-  (∃ S : List ℕ, S.Nodup ∧ V.threshold ≤ S.length ∧ S ⊆ V.signers ∧
-    ∀ s ∈ S, Msg.sig s (.lists L) ⊏ sigs) ∧
-  V.minSeq ≤ L.sequence ∧
-  (∃ ks, (i, ks) ∈ L.checkers) ∧
-  J.env ∈ L.envs ∧
-  J.isPublic = true ∧
-  (∃ c ∈ V.require, c ⊆ J.kernels) ∧
-  ∀ e ∈ leaves, P.H.climb e.2 (P.H.leaf e.1) = J.iface
-
-/-- Correct trust lists (what A4 says of the lists honest signers sign): every listed
-image is a build of Margin's guest, and every listed root is a correct environment. -/
-def ListOK (Good GoodEnv : ℕ → Prop) (L : TrustLists) : Prop :=
-  (∀ c ∈ L.checkers, Good c.1) ∧ ∀ e ∈ L.envs, GoodEnv e
 
 variable {P : Params} {Good GoodEnv : ℕ → Prop} {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop}
   {B : Bundle Strand}
