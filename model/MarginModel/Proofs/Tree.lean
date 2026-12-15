@@ -140,7 +140,7 @@ theorem RunOK.pool_notReserved {e : ℕ} {Ks : List ℕ} {inp : Input}
 /-- **Final approval.** The owner of a valid public journal approved it. -/
 theorem final_approved (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {J : Journal}
     (hv : Valid (guestWith P Good run) KP Ap i (.jr J)) (hpub : J.isPublic = true)
-    (ha : ¬ KP J.owner) : Ap J.owner (.jr J) := by
+    (ha : ¬ KP J.owner) : Ap J.owner (approval .publish J) := by
   cases hv with
   | mk w _ hr hsig _ =>
     obtain ⟨J', hJ', inp, rfl, hc⟩ := hr.2 hG

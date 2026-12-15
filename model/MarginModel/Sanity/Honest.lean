@@ -60,17 +60,17 @@ def JH : Journal := out P inpH
 def shown1 (d : Decl) : List Shown := [(meaning d, [(false, hash.empty)])]
 
 /-- Owner `1` approves `JH`. -/
-def apH (a : ℕ) (m : Msg) : Prop := a = 1 ∧ m = .jr JH
+def apH (a : ℕ) (m : Msg) : Prop := a = 1 ∧ m = approval .publish JH
 
-theorem checksH : ∀ c : Check, c.holds P (.pair (.data 0) (.sig 1 (.jr JH))) inpH := by
-  have : ∀ c : Check, True → c.holds P (.pair (.data 0) (.sig 1 (.jr JH))) inpH := by
+theorem checksH : ∀ c : Check, c.holds P (.pair (.data 0) (.sig 1 (approval .publish JH))) inpH := by
+  have : ∀ c : Check, True → c.holds P (.pair (.data 0) (.sig 1 (approval .publish JH))) inpH := by
     run_checks
   exact fun c ↦ this c trivial
 
 theorem execH : Execution (guest P Good0) KP0 (Ap apH) (run1 L0 2 7 JH) :=
   run1_exec (.inl ⟨rfl, rfl⟩)
     (honestProver (goodRun fun c _ ↦ checksH c)
-      (fun a m h ↦ by simp at h; exact .inr ⟨h.1, h.2⟩) (by simp))
+      (fun a m h ↦ by simp [approval] at h; exact .inr ⟨h.1, h.2⟩) (by simp [approval]))
 
 theorem acceptsH : VAccepts P V0 L0 (.sig 2 (.lists L0)) 7 JH (shown1 thm1) := by
   intro c

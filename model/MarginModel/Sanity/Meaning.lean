@@ -50,7 +50,7 @@ def inpSh : Input :=
     user := [piFake, thmS]
     iface := [piFake, thmS] }
 theorem fresh_needed : MeaningAttack P (· ≠ .fresh) (fun _ ↦ True) := by
-  refine ⟨inpSh, .pair (.data 0) (.sig 1 (.jr (out P inpSh))),
+  refine ⟨inpSh, .pair (.data 0) (.sig 1 (approval .publish (out P inpSh))),
     shown2 (meaning piFake) (meaning thmS), by run_checks, rfl,
     fun _ ↦ by simp [shown2, out, inpSh], fun _ ↦ by decide, by simp only [inpSh]; leaf_checks, ?_⟩
   intro h
@@ -65,7 +65,7 @@ def inpCC : Input :=
     user := [defX, thmC]
     iface := [thmC] }
 theorem coneClosed_needed : MeaningAttack P (· ≠ .coneClosed) (fun _ ↦ True) := by
-  refine ⟨inpCC, .pair (.data 0) (.sig 1 (.jr (out P inpCC))), shown1 thmC, by run_checks,
+  refine ⟨inpCC, .pair (.data 0) (.sig 1 (approval .publish (out P inpCC))), shown1 thmC, by run_checks,
     rfl, fun _ ↦ by simp [shown1, out, inpCC], fun _ ↦ by decide,
     by simp only [inpCC]; leaf_checks, ?_⟩
   intro h
@@ -81,7 +81,7 @@ def inpAL : Input :=
 def shownAL : List Shown :=
   [(meaning thmC, [(true, hash.leaf (.pub (meaning defX))), (false, hash.empty)])]
 theorem allLeaves_needed : MeaningAttack P (fun _ ↦ True) (· ≠ .allLeaves) := by
-  refine ⟨inpAL, .pair (.data 0) (.sig 1 (.jr (out P inpAL))), shownAL, by run_checks, rfl,
+  refine ⟨inpAL, .pair (.data 0) (.sig 1 (approval .publish (out P inpAL))), shownAL, by run_checks, rfl,
     fun h ↦ absurd rfl h, fun _ ↦ by decide, by simp only [inpAL, shownAL]; leaf_checks, ?_⟩
   intro h
   have := h.read (meaning thmC) (by simp [shownAL]) 200
@@ -90,7 +90,7 @@ theorem allLeaves_needed : MeaningAttack P (fun _ ↦ True) (· ≠ .allLeaves) 
 
 /-- **Without `distinct`**, the same leaf is shown twice in place of the definition. -/
 theorem distinct_needed : MeaningAttack P (fun _ ↦ True) (· ≠ .distinct) := by
-  refine ⟨inpAL, .pair (.data 0) (.sig 1 (.jr (out P inpAL))), shownAL ++ shownAL,
+  refine ⟨inpAL, .pair (.data 0) (.sig 1 (approval .publish (out P inpAL))), shownAL ++ shownAL,
     by run_checks, rfl, fun _ ↦ by simp [shownAL, out, inpAL], fun h ↦ absurd rfl h,
     by simp only [inpAL, shownAL]; leaf_checks, ?_⟩
   intro h

@@ -260,6 +260,18 @@ instance instDecidableSubterm (a : Msg) : (b : Msg) → Decidable (Subterm a b)
     have := instDecidableSubterm a j
     inferInstanceAs (Decidable (_ ∨ _))
 
+/-- The two purposes of an owner's approval, each its own signing domain
+(`ce1/publish/v1`, `ce1/cite/v1`): publishing a final journal, and letting another owner
+build on a module journal. -/
+inductive Purpose where
+  | publish | cite
+  deriving DecidableEq
+
+/-- What an owner signs to approve journal `J` for purpose `p`: the domain, then the
+journal. -/
+def approval (p : Purpose) (J : Journal) : Msg :=
+  .pair (.data (match p with | .publish => 0 | .cite => 1)) (.jr J)
+
 /-- Messages are StrandsLean terms; `a ⊏ b` is `Subterm a b`. -/
 instance : TermSig Msg where
   subterm := Subterm
@@ -508,8 +520,8 @@ def Check.holds (P : Params) (w : Msg) (inp : Input) : Check → Prop
   -- 8. Some kernel accepted every run of the tree.
   | .kernelsNonempty => (out P inp).kernels ≠ []
   -- 9. The approvals where the owner changes.
-  | .depApprovals => ∀ d ∈ inp.deps, d.owner ≠ inp.owner → Msg.sig d.owner (.jr d) ⊏ w
-  | .finalApproval => inp.isPublic = true → Msg.sig inp.owner (.jr (out P inp)) ⊏ w
+  | .depApprovals => ∀ d ∈ inp.deps, d.owner ≠ inp.owner → Msg.sig d.owner (approval .cite d) ⊏ w
+  | .finalApproval => inp.isPublic = true → Msg.sig inp.owner (approval .publish (out P inp)) ⊏ w
 
 /-- An image that runs the checks `run` (for Margin's image: all of them). On witness `w`
 it commits `J` only if `J = out P inp` for an input `inp` that passes those checks. Any
@@ -718,7 +730,7 @@ inductive RunOK (P : Params) (i : ℕ) (KP : ℕ → Prop) (Ap : ℕ → Msg →
       (∀ k ∈ Ks, P.Accepts k inp.context inp.user) →
       (∀ d ∈ inp.user, axiomsOf (resolve (inp.context ++ inp.user.map meaning)) d ⊆ d.axioms ∧
         d.axioms ⊆ P.Ax) →
-      (∀ d ∈ inp.deps, d.owner ≠ inp.owner → ¬ KP d.owner → Ap d.owner (.jr d)) →
+      (∀ d ∈ inp.deps, d.owner ≠ inp.owner → ¬ KP d.owner → Ap d.owner (approval .cite d)) →
       (∀ d ∈ inp.deps, d = out P (below d)) →
       WellScoped inp.context → inp.openedClosed →
       (∀ d ∈ inp.user, P.envDecl e d.name = none) →
@@ -731,7 +743,7 @@ inductive RunOK (P : Params) (i : ℕ) (KP : ℕ → Prop) (Ap : ℕ → Msg →
 /-- Every module of another owner that journal `J` lists in `uses` was approved by that
 owner, if uncompromised. -/
 def UsesApproved (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop) (J : Journal) : Prop :=
-  ∀ u ∈ J.uses, ¬ KP u.2.2 → ∃ d : Journal, (d.iface, d.module, d.owner) = u ∧ Ap u.2.2 (.jr d)
+  ∀ u ∈ J.uses, ¬ KP u.2.2 → ∃ d : Journal, (d.iface, d.module, d.owner) = u ∧ Ap u.2.2 (approval .cite d)
 
 /-- How the kernels of run `inp` resolve a name: in the context, then in the module. -/
 def Input.kernelMeaning (inp : Input) : ℕ → Option Entry :=
@@ -777,7 +789,7 @@ structure Accepted (P : Params) (Good GoodEnv : ℕ → Prop) (KP : ℕ → Prop
     (Ap : ℕ → Msg → Prop) (V : Policy) (i : ℕ) (J : Journal) (shown : List Shown) : Prop where
   good_image : Good i
   good_env : GoodEnv J.env
-  owner_approved : ¬ KP J.owner → Ap J.owner (.jr J)
+  owner_approved : ¬ KP J.owner → Ap J.owner (approval .publish J)
   uses_approved : UsesApproved KP Ap J
   policy : ∀ c ∈ V.require, ∃ k ∈ c, k ∈ J.kernels
   final_run : ∃ inp, J = out P inp ∧ RunOK P i KP Ap J.env J.kernels inp ∧

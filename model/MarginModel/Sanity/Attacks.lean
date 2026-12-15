@@ -32,7 +32,7 @@ def ProvesFalse (_ : ℕ → Msg → Prop) (_ : Journal) (shown : List Shown) : 
   ∃ e ∈ shown, e.1.stmt = falseStmt
 /-- The owner of the journal never approved it. -/
 def OwnerNotApproved (Ap : ℕ → Msg → Prop) (J : Journal) (_ : List Shown) : Prop :=
-  ¬ Ap J.owner (.jr J)
+  ¬ Ap J.owner (approval .publish J)
 /-- A published leaf does not hold, read as a reader reads it. -/
 def PublishesUntrue (_ : ℕ → Msg → Prop) (J : Journal) (shown : List Shown) : Prop :=
   ∃ e ∈ shown, ¬ toySem.Holds (readerMeaning P J.env (shown.map (·.1))) e.1
@@ -74,7 +74,7 @@ def privRun (owner : ℕ := 1) : Input :=
   { base with isPublic := false, module := 1, owner := owner }
 
 /-- Owner `1` approves `J`. -/
-def approves (J : Journal) (a : ℕ) (m : Msg) : Prop := a = 1 ∧ m = .jr J
+def approves (J : Journal) (a : ℕ) (m : Msg) : Prop := a = 1 ∧ m = approval .publish J
 
 theorem approves_not2 (J : Journal) : ∀ m, ¬ approves J 2 m := by simp [approves]
 
@@ -89,9 +89,9 @@ macro "verifier_checks" : tactic => `(tactic| (
 
 /-- An honest prover whose private witness holds the owner's approval of `J`. -/
 theorem withApproval {G : Guest} {i id : ℕ} {r : Msg} {J : Journal}
-    (h : G.Run i (.pair r (.sig 1 (.jr J))) (.jr J)) :
+    (h : G.Run i (.pair r (.sig 1 (approval .publish J))) (.jr J)) :
     Space G KP0 (Ap (approves J)) (sProve i J id r) :=
-  honestProver h (fun a m h ↦ by simp at h; exact .inr ⟨h.1, h.2⟩) (by simp)
+  honestProver h (fun a m h ↦ by simp [approval] at h; exact .inr ⟨h.1, h.2⟩) (by simp [approval])
 
 /-- An honest prover whose private witness holds nothing. -/
 theorem noApproval {G : Guest} {Ap : ℕ → Msg → Prop} {i id : ℕ} {r : Msg} {J : Journal}
