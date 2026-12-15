@@ -98,12 +98,14 @@ Lean's type theory. Statements are syntax that the protocol reads only for the n
 mention; what they mean is a parameter `S` (any `Prop`-valued semantics), constrained
 only by A7 and A8. `Sanity/` instantiates it with evaluated equations over numbers, names
 and sums (`toySem`, local by `toy_local`), which is also how the attacks observe `False`.
-There is no instance for Lean itself: it would need Lean's type theory in the model; universes, inductive types (one declaration that defines several names),
-recursors and literals are not modelled. Diamonds (the same declaration opened from two
-dependencies) are not modelled: names must be unique in a run. How the guest checks an
-absence proof against the sorted environment tree (the check
-`noShadowing` is its result); leaf origins; `note`; `env_require`; list expiry and
-rollback; revocation; P3 as indistinguishability.
+There is no instance for Lean itself: it would need Lean's type theory in the model.
+Universes, inductive types (one declaration that defines several names), recursors and
+literals are not modelled.
+
+Also not modelled: diamonds (the same declaration opened from two dependencies; names
+must be unique in a run); how the guest checks an absence proof against the sorted
+environment tree (the check `noShadowing` is its result); leaf origins; `note`;
+`env_require`; list expiry and rollback; revocation; P3 as indistinguishability.
 
 ## What else is trusted
 
