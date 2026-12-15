@@ -56,11 +56,13 @@ Private input `w`:
 
 The guest:
 
-1. checks the environment openings against `env_root`;
+1. checks the environment openings against `env_root`, and that every name they mention
+   is an environment opening;
 2. for each dependency: verifies its receipt (`env::verify(self_id, J_dep)`), requires
    `J_dep.self_id = self_id`, `J_dep.env_root = env_root` and `J_dep.public = false`
    (until public reuse is designed), and checks the openings
-   against `J_dep.iface_root`;
+   against `J_dep.iface_root`; then checks that the openings are closed, each within its
+   dependency ("Closure across runs", below);
 3. type-checks every user declaration, in order, with **each** kernel in `kernels`; it
    fails if any kernel refuses;
 4. rejects the module if **any** user declaration uses a forbidden constant (`sorryAx`,
@@ -150,6 +152,19 @@ mentions and that is not itself a leaf is a declaration of the environment. The 
 cannot check this without environment data; it gets all `iface_size` leaves and relies on
 the guest for the rest. A reader can therefore read every name in a statement as either
 a published leaf or an environment declaration, whose meaning `L.envs` vouches for.
+
+**Closure across runs.** Names are unique within a run, not across runs: two dependencies
+can each declare an `x`. So a leaf of a private interface also carries `env_refs`: which
+of the names it mentions the module's run read in the environment (its other names are
+leaves of the same interface, by closure). In a run that opens it, every name it
+mentions must be opened too: from the environment if it is in `env_refs`, otherwise from
+the same dependency. Every name then means, in the run, what it meant in the run that
+checked the declaration. Without this, a run could open dependency `A`'s `d := x` and
+`L : d = 0` with dependency `B`'s `x := 1`; the kernels, which trust openings, would
+accept `False` from `L`. Without `env_refs`, the run could open `A`'s `d := Real.pi`, where
+`A` declared its own `Real.pi := 0`, with the environment's `Real.pi`. A declaration in the
+interfaces of two dependencies (a diamond) is opened once, with an audit path in each;
+its leaves are equal, so it reads alike in both.
 
 **No shadowing.** In a final run, the guest proves for each leaf that its name is absent
 from `env_root`: the environment tree is sorted by name hash, so an absence proof is the
@@ -349,6 +364,12 @@ statement and its body mention. Its meaning (`meaning`) is its statement, plus i
 if it is a definition and the body is known; a definition opened only as a statement is
 an unknown constant. An environment maps names to declarations (`envDecl`).
 
+**Statements.** A statement is `ℕ` (the type of a definition) or an equation between
+terms built from numbers, names and sums; `False` is `0 = 1`. Whether a statement holds
+depends on what its names mean (`Holds M`): a name has the value of the body of the
+declaration it means. A run reads a name as its kernels do (the first declaration of
+that name in its scope); a reader, as the environment's declaration or a published leaf.
+
 **Hash.** Interface trees have three kinds of leaf (public entry, private declaration,
 salt) and are hashed with domain separation; the hash is injective with disjoint ranges:
 this is A2. An audit path that takes a leaf to a root proves that the leaf is in the
@@ -364,9 +385,8 @@ duplicates. Kernel acceptance (`Accepts`) and the axiom policy (`AxOK`) stay abs
 
 - A6 (kernels resolve names): a kernel accepts only a well-scoped context, in which every
   declaration mentions only names declared before it, and no name twice.
-- A7 (kernels are sound), for any notion of truth `T`: if every declaration of the
-  context states something true, so does every accepted declaration that passes the
-  axiom policy.
+- A7 (kernels are sound): reading names as the kernel does, if every declaration of the
+  context holds, so does every accepted declaration that passes the axiom policy.
 
 **Roles.**
 
@@ -384,16 +404,20 @@ duplicates. Kernel acceptance (`Accepts`) and the axiom policy (`AxOK`) stay abs
 |---|---|
 | `receipts_valid` (P1, P2, P4) | every receipt in a bundle is valid: a run made it, each signature in its witness by an uncompromised signer was approved, and the receipts in its witness are valid |
 | `verifier_sound` | if fewer than `k` of the verifier's list signers are compromised and honest signers sign only correct lists (A4), an accepted receipt gives: a good image and environment; the owner's approval, and that of every module of another owner in `uses`; a good tree of runs for every kernel the journal lists; leaves that are exactly the final interface; and, under A6, leaves that **mean what the kernels checked**: every leaf, and every name its meaning depends on (transitively, through the environment), means the same to a reader as to the kernels, and every definition is shown with its body |
-| `published_true` | under A4 and A7, if correct environments state only true things, every published leaf states something true; no published leaf states `False` |
+| `published_true` | under A4, A6 and A7, if correct environments state only true things, every published leaf holds, read as a reader reads it; no published leaf states `False`. The proof carries each opened theorem from the run that checked it to the run that opens it: they read every name it depends on alike, by `openedClosed` |
 | `public_entries_proof_free` | theorems mean their statement: public entries carry no proof |
 | `proofs_not_transmitted` | the proofs a prover keeps are never sent. This is weaker than P3: it follows from the roles and says nothing about what commitments reveal; P3 (indistinguishability) is not proved |
 
 **Each check is needed.** `Sanity/` has an honest execution that satisfies every
 hypothesis, and, for each check the properties use, an attack without it: an execution
 in which a published leaf states `False` or an owner never approved, or a final run whose
-leaves do not mean what the kernels checked. `model/README.md` lists them. Six checks are
-not needed (`Properties.…_needed_only`): `depsPrivate`, `exportsIn`, `coneEnv`,
-`namesUnique` and, in the verifier, `kernelsListed` and `recent` (the model has no time).
+leaves do not mean what the kernels checked. `model/README.md` lists them. The exception
+is `openedDefsFull` (dependency definitions opened in full, as "Dependencies in the cone"
+requires): the proofs need it, but a definition opened as a statement is only an unknown
+constant to the kernels, and no attack follows. Seven checks are not needed
+(`Properties.…_needed_only`): `depsPrivate`, `exportsIn`, `coneEnv`, `defsInFull`
+(implied by `openedDefsFull`), `namesUnique` and, in the verifier, `kernelsListed` and
+`recent` (the model has no time).
 
 **Findings.**
 
@@ -406,15 +430,16 @@ not needed (`Properties.…_needed_only`): `depsPrivate`, `exportsIn`, `coneEnv`
   openings must be closed within the environment, dependency openings within the
   environment and the dependencies, before any user declaration (two tests, one per
   path).
-- **Open: capture across dependencies.** Names are unique within a run but not across
-  the tree. Dependency `A` has `X := 0`, `d := X` and `L : d = 0`; dependency `B` has its
-  own `X`. A run that opens `A`'s `d` and `L` (as a statement) with `B`'s `X` passes
-  every check of steps 1–3 (shown with the test kernel that accepts everything): the run
-  reads `d`, and so `L`'s statement, with `B`'s `X`, though `A` proved `L` about its own.
-  Kernels trust openings, so none would notice. The model misses it: its statements are
-  numbers whose truth does not depend on how names resolve. Candidate fixes: close each
-  dependency's openings within that dependency (needs the cone-closed interfaces of this
-  design), or commit each reference's origin.
+- **Capture across runs.** Names are unique within a run but not across the tree: a run
+  could open dependency `A`'s `d := x` and `L : d = 0` with dependency `B`'s `x := 1`,
+  pass every check, and publish `False` (`openedClosed_needed`; reproduced on
+  `fix/opened-closure` with the test kernel that accepts everything). The first model
+  missed it: its statements were numbers, true or not whatever their names meant. With
+  structured statements it is an attack in the model, and the fix is "Closure across
+  runs". The obvious fix, without `env_refs` (every name an opened declaration mentions is
+  an environment opening or opened from the same dependency), is not enough: `A` can
+  declare its own `Real.pi` (`envTags_needed`). Not yet in `margin-core`: it needs the
+  cone-closed interfaces of this design, whose leaves carry `env_refs`.
 - `kernelsNonempty` and `imageListed` are needed only against a verifier with an empty
   policy; with a non-empty policy, the policy and `kernelsListed` refuse the same
   receipts.
@@ -424,8 +449,10 @@ Each proof uses the minimal-element method (Lemmas 2.6–2.8 of the strand-space
 P4 needs no separate induction: the minimal node with an invalid receipt is a run whose
 invalid dependency is already in its witness, earlier on the same strand.
 
-**Not yet in the model:** how an absence proof is checked against the sorted environment
-tree (the model has its result, the check `noShadowing`), leaf origins, `note`,
+**Not yet in the model:** Lean's type theory (universes, inductive types, recursors,
+literals; statements are equations over sums); diamonds (names are unique in a run); how
+an absence proof is checked against the sorted environment tree (the model has its
+result, the check `noShadowing`), leaf origins, `note`,
 `env_require`, `sequence` across time (rollback), revocation, the registry, challenges.
 A5, the link between the guest's checks and `margin-core`, is Phase 2: `Check` becomes
 the Lean specification that the Aeneas output must refine.
