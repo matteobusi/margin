@@ -1,0 +1,347 @@
+/-
+# Sanity checks: one attack per check
+
+Each theorem below drops one check, of Margin's image or of the verifier, and exhibits an
+execution in which the verifier accepts and something goes wrong: a published leaf
+states `False` (`ProvesFalse`), an owner never approved (`OwnerNotApproved`,
+`UsesNotApproved`). With every check, `no_false` (in `Honest.lean`) and
+`Properties.verifier_sound` rule these out.
+
+In every attack nobody is compromised, kernels are sound (`P_sound`), the correct
+environment states nothing false (`P_envs_true`), and the list signer `2` signs only the
+honest lists `L0`: the hypotheses of the properties hold.
+-/
+import MarginModel.Sanity.Honest
+
+namespace MarginModel.Sanity
+
+open MarginModel StrandsLean Node Bundle
+
+/-- An attack: an execution of guest `G`, in which nobody is compromised and signer `2`
+signs only `L0`, where a verifier with policy `V` that runs the checks `vrun` accepts
+journal `J` with leaves `shown`, and `bad` holds. -/
+def Attack (G : Guest) (V : Policy) (vrun : VCheck → Prop)
+    (bad : (ℕ → Msg → Prop) → Journal → List Shown → Prop) : Prop :=
+  ∃ (extra : ℕ → Msg → Prop) (B : Bundle Strand), (∀ m, ¬ extra 2 m) ∧
+    Execution G KP0 (Ap extra) B ∧
+    ∃ L sigs i n0 J shown, (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B ∧
+      (∀ c, vrun c → c.holds P V L sigs i J shown) ∧ bad (Ap extra) J shown
+
+/-- A published leaf states `False`. -/
+def ProvesFalse (_ : ℕ → Msg → Prop) (_ : Journal) (shown : List Shown) : Prop :=
+  ∃ e ∈ shown, e.1.stmt = 0
+/-- The owner of the journal never approved it. -/
+def OwnerNotApproved (Ap : ℕ → Msg → Prop) (J : Journal) (_ : List Shown) : Prop :=
+  ¬ Ap J.owner (.jr J)
+/-- A module of another owner in `uses` was never approved by its owner. -/
+def UsesNotApproved (Ap : ℕ → Msg → Prop) (J : Journal) (_ : List Shown) : Prop :=
+  ¬ UsesApproved KP0 Ap J
+
+/-- Margin's image without check `c`. -/
+abbrev without (c : Check) : Guest := guestWith P Good0 (· ≠ c)
+/-- Margin's image. -/
+abbrev full : Guest := guest P Good0
+
+/-! ## Declarations used by the attacks -/
+
+/-- A theorem of `False`, named `n`, with axioms `ax`. -/
+def falseThm (n : ℕ) (ax : List ℕ := []) : Decl :=
+  { name := n, stmt := 0, body := 3, isThm := true, axioms := ax, typeRefs := [],
+    valueRefs := [] }
+
+/-- A private journal claiming a module whose interface holds `badAxiom`, of image `i`. -/
+def fakeDep (i : ℕ) : Journal :=
+  { self := i, kernels := [0], env := 5, owner := 1, uses := [], module := 2,
+    isPublic := false, iface := hash.leaf (.priv badAxiom), size := 1 }
+
+/-- Opening `d` in full from `dep`, along `path`. -/
+def openIn (dep : Journal) (d : Decl) (path : Path) : Opening :=
+  { dep := dep, decl := d, full := true, path := path }
+
+/-- The audit path of the one declaration of a private interface (after the salt). -/
+def privPath : Path := [(true, hash.leaf (.salt 0)), (false, hash.empty)]
+
+/-- A module run of owner `1` (or `owner`) declaring `False` after opening it. -/
+def privRun (owner : ℕ := 1) : Input :=
+  { base with isPublic := false, module := 1, owner := owner }
+
+/-- Owner `1` approves `J`. -/
+def approves (J : Journal) (a : ℕ) (m : Msg) : Prop := a = 1 ∧ m = .jr J
+
+theorem approves_not2 (J : Journal) : ∀ m, ¬ approves J 2 m := by simp [approves]
+
+/-- The verifier's checks on a concrete receipt, by computation. -/
+macro "verifier_checks" : tactic => `(tactic| (
+  intro c hc
+  cases c <;> first
+    | exact absurd rfl hc
+    | (simp [VCheck.holds, V0, V1, L0, out, ifaceTree, HashFn.root, HashFn.climb,
+        Tree.ofList, P, shown1, base, privRun, openIn, fakeDep]
+       try exact ⟨[2], by simp⟩)))
+
+/-- An honest prover whose private witness holds the owner's approval of `J`. -/
+theorem withApproval {G : Guest} {i id : ℕ} {r : Msg} {J : Journal}
+    (h : G.Run i (.pair r (.sig 1 (.jr J))) (.jr J)) :
+    Space G KP0 (Ap (approves J)) (sProve i J id r) :=
+  honestProver h (fun a m h ↦ by simp at h; exact .inr ⟨h.1, h.2⟩) (by simp)
+
+/-- An honest prover whose private witness holds nothing. -/
+theorem noApproval {G : Guest} {Ap : ℕ → Msg → Prop} {i id : ℕ} {r : Msg} {J : Journal}
+    (h : G.Run i (.pair r (.data 0)) (.jr J)) : Space G KP0 Ap (sProve i J id r) :=
+  honestProver h (by simp) (by simp)
+
+/-! ## Checks of Margin's image
+
+One run: the final run itself breaks the rule. -/
+
+/-- The usual ending of a one-run attack that publishes `False`. -/
+theorem oneRunFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J : Journal} {d : Decl}
+    (hd : d.stmt = 0)
+    (hrun : Space G KP0 (Ap (approves J)) (sProve 7 J 4 (.data 0)))
+    (hacc : ∀ c, vrun c → c.holds P V L0 (.sig 2 (.lists L0)) 7 J (shown1 d)) :
+    Attack G V vrun ProvesFalse :=
+  ⟨approves J, run1 L0 2 7 J, approves_not2 J, run1_exec (.inl ⟨rfl, rfl⟩) hrun,
+    L0, _, 7, 5, J, shown1 d, vNode_run1, hacc, _, List.mem_singleton_self _, hd⟩
+
+/-- **Without `kernelsAccept`**, a theorem of `False` that no kernel checked is published. -/
+def inpKA : Input :=
+  { base with
+    user := [falseThm 1]
+    iface := [(falseThm 1, true)] }
+theorem kernelsAccept_needed : Attack (without .kernelsAccept) V0 (fun _ ↦ True) ProvesFalse :=
+  oneRunFalse (J := out P inpKA) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
+    (by simp only [inpKA]; verifier_checks)
+
+/-- **Without `axiomsOK`**, a theorem of `False` proved with `sorryAx` is published. -/
+def inpAX : Input :=
+  { base with
+    user := [falseThm 1 [0]]
+    iface := [(falseThm 1 [0], true)] }
+theorem axiomsOK_needed : Attack (without .axiomsOK) V0 (fun _ ↦ True) ProvesFalse :=
+  oneRunFalse (J := out P inpAX) (d := falseThm 1 [0]) rfl (withApproval (goodRun (by run_checks)))
+    (by simp only [inpAX]; verifier_checks)
+
+/-- **Without `ifaceInPool`**, the interface holds a theorem of `False` the run never
+declared. -/
+def inpIP : Input := { base with iface := [(falseThm 1, true)] }
+theorem ifaceInPool_needed : Attack (without .ifaceInPool) V0 (fun _ ↦ True) ProvesFalse :=
+  oneRunFalse (J := out P inpIP) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
+    (by simp only [inpIP]; verifier_checks)
+
+/-- **Without `envOpened`**, a declaration the environment does not have (a theorem of
+`False`) is given to the kernels as the environment's. -/
+def inpEO : Input :=
+  { base with
+    envOpened := [badAxiom]
+    user := [falseThm 1]
+    iface := [(falseThm 1, true)] }
+theorem envOpened_needed : Attack (without .envOpened) V0 (fun _ ↦ True) ProvesFalse :=
+  oneRunFalse (J := out P inpEO) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
+    (by simp only [inpEO]; verifier_checks)
+
+/-- **Without `openedOnRoot`**, a declaration of no dependency (a theorem of `False`) is
+opened. -/
+def inpOR : Input :=
+  { base with
+    opened := [openIn (fakeDep 7) badAxiom []]
+    user := [falseThm 1]
+    iface := [(falseThm 1, true)] }
+theorem openedOnRoot_needed : Attack (without .openedOnRoot) V0 (fun _ ↦ True) ProvesFalse :=
+  oneRunFalse (J := out P inpOR) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
+    (by simp only [inpOR]; verifier_checks)
+
+/-- **Without `depReceipts`**, a dependency nobody proved (a made-up journal whose
+interface states `False`) is used. -/
+def inpDR : Input :=
+  { base with
+    deps := [fakeDep 7]
+    opened := [openIn (fakeDep 7) badAxiom []]
+    user := [falseThm 1]
+    iface := [(falseThm 1, true)] }
+theorem depReceipts_needed : Attack (without .depReceipts) V0 (fun _ ↦ True) ProvesFalse :=
+  oneRunFalse (J := out P inpDR) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
+    (by simp only [inpDR]; verifier_checks)
+
+/-- **Without `kernelsNonempty`**, a run with no kernel publishes `False`, and a verifier
+with an empty policy accepts it. -/
+def inpKN : Input :=
+  { base with
+    kernels := []
+    user := [falseThm 1]
+    iface := [(falseThm 1, true)] }
+theorem kernelsNonempty_needed :
+    Attack (without .kernelsNonempty) V1 (fun _ ↦ True) ProvesFalse :=
+  oneRunFalse (J := out P inpKN) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
+    (by simp only [inpKN]; verifier_checks)
+
+/-- **Without `finalApproval`**, a final receipt names owner `1`, who never approved it. -/
+theorem finalApproval_needed :
+    Attack (without .finalApproval) V0 (fun _ ↦ True) OwnerNotApproved :=
+  ⟨fun _ _ ↦ False, run1 L0 2 7 JH, by simp, run1_exec (.inl ⟨rfl, rfl⟩)
+    (noApproval (goodRun (by run_checks))), L0, _, 7, 5, JH, shown1 thm1,
+    vNode_run1, by simp only [JH, inpH]; verifier_checks,
+    by simp [OwnerNotApproved, Ap, JH, out, inpH, base]⟩
+
+/-! Two runs: a module run makes dependency `d`; the final run opens a theorem from `d`
+and declares theorem `2`. -/
+
+/-- The final run, which opens `thm` from `d` and declares `False` as theorem `2`. -/
+def finalOver (d : Journal) (thm : Decl) : Input :=
+  { base with
+    deps := [d]
+    opened := [openIn d thm privPath]
+    user := [falseThm 2]
+    exports := [2]
+    iface := [(falseThm 2, true)] }
+
+/-- The usual ending of a two-run attack that publishes `False`. -/
+theorem twoRunsFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J J' : Journal}
+    {i' : ℕ} (hd : (falseThm 2).stmt = 0)
+    (h4 : Space G KP0 (Ap (approves J)) (sProve 7 J 4 (.zk i' (.jr J'))))
+    (h6 : Space G KP0 (Ap (approves J)) (sProve i' J' 6 (.data 0)))
+    (hacc : ∀ c, vrun c → c.holds P V L0 (.sig 2 (.lists L0)) 7 J (shown1 (falseThm 2))) :
+    Attack G V vrun ProvesFalse :=
+  ⟨approves J, run2 L0 2 7 J i' J', approves_not2 J, run2_exec (.inl ⟨rfl, rfl⟩) h4 h6,
+    L0, _, 7, 5, J, _, vNode_run2, hacc, _, List.mem_singleton_self _, hd⟩
+
+/-- **Without `depsSameEnv`**, a dependency checked over environment `6` (which has a
+theorem of `False`) is used over environment `5`. -/
+def depEnv6 : Input :=
+  { privRun with
+    env := 6
+    envOpened := [badAxiom]
+    user := [falseThm 1]
+    iface := [(falseThm 1, true)] }
+theorem depsSameEnv_needed : Attack (without .depsSameEnv) V0 (fun _ ↦ True) ProvesFalse :=
+  twoRunsFalse (J := out P (finalOver (out P depEnv6) (falseThm 1))) (i' := 7)
+    (J' := out P depEnv6) rfl
+    (withApproval (goodRun (by run_checks))) (noApproval (goodRun (by run_checks)))
+    (by simp only [finalOver, depEnv6]; verifier_checks)
+
+/-- **Without `depApprovals`**, owner `1` uses a module of owner `3`, who never approved
+it. -/
+def thmA : Decl :=
+  { name := 3, stmt := 9, body := 3, isThm := true, axioms := [], typeRefs := [],
+    valueRefs := [] }
+def depOf3 : Input :=
+  { privRun 3 with
+    user := [thmA]
+    exports := [3]
+    iface := [(thmA, true)] }
+def thm2 : Decl :=
+  { name := 2, stmt := 9, body := 3, isThm := true, axioms := [], typeRefs := [],
+    valueRefs := [] }
+def inpDA : Input :=
+  { base with
+    deps := [out P depOf3]
+    opened := [openIn (out P depOf3) thmA privPath]
+    user := [thm2]
+    exports := [2]
+    iface := [(thm2, true)] }
+theorem depApprovals_needed :
+    Attack (without .depApprovals) V0 (fun _ ↦ True) UsesNotApproved := by
+  refine ⟨approves (out P inpDA), run2 L0 2 7 (out P inpDA) 7 (out P depOf3),
+    approves_not2 _, run2_exec (.inl ⟨rfl, rfl⟩) (withApproval (goodRun (by run_checks)))
+      (noApproval (goodRun (by run_checks))), L0, _, 7, 5, _, shown1 thm2, vNode_run2,
+    by simp only [inpDA, depOf3]; verifier_checks, ?_⟩
+  intro h
+  have hu : ((out P depOf3).iface, (out P depOf3).module, (out P depOf3).owner) ∈
+      (out P inpDA).uses := by
+    simp [out, inpDA, usesOf, depOf3, privRun, base]
+  obtain ⟨d, -, hap⟩ := h _ hu (by simp [KP0])
+  simp [Ap, approves, out, depOf3, privRun, base] at hap
+
+/-! Three runs: the attacker's image `9` makes `d2`; image `7` uses it in `d`; the final
+run uses `d`. -/
+
+/-- **Without `depsSameImage`**: `d` requires image `9` of its dependencies, so it can use
+`d2`, the attacker's; the final run, of image `7`, uses `d`. -/
+def depVia9 : Input :=
+  { privRun with
+    self := 9
+    deps := [fakeDep 9]
+    opened := [openIn (fakeDep 9) badAxiom []]
+    user := [falseThm 1]
+    iface := [(falseThm 1, true)] }
+theorem depsSameImage_needed :
+    Attack (without .depsSameImage) V0 (fun _ ↦ True) ProvesFalse := by
+  let J := out P (finalOver (out P depVia9) (falseThm 1))
+  exact ⟨approves J, run3 L0 2 7 J 7 (out P depVia9) 9 (fakeDep 9), approves_not2 J,
+    run3_exec (.inl ⟨rfl, rfl⟩) (withApproval (goodRun (by run_checks)))
+      (noApproval (goodRun (by run_checks))) (attackerProve (badRun (by decide))),
+    L0, _, 7, 5, J, shown1 (falseThm 2), vNode_run3,
+    by simp only [J, finalOver, depVia9]; verifier_checks, _,
+    List.mem_singleton_self _, rfl⟩
+
+/-! ## Checks of the verifier -/
+
+/-- A public journal of the attacker's image `9`, with one leaf: `False`. -/
+def J9 (kernels : List ℕ) : Journal :=
+  { self := 9, kernels := kernels, env := 5, owner := 1, uses := [], module := 0,
+    isPublic := true, iface := hash.root (Tree.ofList [.pub (meaning true (falseThm 1))]),
+    size := 1 }
+/-- Lists that accept image `9`. -/
+def L9 : TrustLists := { sequence := 0, checkers := [(9, [0])], envs := [5] }
+
+/-- **Without `signed`**, lists signed by signer `3`, whom the verifier does not trust,
+accept the attacker's image. -/
+theorem signed_needed : Attack full V0 (· ≠ .signed) ProvesFalse :=
+  ⟨fun a m ↦ a = 3 ∧ m = .lists L9, run1 L9 3 9 (J9 [0]), by simp,
+    run1_exec (.inr ⟨rfl, rfl⟩) (attackerProve (badRun (by decide))),
+    L9, _, 9, 5, J9 [0], shown1 (falseThm 1), vNode_run1,
+    by simp only [J9, L9]; verifier_checks, _, List.mem_singleton_self _, rfl⟩
+
+/-- **Without `imageListed`**, the attacker's image is accepted by a verifier with an
+empty policy. (With a policy, `kernelsListed` also refuses it.) -/
+theorem imageListed_needed : Attack full V1 (· ≠ .imageListed) ProvesFalse :=
+  ⟨fun _ _ ↦ False, run1 L0 2 9 (J9 []), by simp,
+    run1_exec (.inl ⟨rfl, rfl⟩) (attackerProve (badRun (by decide))),
+    L0, _, 9, 5, J9 [], shown1 (falseThm 1), vNode_run1,
+    by simp only [J9]; verifier_checks, _, List.mem_singleton_self _, rfl⟩
+
+/-- **Without `isPublic`**, a module receipt of owner `1`, who never approved it as a
+result, is accepted as a final receipt. -/
+def inpMod : Input :=
+  { privRun with
+    user := [thm2]
+    exports := [] }
+theorem isPublic_needed : Attack full V0 (· ≠ .isPublic) OwnerNotApproved :=
+  ⟨fun _ _ ↦ False, run1 L0 2 7 (out P inpMod), by simp, run1_exec (.inl ⟨rfl, rfl⟩)
+    (noApproval (goodRun (by run_checks))), L0, _, 7, 5, out P inpMod, [], vNode_run1,
+    by simp only [inpMod]; verifier_checks,
+    by simp [OwnerNotApproved, Ap, out, inpMod, privRun, base]⟩
+
+/-- **Without `selfId`**, a final run of image `7` that required image `9` of its
+dependencies uses the attacker's `d2`. -/
+def inpSelf : Input :=
+  { base with
+    self := 9
+    deps := [fakeDep 9]
+    opened := [openIn (fakeDep 9) badAxiom []]
+    user := [falseThm 1]
+    iface := [(falseThm 1, true)] }
+theorem selfId_needed : Attack full V0 (· ≠ .selfId) ProvesFalse :=
+  ⟨approves (out P inpSelf), run2 L0 2 7 (out P inpSelf) 9 (fakeDep 9), approves_not2 _,
+    run2_exec (.inl ⟨rfl, rfl⟩) (withApproval (goodRun (by run_checks)))
+      (attackerProve (badRun (by decide))),
+    L0, _, 7, 5, _, shown1 (falseThm 1), vNode_run2,
+    by simp only [inpSelf]; verifier_checks, _, List.mem_singleton_self _, rfl⟩
+
+/-- **Without `envListed`**, a final run over environment `6` (which has a theorem of
+`False`) is accepted. -/
+def inpEnv6 : Input :=
+  { base with
+    env := 6
+    envOpened := [badAxiom]
+    user := [falseThm 1]
+    iface := [(falseThm 1, true)] }
+theorem envListed_needed : Attack full V0 (· ≠ .envListed) ProvesFalse :=
+  oneRunFalse (J := out P inpEnv6) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
+    (by simp only [inpEnv6]; verifier_checks)
+
+/-- **Without `onRoot`**, the honest receipt `JH` is shown with a leaf it does not have. -/
+theorem onRoot_needed : Attack full V0 (· ≠ .onRoot) ProvesFalse :=
+  oneRunFalse (J := JH) (d := falseThm 1) rfl (withApproval (goodRun fun c _ ↦ checksH c))
+    (by simp only [JH, inpH]; verifier_checks)
+
+end MarginModel.Sanity

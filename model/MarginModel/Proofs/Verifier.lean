@@ -1,90 +1,25 @@
 /- Proofs: end-to-end soundness of the verifier. -/
-import MarginModel.Proofs.Tree
-import MarginModel.Proofs.Merkle
-import Mathlib.Data.List.Perm.Subperm
+import MarginModel.Proofs.Meaning
 
 namespace MarginModel
 
 open StrandsLean Node Bundle
 
 variable {P : Params} {Good GoodEnv : ℕ → Prop} {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop}
-  {B : Bundle Strand}
+  {B : Bundle Strand} {run : Check → Prop}
 
-/-- The leaves a verifier accepted are exactly the entries of the final run's interface,
-and they fix the meaning of every statement. -/
-theorem leaves_exact {inp : Input} (hc : Checks P inp) (hpub : inp.isPublic = true)
-    {leaves : List Leaf} (hsize : leaves.length = (out P inp).size)
-    (hdist : (leaves.map (·.1.name)).Nodup)
-    (hroot : ∀ e ∈ leaves, P.H.climb e.2 (P.H.leaf e.1) = (out P inp).iface) :
-    (∀ e ∈ leaves, ∃ d ∈ inp.iface, e.1 = entryOf true d) ∧
-    (∀ d ∈ inp.iface, ∃ e ∈ leaves, e.1 = entryOf true d) ∧
-    FixesMeaning P inp.env (leaves.map (·.1)) := by
-  -- every leaf is an entry of the interface
-  have htree : (out P inp).iface = P.H.root (Tree.ofList (inp.iface.map (entryOf true))) := by
-    simp [out, ifaceTree, hpub]
-  have hsound : ∀ e ∈ leaves, ∃ d ∈ inp.iface, e.1 = entryOf true d := fun e he ↦ by
-    have := P.H.climb_sound e.1 e.2 _ ((hroot e he).trans htree)
-    simp only [Tree.leaves_ofList, List.mem_map] at this
-    obtain ⟨d, hd, h⟩ := this
-    exact ⟨d, hd, h.symm⟩
-  -- and, since there are `size` of them with distinct names, every entry is a leaf
-  have hB : (inp.iface.map (entryOf true)).Nodup :=
-    List.Nodup.of_map Entry.name (by simpa [List.map_map, Function.comp_def] using
-      hc.iface_distinct)
-  have hA : (leaves.map (·.1)).Nodup :=
-    List.Nodup.of_map Entry.name (by simpa [List.map_map, Function.comp_def] using hdist)
-  have hsub : leaves.map (·.1) ⊆ inp.iface.map (entryOf true) := by
-    intro x hx
-    obtain ⟨e, he, rfl⟩ := List.mem_map.1 hx
-    obtain ⟨d, hd, h⟩ := hsound e he
-    exact List.mem_map.2 ⟨d, hd, h.symm⟩
-  have hperm : (leaves.map (·.1)).Perm (inp.iface.map (entryOf true)) :=
-    (hA.subperm hsub).perm_of_length_le (by simp [hsize, out])
-  have hcomplete : ∀ d ∈ inp.iface, ∃ e ∈ leaves, e.1 = entryOf true d := fun d hd ↦ by
-    obtain ⟨e, he, h⟩ := List.mem_map.1 (hperm.symm.subset (List.mem_map.2 ⟨d, hd, rfl⟩))
-    exact ⟨e, he, h⟩
-  refine ⟨hsound, hcomplete, ⟨?_, ?_, ?_⟩⟩
-  · -- closed: a name is resolved to a leaf if the run declares it, else to the environment
-    intro x hx n hn
-    obtain ⟨e, he, rfl⟩ := List.mem_map.1 hx
-    obtain ⟨d, hd, hed⟩ := hsound e he
-    rw [hed, entryOf_refs_public] at hn
-    by_cases hin : n ∈ inp.names
-    · obtain ⟨d', hd', hname⟩ := (hc.closed d hd n hn).1 hin
-      obtain ⟨e', he', he'd⟩ := hcomplete d' hd'
-      exact .inl ⟨e'.1, List.mem_map.2 ⟨e', he', rfl⟩, by rw [he'd, entryOf_name, hname]⟩
-    · exact .inr ((hc.closed d hd n hn).2 hin)
-  · intro x hx
-    obtain ⟨e, he, rfl⟩ := List.mem_map.1 hx
-    obtain ⟨d, hd, hed⟩ := hsound e he
-    rw [hed, entryOf_name]
-    exact hc.no_shadowing hpub d hd
-  · intro x hx hthm
-    obtain ⟨e, he, rfl⟩ := List.mem_map.1 hx
-    obtain ⟨d, hd, hed⟩ := hsound e he
-    rw [hed, entryOf_isThm] at hthm
-    rw [hed]
-    exact entryOf_public_def hthm
-
-/-- **End-to-end soundness.** See `Properties.verifier_sound` for the statement in words. -/
-theorem verifier_sound (hB : IsBundle B) (hS : BundleInSS B (Space (guest P Good) KP Ap))
+/-- **End-to-end soundness**, for an image that runs at least the needed checks and a
+verifier that runs at least the needed ones. -/
+theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
+    (hB : IsBundle B) (hS : BundleInSS B (Space (guestWith P Good run) KP Ap))
     {V : Policy}
     (hthr : ∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) → S.length < V.threshold)
     (hsign : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L)
-    {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal} {leaves : List Leaf}
+    {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal} {shown : List Shown}
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
-    (hacc : VAccepts P V L sigs i J leaves) :
-    Good i ∧ GoodEnv J.env ∧
-    TreeOK P i KP Ap J.owner J.kernels J.uses J ∧
-    (∀ c ∈ V.require, ∃ k ∈ c, TreeOK P i KP Ap J.owner [k] J.uses J) ∧
-    (¬ KP J.owner → Ap J.owner (.jr J)) ∧
-    FixesMeaning P J.env (leaves.map (·.1)) ∧
-    ∃ inp : Input, J = out P inp ∧ Checks P inp ∧
-      (∀ k ∈ J.kernels,
-        P.Accepts k inp.env (inp.opened.map fun o ↦ (o.decl, o.full)) inp.user) ∧
-      (∀ e ∈ leaves, ∃ d ∈ inp.iface, e.1 = entryOf true d) ∧
-      (∀ d ∈ inp.iface, ∃ e ∈ leaves, e.1 = entryOf true d) := by
-  obtain ⟨S, hnd, hlen, hsub, hsigs⟩ := hacc.signed
+    (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
+    Accepted P Good GoodEnv KP Ap V i J shown := by
+  obtain ⟨S, hnd, hlen, hsub, hsigs⟩ := hacc .signed (by decide)
   -- one of the signers is honest
   obtain ⟨s, hsS, hs⟩ : ∃ s ∈ S, ¬ KP s := by
     by_contra h
@@ -92,31 +27,62 @@ theorem verifier_sound (hB : IsBundle B) (hS : BundleInSS B (Space (guest P Good
     exact absurd (hthr S hnd hsub h) (by omega)
   have h0 := first_mem hB hv Nat.one_pos
   have hok := hsign s L (hsub hsS) (sig_approved hB hS hs h0 (hsigs s hsS))
-  obtain ⟨ks, hck, -⟩ := hacc.image_listed
+  obtain ⟨ks, hck⟩ := hacc .imageListed (by decide)
   have hG : Good i := hok.1 _ hck
-  -- the receipt is valid, and its tree is good
   have hval := receipt_valid hB hS i _ hv (.jr J) (sub_refl _)
-  have htree := tree_ok_root hG hval hacc.self_ok (fun _ h ↦ h)
-  -- the final run
-  obtain ⟨inp, hJ, hc, -⟩ : ∃ inp, J = out P inp ∧ Checks P inp ∧ True := by
-    cases hval with
-    | mk w _ hr _ _ =>
-      obtain ⟨J', hJ', inp, rfl, hc, -⟩ := hr.2 hG
-      cases hJ'
-      exact ⟨inp, rfl, hc, trivial⟩
-  subst hJ
-  have hpub : inp.isPublic = true := hacc.is_public
-  obtain ⟨hsound, hcomplete, hmean⟩ :=
-    leaves_exact hc hpub hacc.all_leaves hacc.distinct hacc.on_root
-  refine ⟨hG, hok.2 _ hacc.env_listed, htree, fun c hc' ↦ ?_,
-    fun ha ↦ final_approved hG hval hacc.is_public ha, hmean, inp, rfl, hc,
-    fun k hk ↦ hc.kernels_accept k (mem_out_kernels hk).1, hsound, hcomplete⟩
-  obtain ⟨k, hkc, hkJ⟩ := hacc.policy_ok c hc'
-  exact ⟨k, hkc, tree_ok_root hG hval hacc.self_ok (by simpa using hkJ)⟩
+  have hself : J.self = i := hacc .selfId (by decide)
+  have hpub : J.isPublic = true := hacc .isPublic (by decide)
+  obtain ⟨inp, w, rfl, hc, hrunok, huses⟩ :=
+    tree_ok hG hrun hval _ rfl hself _ (fun _ h ↦ h)
+  have hc' : ∀ c : Check, c.Needed → c.holds P w inp := fun c h ↦ hc c (hrun c h)
+  have hall := hacc .allLeaves (by decide)
+  have hdist := hacc .distinct (by decide)
+  have hroot := hacc .onRoot (by decide)
+  obtain ⟨hsound, hcomplete⟩ := shown_exact hpub hall hdist hroot
+  exact ⟨hG, hok.2 _ (hacc .envListed (by decide)), final_approved hG hrun hval hpub, huses,
+    hacc .policy (by decide), hc' .kernelsNonempty (by decide), inp, rfl, hrunok, hsound,
+    hcomplete, hc' .ifaceInPool (by decide), fun hres ↦ final_meaning hc' hpub hres hall hdist hroot⟩
 
-/-- Public theorem leaves carry no proof. -/
-theorem leaves_proof_free {e : Entry} {d : Decl} (he : e = entryOf true d)
-    (hthm : d.isThm = true) : e.body = none := by
-  rw [he]; exact entryOf_public_thm hthm
+/-- Every declaration of a good run has a true statement, if kernels are sound, the
+environment is correct, and `Ks` is not empty. -/
+theorem runOK_true {T : ℕ → Prop} (hsound : KernelsSound P T) (henv : EnvsTrue P GoodEnv T)
+    {i e : ℕ} {Ks : List ℕ} (hge : GoodEnv e) (hKs : Ks ≠ []) {inp : Input}
+    (h : RunOK P i KP Ap e Ks inp) : ∀ p ∈ inp.pool, T p.1.stmt := by
+  induction h with
+  | mk inp below _ _ henvd hacc hax _ _ _ hopen ih =>
+    have hctx : ∀ y ∈ inp.context, T y.stmt := by
+      intro y hy
+      simp only [Input.context, List.mem_append, List.mem_map] at hy
+      rcases hy with ⟨d, hd, rfl⟩ | ⟨o, ho, rfl⟩
+      · exact henv e d.name d hge (henvd d hd)
+      · obtain ⟨hod, f, hf⟩ := hopen o ho
+        exact ih o.dep hod _ hf
+    obtain ⟨k, hk⟩ := List.exists_mem_of_ne_nil _ hKs
+    have huser := hsound k _ _ (hacc k hk) hctx
+    intro p hp
+    simp only [Input.pool, List.mem_append, List.mem_map] at hp
+    rcases hp with ⟨o, ho, rfl⟩ | ⟨d, hd, rfl⟩
+    · exact hctx _ (List.mem_append_right _ (List.mem_map_of_mem ho))
+    · exact huser d hd (hax d hd)
+
+/-- **Published theorems are true**, if kernels are sound and correct environments have
+only true statements. -/
+theorem shown_true (hrun : ∀ c : Check, c.Needed → run c)
+    (hB : IsBundle B) (hS : BundleInSS B (Space (guestWith P Good run) KP Ap))
+    {V : Policy}
+    (hthr : ∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) → S.length < V.threshold)
+    (hsign : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L)
+    {T : ℕ → Prop} (hsound : KernelsSound P T) (henv : EnvsTrue P GoodEnv T)
+    {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal} {shown : List Shown}
+    (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
+    (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
+    ∀ e ∈ shown, T e.1.stmt := by
+  have hA := verifier_sound_with hrun hB hS hthr hsign hv hacc
+  obtain ⟨inp, rfl, hrunok, hsnd, -, hpool', -⟩ := hA.final_run
+  have hpool := runOK_true hsound henv hA.good_env hA.kernels_nonempty hrunok
+  intro e he
+  obtain ⟨q, hq, h⟩ := hsnd e he
+  rw [h, meaning_stmt]
+  exact hpool q (hpool' hq)
 
 end MarginModel

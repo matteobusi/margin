@@ -9,39 +9,25 @@ its security properties. The design it models is `docs/protocol.md`.
 Read two files, in this order. Nothing else needs reading.
 
 1. **`MarginModel/Protocol.lean`: the model.** All definitions the properties depend on,
-   with no proofs: data, interface trees and their hash, messages, the attacker and the
-   honest roles, what Margin's image checks, what the verifier checks, and the
-   conclusions. The five assumptions (A1–A5) are marked where they enter.
+   with no proofs: data and what declarations mean, interface trees and their hash,
+   messages, the attacker and the honest roles, each check of Margin's image and of the
+   verifier, the assumptions about kernels, and the conclusions. Its header explains how
+   the checks connect to the strand space. The assumptions (A1–A7) are marked where they
+   enter.
 2. **`MarginModel/Properties.lean`: the properties.** Every property, its full statement
    and its named hypotheses. Each statement is checked against its proof: if it differed
    from what is proved, the file would not build.
 
-Then check that the properties are not vacuous and depend on no extra axioms:
+Then check that the properties are not vacuous, that each check is needed, and that
+nothing else is assumed:
 
-3. **`MarginModel/Sanity.lean`**: a hash function satisfying A2 exists; a concrete
-   honest execution (owner, list signer, prover, verifier) satisfies every hypothesis of
-   `verifier_sound`; and the guest refuses three final runs that would hide a
-   statement's meaning (a module's own `Real.pi`, a definition opened only as a
-   statement, a definition left out of the cone).
-4. **`lake env lean Axioms.lean`**: each property depends only on `propext`,
-   `Classical.choice` and `Quot.sound`. There is no `sorry`, `native_decide` or
-   `axiom` in the model.
+3. **`MarginModel/Sanity.lean`** and the files it lists: an honest execution satisfying
+   every hypothesis, and one attack per needed check.
+4. **`lake env lean Axioms.lean`**: each property and attack depends only on `propext`,
+   `Classical.choice` and `Quot.sound`. There is no `sorry`, `native_decide` or `axiom`
+   in the model.
 
 `MarginModel/Proofs/` holds the proofs: Lean checks them, no reading needed.
-
-## What is not modelled
-
-Kernel soundness ("K accepts" is abstract: `Params.Accepts`); the environment's content
-beyond which names it declares (`Params.envHas`); how the guest proves a name absent from
-the sorted environment tree (its result is modelled, as the check `no_shadowing`); leaf
-origins; `note`; `env_require`; list expiry; revocation; P3 as indistinguishability.
-
-## What else is trusted
-
-From StrandsLean (pinned in `lakefile.toml`), the definitions used in the statements:
-`Node`, `SignedTerm` (`⊕`, `⊖`), `Node.unsTerm`, `Bundle`, `IsBundle`, `BundleInSS` and
-`TermSig` (in `StrandsLean/Common/Strands.lean`, `Bundles.lean`,
-`EmbeddedTraceStrands.lean`). Their lemmas are used only in proofs.
 
 ## Properties
 
@@ -50,12 +36,63 @@ From StrandsLean (pinned in `lakefile.toml`), the definitions used in the statem
 | `keys_secret` | the key of an uncompromised principal is never seen |
 | `signatures_authentic` | a seen signature of an uncompromised principal was approved by it |
 | `receipts_valid` (P1, P2, P4) | every seen receipt is valid: a run made it, its approvals are genuine, and its dependency receipts are valid |
-| `receipt_tree_ok` | a seen receipt of Margin's image, whose `self` is that image, has a tree of runs where every run passed its checks, every listed kernel accepted every run, and every module of another owner is accounted for in `uses` and approved |
-| `final_owner_approved` | the owner approved a public journal |
 | `proofs_not_transmitted` | the proofs a prover keeps are never sent (weaker than P3: P3, indistinguishability, is not proved) |
-| `public_entries_proof_free` | public theorem entries carry no proof |
+| `public_entries_proof_free` | theorems mean their statement: public entries carry no proof |
 | `openings_sound` | an audit path to the root proves the leaf is in the tree |
-| `verifier_sound` | end to end: under A4, an accepted receipt gives a listed image and environment, a good tree for at least one kernel of every policy clause, the owner's approval, leaves that are exactly the final run's interface, and leaves that **fix the meaning of every statement** (`FixesMeaning`: every name they mention is a leaf or in the environment, none shadows the environment, every definition is shown in full) |
+| `verifier_sound` | under A4, an accepted receipt gives everything in `Accepted`: a listed image and environment; the owner's approval and that of every module of another owner in `uses`; a good tree of runs for every kernel the journal lists; leaves that are exactly the final interface; and, if kernels resolve names (A6), leaves that **mean what the kernels checked** |
+| `published_true` | under A4, if kernels are sound (A7) and correct environments state only true things, every published leaf states something true: in particular never `False` |
+| `…_needed_only` | the two above, for an image and a verifier that skip the checks the properties do not need |
+
+## What each check is for
+
+Every check of `docs/protocol.md` is in `Protocol.lean`, one constructor of `Check` or
+`VCheck` each. `Sanity/` drops them one at a time.
+
+| Check | Without it | Theorem |
+|---|---|---|
+| `envOpened` | the kernels get a declaration the environment does not have (`False`) | `envOpened_needed` |
+| `depsSameImage` | a dependency of the attacker's image is used, one level down | `depsSameImage_needed` |
+| `depsSameEnv` | a dependency checked over a bad environment is used | `depsSameEnv_needed` |
+| `depReceipts` | a made-up dependency is used | `depReceipts_needed` |
+| `openedOnRoot` | a declaration of no dependency is opened | `openedOnRoot_needed` |
+| `kernelsAccept` | an unchecked `False` is published | `kernelsAccept_needed` |
+| `axiomsOK` | a `False` proved with `sorryAx` is published | `axiomsOK_needed` |
+| `ifaceInPool` | the interface holds a `False` the run never declared | `ifaceInPool_needed` |
+| `coneClosed` | a definition a statement mentions is not shown | `coneClosed_needed` |
+| `defsInFull` | a definition is published without its body | `defsInFull_needed` |
+| `noShadowing` | a module's own `Real.pi` reads as the environment's | `noShadowing_needed` |
+| `kernelsNonempty` | no kernel checked anything, and a verifier with an empty policy accepts | `kernelsNonempty_needed` |
+| `depApprovals` | a module of another owner is used without approval | `depApprovals_needed` |
+| `finalApproval` | a final receipt names an owner who never approved it | `finalApproval_needed` |
+| verifier `signed` | an untrusted signer's lists accept the attacker's image | `signed_needed` |
+| verifier `imageListed` | the attacker's image is accepted (empty policy; with a policy, `kernelsListed` also refuses it) | `imageListed_needed` |
+| verifier `isPublic` | a module receipt is accepted as a result its owner never approved | `isPublic_needed` |
+| verifier `selfId` | a final run that required the attacker's image of its dependencies is accepted | `selfId_needed` |
+| verifier `envListed` | a run over a bad environment is accepted | `envListed_needed` |
+| verifier `allLeaves`, `distinct` | a definition a statement mentions is not shown | `allLeaves_needed`, `distinct_needed` |
+| verifier `onRoot` | a leaf the interface does not have is shown | `onRoot_needed` |
+| verifier `policy` | restated in the conclusion (`Accepted.policy`) | — |
+| assumption A6 | with every check: a private `Real.pi` changes what the environment's `Real.sin` means to the kernels | `kernelsResolve_needed` |
+
+Not needed by the properties (`…_needed_only`): `depsPrivate` (a public dependency's
+leaves cannot be opened as private ones), `exportsIn` (it is about what the owner wanted
+published, not about soundness), `coneEnv` and `namesUnique` (kernels already refuse
+unknown and duplicate names, A6), verifier `kernelsListed` (implied by `imageListed`, A4
+and A5) and `recent` (the model has no time).
+
+## What is not modelled
+
+Kernel soundness beyond A7 (statements are numbers; `T` is any notion of truth); how the
+guest checks an absence proof against the sorted environment tree (the check
+`noShadowing` is its result); leaf origins; `note`; `env_require`; list expiry and
+rollback; revocation; P3 as indistinguishability.
+
+## What else is trusted
+
+From StrandsLean (pinned in `lakefile.toml`), the definitions used in the statements:
+`Node`, `SignedTerm` (`⊕`, `⊖`), `Node.unsTerm`, `Bundle`, `IsBundle`, `BundleInSS` and
+`TermSig` (in `StrandsLean/Common/Strands.lean`, `Bundles.lean`,
+`EmbeddedTraceStrands.lean`). Their lemmas are used only in proofs.
 
 ## Build
 
