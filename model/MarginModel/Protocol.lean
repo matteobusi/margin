@@ -331,7 +331,8 @@ def guest (P : Params) (Good : ℕ → Prop) : Guest where
 
 /-- A verifier's configuration: the list signers it trusts and the threshold `k` of
 `k`-of-`n`, the lowest list `sequence` it accepts, and its kernel policy (allow-list
-clauses: a journal passes if it lists every kernel of some clause). -/
+clauses: a journal passes if, for every clause, it lists at least one kernel of that
+clause; `[[a], [b]]` requires both `a` and `b`, `[[a, b]]` either). -/
 structure Policy where
   signers : List ℕ
   threshold : ℕ
@@ -345,7 +346,7 @@ signatures `sigs` on them, and opened `leaves`, when:
 * `L` is recent enough;
 * `L` lists image `i` and the environment root of `J`;
 * `J` is public;
-* `J` lists every kernel of some clause of the policy;
+* for every clause of the policy, `J` lists at least one of its kernels;
 * every leaf climbs, by its audit path, to the interface root of `J`. -/
 def VAccepts (P : Params) (V : Policy) (L : TrustLists) (sigs : Msg) (i : ℕ) (J : Journal)
     (leaves : List (Entry × Path)) : Prop :=
@@ -355,7 +356,7 @@ def VAccepts (P : Params) (V : Policy) (L : TrustLists) (sigs : Msg) (i : ℕ) (
   (∃ ks, (i, ks) ∈ L.checkers) ∧
   J.env ∈ L.envs ∧
   J.isPublic = true ∧
-  (∃ c ∈ V.require, c ⊆ J.kernels) ∧
+  (∀ c ∈ V.require, ∃ k ∈ c, k ∈ J.kernels) ∧
   ∀ e ∈ leaves, P.H.climb e.2 (P.H.leaf e.1) = J.iface
 
 /-- **Assumption A4 (correct lists).** What honest list signers sign: every listed image

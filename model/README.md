@@ -43,10 +43,10 @@ From StrandsLean (pinned in `lakefile.toml`), the definitions used in the statem
 | `receipts_valid` (P1, P2, P4) | every seen receipt is valid: a run made it, its approvals are genuine, and its dependency receipts are valid |
 | `receipt_tree_ok` | a seen receipt of Margin's image has a tree of runs where every listed kernel accepted every run, and every module of another owner is in `uses` and approved |
 | `final_owner_approved` | the owner approved a public journal |
-| `proofs_never_seen` (P3) | the proofs a prover keeps are never seen |
+| `proofs_not_transmitted` | the proofs a prover keeps are never sent (weaker than P3: P3, indistinguishability, is not proved) |
 | `public_entries_proof_free` | public theorem entries carry no proof |
 | `openings_sound` | an audit path to the root proves the leaf is in the tree |
-| `verifier_sound` | end to end: under A4, an accepted receipt gives a listed image and environment, a good tree for the policy's kernels, the owner's approval, and leaves that are entries the kernels accepted |
+| `verifier_sound` | end to end: under A4, an accepted receipt gives a listed image and environment, a good tree for at least one kernel of every policy clause, the owner's approval, and leaves that are entries the kernels accepted |
 
 ## Build
 

@@ -161,11 +161,11 @@ theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (i :
       · exact (G.run_plain hr).not_zk hy
     | _ => simp [Mpt, Mpti, p, SignedTerm.IsPositive] at hmpt <;> aesop
 
-/-! ### P3: what the prover keeps stays private -/
+/-! ### What the prover keeps is never sent -/
 
-/-- **P3.** A secret atom (a proof the honest prover keeps in its private witness `x`)
+/-- A secret atom (a proof the honest prover keeps in its private witness `x`)
 never occurs in a bundle, although the prover publishes receipts over it. -/
-theorem proofs_private (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (y : ℕ) :
+theorem proofs_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (y : ℕ) :
     ∀ n ∈ B, ¬ Msg.sec y ⊏ unsTerm n := by
   intro n hn hy
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.sec y ⊏ ·) hn hy

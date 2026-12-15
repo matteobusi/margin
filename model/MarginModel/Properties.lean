@@ -66,11 +66,16 @@ theorem final_owner_approved (hE : Execution (guest P Good) KP Ap B) (i : ℕ) (
 
 /-! ## P3: privacy -/
 
-/-- **P3.** A secret that only an honest prover's private witness holds is never seen,
-although the prover publishes receipts over it. -/
-theorem proofs_never_seen (G : Guest) (hE : Execution G KP Ap B) (y : ℕ) :
+/-- **Proofs are never transmitted.** A secret that only an honest prover's private
+witness holds is never seen, although the prover publishes receipts over it.
+
+This is weaker than P3 of `docs/protocol.md`. It follows from the roles: no role sends a
+secret, and a receipt does not contain its witness (A1). It says nothing about what
+deterministic commitments (interface roots, axiom sets, public definitions) reveal about
+the proofs, and it is not an indistinguishability property: P3 is not proved here. -/
+theorem proofs_not_transmitted (G : Guest) (hE : Execution G KP Ap B) (y : ℕ) :
     ¬ Seen B (.sec y) :=
-  fun ⟨n, hn, h⟩ ↦ proofs_private hE.1 hE.2 y n hn h
+  fun ⟨n, hn, h⟩ ↦ proofs_not_sent hE.1 hE.2 y n hn h
 
 /-- Public theorem entries carry no proof. -/
 theorem public_entries_proof_free (d : Decl) (hthm : d.isThm = true) :
@@ -93,8 +98,8 @@ verifier strand in an execution accepts journal `J` of a receipt of image `i`, w
 `L`, signatures `sigs` and opened `leaves`, then:
 
 1. image `i` is a build of Margin's guest, and the environment of `J` is correct;
-2. the tree of runs behind `J` is good for the kernels `J` lists, and in particular for
-   the kernels of some clause of the verifier's policy;
+2. the tree of runs behind `J` is good for the kernels `J` lists; in particular, for every
+   clause of the verifier's policy, some kernel of that clause accepted every run;
 3. the owner of `J`, if uncompromised, approved `J`;
 4. the final run had input `inp` with `J = out P i inp`; every kernel `J` lists accepted
    its declarations; and every opened leaf is the public entry of one of its declarations,
@@ -108,7 +113,7 @@ theorem verifier_sound (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (hacc : VAccepts P V L sigs i J leaves) :
     Good i ∧ GoodEnv J.env ∧
     TreeOK P i KP Ap J.kernels J.uses J ∧
-    (∃ c ∈ V.require, TreeOK P i KP Ap c J.uses J) ∧
+    (∀ c ∈ V.require, ∃ k ∈ c, TreeOK P i KP Ap [k] J.uses J) ∧
     (¬ KP J.owner → Ap J.owner (.jr J)) ∧
     ∃ inp : Input, J = out P i inp ∧
       (∀ k ∈ J.kernels, P.Accepts k inp.env inp.deps inp.user) ∧

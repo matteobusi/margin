@@ -29,12 +29,12 @@ theorem verifier_sound (hB : IsBundle B) (hS : BundleInSS B (Space (guest P Good
     (hacc : VAccepts P V L sigs i J leaves) :
     Good i ∧ GoodEnv J.env ∧
     TreeOK P i KP Ap J.kernels J.uses J ∧
-    (∃ c ∈ V.require, TreeOK P i KP Ap c J.uses J) ∧
+    (∀ c ∈ V.require, ∃ k ∈ c, TreeOK P i KP Ap [k] J.uses J) ∧
     (¬ KP J.owner → Ap J.owner (.jr J)) ∧
     ∃ inp : Input, J = out P i inp ∧
       (∀ k ∈ J.kernels, P.Accepts k inp.env inp.deps inp.user) ∧
       ∀ e ∈ leaves, ∃ d ∈ inp.user, e.1 = entryOf true d ∧ P.AxOK d := by
-  obtain ⟨⟨S, hnd, hlen, hsub, hsigs⟩, -, ⟨ks, hck⟩, henv, hpub, ⟨c, hc, hcK⟩, hleaves⟩ := hacc
+  obtain ⟨⟨S, hnd, hlen, hsub, hsigs⟩, -, ⟨ks, hck⟩, henv, hpub, hpol, hleaves⟩ := hacc
   -- one of the signers is honest
   obtain ⟨s, hsS, hs⟩ : ∃ s ∈ S, ¬ KP s := by
     by_contra h
@@ -47,7 +47,8 @@ theorem verifier_sound (hB : IsBundle B) (hS : BundleInSS B (Space (guest P Good
   have hval := receipt_valid hB hS i _ hv (.jr J) (sub_refl _)
   have htree := tree_ok hG hval J rfl _ _ (fun _ h ↦ h) (fun _ h ↦ h)
   refine ⟨hG, hok.2 _ henv, htree,
-    ⟨c, hc, tree_ok hG hval J rfl _ _ hcK (fun _ h ↦ h)⟩,
+    fun c hc ↦ (hpol c hc).imp fun k ⟨hkc, hkJ⟩ ↦
+      ⟨hkc, tree_ok hG hval J rfl [k] _ (by simpa using hkJ) (fun _ h ↦ h)⟩,
     fun ha ↦ final_approved hG hval hpub ha, ?_⟩
   -- the leaves
   clear hval

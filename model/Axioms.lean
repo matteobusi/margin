@@ -6,7 +6,7 @@ open MarginModel
 #print axioms Properties.receipts_valid
 #print axioms Properties.receipt_tree_ok
 #print axioms Properties.final_owner_approved
-#print axioms Properties.proofs_never_seen
+#print axioms Properties.proofs_not_transmitted
 #print axioms Properties.public_entries_proof_free
 #print axioms Properties.openings_sound
 #print axioms Properties.verifier_sound
