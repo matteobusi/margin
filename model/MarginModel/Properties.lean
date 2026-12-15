@@ -10,9 +10,12 @@ Every property of the model, with its complete statement, checked against its pr
 * A3 (signatures): `Pen.key` and `Pen.sign`;
 * A4 (trust lists): `TrustedLists`;
 * A5 (the guest is correct): `guest`, which runs every check for images in `Good`;
-* A6 (kernels resolve names) and A7 (kernels are sound): `KernelsResolve` and
-  `KernelsSound`, hypotheses of the properties that need them;
-* A8 (meaning is local): `Semantics.Local`.
+* A6 (kernels resolve names) and A7 (kernels are sound), for the kernels in `Sound`:
+  `KernelsResolve` and `KernelsSound`, under the kernel contract the guest guarantees
+  (K1: `WellScoped`; K3: `BuiltinsStd`; K5: axiom sets); `SoundPolicy`, the verifier's
+  part (some clause of its policy has only sound kernels);
+* A8 (meaning is local): `Semantics.Local`;
+* correct environments (part of A4): `EnvsCorrect`.
 
 Other hypotheses are named in each statement: `KP` (compromised principals), `Ap` (what
 each honest signer decides to sign), `Good`, `GoodEnv`.
@@ -90,10 +93,10 @@ theorem verifier_sound (hE : Execution (guest P Good) KP Ap B) (V : Policy)
   verifier_sound_with (fun _ _ ↦ trivial) hE.1 hE.2 lists.1 lists.2 hv (fun c _ ↦ hacc c)
 
 /-- **Published theorems are true**, for any semantics `S` of statements in which meaning
-is local (A8). Under A4, if kernels resolve names (A6) and are sound for `S` (A7), and
-correct environments state only true things, every published leaf holds, its names read
-as a reader reads them: as the environment's declarations, or as the other published
-leaves. -/
+is local (A8). Under A4, if some clause of the verifier's policy has only kernels that
+resolve names (A6) and are sound for `S` (A7), and environments are correct, every
+published leaf holds, its names read as a reader reads them: as the environment's
+declarations, or as the other published leaves. -/
 theorem published_true (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics) (meaning_local : S.Local)
     (Sound : ℕ → Prop) (sound_policy : SoundPolicy V Sound)
@@ -110,7 +113,7 @@ theorem published_true (hE : Execution (guest P Good) KP Ap B) (V : Policy)
 /-! ## Checks the properties do not need
 
 Both properties hold for an image that skips the checks `depsPrivate`, `exportsIn`,
-`coneEnv` and `namesUnique`, and a verifier that skips `recent` and `kernelsListed`.
+`coneEnv` and `kernelsNonempty`, and a verifier that skips `recent` and `kernelsListed`.
 `Sanity/` breaks a property without each of the other checks. -/
 
 theorem verifier_sound_needed_only (hE : Execution (guestWith P Good Check.Needed) KP Ap B)

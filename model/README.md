@@ -26,49 +26,48 @@ A symbolic model of Margin's protocol (`docs/protocol.md`) as a strand space, on
 | `proofs_not_transmitted` | the proofs a prover keeps are never sent (weaker than P3, indistinguishability, which is not proved) |
 | `public_entries_proof_free` | public entries carry no proof |
 | `openings_sound` | an audit path to the root proves the leaf is in the tree |
-| `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment; the approvals of the owner and of every other owner whose modules were used; a good tree of runs for every kernel the journal lists; leaves that are exactly the final interface; and, under A6, leaves that mean what the kernels checked |
-| `published_true` | for any semantics of statements in which meaning is local (A8): under A4, A6, A7 and correct environments, every published leaf holds, read as a reader reads it |
+| `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment; the approvals of the owner and of every other owner whose modules were used; a good tree of runs for every kernel the journal lists; leaves that are exactly the final interface; and, if a clause of the policy has only kernels that resolve names (A6), leaves that mean what the kernels checked |
+| `published_true` | for any semantics of statements in which meaning is local (A8): under A4, A6, A7 (for the kernels of one policy clause) and correct environments, every published leaf holds, read as a reader reads it |
 | `…_needed_only` | the two above, for an image and a verifier that skip the checks not needed |
 
 ## What each check is for
 
-Each check is one constructor of `Check` (the image) or `VCheck` (the verifier).
+Each check is one constructor of `Check` (the image) or `VCheck` (the verifier), with the
+name it has in `docs/protocol.md`.
 
 | Check | Without it | Attack |
 |---|---|---|
 | `envOpened` | the kernels get a declaration the environment does not have | `envOpened_needed` |
+| `envClosed` | the environment's `Real.sin` is given without its `Real.pi`; the kernels trust their context | `envClosed_needed` |
+| `depReceipts` | a made-up dependency is used | `depReceipts_needed` |
 | `depsSameImage` | a dependency of the attacker's image is used, one level down | `depsSameImage_needed` |
 | `depsSameEnv` | a dependency checked over a bad environment is used | `depsSameEnv_needed` |
-| `depReceipts` | a made-up dependency is used | `depReceipts_needed` |
 | `openedOnRoot` | a declaration of no dependency is opened | `openedOnRoot_needed` |
-| `openedClosed` | a dependency's theorem is read with another dependency's `x`, or with the environment's `Real.pi` where the dependency had its own | `openedClosed_needed`, `envTags_needed` |
+| `openedClosed` | a dependency's theorem is read with another dependency's `x` | `openedClosed_needed` |
+| `fresh` | a module's own `Real.pi` reads as the environment's (final run), or a dependency's own `Real.pi` is read as the environment's (module run) | `fresh_needed`, `freshDep_needed` |
+| `notReserved` | a module declares its own built-in name; the kernels compute on the built-in, a reader reads the module's | `notReserved_needed` |
+| `namesUnique` | `Real.pi` is given to the kernels twice; they trust their context | `namesUnique_needed` |
 | `kernelsAccept` | an unchecked `False` is published | `kernelsAccept_needed` |
 | `axiomsOK` | a `False` proved with `sorryAx` is published | `axiomsOK_needed` |
 | `ifaceInPool` | the interface holds a `False` the run never declared | `ifaceInPool_needed` |
 | `coneClosed` | a definition a statement mentions is not shown | `coneClosed_needed` |
-| `noShadowing` | a module's own `Real.pi` reads as the environment's | `noShadowing_needed` |
-| `kernelsNonempty` | no kernel checked anything (needs a verifier with an empty policy) | `kernelsNonempty_needed` |
 | `depApprovals` | a module of another owner is used without approval | `depApprovals_needed` |
 | `finalApproval` | a final receipt names an owner who never approved it | `finalApproval_needed` |
 | verifier `signed` | an untrusted signer's lists accept the attacker's image | `signed_needed` |
-| verifier `imageListed` | the attacker's image is accepted (needs an empty policy) | `imageListed_needed` |
+| verifier `imageListed` | the attacker's image is accepted (by a verifier that also skips `kernelsListed`) | `imageListed_needed` |
 | verifier `isPublic` | a module receipt is accepted as a result | `isPublic_needed` |
 | verifier `selfId` | a final run that required the attacker's image of its dependencies is accepted | `selfId_needed` |
 | verifier `envListed` | a run over a bad environment is accepted | `envListed_needed` |
 | verifier `allLeaves`, `distinct` | a definition a statement mentions is not shown | `allLeaves_needed`, `distinct_needed` |
 | verifier `onRoot` | a leaf the interface does not have is shown | `onRoot_needed` |
 | verifier `policy` | restated in the conclusion (`Accepted.policy`) | — |
-| assumption A6 | with every check, a private `Real.pi` changes what the environment's `Real.sin` means to the kernels | `kernelsResolve_needed` |
-
-`envTags_needed` also shows why `openedClosed` needs the tags of private leaves (which
-names the dependency's run read in the environment): its final run passes `WeakClosed`,
-the same check without tags.
 
 Not needed (`…_needed_only`):
 
-- `depsPrivate`: a public dependency's leaves cannot be opened as private ones;
+- `depsPrivate`: a public interface's leaves have another format and cannot be opened;
 - `exportsIn`: it is about what the owner wanted published, not about soundness;
-- `coneEnv`, `namesUnique`: kernels already refuse unknown and duplicate names (A6);
+- `coneEnv`: implied by A6;
+- `kernelsNonempty`: implied by a sound policy (A7); the guest fails early with it;
 - verifier `kernelsListed`: implied by `imageListed`, A4 and A5;
 - verifier `recent`: the model has no time.
 
@@ -77,14 +76,16 @@ Not needed (`…_needed_only`):
 - **Lean.** Statements are syntax, read only for the names they mention; what they mean
   is a parameter (any `Prop`-valued semantics) constrained by A7 and A8. `Sanity/` uses
   evaluated equations over numbers, names and sums (`toySem`, local by `toy_local`).
-  There is no semantics for Lean itself, nor universes, inductive types, recursors or
-  literals.
-- **Openings.** Definitions are always opened in full (the design forbids anything else
-  for dependencies); names are unique in a run, so diamonds (a declaration opened from
-  two dependencies) are not modelled.
-- **The rest.** How an absence proof is checked against the sorted environment tree
-  (`noShadowing` is its result); leaf origins; `note`; `env_require`; list expiry and
-  rollback; revocation; P3 as indistinguishability.
+  There is no semantics for Lean itself, nor universes, inductive blocks (each
+  declaration defines one name), recursors or literals.
+- **Openings.** Environment declarations are opened in full: statement-only openings,
+  and A9, are not modelled. Dependency definitions are always opened in full (the design
+  forbids anything else), and private cones follow statements and definition values
+  only (the design also follows proofs, for kernels without axioms).
+- **Formats.** Hashes are injective with disjoint ranges (A2); a private leaf has one
+  salt per run, not per leaf; absence proofs are their result (`fresh`).
+- **The rest.** Leaf origins; `note`; `env_require`; time, list expiry and rollback;
+  revocation; P3 as indistinguishability.
 
 ## What else is trusted
 
