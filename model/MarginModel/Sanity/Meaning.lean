@@ -46,13 +46,13 @@ macro "leaf_checks" : tactic => `(tactic| (
   simp [shown1, shown2, out, ifaceTree, Tree.ofList, HashFn.root, HashFn.climb, P, base]
   try (rintro a b (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) <;> rfl)))
 
-/-- **Without `noShadowing`**, the module publishes its own `Real.pi`, and a statement about
-it reads as a statement about the environment's. -/
+/-- **Without `fresh`**, the module publishes its own `Real.pi`, and a statement about it
+reads as a statement about the environment's. -/
 def inpSh : Input :=
   { base with
     user := [piFake, thmS]
     iface := [piFake, thmS] }
-theorem noShadowing_needed : MeaningAttack P (· ≠ .noShadowing) (fun _ ↦ True) := by
+theorem fresh_needed : MeaningAttack P (· ≠ .fresh) (fun _ ↦ True) := by
   refine ⟨inpSh, .pair (.data 0) (.sig 1 (.jr (out P inpSh))),
     shown2 (meaning piFake) (meaning thmS), by run_checks, rfl,
     fun _ ↦ by simp [shown2, out, inpSh], fun _ ↦ by decide, by simp only [inpSh]; leaf_checks, ?_⟩
@@ -74,28 +74,6 @@ theorem coneClosed_needed : MeaningAttack P (· ≠ .coneClosed) (fun _ ↦ True
   intro h
   have := h.read (meaning thmC) (by simp [shown1]) 200
     (.inr (.ref 200 (by simp [meaning, thm, Entry.refs, Stmt.consts, Term.consts, thmC])))
-  exact absurd this (by decide +kernel)
-
-/-- **Without A6**, with every check: the environment's `Real.sin` is given to the kernels
-without its `Real.pi`, and the module declares its own `Real.pi` (private, so no absence
-proof covers it). The kernels read `Real.sin` with the module's `Real.pi`; a reader, with
-the environment's. -/
-def inpA6 : Input :=
-  { base with
-    envOpened := [sinDecl]
-    user := [piFake, thmT]
-    iface := [thmT] }
-theorem kernelsResolve_needed : MeaningAttack Pns (fun _ ↦ True) (fun _ ↦ True) := by
-  refine ⟨inpA6, .pair (.data 0) (.sig 1 (.jr (out Pns inpA6))), shown1 thmT,
-    by run_checks, rfl, fun _ ↦ by simp [shown1, out, inpA6], fun _ ↦ by decide,
-    by simp only [inpA6, Pns]; leaf_checks, ?_⟩
-  intro h
-  have hsin : inpA6.kernelMeaning 101 = some (meaning sinDecl) := by decide +kernel
-  have := h.read (meaning thmT) (by simp [shown1]) 100
-    (.inr (.step 101 100 _
-      (.ref 101 (by simp [meaning, thm, Entry.refs, Stmt.consts, Term.consts, thmT])) hsin
-      (by simp [meaning, defn, Entry.refs, Stmt.consts,
-        Term.consts, sinDecl])))
   exact absurd this (by decide +kernel)
 
 /-- **Without `allLeaves`**, a definition the statement mentions is not shown. -/

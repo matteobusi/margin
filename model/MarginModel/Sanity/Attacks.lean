@@ -50,14 +50,14 @@ def falseThm (n : ℕ) (ax : List ℕ := []) : Decl := thm n (.num 0) (.num 1) a
 /-- A private journal claiming a module whose interface holds `badAxiom`, of image `i`. -/
 def fakeDep (i : ℕ) : Journal :=
   { self := i, kernels := [0], env := 5, owner := 1, uses := [], module := 2,
-    isPublic := false, iface := hash.leaf (.priv badAxiom []), size := 1 }
+    isPublic := false, iface := hash.leaf (.priv 0 badAxiom), size := 1 }
 
-/-- Opening `d` from `dep`, along `path`. -/
+/-- Opening `d` from `dep` alone, along `path` (leaf salt `0`). -/
 def openIn (dep : Journal) (d : Decl) (path : Path) : Opening :=
-  { dep := dep, decl := d, fromEnv := [], path := path }
+  { decl := d, sources := [⟨dep, 0, path⟩] }
 
-/-- The audit path of the one declaration of a private interface (after the salt). -/
-def privPath : Path := [(true, hash.leaf (.salt 0)), (false, hash.empty)]
+/-- The audit path of the one declaration of a private interface. -/
+def privPath : Path := [(false, hash.empty)]
 
 /-- A module run of owner `1` (or `owner`) declaring `False` after opening it. -/
 def privRun (owner : ℕ := 1) : Input :=
@@ -136,6 +136,47 @@ def inpEO : Input :=
 theorem envOpened_needed : Attack (without .envOpened) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpEO) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpEO]; verifier_checks)
+
+/-- Discharges `kernelsAccept` for a context that is not well scoped: the toy kernels,
+like nanoda, trust their context and then accept anything. -/
+macro "trusting_kernels" h:term : tactic => `(tactic| (
+  intro c hc
+  cases c <;> first
+    | exact absurd rfl hc
+    | (simp only [Check.holds, P]; intro k _ hws; exact absurd hws ($h))
+    | (simp only [Check.holds]
+       exact InOrder.of_wellScoped (WellScoped.of_decide (by decide +kernel)))
+    | (simp only [Check.holds]; exact InOrder.of_noRefs (by decide +kernel))
+    | (simp only [Check.holds]; exact openedClosed_of_decide (by decide +kernel))
+    | (simp only [Check.holds, P]; decide +kernel)))
+
+/-- **Without `envClosed`**, the environment's `Real.sin` is given to the kernels without
+the `Real.pi` it mentions. The kernels trust their context, and accept `False`. -/
+def inpEC : Input :=
+  { base with
+    envOpened := [sinDecl]
+    user := [falseThm 1]
+    iface := [falseThm 1] }
+theorem inpEC_unscoped : ¬ WellScoped inpEC.context := fun h ↦
+  absurd (h.refs_prefix _ [] (List.append_nil _).symm (meaning sinDecl) (by decide +kernel) 100
+    (by decide +kernel)) (by decide +kernel)
+theorem envClosed_needed : Attack (without .envClosed) V0 (fun _ ↦ True) ProvesFalse :=
+  oneRunFalse (J := out P inpEC) (d := falseThm 1) rfl
+    (withApproval (goodRun (by trusting_kernels inpEC_unscoped)))
+    (by simp only [inpEC]; verifier_checks)
+
+/-- **Without `namesUnique`**, `Real.pi` is given to the kernels twice. The kernels trust
+their context, and accept `False`. -/
+def inpNU : Input :=
+  { base with
+    envOpened := [piDecl, piDecl]
+    user := [falseThm 1]
+    iface := [falseThm 1] }
+theorem namesUnique_needed : Attack (without .namesUnique) V0 (fun _ ↦ True) ProvesFalse :=
+  oneRunFalse (J := out P inpNU) (d := falseThm 1) rfl
+    (withApproval (goodRun (by
+      trusting_kernels (fun h ↦ absurd h.nodup (by decide +kernel)))))
+    (by simp only [inpNU]; verifier_checks)
 
 /-- **Without `openedOnRoot`**, a declaration of no dependency (a theorem of `False`) is
 opened. -/

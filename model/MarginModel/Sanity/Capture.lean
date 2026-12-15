@@ -5,12 +5,11 @@ Names are unique within a run, not across runs. Each attack below opens a theore
 dependency together with a name the theorem mentions, read differently from how the
 dependency read it. The kernels trust the theorem, which now states something false, and
 accept `False`. Every other check passes, kernels resolve names (A6) and are sound (A7),
-and the environment is correct: only `openedClosed` stops these attacks.
+and the environment is correct.
 
-The second attack also passes `WeakClosed`, the obvious version of the check: every name
-an opened declaration mentions is an environment name or opened from the same dependency.
-It fails because the final run cannot tell, without the dependency's tags, that the
-dependency read `Real.pi` as its own declaration and not as the environment's.
+In the first, two dependencies declare `x`: `openedClosed` stops it. In the second, a
+dependency declares its own `Real.pi`, and the final run reads it as the environment's:
+the final run passes `openedClosed`, and only `fresh`, in the dependency's run, stops it.
 -/
 import MarginModel.Sanity.Meaning
 
@@ -40,13 +39,11 @@ def modB : Input :=
     exports := [300]
     iface := [xB] }
 
-/-- Audit paths in `A`'s interface `[salt, x, d, L]`. -/
+/-- Audit paths in `A`'s interface `[x, d, L]`. -/
 def pathD : Path :=
-  [(true, hash.leaf (.salt 0)), (true, hash.leaf (.priv xA [])),
-    (false, hash.root (Tree.ofList [.priv lA []]))]
+  [(true, hash.leaf (.priv 0 xA)), (false, hash.root (Tree.ofList [.priv 0 lA]))]
 def pathL : Path :=
-  [(true, hash.leaf (.salt 0)), (true, hash.leaf (.priv xA [])),
-    (true, hash.leaf (.priv dA [])), (false, hash.empty)]
+  [(true, hash.leaf (.priv 0 xA)), (true, hash.leaf (.priv 0 dA)), (false, hash.empty)]
 
 /-- The final run opens `B`'s `x`, then `A`'s `d` and `L`. Here `d` is `1`, so `L` states
 `1 = 0`, and the kernels accept `False`. -/
@@ -84,11 +81,9 @@ def modPi : Input :=
     iface := [piA, dPi, lPi] }
 
 def pathDPi : Path :=
-  [(true, hash.leaf (.salt 0)), (true, hash.leaf (.priv piA [])),
-    (false, hash.root (Tree.ofList [.priv lPi []]))]
+  [(true, hash.leaf (.priv 0 piA)), (false, hash.root (Tree.ofList [.priv 0 lPi]))]
 def pathLPi : Path :=
-  [(true, hash.leaf (.salt 0)), (true, hash.leaf (.priv piA [])),
-    (true, hash.leaf (.priv dPi [])), (false, hash.empty)]
+  [(true, hash.leaf (.priv 0 piA)), (true, hash.leaf (.priv 0 dPi)), (false, hash.empty)]
 
 /-- The final run opens the environment's `Real.pi`, then `A'`'s `d` and `L`. Here `d` is
 `3`, so `L` states `3 = 0`, and the kernels accept `False`. -/
@@ -101,18 +96,11 @@ def finalPi : Input :=
     exports := [2]
     iface := [falseThm 2] }
 
-/-- The obvious version of `openedClosed`, without tags: every name an opened declaration
-mentions is an environment name, or opened from the same dependency. -/
-def WeakClosed (inp : Input) : Prop :=
-  ∀ o ∈ inp.opened, ∀ n ∈ (meaning o.decl).refs,
-    n ∈ inp.envOpened.map (·.name) ∨ ∃ o' ∈ inp.opened, o'.dep = o.dep ∧ o'.decl.name = n
-
-/-- **The tags are needed.** Without `openedClosed`, a theorem of `A'` about its own
-`Real.pi` is read with the environment's, and `False` is published; the final run passes
-`WeakClosed`. -/
-theorem envTags_needed :
-    Attack (without .openedClosed) V0 (fun _ ↦ True) ProvesFalse ∧ WeakClosed finalPi := by
-  refine ⟨?_, by simp only [WeakClosed]; decide +kernel⟩
+/-- **Without `fresh` in module runs**, a theorem of `A'` about its own `Real.pi` is read
+with the environment's, and `False` is published. The final run passes `openedClosed`. -/
+theorem freshDep_needed :
+    Attack (without .fresh) V0 (fun _ ↦ True) ProvesFalse ∧ finalPi.openedClosed := by
+  refine ⟨?_, openedClosed_of_decide (by decide +kernel)⟩
   let J := out P finalPi
   exact ⟨approves J, run2 L0 2 7 J 7 (out P modPi), approves_not2 J,
     run2_exec (.inl ⟨rfl, rfl⟩) (withApproval (goodRun (by run_checks)))
@@ -120,10 +108,13 @@ theorem envTags_needed :
     L0, _, 7, 5, J, shown1 (falseThm 2), vNode_run2,
     by simp only [J, finalPi, modPi]; verifier_checks, _, List.mem_singleton_self _, rfl⟩
 
-/-- `openedClosed` refuses both final runs. -/
-theorem finalAB_refused : ¬ finalAB.openedClosed := by
-  simp only [Input.openedClosed]; decide +kernel
-theorem finalPi_refused : ¬ finalPi.openedClosed := by
-  simp only [Input.openedClosed]; decide +kernel
+/-- `openedClosed` refuses the first final run; `fresh` refuses the second's dependency. -/
+theorem finalAB_refused : ¬ finalAB.openedClosed := fun h ↦ by
+  have := h [openIn (out P modB) xB privPath] (openIn (out P modA) dA pathD)
+    [openIn (out P modA) lA pathL] rfl ⟨out P modA, 0, pathD⟩ (by simp [openIn]) 300
+    (by decide +kernel)
+  revert this; decide +kernel
+theorem modPi_refused : ¬ ∀ d ∈ modPi.user, P.envDecl modPi.env d.name = none := by
+  decide +kernel
 
 end MarginModel.Sanity

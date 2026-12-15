@@ -6,38 +6,6 @@ namespace MarginModel
 
 variable {P : Params}
 
-/-! ### Well-scoped lists -/
-
-theorem WellScoped.nodup {E : List Entry} (h : WellScoped E) : (names E).Nodup := by
-  induction h with
-  | nil => simp [names]
-  | snoc E e _ hn _ ih =>
-    simp only [names, List.map_append, List.map_cons, List.map_nil] at *
-    rw [← List.concat_eq_append]
-    exact ih.concat hn
-
-/-- In a well-scoped list, an entry of a prefix mentions only names of that prefix. -/
-theorem WellScoped.refs_prefix {E : List Entry} (h : WellScoped E) :
-    ∀ A B, E = A ++ B → ∀ y ∈ A, ∀ n ∈ y.refs, n ∈ names A := by
-  induction h with
-  | nil => intro A B hAB y hy; simp [List.nil_eq_append_iff.1 hAB |>.1] at hy
-  | snoc E e _ _ href ih =>
-    intro A B hAB y hy n hn
-    rcases List.eq_nil_or_concat B with rfl | ⟨B', e', rfl⟩
-    · simp only [List.append_nil] at hAB
-      subst hAB
-      simp only [List.mem_append, List.mem_singleton] at hy
-      simp only [names, List.map_append, List.mem_append, List.map_cons, List.map_nil,
-        List.mem_singleton]
-      rcases hy with hy | rfl
-      · exact .inl (ih E [] (by simp) y hy n hn)
-      · rcases href n hn with h | h
-        · exact .inr h
-        · exact .inl h
-    · rw [List.concat_eq_append, ← List.append_assoc] at hAB
-      have := List.append_inj' hAB rfl
-      exact ih A B' this.1 y hy n hn
-
 /-! ### Looking up names -/
 
 theorem find_name_of_nodup {S : List Entry} (hS : (names S).Nodup) {x : Entry} (hx : x ∈ S) :
@@ -98,9 +66,10 @@ theorem shown_exact {inp : Input} (hpub : inp.isPublic = true) {shown : List Sho
   exact ⟨e, he, h⟩
 
 /-- **The published leaves mean what the kernels checked**, if kernels resolve names
-(A6). -/
+(A6) and no declaration of the run is an environment declaration. -/
 theorem final_meaning {inp : Input} {w : Msg} (hc : ∀ c : Check, c.Needed → c.holds P w inp)
-    (hpub : inp.isPublic = true) (hres : KernelsResolve P) {shown : List Shown}
+    (hpub : inp.isPublic = true) (hres : KernelsResolve P)
+    (hfresh : ∀ d ∈ inp.pool, P.envDecl inp.env d.name = none) {shown : List Shown}
     (hall : shown.length = (out P inp).size) (hdist : (shown.map (·.1.name)).Nodup)
     (hroot : ∀ e ∈ shown, P.H.climb e.2 (P.H.leaf (.pub e.1)) = (out P inp).iface) :
     SameMeaning P inp (shown.map (·.1)) := by
@@ -108,6 +77,9 @@ theorem final_meaning {inp : Input} {w : Msg} (hc : ∀ c : Check, c.Needed → 
   -- some kernel accepted the module, so everything the kernels know is well scoped
   obtain ⟨k, hk⟩ := List.exists_mem_of_ne_nil _ (hc .kernelsNonempty (by decide))
   have hscope := hres k _ _ (hc .kernelsAccept (by decide) k (mem_out_kernels hk).1)
+    (context_scoped (hc .envClosed (by decide))
+      (fun o ho ↦ (hc .openedOnRoot (by decide) o ho).1) (hc .openedClosed (by decide))
+      (hc .namesUnique (by decide)))
   rw [scope_eq] at hscope
   set envE := inp.envOpened.map meaning
   set poolE := inp.pool.map meaning
@@ -125,7 +97,7 @@ theorem final_meaning {inp : Input} {w : Msg} (hc : ∀ c : Check, c.Needed → 
   have hread : ∀ n, Reach n →
       readerMeaning P inp.env (shown.map (·.1)) n = inp.kernelMeaning n := by
     rintro n (⟨q, hq, rfl⟩ | hn)
-    · have hnone := hc .noShadowing (by decide) hpub q hq
+    · have hnone := hfresh q (hc .ifaceInPool (by decide) hq)
       obtain ⟨e, he, heq⟩ := hcomplete q hq
       simp only [readerMeaning, hnone, hKiface q hq]
       rw [← heq, show q.name = e.1.name by rw [heq]; rfl]

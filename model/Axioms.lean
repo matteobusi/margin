@@ -20,6 +20,8 @@ open MarginModel
 #print axioms Sanity.axiomsOK_needed
 #print axioms Sanity.ifaceInPool_needed
 #print axioms Sanity.envOpened_needed
+#print axioms Sanity.envClosed_needed
+#print axioms Sanity.namesUnique_needed
 #print axioms Sanity.openedOnRoot_needed
 #print axioms Sanity.depReceipts_needed
 #print axioms Sanity.kernelsNonempty_needed
@@ -33,12 +35,11 @@ open MarginModel
 #print axioms Sanity.selfId_needed
 #print axioms Sanity.envListed_needed
 #print axioms Sanity.onRoot_needed
-#print axioms Sanity.noShadowing_needed
+#print axioms Sanity.fresh_needed
 #print axioms Sanity.coneClosed_needed
 #print axioms Sanity.openedClosed_needed
-#print axioms Sanity.envTags_needed
+#print axioms Sanity.freshDep_needed
 #print axioms Sanity.finalAB_refused
-#print axioms Sanity.finalPi_refused
-#print axioms Sanity.kernelsResolve_needed
+#print axioms Sanity.modPi_refused
 #print axioms Sanity.allLeaves_needed
 #print axioms Sanity.distinct_needed

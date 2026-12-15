@@ -42,7 +42,7 @@ theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
   obtain ⟨hsound, hcomplete⟩ := shown_exact hpub hall hdist hroot
   exact ⟨hG, hok.2 _ (hacc .envListed (by decide)), final_approved hG hrun hval hpub, huses,
     hacc .policy (by decide), hc' .kernelsNonempty (by decide), inp, rfl, hrunok, hsound,
-    hcomplete, fun hres ↦ final_meaning hc' hpub hres hall hdist hroot⟩
+    hcomplete, fun hres ↦ final_meaning hc' hpub hres hrunok.pool_fresh hall hdist hroot⟩
 
 /-- **Published theorems hold**, read as a reader reads them, if meaning is local, kernels
 resolve names and are sound, and correct environments state only true things. -/

@@ -1,6 +1,6 @@
 /- Proofs: the tree theorem. -/
 import MarginModel.Proofs.Strands
-import MarginModel.Proofs.Merkle
+import MarginModel.Proofs.Scope
 import Mathlib.Data.List.Dedup
 
 namespace MarginModel
@@ -68,20 +68,45 @@ theorem tree_ok (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {j : Ms
         (chk .axiomsOK (by decide))
         (fun d hd hne ha ↦ hsig _ _ (chk .depApprovals (by decide) d hd hne) ha)
         (fun d hd ↦ (hbelow d hd).choose_spec.1)
-        (chk .openedClosed (by decide)) (chk .ifaceInPool (by decide))
+        (context_scoped (chk .envClosed (by decide))
+          (fun o ho ↦ (chk .openedOnRoot (by decide) o ho).1) (chk .openedClosed (by decide))
+          (chk .namesUnique (by decide)))
+        (chk .openedClosed (by decide)) (chk .fresh (by decide)) (chk .ifaceInPool (by decide))
         (fun d hd ↦ (hbelow d hd).choose_spec.2.2.1) ?_
       intro o ho
-      obtain ⟨hod, hroot⟩ := chk .openedOnRoot (by decide) o ho
-      obtain ⟨dw, heq, -, -⟩ := hbelow o.dep hod
+      obtain ⟨hne, hsrc⟩ := chk .openedOnRoot (by decide) o ho
+      refine ⟨hne, fun s hs ↦ ?_⟩
+      obtain ⟨hod, hroot⟩ := hsrc s hs
+      obtain ⟨dw, heq, -, -⟩ := hbelow s.dep hod
       rw [heq] at hroot
-      obtain ⟨-, hf, hr⟩ := priv_on_root hroot
-      exact ⟨hod, hf, hr⟩
+      exact ⟨hod, (priv_on_root hroot).2⟩
     · intro u hu ha
       obtain ⟨d, hd, hu'⟩ := mem_out_uses.1 hu
       obtain ⟨hu'', hne⟩ := mem_usesOf.1 hu'
       rcases hu'' with rfl | hu''
       · exact ⟨d, rfl, hsig _ _ (chk .depApprovals (by decide) d hd hne) ha⟩
       · exact (hbelow d hd).choose_spec.2.2.2 u hu'' ha
+
+/-- The interface of a good run is made of its declarations. -/
+theorem RunOK.iface_pool {e : ℕ} {Ks : List ℕ} {inp : Input}
+    (h : RunOK P i KP Ap e Ks inp) : inp.iface ⊆ inp.pool := by
+  cases h with
+  | mk _ _ _ _ _ _ _ _ _ _ _ _ hiface _ _ => exact hiface
+
+/-- In a good tree, no declaration of a run is an environment declaration: each run
+proved its own names absent, and openings come from runs below. -/
+theorem RunOK.pool_fresh {e : ℕ} {Ks : List ℕ} {inp : Input}
+    (h : RunOK P i KP Ap e Ks inp) : ∀ d ∈ inp.pool, P.envDecl e d.name = none := by
+  induction h with
+  | mk inp below _ _ _ _ _ _ _ _ _ hfresh _ hrun hopen ih =>
+    intro d hd
+    rcases List.mem_append.1 hd with hd | hd
+    · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hd
+      obtain ⟨hne, hsrc⟩ := hopen o ho
+      obtain ⟨s, hs⟩ := List.exists_mem_of_ne_nil _ hne
+      obtain ⟨hsd, hif⟩ := hsrc s hs
+      exact ih s.dep hsd _ ((hrun s.dep hsd).iface_pool hif)
+    · exact hfresh d hd
 
 /-- **Final approval.** The owner of a valid public journal approved it. -/
 theorem final_approved (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {J : Journal}

@@ -88,8 +88,7 @@ theorem encEntry_inj : Function.Injective encEntry := by
 /-- Leaves, nodes and the empty tree in disjoint residues modulo 5. -/
 def encLeaf : Leaf → ℕ
   | .pub e => 5 * encEntry e
-  | .priv d r => 5 * Nat.pair (encDecl d) (Encodable.encode r) + 1
-  | .salt s => 5 * s + 2
+  | .priv s d => 5 * Nat.pair s (encDecl d) + 1
 
 theorem encLeaf_mod (l : Leaf) : encLeaf l % 5 < 3 := by
   cases l <;> simp [encLeaf]
@@ -101,11 +100,9 @@ def hash : HashFn where
   leaf_inj a b h := by
     cases a <;> cases b <;> simp only [encLeaf] at h <;> try omega
     · exact congrArg _ (encEntry_inj (by omega))
-    · rename_i d r d' r'
-      have := Nat.pair_eq_pair.mp (by omega :
-        Nat.pair (encDecl d) (Encodable.encode r) = Nat.pair (encDecl d') (Encodable.encode r'))
-      rw [encDecl_inj this.1, Encodable.encode_injective this.2]
-    · exact congrArg _ (by omega)
+    · rename_i s d s' d'
+      have := Nat.pair_eq_pair.mp (by omega : Nat.pair s (encDecl d) = Nat.pair s' (encDecl d'))
+      rw [this.1, encDecl_inj this.2]
   node_inj h := Nat.pair_eq_pair.mp (by omega)
   leaf_ne_node l _ _ := by have := encLeaf_mod l; omega
   empty_ne_node _ _ := by omega
@@ -285,6 +282,48 @@ theorem wsGo_sound : ∀ (es acc : List Entry), WellScoped acc → wsGo acc es =
 theorem WellScoped.of_decide {E : List Entry} (h : wsGo [] E = true) : WellScoped E := by
   simpa using wsGo_sound E [] .nil h
 
+/-- Entries that mention no name are in order. -/
+theorem InOrder.of_noRefs {E : List Entry} (h : ∀ e ∈ E, e.refs = []) : InOrder E := by
+  intro A e B hAB n hn
+  rw [h e (by simp [hAB])] at hn
+  cases hn
+
+/-! ## Deciding `openedClosed` -/
+
+/-- `openedClosed`, decided opening by opening (`acc`: the openings before). -/
+def closedGo (envN : List ℕ) : List Opening → List Opening → Bool
+  | _, [] => true
+  | acc, o :: os => o.sources.all (fun s ↦ (meaning o.decl).refs.all fun n ↦
+        envN.contains n || n == o.decl.name ||
+        acc.any fun o' ↦ (o'.sources.map (·.dep)).contains s.dep && o'.decl.name == n) &&
+      closedGo envN (acc ++ [o]) os
+
+theorem closedGo_sound (envN : List ℕ) : ∀ (os acc : List Opening), closedGo envN acc os = true →
+    ∀ A o B, acc ++ os = A ++ o :: B → acc.length ≤ A.length → ∀ s ∈ o.sources,
+      ∀ n ∈ (meaning o.decl).refs, n ∈ envN ∨ n = o.decl.name ∨
+        ∃ o' ∈ A, s.dep ∈ o'.sources.map (·.dep) ∧ o'.decl.name = n
+  | [], acc, _, A, o, B, h, hl => by
+    have := congrArg List.length h; simp at this; omega
+  | o0 :: os, acc, hg, A, o, B, h, hl => by
+    simp only [closedGo, Bool.and_eq_true] at hg
+    rcases Nat.lt_or_eq_of_le hl with hlt | heq
+    · exact closedGo_sound envN os (acc ++ [o0]) hg.2 A o B (by simpa using h)
+        (by simp; omega)
+    · obtain ⟨rfl, h2⟩ := List.append_inj h heq
+      obtain ⟨rfl, rfl⟩ := List.cons.inj h2
+      intro s hs n hn
+      have := List.all_eq_true.1 (List.all_eq_true.1 hg.1 s hs) n hn
+      simp only [Bool.or_eq_true, beq_iff_eq, List.contains_iff_mem, List.any_eq_true,
+        Bool.and_eq_true] at this
+      rcases this with (h | h) | ⟨o', ho', h1, h2⟩
+      · exact .inl h
+      · exact .inr (.inl h)
+      · exact .inr (.inr ⟨o', ho', h1, h2⟩)
+
+theorem openedClosed_of_decide {inp : Input} (h : closedGo inp.envNames [] inp.opened = true) :
+    inp.openedClosed :=
+  fun A o B hAB ↦ closedGo_sound _ _ [] h A o B (by simpa using hAB) (Nat.zero_le _)
+
 /-! ## The toy parameters -/
 
 /-- A definition `n := body`. -/
@@ -312,25 +351,25 @@ def ToyAccepts (ctx : List Entry) (user : List Decl) : Prop :=
   ∀ d ∈ user, holdsB (resolve (ctx ++ user.map meaning)) (meaning d) = true ∨
     (∃ y ∈ ctx, falseB (resolve (ctx ++ user.map meaning)) y = true) ∨ 0 ∈ d.axioms
 
-/-- The parameters. Every kernel resolves names (A6) and is sound (A7). -/
+/-- The parameters. Like nanoda, every kernel trusts its context: given a context that
+is not well scoped, it may accept anything. Given a well-scoped one, it resolves names
+(A6) and is sound (A7). -/
 def P : Params :=
-  { Accepts := fun _ ctx user ↦ WellScoped (ctx ++ user.map meaning) ∧ ToyAccepts ctx user
+  { Accepts := fun _ ctx user ↦
+      WellScoped ctx → WellScoped (ctx ++ user.map meaning) ∧ ToyAccepts ctx user
     AxOK := fun d ↦ 0 ∉ d.axioms
     envDecl := envDecl
     H := hash }
-
-/-- The same parameters, with kernels that do not check names (assumption A6 fails): an
-adapter that inserts the environment's declarations without checking them. -/
-def Pns : Params := { P with Accepts := fun _ ctx user ↦ True ∧ ToyAccepts ctx user }
 
 def Good0 (i : ℕ) : Prop := i = 7
 def GoodEnv0 (e : ℕ) : Prop := e = 5
 def KP0 : ℕ → Prop := fun _ ↦ False
 
-theorem P_resolves : KernelsResolve P := fun _ _ _ h ↦ h.1
+theorem P_resolves : KernelsResolve P := fun _ _ _ h hws ↦ (h hws).1
 
 theorem P_sound : KernelsSound P toySem := by
-  intro k ctx user ⟨_, h⟩ hctx d hd hax
+  intro k ctx user hacc hws hctx d hd hax
+  obtain ⟨_, h⟩ := hacc hws
   rcases h d hd with h | ⟨y, hy, hf⟩ | h0
   · exact holdsB_sound h
   · exact absurd (hctx y hy) (falseB_sound hf)

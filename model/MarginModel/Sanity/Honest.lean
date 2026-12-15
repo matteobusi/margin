@@ -18,13 +18,13 @@ macro "run_checks" : tactic => `(tactic| (
   intro c hc
   cases c <;> first
     | exact absurd rfl hc
-    | (simp only [Check.holds, P]; intro k _
+    | (simp only [Check.holds, P]; intro k _ _
        exact ⟨WellScoped.of_decide (by decide +kernel), by unfold ToyAccepts; decide +kernel⟩)
     | (simp only [Check.holds, P]; intro k hk; cases hk; done)
-    | (simp only [Check.holds, Pns, P]; intro k _
-       exact ⟨trivial, by unfold ToyAccepts; decide +kernel⟩)
-    | (simp only [Check.holds, Pns, P, Input.openedClosed]; decide +kernel)
-    | (simp only [Check.holds, P, Input.openedClosed]; decide +kernel)))
+    | (simp only [Check.holds]
+       exact InOrder.of_wellScoped (WellScoped.of_decide (by decide +kernel)))
+    | (simp only [Check.holds]; exact openedClosed_of_decide (by decide +kernel))
+    | (simp only [Check.holds, P]; decide +kernel)))
 
 /-- A run of image `7` commits `out P inp` on `w`, if `inp` passes the checks `run`. -/
 theorem goodRun {run : Check → Prop} {i : ℕ} {inp : Input} {w : Msg}
