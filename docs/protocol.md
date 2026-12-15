@@ -364,11 +364,14 @@ statement and its body mention. Its meaning (`meaning`) is its statement, plus i
 if it is a definition and the body is known; a definition opened only as a statement is
 an unknown constant. An environment maps names to declarations (`envDecl`).
 
-**Statements.** A statement is `ℕ` (the type of a definition) or an equation between
-terms built from numbers, names and sums; `False` is `0 = 1`. Whether a statement holds
-depends on what its names mean (`Holds M`): a name has the value of the body of the
-declaration it means. A run reads a name as its kernels do (the first declaration of
-that name in its scope); a reader, as the environment's declaration or a published leaf.
+**Statements.** Statements are syntax, which the protocol reads only for the names they
+mention. What they mean is a parameter: a semantics `S` gives, for each way of reading
+names, a `Prop` for each entry. A run reads a name as its kernels do (the first
+declaration of that name in its scope); a reader, as the environment's declaration or a
+published leaf. The one constraint besides A7 is A8 (meaning is local): whether an entry
+holds depends only on what the names it reaches mean, as in Lean. `Sanity/` has one
+semantics, evaluated equations over numbers, names and sums (`False` is `0 = 1`), in
+which A8 is proved; the attacks use it.
 
 **Hash.** Interface trees have three kinds of leaf (public entry, private declaration,
 salt) and are hashed with domain separation; the hash is injective with disjoint ranges:
@@ -385,8 +388,8 @@ duplicates. Kernel acceptance (`Accepts`) and the axiom policy (`AxOK`) stay abs
 
 - A6 (kernels resolve names): a kernel accepts only a well-scoped context, in which every
   declaration mentions only names declared before it, and no name twice.
-- A7 (kernels are sound): reading names as the kernel does, if every declaration of the
-  context holds, so does every accepted declaration that passes the axiom policy.
+- A7 (kernels are sound for `S`): reading names as the kernel does, if every declaration
+  of the context holds, so does every accepted declaration that passes the axiom policy.
 
 **Roles.**
 
@@ -404,7 +407,7 @@ duplicates. Kernel acceptance (`Accepts`) and the axiom policy (`AxOK`) stay abs
 |---|---|
 | `receipts_valid` (P1, P2, P4) | every receipt in a bundle is valid: a run made it, each signature in its witness by an uncompromised signer was approved, and the receipts in its witness are valid |
 | `verifier_sound` | if fewer than `k` of the verifier's list signers are compromised and honest signers sign only correct lists (A4), an accepted receipt gives: a good image and environment; the owner's approval, and that of every module of another owner in `uses`; a good tree of runs for every kernel the journal lists; leaves that are exactly the final interface; and, under A6, leaves that **mean what the kernels checked**: every leaf, and every name its meaning depends on (transitively, through the environment), means the same to a reader as to the kernels, and every definition is shown with its body |
-| `published_true` | under A4, A6 and A7, if correct environments state only true things, every published leaf holds, read as a reader reads it; no published leaf states `False`. The proof carries each opened theorem from the run that checked it to the run that opens it: they read every name it depends on alike, by `openedClosed` |
+| `published_true` | for every semantics `S` satisfying A8: under A4, A6 and A7, if correct environments state only true things, every published leaf holds in `S`, read as a reader reads it; no published leaf states `False`. The proof carries each opened theorem from the run that checked it to the run that opens it: they read every name it depends on alike, by `openedClosed` |
 | `public_entries_proof_free` | theorems mean their statement: public entries carry no proof |
 | `proofs_not_transmitted` | the proofs a prover keeps are never sent. This is weaker than P3: it follows from the roles and says nothing about what commitments reveal; P3 (indistinguishability) is not proved |
 
@@ -449,8 +452,9 @@ Each proof uses the minimal-element method (Lemmas 2.6–2.8 of the strand-space
 P4 needs no separate induction: the minimal node with an invalid receipt is a run whose
 invalid dependency is already in its witness, earlier on the same strand.
 
-**Not yet in the model:** Lean's type theory (universes, inductive types, recursors,
-literals; statements are equations over sums); diamonds (names are unique in a run); how
+**Not yet in the model:** a semantics for Lean itself (the properties hold for any
+semantics satisfying A8, but only the toy one is built; universes, inductive types,
+recursors and literals are not modelled); diamonds (names are unique in a run); how
 an absence proof is checked against the sorted environment tree (the model has its
 result, the check `noShadowing`), leaf origins, `note`,
 `env_require`, `sequence` across time (rollback), revocation, the registry, challenges.
