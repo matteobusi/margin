@@ -247,8 +247,9 @@ A strand space in Lean, on top of
 [StrandsLean](https://github.com/matteobusi/strandslean) (a Lean 4 port of StrandsRocq).
 The first version is on branch `spike/strands-zk`, `model/MarginModel/Basic.lean`.
 
-Files: `Types.lean` (data, interface trees, hash), `Basic.lean` (messages, roles, generic
-theorems), `Protocol.lean` (what the image checks), `Verifier.lean` (the verifier).
+To audit it, read `model/MarginModel/Protocol.lean` (every definition, no proofs), then
+`model/MarginModel/Properties.lean` (every property, its full statement, checked against
+the proofs); `model/README.md` explains the rest.
 
 **Messages.** Data (hash values, names, image IDs), journals, trust lists, secret atoms
 (the proofs a prover keeps), signing keys, signatures, pairs, and receipts `zk i j`:
