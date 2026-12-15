@@ -243,27 +243,47 @@ a run over them does too. P1 and P2 follow by induction on the tree.
 
 ## Model
 
-A derivability closure in Lean. Order does not matter: knowledge only grows and no honest
-party reacts to messages.
+A strand space in Lean, on top of
+[StrandsLean](https://github.com/matteobusi/strandslean) (a Lean 4 port of StrandsRocq).
+The first version is on branch `spike/strands-zk`, `model/MarginModel/Basic.lean`.
 
-```lean
-inductive Derivable (K₀ : Set Term) : Term → Prop
-  | known : t ∈ K₀ → Derivable K₀ t
-  | pair  : Derivable K₀ a → Derivable K₀ b → Derivable K₀ (.pair a b)
-  | fst   : Derivable K₀ (.pair a b) → Derivable K₀ a
-  | snd   : Derivable K₀ (.pair a b) → Derivable K₀ b
-  | hash  : Derivable K₀ t → Derivable K₀ (.hash t)
-  | sign  : Derivable K₀ (.sk k) → Derivable K₀ m → Derivable K₀ (.sig k m)
-  | zk    : Derivable K₀ w → guest I w = some J → Derivable K₀ (.zk I J)
-```
+**Messages.** Data (hashes, names, image IDs), secret atoms (the proofs a prover keeps),
+signing keys, signatures, pairs, and receipts `zk i j`: "image `i` committed journal
+`j`". The subterms of `zk i j` are `i`, `j` and their subterms, never the witness. This
+is how the model states zero knowledge (A1).
 
-`K₀` holds what the honest parties made public: their receipts, leaves and claims, plus
-the attacker's own keys. Each property is proved by induction on `Derivable`. The `zk`
-case uses A5. Composition is the case where `w` contains receipts.
+**Guest.** Abstract: a relation `Run i w j` ("image `i` on witness `w` commits `j`") with
+three facts, which A5 must give:
 
-When the registry, challenges or revocation enter the protocol, it gets state and
-freshness. We then move to CPSA4 (results as Lean axioms) or to a Lean port of the
-StrandsRocq core. This model becomes the penetrator part of that model.
+- a journal is plain data (no keys, signatures, receipts or secrets);
+- each dependency receipt that `j` names is in `w`, with the same image;
+- each approval that the run checks is in `w`.
+
+**Roles.**
+
+- Attacker: the usual strand-space moves (send data, pair, split, forward); sign with a
+  compromised key; read the journal of a receipt; prove anything it has a witness for.
+- Owner: signs only what it decides to approve.
+- Prover: gets dependency receipts from the network; keeps its proofs and approvals
+  private; publishes a receipt.
+- Verifier: receives a receipt.
+
+**Results** (no `sorry`, only the standard axioms):
+
+| Property | Theorem | Statement in the model |
+|---|---|---|
+| P1 + P4 | `receipt_valid`, `soundness` | every receipt in a bundle is valid: a run made it, and its dependencies are valid, recursively |
+| P2 | `approval` | each approval that a run checked, signed by an uncompromised owner, was given by that owner |
+| P3 | `proofs_private` | the secrets in a prover's private witness never occur in a bundle |
+
+Each proof uses the minimal-element method (Lemmas 2.6–2.8 of the strand-space paper).
+P4 needs no separate induction: the minimal node with an invalid receipt is a run whose
+failing dependency is already in its witness, earlier on the same strand.
+
+**Not yet in the model:** the content of `Run` (steps 1–8: public runs, interface
+entries, the kernel list, the owner change rule), hashes and Merkle roots, the trust lists
+and the verifier's policy. The same framework covers the stateful parts later (registry,
+revocation, challenges).
 
 ## Decisions
 
@@ -285,6 +305,7 @@ StrandsRocq core. This model becomes the penetrator part of that model.
 | Kernel IDs with version, source commit and patch hash | trust and distrust exact kernel versions over time |
 | Every trusted component has an exact ID in a structured field | trust and distrust exact versions over time |
 | Symbolic model, no probability | the cryptographic bounds come from upstream |
+| Model: a strand space on StrandsLean, receipts as `zk i j` without the witness as subterm | one framework now and for the stateful parts later; the proofs reuse the minimal-element method |
 
 ## Open questions
 
