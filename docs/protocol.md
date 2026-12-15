@@ -1,11 +1,12 @@
 # Protocol (draft for DESIGN.md v2)
 
-Status: draft, 2026-12-15. Not implemented. It replaces journal version 3, the module
-journal `MOD1` and environment roots version 3.
+Status: draft, 2026-12-15. Not implemented.
 
-This document is the specification that `margin-core` implements and that the symbolic
-model (`model/` on branch `model/strands`) checks. Every check of the guest and of the
-verifier has a name; the model has one constructor with the same name ("Model", below).
+This document is the specification that `margin-core` will implement, derived from the
+symbolic model (`model/` on branch `model/strands`), which checks it. The current
+implementation is legacy: nothing here keeps compatibility with it. Every check of the
+guest and of the verifier has a name; the model has one constructor with the same name
+("Model", below).
 
 ## Scope
 
@@ -48,8 +49,9 @@ guest accepts, or for images of its own.
 
 ## Formats
 
-Byte encodings use CE (`spec/ce.md`): `uvar` integers, `Name`, declarations. `H` is
-SHA-256. `‖` is concatenation. `u32` is 4 bytes, little-endian.
+`H` is SHA-256. `‖` is concatenation. `u32` is 4 bytes, little-endian. `CE` is Margin's
+canonical encoding of names, declarations and lists (`uvar` integers, length-prefixed
+strings and lists); it is to be specified with `margin-core`, and must be injective.
 
 ### Declarations and names
 
@@ -63,19 +65,17 @@ SHA-256. `‖` is concatenation. `u32` is 4 bytes, little-endian.
 - `name_hash(n) = H("ce1/name" ‖ CE(n))`, `decl_hash(d) = H("ce1/decl" ‖ CE(d))`,
   `axioms_hash(A) = H("ce1/axioms" ‖ CE(A))`.
 
-### Environment root, version 4
+### Environment root
 
 Two RFC 9162 Merkle trees, interior nodes `H(0x01 ‖ l ‖ r)`:
 
 - the **declaration tree**, one leaf per declaration, sorted by `name_hash(key(d))`:
-  `H(0x00 ‖ name_hash(key(d)) ‖ decl_hash(header(d)) ‖ decl_hash(d) ‖ axioms_hash(ax(d)))`
-  (as in version 3);
+  `H(0x00 ‖ name_hash(key(d)) ‖ decl_hash(header(d)) ‖ decl_hash(d) ‖ axioms_hash(ax(d)))`;
 - the **name tree**, one leaf per name `n` in `names(d)` of every declaration, sorted by
   `name_hash(n)`, strictly increasing: `H(0x03 ‖ name_hash(n) ‖ name_hash(key(d)))`.
 
 `env_root = H(0x04 ‖ decl_root ‖ name_root)`. The name tree lets the guest prove that a
-name is **not** defined by the environment, constructors and recursors included
-(version 3 could only prove that no declaration has that key).
+name is **not** defined by the environment, constructors and recursors included.
 
 **Absence proof** of name `n` against `env_root`: `decl_root`, and two adjacent leaves of
 the name tree (indices `i`, `i + 1`) with their paths, such that
@@ -117,9 +117,9 @@ leaf     = H(0x02 ‖ name_hash(key(d)) ‖ decl_hash(entry(d)) ‖ axioms_hash(
 A public leaf depends on a theorem's statement, never on its proof. It is not salted:
 the leaves are published.
 
-### Journal, version 4
+### Journal
 
-Magic `"JRN4"`, then the fields in this order:
+Magic `"MJ1"`, then the fields in this order:
 
 | Field | Encoding | Meaning |
 |---|---|---|
@@ -215,9 +215,9 @@ of `Check` in the model.
      module run; statement and definition values in a final run) and that the run
      defines is in the interface.
    - `coneEnv`: every other name it mentions is an environment opening.
-8. Journal. `J` is built as in "Journal, version 4", with
-   `J.kernels = kernels ∩ ⋂ J_dep.kernels`.
-   - `kernelsNonempty`: `J.kernels` is not empty.
+8. Journal. `J` is built as in "Journal", with `J.kernels = kernels ∩ ⋂ J_dep.kernels`.
+   - `kernelsNonempty`: `J.kernels` is not empty (fails early: no policy could accept
+     the receipt).
 9. Approvals, where the owner changes.
    - `depApprovals`: for each dependency `D` with `D.owner ≠ owner`, an approval of
      `J_D` by `D.owner`.
@@ -371,7 +371,7 @@ of a run over them does too. P1 and P2 follow by induction on the tree.
 ## Authorship
 
 The approval in check 9 shows that the owner approved `J`; there is no separate
-authorship claim (journal version 3 had one).
+authorship claim.
 
 Approvals are checked only where the owner changes, because each check costs about
 13.6 M cycles (spike, 2026-12-14: 11.1 M to decode the public key, 2.4 M to verify). One
@@ -446,6 +446,7 @@ A strand space in Lean, on top of
 | Check | In the model |
 |---|---|
 | `userKinds`, `kernelsInImage` | none: the model has only definitions and theorems, and a kernel is a parameter of the image |
+| `kernelsAccept`'s kernel contract | `WellScoped` (K1), `BuiltinsStd` (K3), `axiomsOK` (K5), hypotheses of A6 and A7 |
 | `receiptOK` | A1: a receipt is a symbolic term made only by a run |
 | `envListed`'s `env_require` | A4: listed environments are correct |
 | `allLeaves` | `allLeaves`, `distinct`, `onRoot` |
@@ -461,12 +462,14 @@ statements satisfying A8); `public_entries_proof_free`; `proofs_not_transmitted`
 (weaker than P3, which is not proved). No `sorry`, only Lean's standard axioms.
 
 **Each check is needed.** For each check the properties use, `Sanity/` has an execution
-without it in which a published leaf states `False`, an owner never approved, or a leaf
-does not mean what the kernels checked. Not needed: `depsPrivate` (opening a public
-interface's leaves is refused by their format), `exportsIn` (about what the owner wanted
-published, not soundness), `coneEnv` (implied by A6), `kernelsListed` (implied by
-`imageListed` and A4), `recent` (the model has no time: A4 is stated for the lists the
-verifier accepts).
+without it in which a published leaf states `False` or is false, an owner never
+approved, or a leaf does not mean what the kernels checked. The toy kernels behave like
+nanoda where it matters: they trust their context, and compute on a built-in name. Not
+needed: `depsPrivate` (a public interface's leaves have another format and cannot be
+opened), `exportsIn` (about what the owner wanted published, not soundness), `coneEnv`
+(implied by A6), `kernelsNonempty` (implied by a sound policy; it fails early),
+`kernelsListed` (implied by `imageListed` and A4), `recent` (the model has no time: A4 is
+stated for the lists the verifier accepts).
 
 **Findings so far.** The model found three protocol bugs, all fixed above: the guest
 did not close environment and dependency openings (a private `Real.pi` changed what the
@@ -475,13 +478,24 @@ dependencies (`A`'s `L : d = 0` read with `B`'s `x`); and closure without a way 
 environment names from a dependency's own was not enough (`A`'s own `Real.pi`). An
 independent review found the rest of the changes in this version: built-in names (K3),
 names defined by inductive blocks, diamonds, per-leaf salts, the axiom rule, and A6/A7
-stated for what kernels actually guarantee.
+stated for what kernels actually guarantee. Each of these is now in the model, with an
+attack for each new check (`envClosed`, `fresh`, `notReserved`, `namesUnique`,
+`axiomsOK` with `sorryAx` in the environment), except inductive blocks and per-leaf
+salts.
 
-**Not modelled:** a semantics for Lean (only a toy one is built); inductive blocks,
-universes and the kernel's built-in reduction (only a toy built-in); byte formats; time,
-revocation and list rollback; leaf origins; `note`; P3 as indistinguishability. A5 is
-Phase 2: `Check` becomes the specification that the Aeneas output of `margin-core` must
-refine.
+**Not modelled:**
+
+- a semantics for Lean (only a toy one is built); universes, recursors, literals;
+- inductive blocks: each declaration defines one name, so `names(d)` is a singleton;
+- statement-only openings and A9: environment declarations are opened in full;
+- private cones that follow proofs (the model follows statements and definition values,
+  which is all soundness needs);
+- byte formats and per-leaf salts (one salt per run; secrecy is not modelled);
+- time, revocation and list rollback; leaf origins; `note`; `env_require`; P3 as
+  indistinguishability.
+
+A5 is Phase 2: `Check` becomes the specification that the Aeneas output of `margin-core`
+must refine.
 
 ## Decisions
 
