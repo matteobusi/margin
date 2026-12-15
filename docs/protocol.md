@@ -245,7 +245,7 @@ a run over them does too. P1 and P2 follow by induction on the tree.
 
 A strand space in Lean, on top of
 [StrandsLean](https://github.com/matteobusi/strandslean) (a Lean 4 port of StrandsRocq).
-The first version is on branch `spike/strands-zk`, `model/MarginModel/Basic.lean`.
+It is on branch `model/strands`, in `model/`.
 
 To audit it, read `model/MarginModel/Protocol.lean` (every definition, no proofs), then
 `model/MarginModel/Properties.lean` (every property, its full statement, checked against
