@@ -1,0 +1,15 @@
+name = "margin-model"
+version = "0.1.0"
+defaultTargets = ["MarginModel"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "strandslean"
+git = "https://github.com/matteobusi/strandslean"
+rev = "84931636b34d0498f0a51d3f2b70751e34508968"
+
+[[lean_lib]]
+name = "MarginModel"
