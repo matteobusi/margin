@@ -46,7 +46,15 @@ def base : Input :=
     kernels := [0], exports := [1], iface := [], owner := 1, module := 0, isPublic := true,
     salt := 0 }
 
-def inpH : Input := { base with envOpened := [piDecl], user := [thm1], iface := [thm1] }
+/-- The honest final run: `Real.pi = 3`. The kernels are given `Real.pi`, and
+`Real.sin` as its statement only (a definition without its value, which mentions
+`Real.pi`). -/
+def inpH : Input :=
+  { base with
+    envOpened := [piDecl, sinDecl]
+    stmtOnly := [101]
+    user := [thm1]
+    iface := [thm1] }
 def JH : Journal := out P inpH
 /-- The one leaf of a one-entry public interface. -/
 def shown1 (d : Decl) : List Shown := [(meaning d, [(false, hash.empty)])]

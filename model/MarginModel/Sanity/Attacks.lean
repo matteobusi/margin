@@ -176,6 +176,10 @@ theorem envClosed_needed : Attack (without .envClosed) V0 (fun _ ↦ True) Prove
   oneRunFalse (J := out P inpEC) (d := falseThm 1) rfl
     (withApproval (goodRun (by trusting_kernels inpEC_unscoped)))
     (by simp only [inpEC]; verifier_checks)
+/-- Given as its statement only, `Real.sin` mentions nothing: the same context is
+closed. -/
+theorem envClosed_stmtOnly (w : Msg) : Check.envClosed.holds P w { inpEC with stmtOnly := [101] } :=
+  InOrder.of_noRefs (by decide +kernel)
 
 /-- **Without `namesUnique`**, `Real.pi` is given to the kernels twice. The kernels trust
 their context, and accept `False`. -/

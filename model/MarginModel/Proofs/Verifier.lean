@@ -42,9 +42,10 @@ theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
   obtain ⟨hsound, hcomplete⟩ := shown_exact hpub hall hdist hroot
   refine ⟨hG, hok.2 _ (hacc .envListed (by decide)), final_approved hG hrun hval hpub, huses,
     hacc .policy (by decide), inp, rfl, hrunok, hsound, hcomplete, ?_⟩
-  rintro Sound ⟨c, hc, hcs⟩ hres
+  rintro Sound ⟨c, hc, hcs⟩ hres hcl
   obtain ⟨k, hkc, hk⟩ := hacc .policy (by decide) c hc
-  exact final_meaning hc' hpub hres hk (hcs k hkc) hrunok.pool_fresh hall hdist hroot
+  exact final_meaning hc' hpub hres hk (hcs k hkc) hrunok.pool_fresh
+    (hok.2 _ (hacc .envListed (by decide))) hcl hall hdist hroot
 
 /-- **Published theorems hold**, read as a reader reads them, if meaning is local, kernels
 resolve names and are sound, and correct environments state only true things. -/
@@ -62,17 +63,16 @@ theorem shown_holds (hrun : ∀ c : Check, c.Needed → run c)
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env (shown.map (·.1))) e.1 := by
   have hA := verifier_sound_with hrun hB hS hthr hsign hv hacc
   obtain ⟨inp, rfl, hrunok, hsnd, -, hmean⟩ := hA.final_run
-  have hsame := hmean Sound hpol hres
+  have hsame := hmean Sound hpol hres henv.closed
   obtain ⟨c, hc, hcs⟩ := hpol
   obtain ⟨k, hkc, hk⟩ := hA.policy c hc
-  have hpool := (hrunok.facts hres hk (hcs k hkc)).2.2
+  have hpool := (hrunok.facts hres hk (hcs k hkc)).2.2.2
   have hall := runOK_holds hloc hres hsound henv hA.good_env hk (hcs k hkc) hrunok
   intro e he
   obtain ⟨q, hq, h⟩ := hsnd e he
   have hin : e.1 ∈ shown.map (·.1) := List.mem_map_of_mem he
-  refine hloc _ _ _ (fun n hn ↦ (hsame.read _ hin n (.inr hn)).symm) (hall _ ?_ ?_)
-  · rw [scope_eq, h]
-    exact List.mem_append_right _ (List.mem_map_of_mem (hpool hq))
-  · rw [h]; exact hrunok.pool_axioms q (hpool hq)
+  refine hloc _ _ _ (fun n hn ↦ (hsame.read _ hin n (.inr hn)).symm) ?_
+  rw [h]
+  exact hall q (hpool hq) (hrunok.pool_axioms q (hpool hq))
 
 end MarginModel

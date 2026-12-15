@@ -383,36 +383,80 @@ def AllSound : ℕ → Prop := fun _ ↦ True
 
 theorem P_resolves : KernelsResolve P AllSound := fun _ _ _ _ h hws ↦ (h hws).1
 
-/-- With built-in names standard, the kernels read names as declared. -/
-theorem kview_std {E : List Entry} (h : BuiltinsStd P E) : kview (resolve E) = resolve E := by
-  funext n
-  unfold kview
-  split
+/-- Completing a reading keeps the values it gives. -/
+theorem value_mono {K M : ℕ → Option Entry} (hc : Completes K M) {t : Term} {v : ℕ}
+    (h : Value K t v) : Value M t v := by
+  induction h with
+  | num k => exact .num k
+  | const n e b v he hb _ ih =>
+    rcases hc n e he with h | ⟨y', h, rfl⟩
+    · exact .const n e b v h hb ih
+    · simp [Entry.stmtOnly] at hb
+  | add a b x y _ _ iha ihb => exact .add a b x y iha ihb
+
+/-- **A9 holds for evaluated statements:** what holds of a reading holds of any
+completion of it. -/
+theorem holds_mono {K M : ℕ → Option Entry} (hc : Completes K M) {e : Entry}
+    (h : toyHolds K e) : toyHolds M e := by
+  unfold toyHolds at h ⊢
+  split at h
+  · trivial
+  · obtain ⟨v, ha, hb⟩ := h
+    exact ⟨v, value_mono hc ha, value_mono hc hb⟩
+
+theorem falseB_mono {K M : ℕ → Option Entry} (hc : Completes K M) {e : Entry}
+    (h : falseB K e = true) : ¬ toyHolds M e := by
+  unfold falseB at h; unfold toyHolds
+  split at h
+  · cases h
+  · rename_i a b hs
+    split at h
+    · rename_i x y hx hy
+      rintro ⟨v, ha, hb⟩
+      have h1 := value_det (value_mono hc (eval_sound _ _ _ hx)) ha
+      have h2 := value_det (value_mono hc (eval_sound _ _ _ hy)) hb
+      simp only [bne_iff_ne, ne_eq] at h
+      exact h (h1.trans h2.symm)
+    · cases h
+
+/-- A completion with built-in names standard completes the toy kernels' reading. -/
+theorem kview_completes {K M : ℕ → Option Entry} (hc : Completes K M) (hstd : BuiltinsStd P M) :
+    Completes (kview K) M := by
+  intro n y hy
+  unfold kview at hy
+  split at hy
   · rename_i hn
     obtain ⟨rfl, hs⟩ := hn
-    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.1 hs
-    obtain ⟨hyE, hname⟩ := find_name_mem hy
-    obtain ⟨b, hb, rfl⟩ := h y hyE (by simp [P, seven, defn, hname])
+    cases hy
+    obtain ⟨y0, hy0⟩ := Option.isSome_iff_exists.1 hs
+    have hM : ∃ z, M 40 = some z := by
+      rcases hc 40 y0 hy0 with h | ⟨y', h, -⟩
+      · exact ⟨_, h⟩
+      · exact ⟨_, h⟩
+    obtain ⟨z, hz⟩ := hM
+    obtain ⟨b, hb, rfl⟩ := hstd 40 z hz (by simp [P, seven, defn])
     simp only [P, List.mem_singleton] at hb
     subst hb
-    rw [hy]
-  · rfl
+    exact .inl hz
+  · exact hc n y hy
 
 theorem P_sound : KernelsSound P toySem AllSound := by
-  intro k ctx user _ hacc hws hstd hctx d hd hrec hax
+  intro k ctx user _ hacc hws M hcomp hstd hctx d hd hrec hax
   obtain ⟨hall, h⟩ := hacc hws
-  unfold ToyAccepts at h; rw [kview_std hstd] at h
+  have hcK := kview_completes hcomp hstd
   rcases h d hd with h | ⟨n, hn, y, hy, rfl, hf⟩
-  · exact holdsB_sound h
-  · have hM : resolve (ctx ++ user.map meaning) y.name = some y :=
+  · exact holds_mono hcK (holdsB_sound h)
+  · have hK : resolve (ctx ++ user.map meaning) y.name = some y :=
       find_name_of_nodup hall.nodup (List.mem_append_left _ hy)
     have hsub : y.axioms ⊆ P.Ax := fun a ha ↦ hax (hrec (by
       simp only [axiomsOf, List.mem_flatMap]
-      exact ⟨y.name, by simp [Decl.refs, hn], by simp [hM, ha]⟩))
-    exact absurd (hctx y hy hsub) (falseB_sound hf)
+      exact ⟨y.name, by simp [Decl.refs, hn], by simp [hK, ha]⟩))
+    rcases hcomp y.name y hK with hM | ⟨y', hM, rfl⟩
+    · exact (falseB_mono hcK hf (hctx y hy y hM hsub)).elim
+    · exact (falseB_mono hcK hf (hctx _ hy y' hM hsub)).elim
 
 theorem P_envs_correct : EnvsCorrect P toySem GoodEnv0 := by
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · rintro e n d rfl h hax
     simp only [P, envDecl] at h
     split at h <;> cases h
@@ -422,6 +466,11 @@ theorem P_envs_correct : EnvsCorrect P toySem GoodEnv0 := by
     simp only [P, seven, defn, List.map_cons, List.map_nil, List.mem_singleton] at hb
     subst hb
     simp [P, envDecl] at h
+  · rintro e n d rfl h m hm
+    simp only [P, envDecl] at h
+    split at h <;> cases h <;>
+      simp_all [meaning, Entry.refs, Stmt.consts, Term.consts, sorryAx, piDecl, sinDecl, thm,
+        defn, P, envDecl]
 
 /-! ## Lists and verifiers -/
 

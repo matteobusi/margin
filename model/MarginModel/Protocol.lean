@@ -16,7 +16,7 @@ Contents:
 6. What Margin's image checks, one check at a time (assumption A5).
 7. What the verifier checks, one check at a time; trusted lists (assumption A4).
 8. What statements mean (A8); kernels: how they resolve names (A6), when they are sound
-   (A7).
+   (A7, with statement-only openings: A9).
 9. The conclusions: good trees of runs, leaves that mean what was checked.
 
 **How the pieces connect.** Sections 3–5 are the strand space: who can send what. A receipt
@@ -94,6 +94,9 @@ def meaning (d : Decl) : Entry :=
     body := if d.isThm then none else some d.body
     isThm := d.isThm
     axioms := d.axioms }
+
+/-- An entry without its body: a definition opened as its statement only. -/
+def Entry.stmtOnly (e : Entry) : Entry := { e with body := none }
 
 /-- The names an entry mentions. -/
 def Entry.refs (e : Entry) : List ℕ :=
@@ -372,6 +375,9 @@ structure Input where
   env : ℕ
   /-- The environment declarations given to the kernels. -/
   envOpened : List Decl
+  /-- The names of those given as statements only: the kernels do not see their values
+  (most of Mathlib is opened so; A9). -/
+  stmtOnly : List ℕ := []
   deps : List Journal
   opened : List Opening
   /-- The module's own declarations, in order. -/
@@ -394,10 +400,15 @@ def Input.names (inp : Input) : List ℕ := inp.pool.map (·.name)
 /-- The names of the run's environment declarations. -/
 def Input.envNames (inp : Input) : List ℕ := inp.envOpened.map (·.name)
 
+/-- What the kernels are given of environment declaration `d`: its meaning, or its
+statement only. -/
+def Input.envEntry (inp : Input) (d : Decl) : Entry :=
+  if d.name ∈ inp.stmtOnly then (meaning d).stmtOnly else meaning d
+
 /-- What the kernels are given before the module: the environment declarations, then the
 opened ones. -/
 def Input.context (inp : Input) : List Entry :=
-  (inp.envOpened ++ inp.opened.map (·.decl)).map meaning
+  inp.envOpened.map inp.envEntry ++ inp.opened.map (meaning ·.decl)
 
 /-- The interface tree: public entries in a final run; salted declarations in a module
 run. -/
@@ -447,7 +458,7 @@ inductive Check where
 def Check.holds (P : Params) (w : Msg) (inp : Input) : Check → Prop
   -- 1. The environment openings are on `env_root`, in dependency order.
   | .envOpened => ∀ d ∈ inp.envOpened, P.envDecl inp.env d.name = some d
-  | .envClosed => InOrder (inp.envOpened.map meaning)
+  | .envClosed => InOrder (inp.envOpened.map inp.envEntry)
   -- 2. Each dependency's receipt is in the witness; it was made by image `self`, over the
   -- same environment, and is private. Each opening is on the root of each of its
   -- dependencies, and openings are closed.
@@ -614,35 +625,54 @@ def KernelsResolve (P : Params) (Sound : ℕ → Prop) : Prop :=
   ∀ k ctx user, Sound k → P.Accepts k ctx user → WellScoped ctx →
     WellScoped (ctx ++ user.map meaning)
 
-/-- K3: every entry that defines a built-in name is its standard declaration. -/
-def BuiltinsStd (P : Params) (E : List Entry) : Prop :=
-  ∀ y ∈ E, y.name ∈ P.builtins.map (·.name) → ∃ b ∈ P.builtins, y = meaning b
+/-- K3: reading `M` gives every built-in name it defines its standard declaration. -/
+def BuiltinsStd (P : Params) (M : ℕ → Option Entry) : Prop :=
+  ∀ n y, M n = some y → n ∈ P.builtins.map (·.name) → ∃ b ∈ P.builtins, y = meaning b
 
-/-- **Assumption A7 (kernels are sound),** for the kernels in `Sound`. Read names as a
-kernel does (the first declaration of that name in the context, then in the module).
-Given a well-scoped context (K1) in which built-in names are standard (K3) and every
-declaration with allowed axioms holds, every declaration a sound kernel accepts that
-records the axioms of what it mentions, all allowed, holds. -/
+/-- Reading `M` completes reading `K`: it reads every name `K` reads, as `K` does or with
+the body `K` does not see (a statement-only opening, completed by its declaration). -/
+def Completes (K M : ℕ → Option Entry) : Prop :=
+  ∀ n y, K n = some y → M n = some y ∨ ∃ y', M n = some y' ∧ y = y'.stmtOnly
+
+/-- **Assumption A7 (kernels are sound),** for the kernels in `Sound`. A kernel reads
+names as the first declaration of that name in the context, then in the module; some
+context entries may be statements only. Given a well-scoped context (K1), take any
+reading `M` that completes the kernel's, in which built-in names are standard (K3) and
+every context name with allowed axioms holds. Every declaration a sound kernel accepts
+that records the axioms of what it mentions, all allowed, holds in `M`.
+
+Reading over every completion is A9: a statement-only opening says no more than the
+declaration it comes from, so what is proved from the statement holds of any value that
+satisfies it. With no statement-only openings, `M` is the kernel's own reading, or reads
+more names. -/
 def KernelsSound (P : Params) (S : Semantics) (Sound : ℕ → Prop) : Prop :=
   ∀ k ctx user, Sound k → P.Accepts k ctx user → WellScoped ctx →
-    BuiltinsStd P (ctx ++ user.map meaning) →
-    (∀ y ∈ ctx, y.axioms ⊆ P.Ax → S.Holds (resolve (ctx ++ user.map meaning)) y) →
+    ∀ M, Completes (resolve (ctx ++ user.map meaning)) M → BuiltinsStd P M →
+    (∀ y ∈ ctx, ∀ y', M y.name = some y' → y'.axioms ⊆ P.Ax → S.Holds M y') →
     ∀ d ∈ user, axiomsOf (resolve (ctx ++ user.map meaning)) d ⊆ d.axioms → d.axioms ⊆ P.Ax →
-      S.Holds (resolve (ctx ++ user.map meaning)) (meaning d)
+      S.Holds M (meaning d)
 
 /-- **Assumption A7, the verifier's part.** Some clause of the verifier's policy has only
 sound kernels, so every journal it accepts lists a sound kernel. -/
 def SoundPolicy (V : Policy) (Sound : ℕ → Prop) : Prop :=
   ∃ c ∈ V.require, ∀ k ∈ c, Sound k
 
-/-- What correct environments are (part of A4): every declaration with allowed axioms
-holds, its names read as the environment's (every Lean environment has `sorryAx`, which
-states `False`; its axioms are not allowed); and built-in names are their standard
-declarations. -/
-def EnvsCorrect (P : Params) (S : Semantics) (GoodEnv : ℕ → Prop) : Prop :=
-  (∀ e n d, GoodEnv e → P.envDecl e n = some d → d.axioms ⊆ P.Ax →
-    S.Holds (envMeaning P e) (meaning d)) ∧
-  ∀ e n d, GoodEnv e → P.envDecl e n = some d → n ∈ P.builtins.map (·.name) → d ∈ P.builtins
+/-- Correct environments are closed (part of A4): their declarations mention only their
+own names. -/
+def EnvsClosed (P : Params) (GoodEnv : ℕ → Prop) : Prop :=
+  ∀ e n d, GoodEnv e → P.envDecl e n = some d → ∀ m ∈ (meaning d).refs, P.envDecl e m ≠ none
+
+/-- What correct environments are (part of A4). -/
+structure EnvsCorrect (P : Params) (S : Semantics) (GoodEnv : ℕ → Prop) : Prop where
+  /-- Every declaration with allowed axioms holds, its names read as the environment's.
+  (Every Lean environment has `sorryAx`, which states `False`; its axioms are not
+  allowed.) -/
+  holds : ∀ e n d, GoodEnv e → P.envDecl e n = some d → d.axioms ⊆ P.Ax →
+    S.Holds (envMeaning P e) (meaning d)
+  /-- Built-in names are their standard declarations. -/
+  builtins : ∀ e n d, GoodEnv e → P.envDecl e n = some d → n ∈ P.builtins.map (·.name) →
+    d ∈ P.builtins
+  closed : EnvsClosed P GoodEnv
 
 /-! ## 9. The conclusions -/
 
@@ -700,15 +730,23 @@ def readerMeaning (P : Params) (e : ℕ) (E : List Entry) (n : ℕ) : Option Ent
   | some d => some (meaning d)
   | none => E.find? (·.name == n)
 
+/-- How run `inp` reads names in full: as the kernels do, but with the environment
+declarations in full (the kernels may have seen only their statements); and names the
+kernels do not see (those mentioned by bodies they did not see) as the environment's. -/
+def Input.fullMeaning (P : Params) (inp : Input) (n : ℕ) : Option Entry :=
+  match resolve (inp.envOpened.map meaning ++ inp.pool.map meaning) n with
+  | some y => some y
+  | none => envMeaning P inp.env n
+
 /-- The published entries `E` of the final run `inp` **mean what the kernels checked**:
 
 * each entry is what the kernels had under its name;
 * each entry's name, and every name its meaning depends on, means the same to a reader
-  as to the kernels. -/
+  as to the run, read in full. -/
 structure SameMeaning (P : Params) (inp : Input) (E : List Entry) : Prop where
   checked : ∀ x ∈ E, inp.kernelMeaning x.name = some x
-  read : ∀ x ∈ E, ∀ n, n = x.name ∨ DependsOn inp.kernelMeaning x n →
-    readerMeaning P inp.env E n = inp.kernelMeaning n
+  read : ∀ x ∈ E, ∀ n, n = x.name ∨ DependsOn (inp.fullMeaning P) x n →
+    readerMeaning P inp.env E n = inp.fullMeaning P n
 
 /-- What a verifier's acceptance of journal `J` of image `i`, with published leaves
 `shown`, gives:
@@ -718,8 +756,8 @@ structure SameMeaning (P : Params) (inp : Input) (E : List Entry) : Prop where
 * `J` lists at least one kernel of each clause of the policy;
 * `J` was committed by a run with input `inp`, whose tree is good for every kernel `J`
   lists; the leaves are exactly the meanings of its interface;
-* if some clause of the policy has only kernels that resolve names (A6), the leaves mean
-  what the kernels checked. -/
+* if some clause of the policy has only kernels that resolve names (A6), and correct
+  environments are closed, the leaves mean what the kernels checked. -/
 structure Accepted (P : Params) (Good GoodEnv : ℕ → Prop) (KP : ℕ → Prop)
     (Ap : ℕ → Msg → Prop) (V : Policy) (i : ℕ) (J : Journal) (shown : List Shown) : Prop where
   good_image : Good i
@@ -730,7 +768,7 @@ structure Accepted (P : Params) (Good GoodEnv : ℕ → Prop) (KP : ℕ → Prop
   final_run : ∃ inp, J = out P inp ∧ RunOK P i KP Ap J.env J.kernels inp ∧
     (∀ e ∈ shown, ∃ d ∈ inp.iface, e.1 = meaning d) ∧
     (∀ d ∈ inp.iface, ∃ e ∈ shown, e.1 = meaning d) ∧
-    (∀ Sound, SoundPolicy V Sound → KernelsResolve P Sound →
+    (∀ Sound, SoundPolicy V Sound → KernelsResolve P Sound → EnvsClosed P GoodEnv →
       SameMeaning P inp (shown.map (·.1)))
 
 end MarginModel

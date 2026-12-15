@@ -6,7 +6,7 @@ A symbolic model of Margin's protocol (`docs/protocol.md`) as a strand space, on
 ## How to audit
 
 1. **`MarginModel/Protocol.lean`**: every definition, no proofs. Its header explains how
-   the parts connect; assumptions A1–A8 are marked where they enter.
+   the parts connect; assumptions A1–A9 are marked where they enter.
 2. **`MarginModel/Properties.lean`**: every property, with its complete statement. If a
    statement differed from what is proved, the file would not build.
 3. **`MarginModel/Sanity.lean`** and the files it lists: an honest execution that
@@ -27,7 +27,7 @@ A symbolic model of Margin's protocol (`docs/protocol.md`) as a strand space, on
 | `public_entries_proof_free` | public entries carry no proof |
 | `openings_sound` | an audit path to the root proves the leaf is in the tree |
 | `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment; the approvals of the owner and of every other owner whose modules were used; a good tree of runs for every kernel the journal lists; leaves that are exactly the final interface; and, if a clause of the policy has only kernels that resolve names (A6), leaves that mean what the kernels checked |
-| `published_true` | for any semantics of statements in which meaning is local (A8): under A4, A6, A7 (for the kernels of one policy clause) and correct environments, every published leaf holds, read as a reader reads it |
+| `published_true` | for any semantics of statements in which meaning is local (A8): under A4, A6, A7 with A9 (for the kernels of one policy clause) and correct, closed environments, every published leaf holds, read as a reader reads it |
 | `…_needed_only` | the two above, for an image and a verifier that skip the checks not needed |
 
 ## What each check is for
@@ -78,10 +78,12 @@ Not needed (`…_needed_only`):
   evaluated equations over numbers, names and sums (`toySem`, local by `toy_local`).
   There is no semantics for Lean itself, nor universes, inductive blocks (each
   declaration defines one name), recursors or literals.
-- **Openings.** Environment declarations are opened in full: statement-only openings,
-  and A9, are not modelled. Dependency definitions are always opened in full (the design
-  forbids anything else), and private cones follow statements and definition values
-  only (the design also follows proofs, for kernels without axioms).
+- **Openings.** Environment declarations may be opened as statements only
+  (`stmtOnly`); A9 is part of A7, which holds over every completion of the kernels'
+  reading (the toy semantics satisfies it: `holds_mono`). Dependency definitions are
+  always opened in full (the design forbids anything else), and private cones follow
+  statements and definition values only (the design also follows proofs, for kernels
+  without axioms).
 - **Formats.** Hashes are injective with disjoint ranges (A2); a private leaf has one
   salt per run, not per leaf; absence proofs are their result (`fresh`).
 - **The rest.** Leaf origins; `note`; `env_require`; time, list expiry and rollback;

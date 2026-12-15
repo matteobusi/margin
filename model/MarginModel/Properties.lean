@@ -15,7 +15,9 @@ Every property of the model, with its complete statement, checked against its pr
   (K1: `WellScoped`; K3: `BuiltinsStd`; K5: axiom sets); `SoundPolicy`, the verifier's
   part (some clause of its policy has only sound kernels);
 * A8 (meaning is local): `Semantics.Local`;
-* correct environments (part of A4): `EnvsCorrect`.
+* A9 (statement-only openings are weaker): in `KernelsSound`, which holds over every
+  completion (`Completes`) of the kernels' reading;
+* correct environments (part of A4): `EnvsCorrect`, closed (`EnvsClosed`).
 
 Other hypotheses are named in each statement: `KP` (compromised principals), `Ap` (what
 each honest signer decides to sign), `Good`, `GoodEnv`.

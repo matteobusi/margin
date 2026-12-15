@@ -94,15 +94,15 @@ theorem InOrder.of_wellScoped {E : List Entry} (h : WellScoped E) : InOrder E :=
       obtain ⟨h1, -⟩ := List.append_inj' hAB rfl
       exact ih A e B' h1 n hn
 
+@[simp] theorem envEntry_name (inp : Input) (d : Decl) : (inp.envEntry d).name = d.name := by
+  unfold Input.envEntry; split <;> rfl
+
 /-- **The context of a run that passes its checks is well scoped** (K1): environment
 openings in order, dependency openings closed in order, and no name twice. -/
-theorem context_scoped {inp : Input} (henv : InOrder (inp.envOpened.map meaning))
+theorem context_scoped {inp : Input} (henv : InOrder (inp.envOpened.map inp.envEntry))
     (hroot : ∀ o ∈ inp.opened, o.sources ≠ []) (hcl : inp.openedClosed)
     (huniq : (inp.envNames ++ inp.names).Nodup) : WellScoped inp.context := by
-  have hctx : inp.context =
-      inp.envOpened.map meaning ++ inp.opened.map (fun o ↦ meaning o.decl) := by
-    simp [Input.context, List.map_map, Function.comp_def]
-  rw [hctx]
+  unfold Input.context
   refine .of_inOrder (henv.append ?_) ?_
   · intro X e Y h n hn
     obtain ⟨l1, l2, hop, rfl, h2⟩ := List.map_eq_append_iff.1 h
@@ -112,9 +112,10 @@ theorem context_scoped {inp : Input} (henv : InOrder (inp.envOpened.map meaning)
     · exact .inr (.inl (by simpa [names, Input.envNames, List.map_map, Function.comp_def] using h))
     · exact .inl h
     · exact .inr (.inr (by simp only [names, List.map_map, List.mem_map]; exact ⟨o', ho', rfl⟩))
-  · have : names (inp.envOpened.map meaning ++ inp.opened.map (fun o ↦ meaning o.decl)) ++
+  · have : names (inp.envOpened.map inp.envEntry ++ inp.opened.map (fun o ↦ meaning o.decl)) ++
         inp.user.map (·.name) = inp.envNames ++ inp.names := by
-      simp [names, Input.envNames, Input.names, Input.pool, List.map_map, Function.comp_def]
+      simp [names, Input.envNames, Input.names, Input.pool, List.map_map, Function.comp_def,
+        envEntry_name]
     rw [← this] at huniq
     exact huniq.sublist (List.sublist_append_left _ _)
 

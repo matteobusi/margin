@@ -27,7 +27,7 @@ theorem find_name_mem {S : List Entry} {n : ℕ} {y : Entry} (h : S.find? (·.na
 
 /-- Everything the kernels know: the environment declarations, then the run's. -/
 theorem scope_eq (inp : Input) : inp.context ++ inp.user.map meaning =
-    inp.envOpened.map meaning ++ inp.pool.map meaning := by
+    inp.envOpened.map inp.envEntry ++ inp.pool.map meaning := by
   simp [Input.context, Input.pool, List.map_append, List.map_map, Function.comp_def]
 
 theorem names_pool (inp : Input) : names (inp.pool.map meaning) = inp.names := by
@@ -65,12 +65,59 @@ theorem shown_exact {inp : Input} (hpub : inp.isPublic = true) {shown : List Sho
   obtain ⟨e, he, h⟩ := this
   exact ⟨e, he, h⟩
 
+/-- A reader reads an environment name as the environment's declaration. -/
+theorem readerMeaning_env {e n : ℕ} {d : Decl} (E : List Entry) (h : P.envDecl e n = some d) :
+    readerMeaning P e E n = some (meaning d) := by
+  simp only [readerMeaning, h]
+
+/-- A reader reads another name as the entries `E` do. -/
+theorem readerMeaning_other {e n : ℕ} (E : List Entry) (h : P.envDecl e n = none) :
+    readerMeaning P e E n = resolve E n := by
+  simp only [readerMeaning, h, resolve]
+
+/-- What the kernels know has no name twice. -/
+theorem scope_nodup {inp : Input} (h : WellScoped (inp.context ++ inp.user.map meaning)) :
+    (names (inp.envOpened.map meaning ++ inp.pool.map meaning)).Nodup := by
+  have := h.nodup
+  rw [scope_eq] at this
+  simpa [names, List.map_map, Function.comp_def] using this
+
+/-- An environment name reads, in full, as the environment's declaration, if the run's
+environment declarations are the environment's and none of its own is. -/
+theorem fullMeaning_env {inp : Input} (hfr : ∀ d ∈ inp.pool, P.envDecl inp.env d.name = none)
+    (henvd : ∀ d ∈ inp.envOpened, P.envDecl inp.env d.name = some d) {n : ℕ} {d : Decl}
+    (h : P.envDecl inp.env n = some d) : inp.fullMeaning P n = some (meaning d) := by
+  unfold Input.fullMeaning
+  split
+  · rename_i y hy
+    obtain ⟨hyS, rfl⟩ := find_name_mem hy
+    rcases List.mem_append.1 hyS with h' | h'
+    · obtain ⟨d', hd', rfl⟩ := List.mem_map.1 h'
+      rw [meaning_name, henvd d' hd'] at h
+      cases h
+      rfl
+    · obtain ⟨d', hd', rfl⟩ := List.mem_map.1 h'
+      rw [meaning_name, hfr d' hd'] at h
+      cases h
+  · simp [envMeaning, h]
+
+/-- A declaration of the run reads, in full, as itself. -/
+theorem fullMeaning_pool {inp : Input}
+    (hnd : (names (inp.envOpened.map meaning ++ inp.pool.map meaning)).Nodup) {d : Decl}
+    (hp : d ∈ inp.pool) : inp.fullMeaning P d.name = some (meaning d) := by
+  have := find_name_of_nodup hnd (List.mem_append_right _ (List.mem_map_of_mem hp))
+  simp only [Input.fullMeaning, resolve, meaning_name] at this ⊢
+  rw [this]
+
 /-- **The published leaves mean what the kernels checked**, if kernels resolve names
-(A6) and no declaration of the run is an environment declaration. -/
-theorem final_meaning {inp : Input} {w : Msg} (hc : ∀ c : Check, c.Needed → c.holds P w inp)
+(A6), no declaration of the run is an environment declaration, and the environment is
+closed. -/
+theorem final_meaning {GoodEnv : ℕ → Prop} {inp : Input} {w : Msg}
+    (hc : ∀ c : Check, c.Needed → c.holds P w inp)
     (hpub : inp.isPublic = true) {Sound : ℕ → Prop} (hres : KernelsResolve P Sound) {k : ℕ}
     (hk : k ∈ (out P inp).kernels) (hks : Sound k)
-    (hfresh : ∀ d ∈ inp.pool, P.envDecl inp.env d.name = none) {shown : List Shown}
+    (hfresh : ∀ d ∈ inp.pool, P.envDecl inp.env d.name = none)
+    (hge : GoodEnv inp.env) (hcl : EnvsClosed P GoodEnv) {shown : List Shown}
     (hall : shown.length = (out P inp).size) (hdist : (shown.map (·.1.name)).Nodup)
     (hroot : ∀ e ∈ shown, P.H.climb e.2 (P.H.leaf (.pub e.1)) = (out P inp).iface) :
     SameMeaning P inp (shown.map (·.1)) := by
@@ -81,7 +128,7 @@ theorem final_meaning {inp : Input} {w : Msg} (hc : ∀ c : Check, c.Needed → 
       (fun o ho ↦ (hc .openedOnRoot (by decide) o ho).1) (hc .openedClosed (by decide))
       (hc .namesUnique (by decide)))
   rw [scope_eq] at hscope
-  set envE := inp.envOpened.map meaning
+  set envE := inp.envOpened.map inp.envEntry
   set poolE := inp.pool.map meaning
   have hnodup := hscope.nodup
   have hK : ∀ n, inp.kernelMeaning n = (envE ++ poolE).find? (·.name == n) := by
@@ -92,22 +139,23 @@ theorem final_meaning {inp : Input} {w : Msg} (hc : ∀ c : Check, c.Needed → 
     List.mem_append_right _ (List.mem_map_of_mem (hc .ifaceInPool (by decide) hq))
   have hKiface : ∀ q ∈ inp.iface, inp.kernelMeaning q.name = some (meaning q) :=
     fun q hq ↦ by rw [hK]; exact find_name_of_nodup hnodup (hifaceS q hq)
+  have hFiface : ∀ q ∈ inp.iface, inp.fullMeaning P q.name = some (meaning q) :=
+    fun q hq ↦ fullMeaning_pool (by have := hnodup; simpa [names, List.map_map,
+      Function.comp_def, envE, poolE] using this) (hc .ifaceInPool (by decide) hq)
+  have henvd := hc .envOpened (by decide)
+  have hFenv : ∀ {n d}, P.envDecl inp.env n = some d → inp.fullMeaning P n = some (meaning d) :=
+    fullMeaning_env hfresh henvd
   -- names the statements reach: interface names and environment names
-  let Reach (n : ℕ) : Prop := (∃ q ∈ inp.iface, q.name = n) ∨ n ∈ names envE
+  let Reach (n : ℕ) : Prop := (∃ q ∈ inp.iface, q.name = n) ∨ P.envDecl inp.env n ≠ none
   have hread : ∀ n, Reach n →
-      readerMeaning P inp.env (shown.map (·.1)) n = inp.kernelMeaning n := by
+      readerMeaning P inp.env (shown.map (·.1)) n = inp.fullMeaning P n := by
     rintro n (⟨q, hq, rfl⟩ | hn)
-    · have hnone := hfresh q (hc .ifaceInPool (by decide) hq)
-      obtain ⟨e, he, heq⟩ := hcomplete q hq
-      simp only [readerMeaning, hnone, hKiface q hq]
-      rw [← heq, show q.name = e.1.name by rw [heq]; rfl]
+    · obtain ⟨e, he, heq⟩ := hcomplete q hq
+      rw [readerMeaning_other _ (hfresh q (hc .ifaceInPool (by decide) hq)), hFiface q hq,
+        resolve, ← heq, show q.name = e.1.name by rw [heq]; rfl]
       exact find_name_of_nodup hdistE (List.mem_map_of_mem he)
-    · simp only [names, List.mem_map] at hn
-      obtain ⟨y, hy, rfl⟩ := hn
-      obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hy
-      have hed := hc .envOpened (by decide) d hd
-      simp only [readerMeaning, meaning_name, hed, hK]
-      exact (find_name_of_nodup hnodup (List.mem_append_left _ hy)).symm
+    · obtain ⟨d, hd⟩ := Option.ne_none_iff_exists'.1 hn
+      rw [hFenv hd, readerMeaning_env _ hd]
   -- what an interface entry mentions is reached
   have hrefs : ∀ q ∈ inp.iface, ∀ n ∈ (meaning q).refs, Reach n := by
     intro q hq n hn
@@ -115,13 +163,13 @@ theorem final_meaning {inp : Input} {w : Msg} (hc : ∀ c : Check, c.Needed → 
     · exact .inl (hc .coneClosed (by decide) q hq n hn hin)
     · have := hscope.refs_prefix _ [] (by simp) _ (hifaceS q hq) n hn
       rw [names, List.map_append, List.mem_append] at this
-      refine .inr (this.resolve_right ?_)
-      rwa [← names, names_pool]
-  -- what an environment entry mentions is an environment name
-  have henv : ∀ y ∈ envE, ∀ n ∈ y.refs, n ∈ names envE :=
-    hscope.refs_prefix envE poolE rfl
+      have hE := this.resolve_right (by rwa [← names, names_pool])
+      simp only [envE, names, List.map_map, Function.comp_def, envEntry_name,
+        List.mem_map] at hE
+      obtain ⟨d, hd, rfl⟩ := hE
+      exact .inr (by rw [hc .envOpened (by decide) d hd]; simp)
   have hreach : ∀ x ∈ shown.map (·.1), ∀ n,
-      n = x.name ∨ DependsOn inp.kernelMeaning x n → Reach n := by
+      n = x.name ∨ DependsOn (inp.fullMeaning P) x n → Reach n := by
     intro x hx n hn
     obtain ⟨e, he, rfl⟩ := List.mem_map.1 hx
     obtain ⟨q, hq, hxq⟩ := hsound e he
@@ -131,17 +179,13 @@ theorem final_meaning {inp : Input} {w : Msg} (hc : ∀ c : Check, c.Needed → 
       | ref n hn => exact hrefs q hq n (hxq ▸ hn)
       | step m n y _ hy hn ih =>
         rcases ih with ⟨q', hq', rfl⟩ | hm
-        · rw [hKiface q' hq'] at hy
+        · rw [hFiface q' hq'] at hy
           cases hy
           exact hrefs q' hq' n hn
-        · rw [hK] at hy
-          obtain ⟨hyS, rfl⟩ := find_name_mem hy
-          simp only [names, List.mem_map] at hm
-          obtain ⟨y', hy', hname⟩ := hm
-          have := find_name_of_nodup hnodup (List.mem_append_left poolE hy')
-          rw [hname, hy] at this
-          cases this
-          exact .inr (henv _ hy' n hn)
+        · obtain ⟨d, hd⟩ := Option.ne_none_iff_exists'.1 hm
+          rw [hFenv hd] at hy
+          cases hy
+          exact .inr (hcl _ _ _ hge hd n hn)
   refine ⟨fun x hx ↦ ?_, fun x hx n hn ↦ hread n (hreach x hx n hn)⟩
   obtain ⟨e, he, rfl⟩ := List.mem_map.1 hx
   obtain ⟨q, hq, h⟩ := hsound e he
