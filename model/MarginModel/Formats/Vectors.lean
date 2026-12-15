@@ -21,17 +21,6 @@ example : enc (0x01020304 : UInt32) = [0x04, 0x03, 0x02, 0x01] := by decide +ker
 example : enc "Nat" = [0x03, 0x4e, 0x61, 0x74] := by decide +kernel
 example : enc "λ" = [0x02, 0xce, 0xbb] := by decide +kernel
 
-/-- `Nat`. -/
-def natName : Name := .str .anonymous "Nat"
-
-example : enc natName = [0x01, 0x00, 0x03, 0x4e, 0x61, 0x74] := by decide +kernel
-
--- `axiom Nat : Type`: tag 0, then `ConstVal` (name, no universe parameters,
--- `Sort (succ zero)`), then `isUnsafe = false`.
-example : enc (Decl.axiom ⟨natName, [], .sort (.succ .zero)⟩ false) =
-    [0x00, 0x01, 0x00, 0x03, 0x4e, 0x61, 0x74, 0x00, 0x01, 0x01, 0x00, 0x00] := by
-  decide +kernel
-
 -- A domain, as it starts a hash input.
 example : enc "ce1/node" = [0x08, 0x63, 0x65, 0x31, 0x2f, 0x6e, 0x6f, 0x64, 0x65] := by
   decide +kernel

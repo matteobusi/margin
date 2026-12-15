@@ -178,4 +178,17 @@ instance {α} [Codec α] : Codec (List α) where
     obtain ⟨hl, h⟩ := uvar_unamb _ h
     exact encAll_unamb hl h
 
+/-! ## Proof helpers -/
+
+/-- From an unambiguity proof to the rewrite simp uses. -/
+theorem iff_of {α} {f : α → Bytes} {a : α}
+    (h : ∀ {a' : α} {r r' : Bytes}, f a ++ r = f a' ++ r' → a = a' ∧ r = r')
+    {a' : α} {r r' : Bytes} : f a ++ r = f a' ++ r' ↔ a = a' ∧ r = r' :=
+  ⟨h, fun ⟨h1, h2⟩ ↦ h1 ▸ h2 ▸ rfl⟩
+
+/-- The rewrites that peel one field off both sides of an equation of encodings. -/
+macro "peel" : tactic => `(tactic| simp (config := { decide := true }) only [List.cons_append, List.nil_append,
+  List.append_assoc, List.cons.injEq, enc_append_eq, reduceCtorEq, false_and, and_false,
+  true_and, and_true, Nat.reduceEqDiff] at *)
+
 end MarginModel.Formats

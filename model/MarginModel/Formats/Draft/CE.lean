@@ -1,16 +1,17 @@
 /-
-# Formats: CE, the canonical encoding of Lean declarations
+# Formats, draft: CE for Lean declarations
 
-CE encodes what Lean's kernel checks: names, universe levels, expressions and
+**Not normative.** The protocol fixes only what CE must satisfy (`DeclForm` and
+`Codec`, in `Hash.lean`); the bytes of CE are fixed with `margin-core`, in the Aeneas
+phase, shaped to the types the implementation has. This draft shows the requirements
+can be met, and is a starting point.
+
+It encodes what Lean's kernel checks: names, universe levels, expressions and
 declarations, in the form a kernel receives them (`Lean.Declaration`), plus the statement
-form `stmt` that `header(d)` gives. Each type is a tag byte and its fields, in order,
-fields encoded as in `Codec.lean`. Every encoding reads back one way (`Codec.unamb`).
-
-Left out, on purpose: `mdata` (kernels ignore it; the exporter strips it), free and
-meta variables (never in a declaration), and `mutualDefnDecl` (used only for unsafe and
-partial definitions, which no opening needs: the environment exports them one at a time,
-as `defn` with their safety). Recursors are not encoded: kernels generate them from an
-`induct` declaration.
+form `stmt` that `header(d)` gives. Each type is a tag byte and its fields, in order.
+Left out: `mdata` (kernels ignore it), free and meta variables, and `mutualDefnDecl`
+(only for unsafe and partial definitions, exported one at a time). Recursors are not
+encoded: kernels generate them from an `induct` declaration.
 
 | Tag | `Name` | `Level` | `Expr` | `Decl` |
 |---|---|---|---|---|
@@ -24,20 +25,9 @@ as `defn` with their safety). Recursors are not encoded: kernels generate them f
 | 7 | | | `lit` | |
 | 8 | | | `proj` | |
 -/
-import MarginModel.Formats.Codec
+import MarginModel.Formats.Hash
 
-namespace MarginModel.Formats
-
-/-- From an unambiguity proof to the rewrite simp uses. -/
-theorem iff_of {α} {f : α → Bytes} {a : α}
-    (h : ∀ {a' : α} {r r' : Bytes}, f a ++ r = f a' ++ r' → a = a' ∧ r = r')
-    {a' : α} {r r' : Bytes} : f a ++ r = f a' ++ r' ↔ a = a' ∧ r = r' :=
-  ⟨h, fun ⟨h1, h2⟩ ↦ h1 ▸ h2 ▸ rfl⟩
-
-/-- The rewrites that peel one field off both sides of an equation of encodings. -/
-macro "peel" : tactic => `(tactic| simp (config := { decide := true }) only [List.cons_append, List.nil_append,
-  List.append_assoc, List.cons.injEq, enc_append_eq, reduceCtorEq, false_and, and_false,
-  true_and, and_true, Nat.reduceEqDiff] at *)
+namespace MarginModel.Formats.Draft
 
 /-! ## Names -/
 
@@ -284,4 +274,23 @@ def Decl.key : Decl → Name
   | .induct _ _ (t :: _) _ => t.name
   | .induct _ _ [] _ => .anonymous
 
-end MarginModel.Formats
+instance : DeclForm Name Decl := ⟨Decl.key, Decl.header, Decl.entry⟩
+
+/-- The reduction of A2 applies to this CE. -/
+example (sha : Bytes → Digest) (l l' : Leaf Name Decl) (h : leafHash sha l = leafHash sha l') :
+    l = l' ∨ Collision sha := leaf_inj h
+
+/-! ## Test vectors -/
+
+/-- `Nat`. -/
+def natName : Name := .str .anonymous "Nat"
+
+example : enc natName = [0x01, 0x00, 0x03, 0x4e, 0x61, 0x74] := by decide +kernel
+
+-- `axiom Nat : Type`: tag 0, then `ConstVal` (name, no universe parameters,
+-- `Sort (succ zero)`), then `isUnsafe = false`.
+example : enc (Decl.axiom ⟨natName, [], .sort (.succ .zero)⟩ false) =
+    [0x00, 0x01, 0x00, 0x03, 0x4e, 0x61, 0x74, 0x00, 0x01, 0x01, 0x00, 0x00] := by
+  decide +kernel
+
+end MarginModel.Formats.Draft

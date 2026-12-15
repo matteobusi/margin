@@ -5,6 +5,10 @@ Every hash input starts with its **domain**, a `str` (so no domain is a prefix o
 another's encoding), then the fields. `sha` is SHA-256, a parameter: nothing here assumes
 anything about it.
 
+**What CE must satisfy** is all this file assumes of it: encodings of names and
+declarations that read back one way, and `key`, `header`, `entry` (`DeclForm`). The bytes
+of CE are fixed with `margin-core`.
+
 **A2, reduced.** The model assumes (A2) that interface hashes are injective and that
 hashes of different kinds never coincide. For these formats, each such equation either
 holds or gives two different byte strings with the same SHA-256 digest
@@ -29,10 +33,23 @@ model's `HashFn`: `leaf_inj`, `node_inj`, `leaf_ne_node`, `empty_ne_node`,
 | `ce1/journal` | `CE(J)` | `journal_hash(J)` (`Journal.lean`) |
 | `ce1/owner/ml-dsa-87` | public key (2592) | `owner` (`Journal.lean`) |
 -/
-import MarginModel.Formats.CE
+import MarginModel.Formats.Codec
 import Mathlib.Data.Nat.Log
 
 namespace MarginModel.Formats
+
+/-- What the protocol needs of declarations, besides encodings of names `N` and
+declarations `D` that read back one way (`Codec N`, `Codec D`): `key(d)`, the first name
+`d` defines; `header(d)`, its statement form (a theorem, safe definition or safe opaque
+constant without its value; anything else itself); `entry(d)`, what a public leaf shows
+(a theorem's header; anything else itself). CE itself is fixed with `margin-core`;
+`Draft/CE.lean` is one that satisfies this. -/
+class DeclForm (N : outParam Type) (D : Type) where
+  key : D → N
+  header : D → D
+  entry : D → D
+
+export DeclForm (key header entry)
 
 variable (sha : Bytes → Digest)
 
@@ -61,13 +78,13 @@ theorem hashOf_enc_inj {α} [Codec α] {d : String} {a a' : α}
     (h : hashOf sha d (enc a) = hashOf sha d (enc a')) : a = a' ∨ Collision sha :=
   (hashOf_eq h).imp (fun h ↦ Codec.inj h.2) id
 
-variable (sha)
+variable (sha) {N D : Type} [Codec N] [Codec D] [DeclForm N D]
 
 /-! ## Names, declarations, axiom sets -/
 
-def nameHash (n : Name) : Digest := hashOf sha "ce1/name" (enc n)
-def declHash (d : Decl) : Digest := hashOf sha "ce1/decl" (enc d)
-def axiomsHash (A : List Name) : Digest := hashOf sha "ce1/axioms" (enc A)
+def nameHash (n : N) : Digest := hashOf sha "ce1/name" (enc n)
+def declHash (d : D) : Digest := hashOf sha "ce1/decl" (enc d)
+def axiomsHash (A : List N) : Digest := hashOf sha "ce1/axioms" (enc A)
 
 /-! ## Interface leaves -/
 
@@ -76,27 +93,27 @@ def leafSalt (salt : Digest) (i : UInt32) : Digest :=
   hashOf sha "ce1/leaf-salt" (enc salt ++ enc i)
 
 /-- A private leaf: its salt `s_i`, the declaration, and `ax(d)`. -/
-structure PrivLeaf where
+structure PrivLeaf (N D : Type) where
   salt : Digest
-  decl : Decl
-  axioms : List Name
+  decl : D
+  axioms : List N
 
 /-- A public leaf: `entry(d)`, `ax(d)`, and its origin. -/
-structure PubLeaf where
-  entry : Decl
-  axioms : List Name
+structure PubLeaf (N D : Type) where
+  entry : D
+  axioms : List N
   origin : UInt32
 
 /-- A leaf of an interface tree (the model's `Leaf`). -/
-inductive Leaf where
-  | priv : PrivLeaf → Leaf
-  | pub : PubLeaf → Leaf
+inductive Leaf (N D : Type) where
+  | priv : PrivLeaf N D → Leaf N D
+  | pub : PubLeaf N D → Leaf N D
 
-def leafHash : Leaf → Digest
-  | .priv l => hashOf sha "ce1/leaf/private" (enc l.salt ++ enc (nameHash sha l.decl.key) ++
-      enc (declHash sha l.decl.header) ++ enc (declHash sha l.decl) ++
+def leafHash : Leaf N D → Digest
+  | .priv l => hashOf sha "ce1/leaf/private" (enc l.salt ++ enc (nameHash sha (key l.decl)) ++
+      enc (declHash sha (header l.decl)) ++ enc (declHash sha l.decl) ++
       enc (axiomsHash sha l.axioms))
-  | .pub l => hashOf sha "ce1/leaf/public" (enc (nameHash sha l.entry.key) ++
+  | .pub l => hashOf sha "ce1/leaf/public" (enc (nameHash sha (key l.entry)) ++
       enc (declHash sha l.entry) ++ enc (axiomsHash sha l.axioms) ++ enc l.origin)
 
 /-! ## Trees -/
@@ -128,12 +145,12 @@ decreasing_by
 
 /-! ## Environment root -/
 
-def envDeclLeaf (d : Decl) (A : List Name) : Digest :=
-  hashOf sha "ce1/leaf/env-decl" (enc (nameHash sha d.key) ++ enc (declHash sha d.header) ++
+def envDeclLeaf (d : D) (A : List N) : Digest :=
+  hashOf sha "ce1/leaf/env-decl" (enc (nameHash sha (key d)) ++ enc (declHash sha (header d)) ++
     enc (declHash sha d) ++ enc (axiomsHash sha A))
 
-def envNameLeaf (n key : Name) : Digest :=
-  hashOf sha "ce1/leaf/env-name" (enc (nameHash sha n) ++ enc (nameHash sha key))
+def envNameLeaf (n k : N) : Digest :=
+  hashOf sha "ce1/leaf/env-name" (enc (nameHash sha n) ++ enc (nameHash sha k))
 
 def envRoot (declRoot nameRoot : Digest) : Digest :=
   hashOf sha "ce1/env-root" (enc declRoot ++ enc nameRoot)
@@ -142,7 +159,7 @@ def envRoot (declRoot nameRoot : Digest) : Digest :=
 
 variable {sha}
 
-theorem leaf_inj {l l' : Leaf} (h : leafHash sha l = leafHash sha l') :
+theorem leaf_inj {l l' : Leaf N D} (h : leafHash sha l = leafHash sha l') :
     l = l' ∨ Collision sha := by
   cases l with
   | priv a =>
@@ -176,14 +193,14 @@ theorem node_inj {a b c d : Digest} (h : node sha a b = node sha c d) :
     (a = c ∧ b = d) ∨ Collision sha :=
   (hashOf_eq h).imp (fun ⟨_, h⟩ ↦ by simpa using h) id
 
-theorem leaf_ne_node (l : Leaf) (a b : Digest) (h : leafHash sha l = node sha a b) :
+theorem leaf_ne_node (l : Leaf N D) (a b : Digest) (h : leafHash sha l = node sha a b) :
     Collision sha := by
   cases l <;> exact hashOf_dom (by decide) h
 
 theorem empty_ne_node (a b : Digest) (h : empty sha = node sha a b) : Collision sha :=
   hashOf_dom (by decide) h
 
-theorem empty_ne_leaf (l : Leaf) (h : empty sha = leafHash sha l) : Collision sha := by
+theorem empty_ne_leaf (l : Leaf N D) (h : empty sha = leafHash sha l) : Collision sha := by
   cases l <;> exact hashOf_dom (by decide) h
 
 end MarginModel.Formats
