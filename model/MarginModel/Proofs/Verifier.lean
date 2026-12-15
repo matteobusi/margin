@@ -1,5 +1,5 @@
 /- Proofs: end-to-end soundness of the verifier. -/
-import MarginModel.Proofs.Meaning
+import MarginModel.Proofs.Truth
 
 namespace MarginModel
 
@@ -43,46 +43,29 @@ theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
     hacc .policy (by decide), hc' .kernelsNonempty (by decide), inp, rfl, hrunok, hsound,
     hcomplete, hc' .ifaceInPool (by decide), fun hres ↦ final_meaning hc' hpub hres hall hdist hroot⟩
 
-/-- Every declaration of a good run has a true statement, if kernels are sound, the
-environment is correct, and `Ks` is not empty. -/
-theorem runOK_true {T : ℕ → Prop} (hsound : KernelsSound P T) (henv : EnvsTrue P GoodEnv T)
-    {i e : ℕ} {Ks : List ℕ} (hge : GoodEnv e) (hKs : Ks ≠ []) {inp : Input}
-    (h : RunOK P i KP Ap e Ks inp) : ∀ p ∈ inp.pool, T p.1.stmt := by
-  induction h with
-  | mk inp below _ _ henvd hacc hax _ _ _ hopen ih =>
-    have hctx : ∀ y ∈ inp.context, T y.stmt := by
-      intro y hy
-      simp only [Input.context, List.mem_append, List.mem_map] at hy
-      rcases hy with ⟨d, hd, rfl⟩ | ⟨o, ho, rfl⟩
-      · exact henv e d.name d hge (henvd d hd)
-      · obtain ⟨hod, f, hf⟩ := hopen o ho
-        exact ih o.dep hod _ hf
-    obtain ⟨k, hk⟩ := List.exists_mem_of_ne_nil _ hKs
-    have huser := hsound k _ _ (hacc k hk) hctx
-    intro p hp
-    simp only [Input.pool, List.mem_append, List.mem_map] at hp
-    rcases hp with ⟨o, ho, rfl⟩ | ⟨d, hd, rfl⟩
-    · exact hctx _ (List.mem_append_right _ (List.mem_map_of_mem ho))
-    · exact huser d hd (hax d hd)
-
-/-- **Published theorems are true**, if kernels are sound and correct environments have
-only true statements. -/
-theorem shown_true (hrun : ∀ c : Check, c.Needed → run c)
+/-- **Published theorems hold**, read as a reader reads them, if kernels resolve names
+and are sound, and correct environments state only true things. -/
+theorem shown_holds (hrun : ∀ c : Check, c.Needed → run c)
     (hB : IsBundle B) (hS : BundleInSS B (Space (guestWith P Good run) KP Ap))
     {V : Policy}
     (hthr : ∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) → S.length < V.threshold)
     (hsign : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L)
-    {T : ℕ → Prop} (hsound : KernelsSound P T) (henv : EnvsTrue P GoodEnv T)
+    (hres : KernelsResolve P) (hsound : KernelsSound P) (henv : EnvsTrue P GoodEnv)
     {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal} {shown : List Shown}
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
-    ∀ e ∈ shown, T e.1.stmt := by
+    ∀ e ∈ shown, Holds (readerMeaning P J.env (shown.map (·.1))) e.1 := by
   have hA := verifier_sound_with hrun hB hS hthr hsign hv hacc
-  obtain ⟨inp, rfl, hrunok, hsnd, -, hpool', -⟩ := hA.final_run
-  have hpool := runOK_true hsound henv hA.good_env hA.kernels_nonempty hrunok
+  obtain ⟨inp, rfl, hrunok, hsnd, -, hpool, hmean⟩ := hA.final_run
+  have hsame := hmean hres
+  have hall := runOK_holds hres hsound henv hA.good_env hA.kernels_nonempty hrunok
   intro e he
   obtain ⟨q, hq, h⟩ := hsnd e he
-  rw [h, meaning_stmt]
-  exact hpool q (hpool' hq)
+  have hin : e.1 ∈ shown.map (·.1) := List.mem_map_of_mem he
+  refine holds_congr ?_ (kernelMeaning_wf inp) (fun n hn ↦ (hsame.read _ hin n (.inr hn)).symm)
+    (hall _ ?_)
+  · rw [h]; exact meaning_wf _ _
+  · rw [scope_eq, h]
+    exact List.mem_append_right _ (List.mem_map_of_mem (hpool hq))
 
 end MarginModel

@@ -1,8 +1,8 @@
 /-
 # Sanity checks: an honest execution
 
-Owner `1` proves a public module with one theorem `thm1`, whose statement mentions
-`Real.pi` (`100`), over environment `5`, with image `7` and kernel `0`. Signer `2` signs
+Owner `1` proves a public module with one theorem `thm1 : Real.pi = 3` (`Real.pi` is
+`100`), over environment `5`, with image `7` and kernel `0`. Signer `2` signs
 `L0`; the verifier `V0` accepts. Every hypothesis of `verifier_sound` and
 `published_true` holds, so their conclusions are not vacuous.
 -/
@@ -23,8 +23,8 @@ macro "run_checks" : tactic => `(tactic| (
     | (simp only [Check.holds, P]; intro k hk; cases hk; done)
     | (simp only [Check.holds, Pns, P]; intro k _
        exact ⟨trivial, by unfold ToyAccepts; decide +kernel⟩)
-    | (simp only [Check.holds, Pns, P]; decide +kernel)
-    | (simp only [Check.holds, P]; decide +kernel)))
+    | (simp only [Check.holds, Pns, P, Input.openedDefsFull, Input.openedClosed]; decide +kernel)
+    | (simp only [Check.holds, P, Input.openedDefsFull, Input.openedClosed]; decide +kernel)))
 
 /-- A run of image `7` commits `out P inp` on `w`, if `inp` passes the checks `run`. -/
 theorem goodRun {run : Check → Prop} {i : ℕ} {inp : Input} {w : Msg}
@@ -36,10 +36,8 @@ theorem badRun {run : Check → Prop} {i : ℕ} (hi : i ≠ 7) {w : Msg} {J : Jo
     (guestWith P Good0 run).Run i w (.jr J) :=
   ⟨trivial, fun h ↦ absurd h hi⟩
 
-/-- A theorem whose statement mentions `Real.pi`. -/
-def thm1 : Decl :=
-  { name := 1, stmt := 9, body := 3, isThm := true, axioms := [], typeRefs := [100],
-    valueRefs := [] }
+/-- `Real.pi = 3`. -/
+def thm1 : Decl := thm 1 (.const 100) (.num 3)
 
 /-- The input of most runs below: image `7`, environment `5`, owner `1`, public, kernel
 `0`; nothing declared yet. -/
@@ -78,9 +76,10 @@ theorem honest_accepted : Accepted P Good0 GoodEnv0 KP0 (Ap apH) V0 7 JH (shown1
     (signers_honest V0 rfl (by simp [apH])) L0 _ 7 5 JH _ (vNode_run1) acceptsH
 
 /-- **`published_true` is not vacuous.** -/
-theorem honest_true : ∀ e ∈ shown1 thm1, T0 e.1.stmt :=
+theorem honest_true :
+    ∀ e ∈ shown1 thm1, Holds (readerMeaning P JH.env ((shown1 thm1).map (·.1))) e.1 :=
   Properties.published_true execH V0 (fewer_compromised V0 rfl)
-    (signers_honest V0 rfl (by simp [apH])) T0 P_sound P_envs_true L0 _ 7 5 JH _
+    (signers_honest V0 rfl (by simp [apH])) P_resolves P_sound P_envs_true L0 _ 7 5 JH _
     (vNode_run1) acceptsH
 
 /-- **With every check, nothing proves `False`.** In any execution of Margin's image where
@@ -91,8 +90,8 @@ theorem no_false {B : Bundle Strand} {extra : ℕ → Msg → Prop} (hx : ∀ m,
     (hE : Execution (guest P Good0) KP0 (Ap extra) B) {V : Policy} (hV : V.signers = [2])
     (hV1 : V.threshold = 1) {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal}
     {shown : List Shown} (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
-    (hacc : VAccepts P V L sigs i J shown) : ∀ e ∈ shown, e.1.stmt ≠ 0 :=
-  Properties.published_true hE V (fewer_compromised V hV1) (signers_honest V hV hx) T0
-    P_sound P_envs_true L sigs i n0 J shown hv hacc
+    (hacc : VAccepts P V L sigs i J shown) : ∀ e ∈ shown, e.1.stmt ≠ falseStmt :=
+  fun e he h ↦ not_holds_false h (Properties.published_true hE V (fewer_compromised V hV1)
+    (signers_honest V hV hx) P_resolves P_sound P_envs_true L sigs i n0 J shown hv hacc e he)
 
 end MarginModel.Sanity

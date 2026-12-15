@@ -65,6 +65,22 @@ theorem scope_eq (inp : Input) : inp.context ++ inp.user.map (meaning true) =
 theorem names_pool (inp : Input) : names (inp.pool.map (fun p ↦ meaning p.2 p.1)) = inp.names := by
   simp [names, Input.names, List.map_map, Function.comp_def]
 
+/-- If definitions are opened in full, the run has the body of every definition it
+declares. -/
+theorem pool_full {inp : Input} (h : inp.openedDefsFull) {d : Decl} {f : Bool}
+    (hp : (d, f) ∈ inp.pool) (hd : d.isThm = false) : f = true := by
+  simp only [Input.pool, List.mem_append, List.mem_map, Prod.mk.injEq] at hp
+  rcases hp with ⟨o, ho, rfl, rfl⟩ | ⟨_, _, -, rfl⟩
+  · exact h o ho hd
+  · rfl
+
+/-- So each of its declarations means, to the run, what it means in full. -/
+theorem pool_meaning {inp : Input} (h : inp.openedDefsFull) {d : Decl} {f : Bool}
+    (hp : (d, f) ∈ inp.pool) : meaning f d = meaning true d := by
+  cases hd : d.isThm
+  · rw [pool_full h hp hd]
+  · simp [meaning, hd]
+
 /-- The leaves a verifier accepted are exactly the entries of the final run's interface. -/
 theorem shown_exact {inp : Input} (hpub : inp.isPublic = true) {shown : List Shown}
     (hall : shown.length = (out P inp).size) (hdist : (shown.map (·.1.name)).Nodup)
@@ -113,7 +129,7 @@ theorem final_meaning {inp : Input} {w : Msg} (hc : ∀ c : Check, c.Needed → 
   set poolE := inp.pool.map (fun p ↦ meaning p.2 p.1)
   have hnodup := hscope.nodup
   have hK : ∀ n, inp.kernelMeaning n = (envE ++ poolE).find? (·.name == n) := by
-    intro n; simp only [Input.kernelMeaning, scope_eq, envE, poolE]
+    intro n; simp only [Input.kernelMeaning, resolve, scope_eq, envE, poolE]
   have hdistE : (names (shown.map (·.1))).Nodup := by
     simpa [names, List.map_map, Function.comp_def] using hdist
   have hifaceS : ∀ q ∈ inp.iface, meaning q.2 q.1 ∈ envE ++ poolE := fun q hq ↦
@@ -177,7 +193,7 @@ theorem final_meaning {inp : Input} {w : Msg} (hc : ∀ c : Check, c.Needed → 
   · obtain ⟨e, he, rfl⟩ := List.mem_map.1 hx
     obtain ⟨q, hq, h⟩ := hsound e he
     rw [h] at hthm ⊢
-    have := hc .defsInFull (by decide) q hq (by simpa using hthm)
-    rw [this]; exact meaning_def (by simpa using hthm)
+    rw [pool_meaning (hc .openedDefsFull (by decide)) (hc .ifaceInPool (by decide) hq)]
+    exact meaning_def (by simpa using hthm)
 
 end MarginModel

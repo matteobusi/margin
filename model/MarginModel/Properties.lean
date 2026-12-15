@@ -18,7 +18,7 @@ The assumptions of `docs/protocol.md` are:
   `KernelsSound`, hypotheses of the properties that need them.
 
 Other hypotheses are named in each statement: `KP` (compromised principals), `Ap` (what
-each honest signer decides to sign), `Good`, `GoodEnv`, `T` (truth of statements).
+each honest signer decides to sign), `Good`, `GoodEnv`.
 -/
 import MarginModel.Proofs.Verifier
 
@@ -98,27 +98,29 @@ theorem verifier_sound (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (fun c _ ↦ hacc c)
 
 /-- **Published theorems are true.** Under the hypotheses of `verifier_sound`, if kernels
-are sound for a notion of truth `T` (A7) and correct environments state only true things,
-every published leaf has a true statement. In particular, no published leaf states
+resolve names (A6) and are sound (A7), and correct environments state only true things,
+every published leaf holds, its names read as a reader reads them: as the environment's
+declarations, or as the other published leaves. In particular, no published leaf states
 `False`. -/
 theorem published_true (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (fewer_compromised : ∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) →
       S.length < V.threshold)
     (signers_honest : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L)
-    (T : ℕ → Prop) (kernels_sound : KernelsSound P T) (envs_true : EnvsTrue P GoodEnv T)
+    (kernels_resolve : KernelsResolve P) (kernels_sound : KernelsSound P)
+    (envs_true : EnvsTrue P GoodEnv)
     (L : TrustLists) (sigs : Msg) (i n0 : ℕ) (J : Journal) (shown : List Shown)
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : VAccepts P V L sigs i J shown) :
-    ∀ e ∈ shown, T e.1.stmt :=
-  shown_true (fun _ _ ↦ trivial) hE.1 hE.2 fewer_compromised signers_honest kernels_sound
-    envs_true hv (fun c _ ↦ hacc c)
+    ∀ e ∈ shown, Holds (readerMeaning P J.env (shown.map (·.1))) e.1 :=
+  shown_holds (fun _ _ ↦ trivial) hE.1 hE.2 fewer_compromised signers_honest kernels_resolve
+    kernels_sound envs_true hv (fun c _ ↦ hacc c)
 
 /-! ## Checks the properties do not need
 
 Both end-to-end properties hold for an image that skips the checks `depsPrivate`,
-`exportsIn`, `coneEnv` and `namesUnique`, and a verifier that skips `recent` and
-`kernelsListed`. Every other check is needed: `Sanity/Attacks.lean` and
-`Sanity/Meaning.lean` break a property without each of them. -/
+`exportsIn`, `coneEnv`, `defsInFull` and `namesUnique`, and a verifier that skips
+`recent` and `kernelsListed`. The proofs use every other check; `Sanity/` breaks a
+property without each of them but `openedDefsFull` (see `model/README.md`). -/
 
 theorem verifier_sound_needed_only (hE : Execution (guestWith P Good Check.Needed) KP Ap B)
     (V : Policy)
@@ -136,12 +138,13 @@ theorem published_true_needed_only (hE : Execution (guestWith P Good Check.Neede
     (fewer_compromised : ∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) →
       S.length < V.threshold)
     (signers_honest : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L)
-    (T : ℕ → Prop) (kernels_sound : KernelsSound P T) (envs_true : EnvsTrue P GoodEnv T)
+    (kernels_resolve : KernelsResolve P) (kernels_sound : KernelsSound P)
+    (envs_true : EnvsTrue P GoodEnv)
     (L : TrustLists) (sigs : Msg) (i n0 : ℕ) (J : Journal) (shown : List Shown)
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
-    ∀ e ∈ shown, T e.1.stmt :=
-  shown_true (fun _ h ↦ h) hE.1 hE.2 fewer_compromised signers_honest kernels_sound
-    envs_true hv hacc
+    ∀ e ∈ shown, Holds (readerMeaning P J.env (shown.map (·.1))) e.1 :=
+  shown_holds (fun _ h ↦ h) hE.1 hE.2 fewer_compromised signers_honest kernels_resolve
+    kernels_sound envs_true hv hacc
 
 end MarginModel.Properties

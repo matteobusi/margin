@@ -34,7 +34,10 @@ open MarginModel
 #print axioms Sanity.onRoot_needed
 #print axioms Sanity.noShadowing_needed
 #print axioms Sanity.coneClosed_needed
-#print axioms Sanity.defsInFull_needed
+#print axioms Sanity.openedClosed_needed
+#print axioms Sanity.envTags_needed
+#print axioms Sanity.finalAB_refused
+#print axioms Sanity.finalPi_refused
 #print axioms Sanity.kernelsResolve_needed
 #print axioms Sanity.allLeaves_needed
 #print axioms Sanity.distinct_needed

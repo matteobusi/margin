@@ -93,6 +93,43 @@ def run3 : Bundle Strand where
 
 theorem run3_bundle : IsBundle (run3 L a i J i' J' i'' J'') := by unfold run3; pbundle
 
+/-- The attacker pairs two messages. -/
+abbrev sCat (g h : Msg) : Strand := (10, [⊖ g, ⊖ h, ⊕ .pair g h])
+abbrev sData8 : Strand := (8, [⊕ .data 0])
+
+/-- Two receipts side by side: `zk i' (jr J')` and `zk i'' (jr J'')`, each from `data 0`,
+paired by the attacker; then `zk i (jr J)` from the pair. -/
+def runFork : Bundle Strand where
+  nodes := [⟨sVer L a i J, 1⟩, ⟨sVer L a i J, 0⟩,
+    ⟨sProve i J 4 (.pair (.zk i' (.jr J')) (.zk i'' (.jr J''))), 1⟩,
+    ⟨sProve i J 4 (.pair (.zk i' (.jr J')) (.zk i'' (.jr J''))), 0⟩,
+    ⟨sCat (.zk i' (.jr J')) (.zk i'' (.jr J'')), 2⟩,
+    ⟨sCat (.zk i' (.jr J')) (.zk i'' (.jr J'')), 1⟩,
+    ⟨sProve i'' J'' 7 (.data 0), 1⟩, ⟨sProve i'' J'' 7 (.data 0), 0⟩, ⟨sData8, 0⟩,
+    ⟨sCat (.zk i' (.jr J')) (.zk i'' (.jr J'')), 0⟩,
+    ⟨sProve i' J' 6 (.data 0), 1⟩, ⟨sProve i' J' 6 (.data 0), 0⟩, ⟨sData, 0⟩,
+    ⟨sSign L a, 1⟩, ⟨sSign L a, 0⟩, ⟨sLists L, 0⟩]
+  intra := [(⟨sVer L a i J, 0⟩, ⟨sVer L a i J, 1⟩),
+    (⟨sProve i J 4 (.pair (.zk i' (.jr J')) (.zk i'' (.jr J''))), 0⟩,
+      ⟨sProve i J 4 (.pair (.zk i' (.jr J')) (.zk i'' (.jr J''))), 1⟩),
+    (⟨sCat (.zk i' (.jr J')) (.zk i'' (.jr J'')), 1⟩,
+      ⟨sCat (.zk i' (.jr J')) (.zk i'' (.jr J'')), 2⟩),
+    (⟨sCat (.zk i' (.jr J')) (.zk i'' (.jr J'')), 0⟩,
+      ⟨sCat (.zk i' (.jr J')) (.zk i'' (.jr J'')), 1⟩),
+    (⟨sProve i'' J'' 7 (.data 0), 0⟩, ⟨sProve i'' J'' 7 (.data 0), 1⟩),
+    (⟨sProve i' J' 6 (.data 0), 0⟩, ⟨sProve i' J' 6 (.data 0), 1⟩),
+    (⟨sSign L a, 0⟩, ⟨sSign L a, 1⟩)]
+  inter := [(⟨sProve i J 4 (.pair (.zk i' (.jr J')) (.zk i'' (.jr J''))), 1⟩, ⟨sVer L a i J, 1⟩),
+    (⟨sSign L a, 1⟩, ⟨sVer L a i J, 0⟩),
+    (⟨sCat (.zk i' (.jr J')) (.zk i'' (.jr J'')), 2⟩,
+      ⟨sProve i J 4 (.pair (.zk i' (.jr J')) (.zk i'' (.jr J''))), 0⟩),
+    (⟨sProve i'' J'' 7 (.data 0), 1⟩, ⟨sCat (.zk i' (.jr J')) (.zk i'' (.jr J'')), 1⟩),
+    (⟨sData8, 0⟩, ⟨sProve i'' J'' 7 (.data 0), 0⟩),
+    (⟨sProve i' J' 6 (.data 0), 1⟩, ⟨sCat (.zk i' (.jr J')) (.zk i'' (.jr J'')), 0⟩),
+    (⟨sData, 0⟩, ⟨sProve i' J' 6 (.data 0), 0⟩), (⟨sLists L, 0⟩, ⟨sSign L a, 0⟩)]
+
+theorem runFork_bundle : IsBundle (runFork L a i J i' J' i'' J'') := by unfold runFork; pbundle
+
 end
 
 /-! ## The shapes are executions -/
@@ -131,6 +168,23 @@ theorem run3_exec (hsign : Ap a (.lists L))
   all_goals first
     | exact .inr (.verifier _ _ _ _) | exact h4 | exact h6 | exact h7
     | exact .inl (.data _ _) | exact .inl (.lists _ _) | exact .inr (.approve _ _ _ hsign)
+
+theorem runFork_exec (hsign : Ap a (.lists L))
+    (h4 : Space G KP Ap (sProve i J 4 (.pair (.zk i' (.jr J')) (.zk i'' (.jr J'')))))
+    (h6 : Space G KP Ap (sProve i' J' 6 (.data 0)))
+    (h7 : Space G KP Ap (sProve i'' J'' 7 (.data 0))) :
+    Execution G KP Ap (runFork L a i J i' J' i'' J'') := by
+  refine ⟨runFork_bundle L a i J i' J' i'' J'', fun n hn ↦ ?_⟩
+  simp only [Bundle.mem_def, runFork, List.mem_cons, List.not_mem_nil, or_false] at hn
+  rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl
+  all_goals first
+    | exact .inr (.verifier _ _ _ _) | exact h4 | exact h6 | exact h7
+    | exact .inl (.data _ _) | exact .inl (.lists _ _) | exact .inr (.approve _ _ _ hsign)
+    | exact .inl (.cat _ _ _)
+
+theorem vNode_runFork : vNode L a i J ∈ runFork L a i J i' J' i'' J'' := by
+  simp [runFork, Bundle.mem_def]
 
 theorem vNode_run1 : vNode L a i J ∈ run1 L a i J := by simp [run1, Bundle.mem_def]
 theorem vNode_run2 : vNode L a i J ∈ run2 L a i J i' J' := by simp [run2, Bundle.mem_def]

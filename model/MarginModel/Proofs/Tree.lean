@@ -68,13 +68,15 @@ theorem tree_ok (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {j : Ms
         (chk .axiomsOK (by decide))
         (fun d hd hne ha ↦ hsig _ _ (chk .depApprovals (by decide) d hd hne) ha)
         (fun d hd ↦ (hbelow d hd).choose_spec.1)
+        (chk .openedClosed (by decide)) (chk .openedDefsFull (by decide))
+        (chk .ifaceInPool (by decide))
         (fun d hd ↦ (hbelow d hd).choose_spec.2.2.1) ?_
       intro o ho
       obtain ⟨hod, hroot⟩ := chk .openedOnRoot (by decide) o ho
-      obtain ⟨dw, heq, hdc, -⟩ := hbelow o.dep hod
+      obtain ⟨dw, heq, -, -⟩ := hbelow o.dep hod
       rw [heq] at hroot
-      obtain ⟨-, f, hf⟩ := priv_on_root hroot
-      exact ⟨hod, f, hdc .ifaceInPool (hrun _ (by decide)) hf⟩
+      obtain ⟨-, hf, hr⟩ := priv_on_root hroot
+      exact ⟨hod, hf, hr⟩
     · intro u hu ha
       obtain ⟨d, hd, hu'⟩ := mem_out_uses.1 hu
       obtain ⟨hu'', hne⟩ := mem_usesOf.1 hu'

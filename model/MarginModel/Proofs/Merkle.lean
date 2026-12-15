@@ -47,14 +47,14 @@ end HashFn
 /-- The leaves of an interface tree. -/
 theorem ifaceTree_leaves (inp : Input) : (ifaceTree inp).leaves =
     if inp.isPublic then inp.iface.map (fun p ↦ .pub (meaning p.2 p.1))
-    else .salt inp.salt :: inp.iface.map (fun p ↦ .priv p.1) := by
+    else .salt inp.salt :: inp.iface.map (fun p ↦ .priv p.1 (inp.envRefs p.1)) := by
   unfold ifaceTree; split <;> simp [Tree.leaves]
 
 /-- A private leaf on the root of a run's interface is a declaration of a private
 interface. -/
-theorem priv_on_root {P : Params} {inp : Input} {d : Decl} {p : Path}
-    (h : P.H.climb p (P.H.leaf (.priv d)) = (out P inp).iface) :
-    inp.isPublic = false ∧ ∃ f, (d, f) ∈ inp.iface := by
+theorem priv_on_root {P : Params} {inp : Input} {d : Decl} {r : List ℕ} {p : Path}
+    (h : P.H.climb p (P.H.leaf (.priv d r)) = (out P inp).iface) :
+    inp.isPublic = false ∧ (∃ f, (d, f) ∈ inp.iface) ∧ r = inp.envRefs d := by
   have := P.H.climb_sound _ p _ h
   rw [ifaceTree_leaves] at this
   split at this
@@ -63,7 +63,7 @@ theorem priv_on_root {P : Params} {inp : Input} {d : Decl} {p : Path}
     simp only [List.mem_cons, List.mem_map, reduceCtorEq, false_or] at this
     obtain ⟨q, hq, he⟩ := this
     cases he
-    exact ⟨by simpa using hp, q.2, hq⟩
+    exact ⟨by simpa using hp, ⟨q.2, hq⟩, rfl⟩
 
 /-- A public leaf on the root of a public run's interface is the meaning of an interface
 declaration. -/

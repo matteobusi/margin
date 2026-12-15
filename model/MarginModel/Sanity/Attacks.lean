@@ -29,7 +29,7 @@ def Attack (G : Guest) (V : Policy) (vrun : VCheck → Prop)
 
 /-- A published leaf states `False`. -/
 def ProvesFalse (_ : ℕ → Msg → Prop) (_ : Journal) (shown : List Shown) : Prop :=
-  ∃ e ∈ shown, e.1.stmt = 0
+  ∃ e ∈ shown, e.1.stmt = falseStmt
 /-- The owner of the journal never approved it. -/
 def OwnerNotApproved (Ap : ℕ → Msg → Prop) (J : Journal) (_ : List Shown) : Prop :=
   ¬ Ap J.owner (.jr J)
@@ -45,18 +45,16 @@ abbrev full : Guest := guest P Good0
 /-! ## Declarations used by the attacks -/
 
 /-- A theorem of `False`, named `n`, with axioms `ax`. -/
-def falseThm (n : ℕ) (ax : List ℕ := []) : Decl :=
-  { name := n, stmt := 0, body := 3, isThm := true, axioms := ax, typeRefs := [],
-    valueRefs := [] }
+def falseThm (n : ℕ) (ax : List ℕ := []) : Decl := thm n (.num 0) (.num 1) ax
 
 /-- A private journal claiming a module whose interface holds `badAxiom`, of image `i`. -/
 def fakeDep (i : ℕ) : Journal :=
   { self := i, kernels := [0], env := 5, owner := 1, uses := [], module := 2,
-    isPublic := false, iface := hash.leaf (.priv badAxiom), size := 1 }
+    isPublic := false, iface := hash.leaf (.priv badAxiom []), size := 1 }
 
 /-- Opening `d` in full from `dep`, along `path`. -/
 def openIn (dep : Journal) (d : Decl) (path : Path) : Opening :=
-  { dep := dep, decl := d, full := true, path := path }
+  { dep := dep, decl := d, full := true, fromEnv := [], path := path }
 
 /-- The audit path of the one declaration of a private interface (after the salt). -/
 def privPath : Path := [(true, hash.leaf (.salt 0)), (false, hash.empty)]
@@ -96,7 +94,7 @@ One run: the final run itself breaks the rule. -/
 
 /-- The usual ending of a one-run attack that publishes `False`. -/
 theorem oneRunFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J : Journal} {d : Decl}
-    (hd : d.stmt = 0)
+    (hd : d.stmt = falseStmt)
     (hrun : Space G KP0 (Ap (approves J)) (sProve 7 J 4 (.data 0)))
     (hacc : ∀ c, vrun c → c.holds P V L0 (.sig 2 (.lists L0)) 7 J (shown1 d)) :
     Attack G V vrun ProvesFalse :=
@@ -196,7 +194,7 @@ def finalOver (d : Journal) (thm : Decl) : Input :=
 
 /-- The usual ending of a two-run attack that publishes `False`. -/
 theorem twoRunsFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J J' : Journal}
-    {i' : ℕ} (hd : (falseThm 2).stmt = 0)
+    {i' : ℕ} (hd : (falseThm 2).stmt = falseStmt)
     (h4 : Space G KP0 (Ap (approves J)) (sProve 7 J 4 (.zk i' (.jr J'))))
     (h6 : Space G KP0 (Ap (approves J)) (sProve i' J' 6 (.data 0)))
     (hacc : ∀ c, vrun c → c.holds P V L0 (.sig 2 (.lists L0)) 7 J (shown1 (falseThm 2))) :
@@ -220,17 +218,13 @@ theorem depsSameEnv_needed : Attack (without .depsSameEnv) V0 (fun _ ↦ True) P
 
 /-- **Without `depApprovals`**, owner `1` uses a module of owner `3`, who never approved
 it. -/
-def thmA : Decl :=
-  { name := 3, stmt := 9, body := 3, isThm := true, axioms := [], typeRefs := [],
-    valueRefs := [] }
+def thmA : Decl := thm 3 (.num 1) (.num 1)
 def depOf3 : Input :=
   { privRun 3 with
     user := [thmA]
     exports := [3]
     iface := [(thmA, true)] }
-def thm2 : Decl :=
-  { name := 2, stmt := 9, body := 3, isThm := true, axioms := [], typeRefs := [],
-    valueRefs := [] }
+def thm2 : Decl := thm 2 (.num 1) (.num 1)
 def inpDA : Input :=
   { base with
     deps := [out P depOf3]

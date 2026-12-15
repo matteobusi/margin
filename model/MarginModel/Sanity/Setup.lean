@@ -1,13 +1,14 @@
 /-
 # Sanity checks: the setting
 
-A hash satisfying A2, and toy parameters in which "proving `False`" can be observed:
-statement `0` is `False`, a kernel proves it only from a declaration of its context that
-states it or with the axiom `0` (`sorryAx`), and the axiom policy refuses axiom `0`.
+A hash satisfying A2, and toy parameters. Statements are evaluated: a kernel accepts a
+declaration that holds, or anything if its context states something false, or anything
+proved with axiom `0` (`sorryAx`); the axiom policy refuses axiom `0`. Such a kernel is
+sound (A7), and resolves names (A6).
 
 * Image `7` is Margin's guest; image `9` is the attacker's.
-* Environment `5` is correct: `100` is `Real.pi`, `101` is `Real.sin`, whose body
-  mentions `Real.pi`. Environment `6` is not: it has a theorem `102` of `False`.
+* Environment `5` is correct: `100` is `Real.pi := 3`, `101` is `Real.sin := Real.pi + 1`.
+  Environment `6` is not: it has a theorem `102` of `False`.
 * List signer `2` signs the lists `L0`: image `7` with kernel `0`, environment `5`.
 * Nobody is compromised.
 -/
@@ -22,28 +23,71 @@ open MarginModel StrandsLean
 
 /-! ## A2 can hold -/
 
-def encDecl (d : Decl) : ℕ :=
-  Encodable.encode (d.name, d.stmt, d.body, d.isThm, d.axioms, d.typeRefs, d.valueRefs)
+/-- Injective encodings of terms, statements, declarations and entries. -/
+def encTerm : Term → ℕ
+  | .num k => 3 * k
+  | .const n => 3 * n + 1
+  | .add a b => 3 * Nat.pair (encTerm a) (encTerm b) + 2
 
-def encEntry (e : Entry) : ℕ :=
-  Encodable.encode (e.name, e.stmt, e.body, e.isThm, e.axioms, e.refs)
+theorem encTerm_inj : Function.Injective encTerm := by
+  intro a b h
+  induction a generalizing b with
+  | num k => cases b <;> simp only [encTerm] at h <;> first | omega | (congr 1; omega)
+  | const n => cases b <;> simp only [encTerm] at h <;> first | omega | (congr 1; omega)
+  | add a1 a2 ih1 ih2 =>
+    cases b with
+    | num _ | const _ => simp only [encTerm] at h; omega
+    | add b1 b2 =>
+      simp only [encTerm] at h
+      have := Nat.pair_eq_pair.mp
+        (by omega : Nat.pair (encTerm a1) (encTerm a2) = Nat.pair (encTerm b1) (encTerm b2))
+      rw [ih1 this.1, ih2 this.2]
+
+def encStmt : Stmt → ℕ
+  | .nat => 0
+  | .eq a b => Nat.pair (encTerm a) (encTerm b) + 1
+
+theorem encStmt_inj : Function.Injective encStmt := by
+  intro a b h
+  cases a with
+  | nat => cases b with
+    | nat => rfl
+    | eq _ _ => simp only [encStmt] at h; omega
+  | eq a1 a2 => cases b with
+    | nat => simp only [encStmt] at h; omega
+    | eq b1 b2 =>
+      simp only [encStmt] at h
+      have := Nat.pair_eq_pair.mp
+        (by omega : Nat.pair (encTerm a1) (encTerm a2) = Nat.pair (encTerm b1) (encTerm b2))
+      rw [encTerm_inj this.1, encTerm_inj this.2]
+
+def encDecl (d : Decl) : ℕ :=
+  Encodable.encode (d.name, encStmt d.stmt, encTerm d.body, d.isThm, d.axioms)
 
 theorem encDecl_inj : Function.Injective encDecl := by
   intro a b h
-  have := Encodable.encode_injective
-    (α := ℕ × ℕ × ℕ × Bool × List ℕ × List ℕ × List ℕ) h
-  cases a; cases b; simp_all
+  have := Encodable.encode_injective (α := ℕ × ℕ × ℕ × Bool × List ℕ) h
+  simp only [Prod.mk.injEq] at this
+  obtain ⟨h1, h2, h3, h4, h5⟩ := this
+  cases a; cases b
+  simp_all [encStmt_inj.eq_iff, encTerm_inj.eq_iff]
+
+def encEntry (e : Entry) : ℕ :=
+  Encodable.encode (e.name, encStmt e.stmt, e.body.map encTerm, e.isThm, e.axioms, e.refs)
 
 theorem encEntry_inj : Function.Injective encEntry := by
   intro a b h
-  have := Encodable.encode_injective
-    (α := ℕ × ℕ × Option ℕ × Bool × List ℕ × List ℕ) h
-  cases a; cases b; simp_all
+  have := Encodable.encode_injective (α := ℕ × ℕ × Option ℕ × Bool × List ℕ × List ℕ) h
+  simp only [Prod.mk.injEq] at this
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := this
+  have h3' := Option.map_injective encTerm_inj h3
+  cases a; cases b
+  simp_all [encStmt_inj.eq_iff]
 
 /-- Leaves, nodes and the empty tree in disjoint residues modulo 5. -/
 def encLeaf : Leaf → ℕ
   | .pub e => 5 * encEntry e
-  | .priv d => 5 * encDecl d + 1
+  | .priv d r => 5 * Nat.pair (encDecl d) (Encodable.encode r) + 1
   | .salt s => 5 * s + 2
 
 theorem encLeaf_mod (l : Leaf) : encLeaf l % 5 < 3 := by
@@ -56,7 +100,10 @@ def hash : HashFn where
   leaf_inj a b h := by
     cases a <;> cases b <;> simp only [encLeaf] at h <;> try omega
     · exact congrArg _ (encEntry_inj (by omega))
-    · exact congrArg _ (encDecl_inj (by omega))
+    · rename_i d r d' r'
+      have := Nat.pair_eq_pair.mp (by omega :
+        Nat.pair (encDecl d) (Encodable.encode r) = Nat.pair (encDecl d') (Encodable.encode r'))
+      rw [encDecl_inj this.1, Encodable.encode_injective this.2]
     · exact congrArg _ (by omega)
   node_inj h := Nat.pair_eq_pair.mp (by omega)
   leaf_ne_node l _ _ := by have := encLeaf_mod l; omega
@@ -64,6 +111,94 @@ def hash : HashFn where
   empty_ne_leaf l := by have := encLeaf_mod l; omega
 
 theorem A2_satisfiable : Nonempty HashFn := ⟨hash⟩
+
+/-! ## Evaluating statements -/
+
+/-- The value of `t` when names mean `M`, in at most `fuel` steps. -/
+def eval (M : ℕ → Option Entry) : ℕ → Term → Option ℕ
+  | 0, _ => none
+  | _ + 1, .num k => some k
+  | f + 1, .const n => ((M n).bind (·.body)).bind (eval M f)
+  | f + 1, .add a b => (eval M f a).bind fun x ↦ (eval M f b).map (x + ·)
+
+theorem eval_sound {M : ℕ → Option Entry} :
+    ∀ (f : ℕ) (t : Term) (v : ℕ), eval M f t = some v → Value M t v
+  | 0, _, _, h => by simp [eval] at h
+  | f + 1, .num k, v, h => by simp only [eval, Option.some.injEq] at h; subst h; exact .num k
+  | f + 1, .const n, v, h => by
+    simp only [eval, Option.bind_eq_some_iff] at h
+    obtain ⟨b, ⟨e, he, hb⟩, hv⟩ := h
+    exact .const n e b v he hb (eval_sound f b v hv)
+  | f + 1, .add a b, v, h => by
+    simp only [eval, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+    obtain ⟨x, hx, y, hy, rfl⟩ := h
+    exact .add a b x y (eval_sound f a x hx) (eval_sound f b y hy)
+
+theorem value_det {M : ℕ → Option Entry} {t : Term} {v : ℕ} (h : Value M t v) :
+    ∀ {v'}, Value M t v' → v = v' := by
+  induction h with
+  | num k => intro v' h'; cases h'; rfl
+  | const n e b v he hb _ ih =>
+    intro v' h'
+    cases h' with
+    | const _ e' b' _ he' hb' hv' =>
+      rw [he] at he'; cases he'; rw [hb] at hb'; cases hb'; exact ih hv'
+  | add a b x y _ _ iha ihb =>
+    intro v' h'
+    cases h' with
+    | add _ _ x' y' ha hb => rw [iha ha, ihb hb]
+
+/-- `e` holds when names mean `M`, by evaluation. -/
+def holdsB (M : ℕ → Option Entry) (e : Entry) : Bool :=
+  match e.stmt with
+  | .nat => true
+  | .eq a b => match eval M 50 a, eval M 50 b with
+    | some x, some y => x == y
+    | _, _ => false
+
+/-- `e` is false when names mean `M`, by evaluation. -/
+def falseB (M : ℕ → Option Entry) (e : Entry) : Bool :=
+  match e.stmt with
+  | .nat => false
+  | .eq a b => match eval M 50 a, eval M 50 b with
+    | some x, some y => x != y
+    | _, _ => false
+
+theorem holdsB_sound {M : ℕ → Option Entry} {e : Entry} (h : holdsB M e = true) :
+    Holds M e := by
+  unfold holdsB at h; unfold Holds
+  split at h
+  · rename_i hs; rw [hs]; trivial
+  · rename_i a b hs
+    rw [hs]
+    split at h
+    · rename_i x y hx hy
+      simp only [beq_iff_eq] at h; subst h
+      exact ⟨x, eval_sound _ _ _ hx, eval_sound _ _ _ hy⟩
+    · cases h
+
+theorem falseB_sound {M : ℕ → Option Entry} {e : Entry} (h : falseB M e = true) :
+    ¬ Holds M e := by
+  unfold falseB at h; unfold Holds
+  split at h
+  · cases h
+  · rename_i a b hs
+    rw [hs]
+    split at h
+    · rename_i x y hx hy
+      rintro ⟨v, ha, hb⟩
+      have h1 := value_det (eval_sound _ _ _ hx) ha
+      have h2 := value_det (eval_sound _ _ _ hy) hb
+      simp only [bne_iff_ne, ne_eq] at h
+      exact h (h1.trans h2.symm)
+    · cases h
+
+/-- No reading makes `False` hold. -/
+theorem not_holds_false {M : ℕ → Option Entry} {e : Entry} (h : e.stmt = falseStmt) :
+    ¬ Holds M e := by
+  simp only [Holds, h, falseStmt]
+  rintro ⟨v, h0, h1⟩
+  cases h0; cases h1
 
 /-! ## Deciding `WellScoped` -/
 
@@ -89,16 +224,17 @@ theorem WellScoped.of_decide {E : List Entry} (h : wsGo [] E = true) : WellScope
 
 /-! ## The toy parameters -/
 
+/-- A definition `n := body`. -/
+def defn (n : ℕ) (body : Term) : Decl :=
+  { name := n, stmt := .nat, body := body, isThm := false, axioms := [] }
+/-- A theorem `n : a = b`, with axioms `ax`. -/
+def thm (n : ℕ) (a b : Term) (ax : List ℕ := []) : Decl :=
+  { name := n, stmt := .eq a b, body := .num 0, isThm := true, axioms := ax }
+
 /-- The environments. -/
-def piDecl : Decl :=
-  { name := 100, stmt := 7, body := 1, isThm := false, axioms := [], typeRefs := [],
-    valueRefs := [] }
-def sinDecl : Decl :=
-  { name := 101, stmt := 8, body := 2, isThm := false, axioms := [], typeRefs := [],
-    valueRefs := [100] }
-def badAxiom : Decl :=
-  { name := 102, stmt := 0, body := 0, isThm := true, axioms := [], typeRefs := [],
-    valueRefs := [] }
+def piDecl : Decl := defn 100 (.num 3)
+def sinDecl : Decl := defn 101 (.add (.const 100) (.num 1))
+def badAxiom : Decl := { thm 102 (.num 0) (.num 1) with stmt := falseStmt }
 
 def envDecl : ℕ → ℕ → Option Decl
   | 5, 100 => some piDecl
@@ -106,10 +242,12 @@ def envDecl : ℕ → ℕ → Option Decl
   | 6, 102 => some badAxiom
   | _, _ => none
 
-/-- A sound toy kernel: it proves `False` (statement `0`) only from a context declaration
-that states it, or with axiom `0`. -/
+/-- A sound toy kernel. Reading names as a kernel does, it accepts a declaration that
+holds, or anything if its context states something false, or anything proved with axiom
+`0`. -/
 def ToyAccepts (ctx : List Entry) (user : List Decl) : Prop :=
-  ∀ d ∈ user, d.stmt = 0 → (∃ y ∈ ctx, y.stmt = 0) ∨ 0 ∈ d.axioms
+  ∀ d ∈ user, holdsB (resolve (ctx ++ user.map (meaning true))) (meaning true d) = true ∨
+    (∃ y ∈ ctx, falseB (resolve (ctx ++ user.map (meaning true))) y = true) ∨ 0 ∈ d.axioms
 
 /-- The parameters. Every kernel resolves names (A6) and is sound (A7). -/
 def P : Params :=
@@ -122,25 +260,23 @@ def P : Params :=
 adapter that inserts the environment's declarations without checking them. -/
 def Pns : Params := { P with Accepts := fun _ ctx user ↦ True ∧ ToyAccepts ctx user }
 
-/-- Truth: every statement but `False`. -/
-def T0 (s : ℕ) : Prop := s ≠ 0
-
 def Good0 (i : ℕ) : Prop := i = 7
 def GoodEnv0 (e : ℕ) : Prop := e = 5
 def KP0 : ℕ → Prop := fun _ ↦ False
 
 theorem P_resolves : KernelsResolve P := fun _ _ _ h ↦ h.1
 
-theorem P_sound : KernelsSound P T0 := by
-  intro k ctx user ⟨_, h⟩ hctx d hd hax hstmt
-  rcases h d hd hstmt with ⟨y, hy, h0⟩ | h0
-  · exact hctx y hy h0
-  · exact hax h0
+theorem P_sound : KernelsSound P := by
+  intro k ctx user ⟨_, h⟩ hctx d hd hax
+  rcases h d hd with h | ⟨y, hy, hf⟩ | h0
+  · exact holdsB_sound h
+  · exact absurd (hctx y hy) (falseB_sound hf)
+  · exact absurd h0 hax
 
-theorem P_envs_true : EnvsTrue P GoodEnv0 T0 := by
+theorem P_envs_true : EnvsTrue P GoodEnv0 := by
   rintro e n d rfl h
   simp only [P, envDecl] at h
-  split at h <;> cases h <;> simp_all [T0, piDecl, sinDecl]
+  split at h <;> cases h <;> simp_all [Holds, meaning, piDecl, sinDecl, defn]
 
 /-! ## Lists and verifiers -/
 

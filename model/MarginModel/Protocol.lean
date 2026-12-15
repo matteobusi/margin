@@ -15,7 +15,7 @@ Contents:
 5. Roles: the attacker, signers, provers, verifiers (assumption A3); executions.
 6. What Margin's image checks, one check at a time (assumption A5).
 7. What the verifier checks, one check at a time; correct trust lists (assumption A4).
-8. Kernels: how they resolve names (A6) and when they are sound (A7).
+8. What statements say; kernels: how they resolve names (A6), when they are sound (A7).
 9. The conclusions: good trees of runs, true theorems, statements that mean what was
    checked.
 
@@ -38,27 +38,58 @@ open StrandsLean
 
 /-! ## 1. Data
 
-Principals, images, kernels, names, statements and hash values are natural numbers. -/
+Principals, images, kernels, names and hash values are natural numbers. Statements have
+structure, so that what a statement says depends on what its names mean. -/
 
-/-- A declaration: its name, its statement (type), its body (value or proof), whether it
-is a theorem, its recorded axioms, and the names its statement (`typeRefs`) and its body
-(`valueRefs`) mention. -/
+/-- A term: a number, a name (the value of the declaration of that name), or a sum. -/
+inductive Term where
+  | num : ℕ → Term
+  | const : ℕ → Term
+  | add : Term → Term → Term
+  deriving DecidableEq, Repr
+
+/-- A statement: `ℕ` (the type of a definition) or an equation (what a theorem states).
+`False` is `0 = 1`. -/
+inductive Stmt where
+  | nat : Stmt
+  | eq : Term → Term → Stmt
+  deriving DecidableEq, Repr
+
+/-- The names a term mentions. -/
+def Term.consts : Term → List ℕ
+  | .num _ => []
+  | .const n => [n]
+  | .add a b => a.consts ++ b.consts
+
+/-- The names a statement mentions. -/
+def Stmt.consts : Stmt → List ℕ
+  | .nat => []
+  | .eq a b => a.consts ++ b.consts
+
+/-- `False`. -/
+def falseStmt : Stmt := .eq (.num 0) (.num 1)
+
+/-- A declaration: its name, its statement (type), its body (value, or proof of a
+theorem), whether it is a theorem, and its recorded axioms. -/
 structure Decl where
   name : ℕ
-  stmt : ℕ
-  body : ℕ
+  stmt : Stmt
+  body : Term
   isThm : Bool
   axioms : List ℕ
-  typeRefs : List ℕ
-  valueRefs : List ℕ
   deriving DecidableEq, Repr
+
+/-- The names a declaration's statement mentions. -/
+def Decl.typeRefs (d : Decl) : List ℕ := d.stmt.consts
+/-- The names a declaration's body mentions. -/
+def Decl.valueRefs (d : Decl) : List ℕ := d.body.consts
 
 /-- What a declaration means, as an interface entry shows it: name, statement, axioms,
 the body if it is part of the meaning, and the names the meaning mentions. -/
 structure Entry where
   name : ℕ
-  stmt : ℕ
-  body : Option ℕ
+  stmt : Stmt
+  body : Option Term
   isThm : Bool
   axioms : List ℕ
   refs : List ℕ
@@ -100,11 +131,12 @@ structure TrustLists where
 
 /-! ## 2. Interface trees and their hash -/
 
-/-- A leaf of an interface tree: a public entry (final run), a full declaration (module
-run), or the salt of a private interface. -/
+/-- A leaf of an interface tree: a public entry (final run); a full declaration and the
+names it mentions that are the environment's (module run); or the salt of a private
+interface. -/
 inductive Leaf where
   | pub : Entry → Leaf
-  | priv : Decl → Leaf
+  | priv : Decl → List ℕ → Leaf
   | salt : ℕ → Leaf
   deriving DecidableEq
 
@@ -303,12 +335,14 @@ structure Params where
   H : HashFn
 
 /-- A declaration of a dependency, opened in a run: the dependency's journal, the
-declaration, whether it is opened in full, and its audit path in the dependency's
+declaration, whether it is opened in full, which of the names it mentions are the
+environment's (in the dependency's run), and its audit path in the dependency's
 interface. -/
 structure Opening where
   dep : Journal
   decl : Decl
   full : Bool
+  fromEnv : List ℕ
   path : Path
 
 /-- The private input of a run. -/
@@ -341,6 +375,11 @@ def Input.pool (inp : Input) : List (Decl × Bool) :=
 /-- The names of the run's declarations. -/
 def Input.names (inp : Input) : List ℕ := inp.pool.map (·.1.name)
 
+/-- The names declaration `d` mentions that are not the run's: in a run that passes its
+checks, those are the environment's. -/
+def Input.envRefs (inp : Input) (d : Decl) : List ℕ :=
+  (meaning true d).refs.filter (· ∉ inp.names)
+
 /-- What the kernels are given before the module: the environment declarations, then the
 opened ones, each as what it means to the run. -/
 def Input.context (inp : Input) : List Entry :=
@@ -350,7 +389,8 @@ def Input.context (inp : Input) : List Entry :=
 module run. -/
 def ifaceTree (inp : Input) : Tree :=
   if inp.isPublic then Tree.ofList (inp.iface.map fun p ↦ .pub (meaning p.2 p.1))
-  else .node (.leaf (.salt inp.salt)) (Tree.ofList (inp.iface.map fun p ↦ .priv p.1))
+  else .node (.leaf (.salt inp.salt))
+    (Tree.ofList (inp.iface.map fun p ↦ .priv p.1 (inp.envRefs p.1)))
 
 /-- What dependency `d` adds to the `uses` of a run of `owner`: `d` itself and what `d`
 uses, except the modules of `owner`. -/
@@ -370,10 +410,24 @@ def out (P : Params) (inp : Input) : Journal where
   iface := P.H.root (ifaceTree inp)
   size := inp.iface.length
 
+/-- Definitions are opened in full. (A definition opened as a statement would be an unknown
+constant to the kernels.) -/
+def Input.openedDefsFull (inp : Input) : Prop :=
+  ∀ o ∈ inp.opened, o.decl.isThm = false → o.full = true
+
+/-- **Openings are closed, each within its dependency.** Every name an opened declaration
+mentions is opened too: from the environment if the dependency's run read it there,
+otherwise from the same dependency. So every name means here what it meant in the run
+that checked the declaration. -/
+def Input.openedClosed (inp : Input) : Prop :=
+  ∀ o ∈ inp.opened, ∀ n ∈ (meaning true o.decl).refs,
+    (n ∈ o.fromEnv → n ∈ inp.envOpened.map (·.name)) ∧
+    (n ∉ o.fromEnv → ∃ o' ∈ inp.opened, o'.dep = o.dep ∧ o'.decl.name = n)
+
 /-- The checks of a run, in the order of `docs/protocol.md`, "Run". -/
 inductive Check where
   | envOpened | depsSameImage | depsSameEnv | depsPrivate | depReceipts | openedOnRoot
-  | kernelsAccept | axiomsOK | exportsIn | ifaceInPool | coneClosed | coneEnv | defsInFull
+  | openedDefsFull | openedClosed | kernelsAccept | axiomsOK | exportsIn | ifaceInPool | coneClosed | coneEnv | defsInFull
   | noShadowing | namesUnique | kernelsNonempty | depApprovals | finalApproval
   deriving DecidableEq
 
@@ -388,7 +442,10 @@ def Check.holds (P : Params) (w : Msg) (inp : Input) : Check → Prop
   | .depsPrivate => ∀ d ∈ inp.deps, d.isPublic = false
   | .depReceipts => ∀ d ∈ inp.deps, Msg.zk inp.self (.jr d) ⊏ w
   | .openedOnRoot => ∀ o ∈ inp.opened,
-      o.dep ∈ inp.deps ∧ P.H.climb o.path (P.H.leaf (.priv o.decl)) = o.dep.iface
+      o.dep ∈ inp.deps ∧ P.H.climb o.path (P.H.leaf (.priv o.decl o.fromEnv)) = o.dep.iface
+  -- Step 2: definitions are opened in full; openings are closed.
+  | .openedDefsFull => inp.openedDefsFull
+  | .openedClosed => inp.openedClosed
   -- Step 3: each chosen kernel accepts the module, after the context.
   | .kernelsAccept => ∀ k ∈ inp.kernels, P.Accepts k inp.context inp.user
   -- Step 4: no forbidden constants; axiom policy.
@@ -427,10 +484,10 @@ guest) runs every check. -/
 def guest (P : Params) (Good : ℕ → Prop) : Guest := guestWith P Good fun _ ↦ True
 
 /-- The checks the properties need. The others (`depsPrivate`, `exportsIn`, `coneEnv`,
-`namesUnique`) are not needed: `Properties.lean` proves the properties for an image that
-skips them. -/
+`defsInFull`, `namesUnique`) are not needed: `Properties.lean` proves the properties for
+an image that skips them. -/
 abbrev Check.Needed (c : Check) : Prop :=
-  c ∉ [Check.depsPrivate, .exportsIn, .coneEnv, .namesUnique]
+  c ∉ [Check.depsPrivate, .exportsIn, .coneEnv, .defsInFull, .namesUnique]
 
 /-! ## 7. What the verifier checks -/
 
@@ -491,7 +548,30 @@ def ListOK (Good GoodEnv : ℕ → Prop) (L : TrustLists) : Prop :=
 
 /-! ## 8. Kernels
 
-Two assumptions about kernels. The properties that need them take them as hypotheses. -/
+What a statement says depends on what its names mean. Then two assumptions about kernels;
+the properties that need them take them as hypotheses. -/
+
+/-- When names mean `M`, term `t` has value `v`. A number is its own value; a name has the
+value of the body of what it means (a theorem, or a definition opened as a statement, has
+none); a sum adds. -/
+inductive Value (M : ℕ → Option Entry) : Term → ℕ → Prop
+  | num (k : ℕ) : Value M (.num k) k
+  | const (n : ℕ) (e : Entry) (b : Term) (v : ℕ) :
+      M n = some e → e.body = some b → Value M b v → Value M (.const n) v
+  | add (a b : Term) (x y : ℕ) : Value M a x → Value M b y → Value M (.add a b) (x + y)
+
+/-- Entry `e` holds when names mean `M`: a definition's statement `ℕ` always does; an
+equation does when both sides have the same value. -/
+def Holds (M : ℕ → Option Entry) (e : Entry) : Prop :=
+  match e.stmt with
+  | .nat => True
+  | .eq a b => ∃ v, Value M a v ∧ Value M b v
+
+/-- How a list of entries reads names: a name means the first entry of that name. -/
+def resolve (E : List Entry) (n : ℕ) : Option Entry := E.find? (·.name == n)
+
+/-- How environment `e` reads names: as its declarations. -/
+def envMeaning (P : Params) (e n : ℕ) : Option Entry := (P.envDecl e n).map (meaning true)
 
 /-- The names of a list of entries. -/
 def names (E : List Entry) : List ℕ := E.map (·.name)
@@ -510,17 +590,17 @@ environment's included, and not insert any unchecked.) -/
 def KernelsResolve (P : Params) : Prop :=
   ∀ k ctx user, P.Accepts k ctx user → WellScoped (ctx ++ user.map (meaning true))
 
-/-- **Assumption A7 (kernels are sound),** for a notion of truth `T` of statements: if
-every declaration of the context has a true statement, every accepted declaration that
-passes the axiom policy has one too. (A definition's statement is true if it has a value;
-`False` is never true.) -/
-def KernelsSound (P : Params) (T : ℕ → Prop) : Prop :=
-  ∀ k ctx user, P.Accepts k ctx user → (∀ y ∈ ctx, T y.stmt) →
-    ∀ d ∈ user, P.AxOK d → T d.stmt
+/-- **Assumption A7 (kernels are sound).** Read names as a kernel does (the first
+declaration of that name in the context, then in the module). If every declaration of
+the context holds, so does every accepted declaration that passes the axiom policy. -/
+def KernelsSound (P : Params) : Prop :=
+  ∀ k ctx user, P.Accepts k ctx user →
+    (∀ y ∈ ctx, Holds (resolve (ctx ++ user.map (meaning true))) y) →
+    ∀ d ∈ user, P.AxOK d → Holds (resolve (ctx ++ user.map (meaning true))) (meaning true d)
 
-/-- Correct environments have only true statements. -/
-def EnvsTrue (P : Params) (GoodEnv : ℕ → Prop) (T : ℕ → Prop) : Prop :=
-  ∀ e n d, GoodEnv e → P.envDecl e n = some d → T d.stmt
+/-- Correct environments state only true things, their names read as the environment's. -/
+def EnvsTrue (P : Params) (GoodEnv : ℕ → Prop) : Prop :=
+  ∀ e n d, GoodEnv e → P.envDecl e n = some d → Holds (envMeaning P e) (meaning true d)
 
 /-! ## 9. The conclusions -/
 
@@ -538,8 +618,10 @@ inductive Valid (G : Guest) (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop) (i :
   are `e`'s.
 * Every kernel in `Ks` accepted its module, and its declarations pass the axiom policy.
 * Every dependency of another owner was approved by that owner, if uncompromised.
-* Every dependency was made by a good run; every declaration the run opens is from a
-  dependency whose run had it (so, by induction, it was checked in that run's tree). -/
+* Its openings are closed, definitions in full, and its interface is its declarations.
+* Every dependency was made by a good run; every declaration the run opens is in the
+  interface of a dependency, with the names that dependency's run read in the
+  environment (so, by induction, it was checked in that run's tree). -/
 inductive RunOK (P : Params) (i : ℕ) (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop) (e : ℕ)
     (Ks : List ℕ) : Input → Prop
   | mk (inp : Input) (below : Journal → Input) :
@@ -547,8 +629,10 @@ inductive RunOK (P : Params) (i : ℕ) (KP : ℕ → Prop) (Ap : ℕ → Msg →
       (∀ k ∈ Ks, P.Accepts k inp.context inp.user) → (∀ d ∈ inp.user, P.AxOK d) →
       (∀ d ∈ inp.deps, d.owner ≠ inp.owner → ¬ KP d.owner → Ap d.owner (.jr d)) →
       (∀ d ∈ inp.deps, d = out P (below d)) →
+      inp.openedClosed → inp.openedDefsFull → inp.iface ⊆ inp.pool →
       (∀ d ∈ inp.deps, RunOK P i KP Ap e Ks (below d)) →
-      (∀ o ∈ inp.opened, o.dep ∈ inp.deps ∧ ∃ f, (o.decl, f) ∈ (below o.dep).pool) →
+      (∀ o ∈ inp.opened, o.dep ∈ inp.deps ∧ (∃ f, (o.decl, f) ∈ (below o.dep).iface) ∧
+        o.fromEnv = (below o.dep).envRefs o.decl) →
       RunOK P i KP Ap e Ks inp
 
 /-- Every module of another owner that journal `J` lists in `uses` was approved by that
@@ -557,8 +641,8 @@ def UsesApproved (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop) (J : Journal) :
   ∀ u ∈ J.uses, ¬ KP u.2.2 → ∃ d : Journal, (d.iface, d.module, d.owner) = u ∧ Ap u.2.2 (.jr d)
 
 /-- How the kernels of run `inp` resolve a name: in the context, then in the module. -/
-def Input.kernelMeaning (inp : Input) (n : ℕ) : Option Entry :=
-  (inp.context ++ inp.user.map (meaning true)).find? (·.name == n)
+def Input.kernelMeaning (inp : Input) : ℕ → Option Entry :=
+  resolve (inp.context ++ inp.user.map (meaning true))
 
 /-- How a reader resolves a name in a statement: as the environment's declaration if the
 environment has one (a reader trusts the names of the library), otherwise as a published

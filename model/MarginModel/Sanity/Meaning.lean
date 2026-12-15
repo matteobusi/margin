@@ -33,19 +33,13 @@ def shown2 (a b : Entry) : List Shown :=
   [(a, [(false, hash.root (Tree.ofList [.pub b]))]), (b, [(true, hash.leaf (.pub a)), (false, hash.empty)])]
 
 /-- A module's own `Real.pi` (`100`), with another value. -/
-def piFake : Decl :=
-  { name := 100, stmt := 7, body := 9, isThm := false, axioms := [], typeRefs := [],
-    valueRefs := [] }
-/-- A definition `200`, and a theorem whose statement mentions it. -/
-def defX : Decl :=
-  { name := 200, stmt := 7, body := 5, isThm := false, axioms := [], typeRefs := [],
-    valueRefs := [] }
-def thmC : Decl :=
-  { name := 1, stmt := 9, body := 3, isThm := true, axioms := [], typeRefs := [200],
-    valueRefs := [] }
-/-- Theorems whose statements mention `Real.pi` (`100`) and `Real.sin` (`101`). -/
-def thmS : Decl := { thmC with typeRefs := [100] }
-def thmT : Decl := { thmC with typeRefs := [101] }
+def piFake : Decl := defn 100 (.num 9)
+/-- A definition `200 := 5`, and a theorem `200 = 5`. -/
+def defX : Decl := defn 200 (.num 5)
+def thmC : Decl := thm 1 (.const 200) (.num 5)
+/-- `Real.pi = 9` and `Real.sin = 10`: true of the module's own `Real.pi`. -/
+def thmS : Decl := thm 1 (.const 100) (.num 9)
+def thmT : Decl := thm 1 (.const 101) (.num 10)
 
 /-- Unfolds the leaf checks of a concrete run. -/
 macro "leaf_checks" : tactic => `(tactic| (
@@ -63,7 +57,7 @@ theorem noShadowing_needed : MeaningAttack P (· ≠ .noShadowing) (fun _ ↦ Tr
     shown2 (meaning true piFake) (meaning true thmS), by run_checks, rfl,
     fun _ ↦ by simp [shown2, out, inpSh], fun _ ↦ by decide, by simp only [inpSh]; leaf_checks, ?_⟩
   intro h
-  have := h.read (meaning true thmS) (by simp [shown2]) 100 (.inr (.ref 100 (by simp [meaning, thmS, thmC])))
+  have := h.read (meaning true thmS) (by simp [shown2]) 100 (.inr (.ref 100 (by simp [meaning, thm, defn, Decl.typeRefs, Decl.valueRefs, Stmt.consts, Term.consts, thmS])))
   exact absurd this (by decide +kernel)
 
 /-- **Without `coneClosed`**, a definition the statement mentions is left out; a reader
@@ -77,29 +71,8 @@ theorem coneClosed_needed : MeaningAttack P (· ≠ .coneClosed) (fun _ ↦ True
     rfl, fun _ ↦ by simp [shown1, out, inpCC], fun _ ↦ by decide,
     by simp only [inpCC]; leaf_checks, ?_⟩
   intro h
-  have := h.read (meaning true thmC) (by simp [shown1]) 200 (.inr (.ref 200 (by simp [meaning, thmC])))
+  have := h.read (meaning true thmC) (by simp [shown1]) 200 (.inr (.ref 200 (by simp [meaning, thm, defn, Decl.typeRefs, Decl.valueRefs, Stmt.consts, Term.consts, thmC])))
   exact absurd this (by decide +kernel)
-
-/-- **Without `defsInFull`**, a definition of a dependency opened only as a statement is
-published without its body. -/
-def depX : Input :=
-  { privRun with
-    user := [defX]
-    exports := [200]
-    iface := [(defX, true)] }
-def inpDF : Input :=
-  { base with
-    deps := [out P depX]
-    opened := [{ openIn (out P depX) defX privPath with full := false }]
-    user := [thmC]
-    iface := [(thmC, true), (defX, false)] }
-theorem defsInFull_needed : MeaningAttack P (· ≠ .defsInFull) (fun _ ↦ True) := by
-  refine ⟨inpDF, .pair (.zk 7 (.jr (out P depX))) (.sig 1 (.jr (out P inpDF))),
-    shown2 (meaning true thmC) (meaning false defX), by run_checks, rfl,
-    fun _ ↦ by simp [shown2, out, inpDF], fun _ ↦ by decide,
-    by simp only [inpDF]; leaf_checks, ?_⟩
-  intro h
-  exact h.defsShown (meaning false defX) (by simp [shown2]) rfl rfl
 
 /-- **Without A6**, with every check: the environment's `Real.sin` is given to the kernels
 without its `Real.pi`, and the module declares its own `Real.pi` (private, so no absence
@@ -117,8 +90,8 @@ theorem kernelsResolve_needed : MeaningAttack Pns (fun _ ↦ True) (fun _ ↦ Tr
   intro h
   have hsin : inpA6.kernelMeaning 101 = some (meaning true sinDecl) := by decide +kernel
   have := h.read (meaning true thmT) (by simp [shown1]) 100
-    (.inr (.step 101 100 _ (.ref 101 (by simp [meaning, thmT, thmC])) hsin
-      (by simp [meaning, sinDecl])))
+    (.inr (.step 101 100 _ (.ref 101 (by simp [meaning, thm, defn, Decl.typeRefs, Decl.valueRefs, Stmt.consts, Term.consts, thmT])) hsin
+      (by simp [meaning, thm, defn, Decl.typeRefs, Decl.valueRefs, Stmt.consts, Term.consts, sinDecl])))
   exact absurd this (by decide +kernel)
 
 /-- **Without `allLeaves`**, a definition the statement mentions is not shown. -/
@@ -132,7 +105,7 @@ theorem allLeaves_needed : MeaningAttack P (fun _ ↦ True) (· ≠ .allLeaves) 
   refine ⟨inpAL, .pair (.data 0) (.sig 1 (.jr (out P inpAL))), shownAL, by run_checks, rfl,
     fun h ↦ absurd rfl h, fun _ ↦ by decide, by simp only [inpAL, shownAL]; leaf_checks, ?_⟩
   intro h
-  have := h.read (meaning true thmC) (by simp [shownAL]) 200 (.inr (.ref 200 (by simp [meaning, thmC])))
+  have := h.read (meaning true thmC) (by simp [shownAL]) 200 (.inr (.ref 200 (by simp [meaning, thm, defn, Decl.typeRefs, Decl.valueRefs, Stmt.consts, Term.consts, thmC])))
   exact absurd this (by decide +kernel)
 
 /-- **Without `distinct`**, the same leaf is shown twice in place of the definition. -/
@@ -141,7 +114,7 @@ theorem distinct_needed : MeaningAttack P (fun _ ↦ True) (· ≠ .distinct) :=
     by run_checks, rfl, fun _ ↦ by simp [shownAL, out, inpAL], fun h ↦ absurd rfl h,
     by simp only [inpAL, shownAL]; leaf_checks, ?_⟩
   intro h
-  have := h.read (meaning true thmC) (by simp [shownAL]) 200 (.inr (.ref 200 (by simp [meaning, thmC])))
+  have := h.read (meaning true thmC) (by simp [shownAL]) 200 (.inr (.ref 200 (by simp [meaning, thm, defn, Decl.typeRefs, Decl.valueRefs, Stmt.consts, Term.consts, thmC])))
   exact absurd this (by decide +kernel)
 
 end MarginModel.Sanity

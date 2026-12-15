@@ -40,7 +40,7 @@ nothing else is assumed:
 | `public_entries_proof_free` | theorems mean their statement: public entries carry no proof |
 | `openings_sound` | an audit path to the root proves the leaf is in the tree |
 | `verifier_sound` | under A4, an accepted receipt gives everything in `Accepted`: a listed image and environment; the owner's approval and that of every module of another owner in `uses`; a good tree of runs for every kernel the journal lists; leaves that are exactly the final interface; and, if kernels resolve names (A6), leaves that **mean what the kernels checked** |
-| `published_true` | under A4, if kernels are sound (A7) and correct environments state only true things, every published leaf states something true: in particular never `False` |
+| `published_true` | under A4, if kernels resolve names (A6) and are sound (A7), and correct environments state only true things, every published leaf holds, its names read as a reader reads them: in particular never `False` |
 | `…_needed_only` | the two above, for an image and a verifier that skip the checks the properties do not need |
 
 ## What each check is for
@@ -55,11 +55,12 @@ Every check of `docs/protocol.md` is in `Protocol.lean`, one constructor of `Che
 | `depsSameEnv` | a dependency checked over a bad environment is used | `depsSameEnv_needed` |
 | `depReceipts` | a made-up dependency is used | `depReceipts_needed` |
 | `openedOnRoot` | a declaration of no dependency is opened | `openedOnRoot_needed` |
+| `openedClosed` | a theorem of one dependency is read with another dependency's `x`, or with the environment's `Real.pi` where its dependency had its own | `openedClosed_needed`, `envTags_needed` |
+| `openedDefsFull` | no attack: the proofs need it (see below) | — |
 | `kernelsAccept` | an unchecked `False` is published | `kernelsAccept_needed` |
 | `axiomsOK` | a `False` proved with `sorryAx` is published | `axiomsOK_needed` |
 | `ifaceInPool` | the interface holds a `False` the run never declared | `ifaceInPool_needed` |
 | `coneClosed` | a definition a statement mentions is not shown | `coneClosed_needed` |
-| `defsInFull` | a definition is published without its body | `defsInFull_needed` |
 | `noShadowing` | a module's own `Real.pi` reads as the environment's | `noShadowing_needed` |
 | `kernelsNonempty` | no kernel checked anything, and a verifier with an empty policy accepts | `kernelsNonempty_needed` |
 | `depApprovals` | a module of another owner is used without approval | `depApprovals_needed` |
@@ -77,13 +78,28 @@ Every check of `docs/protocol.md` is in `Protocol.lean`, one constructor of `Che
 Not needed by the properties (`…_needed_only`): `depsPrivate` (a public dependency's
 leaves cannot be opened as private ones), `exportsIn` (it is about what the owner wanted
 published, not about soundness), `coneEnv` and `namesUnique` (kernels already refuse
-unknown and duplicate names, A6), verifier `kernelsListed` (implied by `imageListed`, A4
-and A5) and `recent` (the model has no time).
+unknown and duplicate names, A6), `defsInFull` (implied by `openedDefsFull` and
+`ifaceInPool`), verifier `kernelsListed` (implied by `imageListed`, A4 and A5) and
+`recent` (the model has no time).
+
+`envTags_needed` also shows that `openedClosed` needs the tags in private leaves (which
+names the dependency's run read in the environment): its final run passes `WeakClosed`,
+the check without tags.
+
+`openedDefsFull` has no attack. A definition opened as a statement is an unknown constant
+to the kernels, which is safe; but the model reads a name by its declaration, so a
+statement about an opaque name does not hold in it, and the proof of `published_true`
+needs every opened definition in full. Requiring it costs nothing: Margin's prover never
+opens a definition as a statement.
 
 ## What is not modelled
 
-Kernel soundness beyond A7 (statements are numbers; `T` is any notion of truth); how the
-guest checks an absence proof against the sorted environment tree (the check
+Lean's type theory: statements are equations between terms built from numbers, names and
+sums, and a kernel is assumed sound for them (A7), with the toy kernel of `Sanity/` as
+an instance; universes, inductive types (one declaration that defines several names),
+recursors and literals are not modelled. Diamonds (the same declaration opened from two
+dependencies) are not modelled: names must be unique in a run. How the guest checks an
+absence proof against the sorted environment tree (the check
 `noShadowing` is its result); leaf origins; `note`; `env_require`; list expiry and
 rollback; revocation; P3 as indistinguishability.
 
