@@ -282,9 +282,9 @@ Kernel acceptance (`Accepts`) and the axiom policy (`AxOK`) stay abstract.
 |---|---|
 | `receipt_valid` (P1, P2, P4) | every receipt in a bundle is valid: a run made it, each signature in its witness by an uncompromised signer was approved, and the receipts in its witness are valid |
 | `tree_ok`, `receipt_tree` | a valid journal of a good image has a tree in which every kernel it lists accepted every run, and every module of another owner is in `uses` and approved by its owner; the owner approved a public journal |
-| `verifier_sound` | if fewer than `k` of the verifier's list signers are compromised and honest signers sign only correct lists (A4), an accepted receipt gives: a good image, a correct environment, the tree above for every kernel of a policy clause, and each opened leaf is the public entry of a declaration that the listed kernels accepted |
+| `verifier_sound` | if fewer than `k` of the verifier's list signers are compromised and honest signers sign only correct lists (A4), an accepted receipt gives: a good image, a correct environment, the tree above for at least one kernel of every policy clause, and each opened leaf is the public entry of a declaration that the listed kernels accepted |
 | `leaves_proof_free` | public theorem leaves carry no proof |
-| `proofs_private` (P3) | the secrets in a prover's private witness never occur in a bundle |
+| `proofs_not_transmitted` | the proofs a prover keeps are never sent. This is weaker than P3: it follows from the roles and says nothing about what commitments reveal; P3 (indistinguishability) is not proved |
 
 Each proof uses the minimal-element method (Lemmas 2.6–2.8 of the strand-space paper).
 P4 needs no separate induction: the minimal node with an invalid receipt is a run whose
