@@ -71,7 +71,8 @@ theorem tree_ok (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {j : Ms
         (context_scoped (chk .envClosed (by decide))
           (fun o ho ↦ (chk .openedOnRoot (by decide) o ho).1) (chk .openedClosed (by decide))
           (chk .namesUnique (by decide)))
-        (chk .openedClosed (by decide)) (chk .fresh (by decide)) (chk .ifaceInPool (by decide))
+        (chk .openedClosed (by decide)) (chk .fresh (by decide)) (chk .notReserved (by decide))
+        (chk .ifaceInPool (by decide))
         (fun d hd ↦ (hbelow d hd).choose_spec.2.2.1) ?_
       intro o ho
       obtain ⟨hne, hsrc⟩ := chk .openedOnRoot (by decide) o ho
@@ -91,14 +92,14 @@ theorem tree_ok (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {j : Ms
 theorem RunOK.iface_pool {e : ℕ} {Ks : List ℕ} {inp : Input}
     (h : RunOK P i KP Ap e Ks inp) : inp.iface ⊆ inp.pool := by
   cases h with
-  | mk _ _ _ _ _ _ _ _ _ _ _ _ hiface _ _ => exact hiface
+  | mk _ _ _ _ _ _ _ _ _ _ _ _ _ hiface _ _ => exact hiface
 
 /-- In a good tree, no declaration of a run is an environment declaration: each run
 proved its own names absent, and openings come from runs below. -/
 theorem RunOK.pool_fresh {e : ℕ} {Ks : List ℕ} {inp : Input}
     (h : RunOK P i KP Ap e Ks inp) : ∀ d ∈ inp.pool, P.envDecl e d.name = none := by
   induction h with
-  | mk inp below _ _ _ _ _ _ _ _ _ hfresh _ hrun hopen ih =>
+  | mk inp below _ _ _ _ _ _ _ _ _ hfresh _ _ hrun hopen ih =>
     intro d hd
     rcases List.mem_append.1 hd with hd | hd
     · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hd
@@ -112,7 +113,7 @@ theorem RunOK.pool_fresh {e : ℕ} {Ks : List ℕ} {inp : Input}
 theorem RunOK.pool_axioms {e : ℕ} {Ks : List ℕ} {inp : Input}
     (h : RunOK P i KP Ap e Ks inp) : ∀ d ∈ inp.pool, d.axioms ⊆ P.Ax := by
   induction h with
-  | mk inp below _ _ _ _ hax _ _ _ _ _ _ hrun hopen ih =>
+  | mk inp below _ _ _ _ hax _ _ _ _ _ _ _ hrun hopen ih =>
     intro d hd
     rcases List.mem_append.1 hd with hd | hd
     · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hd
@@ -121,6 +122,20 @@ theorem RunOK.pool_axioms {e : ℕ} {Ks : List ℕ} {inp : Input}
       obtain ⟨hsd, hif⟩ := hsrc s hs
       exact ih s.dep hsd _ ((hrun s.dep hsd).iface_pool hif)
     · exact (hax d hd).2
+
+/-- In a good tree, no declaration of a run has a built-in name. -/
+theorem RunOK.pool_notReserved {e : ℕ} {Ks : List ℕ} {inp : Input}
+    (h : RunOK P i KP Ap e Ks inp) : ∀ d ∈ inp.pool, d.name ∉ P.builtins.map (·.name) := by
+  induction h with
+  | mk inp below _ _ _ _ _ _ _ _ _ _ hnr _ hrun hopen ih =>
+    intro d hd
+    rcases List.mem_append.1 hd with hd | hd
+    · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hd
+      obtain ⟨hne, hsrc⟩ := hopen o ho
+      obtain ⟨s, hs⟩ := List.exists_mem_of_ne_nil _ hne
+      obtain ⟨hsd, hif⟩ := hsrc s hs
+      exact ih s.dep hsd _ ((hrun s.dep hsd).iface_pool hif)
+    · exact hnr d hd
 
 /-- **Final approval.** The owner of a valid public journal approved it. -/
 theorem final_approved (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {J : Journal}

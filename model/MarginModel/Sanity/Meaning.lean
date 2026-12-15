@@ -28,9 +28,6 @@ def MeaningAttack (P : Params) (run : Check → Prop) (vrun : VCheck → Prop) :
     (∀ e ∈ shown, P.H.climb e.2 (P.H.leaf (.pub e.1)) = (out P inp).iface) ∧
     ¬ SameMeaning P inp (shown.map (·.1))
 
-/-- The two leaves of a two-entry public interface `[a, b]`. -/
-def shown2 (a b : Entry) : List Shown :=
-  [(a, [(false, hash.root (Tree.ofList [.pub b]))]), (b, [(true, hash.leaf (.pub a)), (false, hash.empty)])]
 
 /-- A module's own `Real.pi` (`100`), with another value. -/
 def piFake : Decl := defn 100 (.num 9)

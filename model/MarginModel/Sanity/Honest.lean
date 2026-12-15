@@ -80,7 +80,7 @@ theorem honest_true :
     ∀ e ∈ shown1 thm1, toySem.Holds (readerMeaning P JH.env ((shown1 thm1).map (·.1))) e.1 :=
   Properties.published_true execH V0
     ⟨fewer_compromised V0 rfl, signers_honest V0 rfl (by simp [apH])⟩ toySem toy_local
-    P_resolves P_sound P_envs_true L0 _ 7 JH _ ⟨_, vNode_run1⟩ acceptsH
+    P_resolves P_sound P_envs_correct L0 _ 7 JH _ ⟨_, vNode_run1⟩ acceptsH
 
 /-- **With every check, nothing proves `False`.** In any execution of Margin's image where
 nobody is compromised and signer `2` signs only `L0`, a verifier with policy `V0` or `V1`
@@ -93,6 +93,6 @@ theorem no_false {B : Bundle Strand} {extra : ℕ → Msg → Prop} (hx : ∀ m,
     (hacc : VAccepts P V L sigs i J shown) : ∀ e ∈ shown, e.1.stmt ≠ falseStmt :=
   fun e he h ↦ not_holds_false h (Properties.published_true hE V
     ⟨fewer_compromised V hV1, signers_honest V hV hx⟩ toySem toy_local P_resolves P_sound
-    P_envs_true L sigs i J shown received hacc e he)
+    P_envs_correct L sigs i J shown received hacc e he)
 
 end MarginModel.Sanity

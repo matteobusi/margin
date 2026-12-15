@@ -22,6 +22,7 @@ open MarginModel
 #print axioms Sanity.envOpened_needed
 #print axioms Sanity.envClosed_needed
 #print axioms Sanity.namesUnique_needed
+#print axioms Sanity.notReserved_needed
 #print axioms Sanity.openedOnRoot_needed
 #print axioms Sanity.depReceipts_needed
 #print axioms Sanity.kernelsNonempty_needed

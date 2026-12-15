@@ -338,11 +338,14 @@ def Seen (B : Bundle Strand) (t : Msg) : Prop :=
 * `Accepts k ctx user`: kernel `k` accepts the declarations `user`, added in order after
   the context `ctx` (the meanings of the declarations it is given first).
 * `Ax`: the allowed axioms (`propext`, `Quot.sound`, `Classical.choice`).
+* `builtins`: the standard declarations of the names kernels compute on without reading
+  their declarations (nanoda: `Nat.add`, `Quot.lift`, …).
 * `envDecl e n`: the declaration named `n` in the environment with root `e`, if any.
 * `H`: the hash of interface trees (A2). -/
 structure Params where
   Accepts : ℕ → List Entry → List Decl → Prop
   Ax : List ℕ
+  builtins : List Decl
   envDecl : ℕ → ℕ → Option Decl
   H : HashFn
 
@@ -432,7 +435,7 @@ def Input.openedClosed (inp : Input) : Prop :=
 inductive Check where
   | envOpened | envClosed
   | depReceipts | depsSameImage | depsSameEnv | depsPrivate | openedOnRoot | openedClosed
-  | fresh | namesUnique
+  | fresh | notReserved | namesUnique
   | kernelsAccept
   | axiomsOK
   | exportsIn | ifaceInPool | coneClosed | coneEnv
@@ -455,8 +458,10 @@ def Check.holds (P : Params) (w : Msg) (inp : Input) : Check → Prop
   | .openedOnRoot => ∀ o ∈ inp.opened, o.sources ≠ [] ∧ ∀ s ∈ o.sources,
       s.dep ∈ inp.deps ∧ P.H.climb s.path (P.H.leaf (.priv s.salt o.decl)) = s.dep.iface
   | .openedClosed => inp.openedClosed
-  -- 3. No module name is an environment name (absence proofs); no name is defined twice.
+  -- 3. No module name is an environment name (absence proofs) or a built-in name; no name
+  -- is defined twice.
   | .fresh => ∀ d ∈ inp.user, P.envDecl inp.env d.name = none
+  | .notReserved => ∀ d ∈ inp.user, d.name ∉ P.builtins.map (·.name)
   | .namesUnique => (inp.envNames ++ inp.names).Nodup
   -- 5. Each chosen kernel accepts the module, after the context.
   | .kernelsAccept => ∀ k ∈ inp.kernels, P.Accepts k inp.context inp.user
@@ -607,22 +612,30 @@ the module. -/
 def KernelsResolve (P : Params) : Prop :=
   ∀ k ctx user, P.Accepts k ctx user → WellScoped ctx → WellScoped (ctx ++ user.map meaning)
 
+/-- K3: every entry that defines a built-in name is its standard declaration. -/
+def BuiltinsStd (P : Params) (E : List Entry) : Prop :=
+  ∀ y ∈ E, y.name ∈ P.builtins.map (·.name) → ∃ b ∈ P.builtins, y = meaning b
+
 /-- **Assumption A7 (kernels are sound).** Read names as a kernel does (the first
 declaration of that name in the context, then in the module). Given a well-scoped context
-(K1) in which every declaration with allowed axioms holds, every accepted declaration
-that records the axioms of what it mentions, all allowed, holds. -/
+(K1) in which built-in names are standard (K3) and every declaration with allowed axioms
+holds, every accepted declaration that records the axioms of what it mentions, all
+allowed, holds. -/
 def KernelsSound (P : Params) (S : Semantics) : Prop :=
   ∀ k ctx user, P.Accepts k ctx user → WellScoped ctx →
+    BuiltinsStd P (ctx ++ user.map meaning) →
     (∀ y ∈ ctx, y.axioms ⊆ P.Ax → S.Holds (resolve (ctx ++ user.map meaning)) y) →
     ∀ d ∈ user, axiomsOf (resolve (ctx ++ user.map meaning)) d ⊆ d.axioms → d.axioms ⊆ P.Ax →
       S.Holds (resolve (ctx ++ user.map meaning)) (meaning d)
 
-/-- In a correct environment, every declaration with allowed axioms holds, its names read
-as the environment's. (Every Lean environment has `sorryAx`, which states `False`; its
-axioms are not allowed.) -/
-def EnvsTrue (P : Params) (S : Semantics) (GoodEnv : ℕ → Prop) : Prop :=
-  ∀ e n d, GoodEnv e → P.envDecl e n = some d → d.axioms ⊆ P.Ax →
-    S.Holds (envMeaning P e) (meaning d)
+/-- What correct environments are (part of A4): every declaration with allowed axioms
+holds, its names read as the environment's (every Lean environment has `sorryAx`, which
+states `False`; its axioms are not allowed); and built-in names are their standard
+declarations. -/
+def EnvsCorrect (P : Params) (S : Semantics) (GoodEnv : ℕ → Prop) : Prop :=
+  (∀ e n d, GoodEnv e → P.envDecl e n = some d → d.axioms ⊆ P.Ax →
+    S.Holds (envMeaning P e) (meaning d)) ∧
+  ∀ e n d, GoodEnv e → P.envDecl e n = some d → n ∈ P.builtins.map (·.name) → d ∈ P.builtins
 
 /-! ## 9. The conclusions -/
 
@@ -641,8 +654,8 @@ inductive Valid (G : Guest) (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop) (i :
 * Every kernel in `Ks` accepted its module; its declarations record the axioms of what
   they mention, all allowed.
 * Every dependency of another owner was approved by that owner, if uncompromised.
-* Its context is well scoped (K1), its openings are closed, its own names are not
-  environment names, and its interface is its declarations.
+* Its context is well scoped (K1), its openings are closed, its own names are neither
+  environment names nor built-in names, and its interface is its declarations.
 * Every dependency was made by a good run; every declaration the run opens is in the
   interface of each dependency it is opened from (so, by induction, it was checked in
   that run's tree). -/
@@ -656,7 +669,8 @@ inductive RunOK (P : Params) (i : ℕ) (KP : ℕ → Prop) (Ap : ℕ → Msg →
       (∀ d ∈ inp.deps, d.owner ≠ inp.owner → ¬ KP d.owner → Ap d.owner (.jr d)) →
       (∀ d ∈ inp.deps, d = out P (below d)) →
       WellScoped inp.context → inp.openedClosed →
-      (∀ d ∈ inp.user, P.envDecl e d.name = none) → inp.iface ⊆ inp.pool →
+      (∀ d ∈ inp.user, P.envDecl e d.name = none) →
+      (∀ d ∈ inp.user, d.name ∉ P.builtins.map (·.name)) → inp.iface ⊆ inp.pool →
       (∀ d ∈ inp.deps, RunOK P i KP Ap e Ks (below d)) →
       (∀ o ∈ inp.opened, o.sources ≠ [] ∧ ∀ s ∈ o.sources,
         s.dep ∈ inp.deps ∧ o.decl ∈ (below s.dep).iface) →

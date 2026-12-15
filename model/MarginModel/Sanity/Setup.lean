@@ -347,13 +347,21 @@ def envDecl : ℕ → ℕ → Option Decl
   | 6, 102 => some badAxiom
   | _, _ => none
 
+/-- The toy kernels' one built-in name, `40`: they take it to be `7` without reading its
+declaration (as nanoda computes `Nat.add` natively). -/
+def seven : Decl := defn 40 (.num 7)
+
+/-- How the toy kernels read names: as declared, except a declared `40`, read as `7`. -/
+def kview (M : ℕ → Option Entry) (n : ℕ) : Option Entry :=
+  if n = 40 ∧ (M 40).isSome then some (meaning seven) else M n
+
 /-- A sound toy kernel. Reading names as a kernel does, it accepts a declaration that
 holds, or anything whose proof mentions a declaration of the context that states
 something false. It knows nothing of axiom sets: the guest computes them. -/
 def ToyAccepts (ctx : List Entry) (user : List Decl) : Prop :=
-  ∀ d ∈ user, holdsB (resolve (ctx ++ user.map meaning)) (meaning d) = true ∨
+  ∀ d ∈ user, holdsB (kview (resolve (ctx ++ user.map meaning))) (meaning d) = true ∨
     ∃ n ∈ d.body.consts, ∃ y ∈ ctx, y.name = n ∧
-      falseB (resolve (ctx ++ user.map meaning)) y = true
+      falseB (kview (resolve (ctx ++ user.map meaning))) y = true
 
 /-- The parameters. Like nanoda, every kernel trusts its context: given a context that
 is not well scoped, it may accept anything. Given a well-scoped one, it resolves names
@@ -362,6 +370,7 @@ def P : Params :=
   { Accepts := fun _ ctx user ↦
       WellScoped ctx → WellScoped (ctx ++ user.map meaning) ∧ ToyAccepts ctx user
     Ax := []
+    builtins := [seven]
     envDecl := envDecl
     H := hash }
 
@@ -371,9 +380,25 @@ def KP0 : ℕ → Prop := fun _ ↦ False
 
 theorem P_resolves : KernelsResolve P := fun _ _ _ h hws ↦ (h hws).1
 
+/-- With built-in names standard, the kernels read names as declared. -/
+theorem kview_std {E : List Entry} (h : BuiltinsStd P E) : kview (resolve E) = resolve E := by
+  funext n
+  unfold kview
+  split
+  · rename_i hn
+    obtain ⟨rfl, hs⟩ := hn
+    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.1 hs
+    obtain ⟨hyE, hname⟩ := find_name_mem hy
+    obtain ⟨b, hb, rfl⟩ := h y hyE (by simp [P, seven, defn, hname])
+    simp only [P, List.mem_singleton] at hb
+    subst hb
+    rw [hy]
+  · rfl
+
 theorem P_sound : KernelsSound P toySem := by
-  intro k ctx user hacc hws hctx d hd hrec hax
+  intro k ctx user hacc hws hstd hctx d hd hrec hax
   obtain ⟨hall, h⟩ := hacc hws
+  unfold ToyAccepts at h; rw [kview_std hstd] at h
   rcases h d hd with h | ⟨n, hn, y, hy, rfl, hf⟩
   · exact holdsB_sound h
   · have hM : resolve (ctx ++ user.map meaning) y.name = some y :=
@@ -383,12 +408,17 @@ theorem P_sound : KernelsSound P toySem := by
       exact ⟨y.name, by simp [Decl.refs, hn], by simp [hM, ha]⟩))
     exact absurd (hctx y hy hsub) (falseB_sound hf)
 
-theorem P_envs_true : EnvsTrue P toySem GoodEnv0 := by
-  rintro e n d rfl h hax
-  simp only [P, envDecl] at h
-  split at h <;> cases h
-  · exact absurd (hax (a := 0) (by simp [sorryAx, thm])) (by simp [P])
-  all_goals simp_all [toySem, toyHolds, meaning, piDecl, sinDecl, defn]
+theorem P_envs_correct : EnvsCorrect P toySem GoodEnv0 := by
+  refine ⟨?_, ?_⟩
+  · rintro e n d rfl h hax
+    simp only [P, envDecl] at h
+    split at h <;> cases h
+    · exact absurd (hax (a := 0) (by simp [sorryAx, thm])) (by simp [P])
+    all_goals simp_all [toySem, toyHolds, meaning, piDecl, sinDecl, defn]
+  · rintro e n d rfl h hb
+    simp only [P, seven, defn, List.map_cons, List.map_nil, List.mem_singleton] at hb
+    subst hb
+    simp [P, envDecl] at h
 
 /-! ## Lists and verifiers -/
 

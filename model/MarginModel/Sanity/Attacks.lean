@@ -8,7 +8,7 @@ states `False` (`ProvesFalse`), an owner never approved (`OwnerNotApproved`,
 `Properties.verifier_sound` rule these out.
 
 In every attack nobody is compromised, kernels are sound (`P_sound`), the correct
-environment states nothing false (`P_envs_true`), and the list signer `2` signs only the
+environment states nothing false (`P_envs_correct`), and the list signer `2` signs only the
 honest lists `L0`: the hypotheses of the properties hold.
 -/
 import MarginModel.Sanity.Honest
@@ -33,6 +33,9 @@ def ProvesFalse (_ : ℕ → Msg → Prop) (_ : Journal) (shown : List Shown) : 
 /-- The owner of the journal never approved it. -/
 def OwnerNotApproved (Ap : ℕ → Msg → Prop) (J : Journal) (_ : List Shown) : Prop :=
   ¬ Ap J.owner (.jr J)
+/-- A published leaf does not hold, read as a reader reads it. -/
+def PublishesUntrue (_ : ℕ → Msg → Prop) (J : Journal) (shown : List Shown) : Prop :=
+  ∃ e ∈ shown, ¬ toySem.Holds (readerMeaning P J.env (shown.map (·.1))) e.1
 /-- A module of another owner in `uses` was never approved by its owner. -/
 def UsesNotApproved (Ap : ℕ → Msg → Prop) (J : Journal) (_ : List Shown) : Prop :=
   ¬ UsesApproved KP0 Ap J
@@ -53,6 +56,11 @@ def falseThm (n : ℕ) (ax : List ℕ := []) (uses : ℕ := 102) : Decl :=
 def fakeDep (i : ℕ) : Journal :=
   { self := i, kernels := [0], env := 5, owner := 1, uses := [], module := 2,
     isPublic := false, iface := hash.leaf (.priv 0 badAxiom), size := 1 }
+
+/-- The two leaves of a two-entry public interface `[a, b]`. -/
+def shown2 (a b : Entry) : List Shown :=
+  [(a, [(false, hash.root (Tree.ofList [.pub b]))]),
+    (b, [(true, hash.leaf (.pub a)), (false, hash.empty)])]
 
 /-- Opening `d` from `dep` alone, along `path` (leaf salt `0`). -/
 def openIn (dep : Journal) (d : Decl) (path : Path) : Opening :=
@@ -76,7 +84,7 @@ macro "verifier_checks" : tactic => `(tactic| (
   cases c <;> first
     | exact absurd rfl hc
     | (simp [VCheck.holds, V0, V1, L0, out, ifaceTree, HashFn.root, HashFn.climb,
-        Tree.ofList, P, shown1, base, privRun, openIn, fakeDep]
+        Tree.ofList, P, shown1, shown2, base, privRun, openIn, fakeDep]
        try exact ⟨[2], by simp⟩)))
 
 /-- An honest prover whose private witness holds the owner's approval of `J`. -/
@@ -181,6 +189,24 @@ theorem namesUnique_needed : Attack (without .namesUnique) V0 (fun _ ↦ True) P
     (withApproval (goodRun (by
       trusting_kernels (fun h ↦ absurd h.nodup (by decide +kernel)))))
     (by simp only [inpNU]; verifier_checks)
+
+/-- **Without `notReserved`**, the module declares its own `40 := 0`. The kernels take
+the built-in `40` to be `7` and accept `40 = 7`, which a reader reads with the module's
+`40`: a published leaf is false. -/
+def fake40 : Decl := defn 40 (.num 0)
+def thm40 : Decl := thm 1 (.const 40) (.num 7)
+def inpNR : Input := { base with user := [fake40, thm40], iface := [fake40, thm40] }
+theorem thm40_untrue : ¬ toySem.Holds
+    (readerMeaning P 5 ((shown2 (meaning fake40) (meaning thm40)).map Prod.fst)) (meaning thm40) :=
+  fun h ↦ falseB_sound (by decide +kernel) (show toyHolds _ (meaning thm40) from h)
+theorem notReserved_needed :
+    Attack (without .notReserved) V0 (fun _ ↦ True) PublishesUntrue :=
+  ⟨approves (out P inpNR), run1 L0 2 7 (out P inpNR), approves_not2 _,
+    run1_exec (.inl ⟨rfl, rfl⟩) (withApproval (goodRun (by run_checks))),
+    L0, _, 7, 5, _, shown2 (meaning fake40) (meaning thm40), vNode_run1,
+    by simp only [inpNR, fake40, thm40, defn, thm]; verifier_checks,
+    _, List.mem_cons_of_mem _ (List.mem_singleton_self _),
+    thm40_untrue⟩
 
 /-- **Without `openedOnRoot`**, a declaration of no dependency (a theorem of `False`) is
 opened. -/

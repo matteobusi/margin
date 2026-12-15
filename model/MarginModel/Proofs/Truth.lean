@@ -36,7 +36,7 @@ theorem RunOK.facts {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {i e : ℕ} 
     WellScoped (inp.envE ++ inp.poolE) ∧ (∀ d ∈ inp.envOpened, P.envDecl e d.name = some d) ∧
       inp.iface ⊆ inp.pool := by
   cases h with
-  | mk _ _ _ _ henvd hacc _ _ _ hctx _ _ hiface _ _ =>
+  | mk _ _ _ _ henvd hacc _ _ _ hctx _ _ _ hiface _ _ =>
     obtain ⟨k, hk⟩ := List.exists_mem_of_ne_nil _ hKs
     have := hres k _ _ (hacc k hk) hctx
     rw [scope_eq] at this
@@ -114,13 +114,14 @@ meaning is local, kernels resolve names and are sound, the environment is correc
 `Ks` is not empty. -/
 theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : ℕ → Prop}
     (hloc : S.Local) (hres : KernelsResolve P) (hsound : KernelsSound P S)
-    (henv : EnvsTrue P S GoodEnv)
+    (henv : EnvsCorrect P S GoodEnv)
     {i e : ℕ} {Ks : List ℕ} (hge : GoodEnv e) (hKs : Ks ≠ []) {inp : Input}
     (h : RunOK P i KP Ap e Ks inp) :
     ∀ y ∈ inp.context ++ inp.user.map meaning, y.axioms ⊆ P.Ax → S.Holds inp.kernelMeaning y := by
   have hfr := h.pool_fresh
+  have hnr := h.pool_notReserved
   induction h with
-  | mk inp below _ _ henvd hacc hax _ _ hctx_ws hclosed hfresh hiface hrun hopen ih =>
+  | mk inp below _ _ henvd hacc hax _ _ hctx_ws hclosed hfresh _ hiface hrun hopen ih =>
     have hws : WellScoped (inp.envE ++ inp.poolE) := by
       obtain ⟨k, hk⟩ := List.exists_mem_of_ne_nil _ hKs
       have := hres k _ _ (hacc k hk) hctx_ws; rwa [scope_eq] at this
@@ -129,7 +130,7 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
         S.Holds inp.kernelMeaning (meaning d) := by
       intro d hd hax
       have hy : meaning d ∈ inp.envE := List.mem_map_of_mem hd
-      refine hloc _ _ _ ?_ (henv e d.name d hge (henvd d hd) hax)
+      refine hloc _ _ _ ?_ (henv.1 e d.name d hge (henvd d hd) hax)
       refine cone_agree (· ∈ names inp.envE) (refs_env hws hy)
         (fun m y n hm hy hn ↦ env_closed hws henvd hm hy hn)
         (fun n hn ↦ (kernelMeaning_env hws henvd hn).symm)
@@ -147,7 +148,7 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
       have hfra := (hrun D hod).pool_fresh
       have hpa : o.decl ∈ a.pool := hifacea hf
       have hha : S.Holds a.kernelMeaning (meaning o.decl) := by
-        refine ih D hod (hrun D hod).pool_fresh _ ?_ hoax
+        refine ih D hod (hrun D hod).pool_fresh (hrun D hod).pool_notReserved _ ?_ hoax
         rw [scope_eq]
         exact List.mem_append_right _ (List.mem_map_of_mem hpa)
       -- the names reached: environment names of both runs, or names `a` declares and
@@ -227,7 +228,16 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
       · exact hEnv d hd
       · exact hOpen o ho
     obtain ⟨k, hk⟩ := List.exists_mem_of_ne_nil _ hKs
-    have huser := hsound k _ _ (hacc k hk) hctx_ws hctx
+    -- built-in names are the environment's, which are standard (K3)
+    have hstd : BuiltinsStd P (inp.context ++ inp.user.map meaning) := by
+      intro y hy hb
+      rw [scope_eq] at hy
+      rcases List.mem_append.1 hy with hy | hy
+      · obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hy
+        exact ⟨d, henv.2 e d.name d hge (henvd d hd) hb, rfl⟩
+      · obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hy
+        exact absurd hb (hnr d hd)
+    have huser := hsound k _ _ (hacc k hk) hctx_ws hstd hctx
     intro y hy
     rcases List.mem_append.1 hy with hy | hy
     · exact hctx y hy

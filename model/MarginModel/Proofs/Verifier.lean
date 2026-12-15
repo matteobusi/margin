@@ -52,7 +52,7 @@ theorem shown_holds (hrun : ∀ c : Check, c.Needed → run c)
     (hthr : ∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) → S.length < V.threshold)
     (hsign : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L)
     (hloc : S.Local) (hres : KernelsResolve P) (hsound : KernelsSound P S)
-    (henv : EnvsTrue P S GoodEnv)
+    (henv : EnvsCorrect P S GoodEnv)
     {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal} {shown : List Shown}
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
