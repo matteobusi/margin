@@ -76,8 +76,12 @@ Not needed (`…_needed_only`):
 - **Lean.** Statements are syntax, read only for the names they mention; what they mean
   is a parameter (any `Prop`-valued semantics) constrained by A7 and A8. `Sanity/` uses
   evaluated equations over numbers, names and sums (`toySem`, local by `toy_local`).
-  There is no semantics for Lean itself, nor universes, inductive blocks (each
-  declaration defines one name), recursors or literals.
+  There is no semantics for Lean itself, nor universes, recursors or literals.
+- **Inductive blocks.** Each declaration defines one name; a block is modelled as its
+  names, in order (types, constructors, recursor), each a separate declaration. Every
+  check is per name, so nothing the properties use is lost, and the model allows more
+  than the protocol (a block's names opened separately), so the properties hold of it
+  a fortiori.
 - **Openings.** Environment declarations may be opened as statements only
   (`stmtOnly`); A9 is part of A7, which holds over every completion of the kernels'
   reading (the toy semantics satisfies it: `holds_mono`). Dependency definitions are
