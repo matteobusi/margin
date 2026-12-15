@@ -1,6 +1,6 @@
 # Trust lists, format 2 (draft for DESIGN.md v2)
 
-Status: draft, 2026-12-14. Replaces the format in `spec/trust-lists.md` once implemented.
+Status: draft, 2026-12-15. Replaces the format in `spec/trust-lists.md` once implemented.
 
 ## Role
 
@@ -24,13 +24,30 @@ tagged Mathlib release, plus commits on request). The maintainer signs them toda
 hash or a commit in a structured field (`docs/protocol.md`, "Versioning"). Policies are
 allow-lists of exact IDs.
 
-## `checkers.json`
+## The manifest
+
+The two lists are signed together, as one manifest, so that a verifier never combines a
+current list of one kind with an old one of the other (for example a current
+`checkers.json` with an `envs.json` from before a revocation):
 
 ```jsonc
 {
   "format": 2,
   "sequence": 18,
   "not_after": "2027-03-14",
+  "checkers": "<SHA-256 of checkers.json>",
+  "envs": "<SHA-256 of envs.json>"
+}
+```
+
+Signers sign `"ce1/lists/v2" ‖ SHA-256(manifest bytes)`. The list files carry no
+sequence, expiry or signature of their own.
+
+## `checkers.json`
+
+```jsonc
+{
+  "format": 2,
   "default_policy": {
     "require": [
       ["nanoda@<source>+<patches>+<config>"]
@@ -49,8 +66,7 @@ allow-lists of exact IDs.
       { "name": "nanoda",  "version": "0.4.33", "source": "…", "patches": "…", "config": "…" },
       { "name": "con-ron", "version": "0.1.0",  "source": "…", "patches": "0…0", "config": "…" }
     ],
-    "axioms": { "allowed": ["Classical.choice", "Quot.sound", "propext"],
-                "forbidden": ["Lean.ofReduceBool", "Lean.trustCompiler", "sorryAx"] },
+    "axioms": { "allowed": ["Classical.choice", "Quot.sound", "propext"] },
     "guest_lock": "SHA-256 of the guest's Cargo.lock",
     "risc0": { "version": "3.1.0", "control_root": "…" },
     "toolchain": { "rust": "1.97.0", "docker": "sha256:…" },
@@ -62,8 +78,11 @@ allow-lists of exact IDs.
 
 - `kernels`: the kernel IDs compiled into the image; a journal's `kernels` must be a
   subset.
-- `axioms`: the axiom policy compiled into the guest, shown so that verifiers see what
-  they accept.
+- `axioms`: the allowed axioms `Ax` compiled into the guest, shown so that verifiers see
+  what they accept. Every user declaration must have `ax(d) ⊆ Ax`; `sorryAx` and the
+  compiler axioms are simply not in `Ax`.
+- A kernel's `config` hash covers its configuration and its list of built-in names
+  (`docs/protocol.md`, K3).
 - `verification`: `{ "spec": "<commit of spec/lean>", "proofs": "<commit of the guest
   proofs>" }` once Margin's own correctness proofs exist (roadmap Phase 2); `null` before.
   It concerns Margin's code, never a user's development.
@@ -73,11 +92,9 @@ allow-lists of exact IDs.
 ```jsonc
 {
   "format": 2,
-  "sequence": 9,
-  "not_after": "2027-03-14",
   "envs": [{
     "env_root": "…",
-    "root_format": 3,
+    "root_format": 4,
     "status": "accepted",
     "lean": { "version": "4.36.0", "githash": "…" },
     "exporter": { "name": "lean4export", "version": "3.1.0", "commit": "…" },
@@ -113,13 +130,14 @@ A status, format or field the verifier does not know makes it refuse the list.
 
 ## `sequence` and expiry
 
-Each published change increases `sequence`. Three rules stop an attacker from serving an
+`sequence` and `not_after` are the manifest's. Each published change increases
+`sequence`. Three rules stop an attacker from serving an
 older signed list from before a revocation:
 
 - **Expiry.** Every list has `not_after`, a date covered by the signatures. The verifier
   refuses a list after that date. Lists are valid for 90 days; the signers re-sign them
   before they expire, even when nothing changed.
-- **Release floor.** Every Margin release has a `min_sequence` for each list, compiled in.
+- **Release floor.** Every Margin release has a `min_sequence`, compiled in.
   The verifier refuses lists below it.
 - **Memory.** A verifier that keeps state refuses a list with a lower `sequence` than the
   highest it has seen.
@@ -157,6 +175,7 @@ one kernel in `J.kernels` is in the clause.
 | The lists built into the binary are used when no list is given | Keep, but every result prints the lists used: their `sequence` and `SHA-256`; they expire like any list (`not_after`) |
 | The environment's own check (Lean's C++ kernel at export) was implicit | `checked_by` in each environment entry, and the `env_require` policy |
 | An old signed list could be replayed after a revocation | `not_after` (90 days), the release's `min_sequence`, and the verifier's memory |
+| A current list of one kind could be combined with an old list of the other | one signed manifest covers both files |
 | The same key could sign lists and approvals | distinct signing domains (`ce1/lists/v2`, `ce1/run/v1`); list keys are not owner keys |
 | An external list without signatures is used as given | **Refused by default.** An external list needs `--signers` (k of n); `--unsigned-lists` accepts it explicitly, and the result says so |
 | RISC Zero's verifier checks the recursion control root that its library version ships with | The verifier checks the receipt's control root against the image entry's `risc0.control_root` |

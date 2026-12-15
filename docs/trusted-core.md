@@ -19,7 +19,7 @@ Status: draft, 2026-12-14.
 
 - the canonical decoder (CE);
 - Merkle multi-proof verification and openings (environment, dependencies);
-- the forbidden-constant check and the axiom policy;
+- the axiom policy (`ax(d) ⊆ Ax`) and the kernel contract (`docs/protocol.md`);
 - the interface (cone) and its root;
 - journal v4: encoding, and the guest's computation of `kernels`, `uses` and `owner`;
 - the owner's approval: the ML-DSA-87 check (or a narrow interface to it);

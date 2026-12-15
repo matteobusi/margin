@@ -1,20 +1,35 @@
 # Protocol (draft for DESIGN.md v2)
 
-Status: draft, 2026-12-14. Not implemented. It replaces journal version 3 and the module
-journal `MOD1` with one journal, version 4.
+Status: draft, 2026-12-15. Not implemented. It replaces journal version 3, the module
+journal `MOD1` and environment roots version 3.
+
+This document is the specification that `margin-core` implements and that the symbolic
+model (`model/` on branch `model/strands`) checks. Every check of the guest and of the
+verifier has a name; the model has one constructor with the same name ("Model", below).
 
 ## Scope
 
-This section defines the parties, the messages, the journal, and the properties that the
-protocol must have. It is the basis of the symbolic model ("Model", below).
+In scope: the parties, the formats (to the byte), what the guest and the verifier check,
+what the guest guarantees to the kernels, the assumptions and the properties.
 
 Not in scope yet:
 
-- trust-list publication, signatures and revocation (the verifier's lists `L` are trusted);
-- the registry, challenge pages, and any other step with state or freshness;
+- state: the registry, revocation of owner keys, expiry of approvals, challenge pages;
 - secrecy against the machines that the prover uses (their own computer, their cluster);
-- public reuse: other owners building on published module receipts (libraries without
-  code). It needs its own design session. Until then, module interfaces are private.
+- public reuse: other owners building on published final receipts. It needs its own
+  design session. Until then, only private (module) interfaces are opened.
+
+## Three layers
+
+Margin's guarantee rests on three layers, each with its own assumptions:
+
+1. **The protocol**: formats, the guest's checks, the verifier's checks. Assumptions
+   A1–A5 (cryptography, trust lists, a correct guest).
+2. **The kernel contract**: what the guest guarantees about the declarations it gives a
+   kernel (K1–K5), and what the kernel is trusted to do with them (A6, A7). A kernel
+   bug is outside the protocol; a guest that breaks the contract is a protocol bug.
+3. **Meaning**: what a statement says depends only on the declarations of the names it
+   reaches (A8, A9), and listed environments are correct (A4).
 
 ## Parties
 
@@ -22,395 +37,451 @@ Not in scope yet:
 |---|---|---|
 | Owner | an ML-DSA-87 key pair `(sk, pk)`; `owner = SHA-256("ce1/owner/ml-dsa-87" ‖ pk)` | nothing (may be malicious) |
 | Prover | a development `D` (private), the receipts of the modules it uses | nothing for soundness; secrecy of `D` is its own business |
-| Guest `I` | nothing; runs on any input | correctness of its code (Phase 2 of the roadmap) |
-| Verifier | trust lists `L = (checkers, envs)` | its own code and `L` |
-| Attacker | every public receipt, interface and claim; its own keys | — |
+| Guest `I` | nothing; runs on any input | correctness of its code (A5; Phase 2 of the roadmap) |
+| Verifier | trust lists `L` (signed), a kernel policy | its own code |
+| Attacker | every public receipt, interface and journal; its own keys and images | — |
 
-The owner and the prover are usually the same person. They are different when the
-prover is a cluster that the owner pays.
+The owner and the prover are usually the same person. They differ when the prover is a
+cluster that the owner pays. A receipt for image `I` and journal `J` exists only if a run
+of `I` produced `J` (A1): the attacker can make receipts, but only for journals that the
+guest accepts, or for images of its own.
 
-The guest is a party that anybody can call. A receipt for image `I` and journal `J`
-exists only if a run of guest `I` produced `J` (assumption A1). So the attacker can make
-receipts, but only for journals that the guest accepts.
+## Formats
 
-## Messages
+Byte encodings use CE (`spec/ce.md`): `uvar` integers, `Name`, declarations. `H` is
+SHA-256. `‖` is concatenation. `u32` is 4 bytes, little-endian.
 
-### Run
+### Declarations and names
 
-One run of guest `I` checks one module.
+- `names(d)`: the names that declaration `d` adds to an environment: its name; for an
+  inductive block, every type, constructor and recursor. `key(d)` is the first of them.
+- `refs(d)`: the names that `d` mentions, in its type, value and proof.
+- `header(d)`: the statement form of `d` (name, universe parameters, type) if `d` is a
+  theorem, a safe definition or a safe opaque constant; otherwise `d` itself.
+- `ax(d)`: the axioms that `d` depends on, transitively, through types, values and
+  proofs, and `d` itself if it is an axiom. Sorted by `Name` order, no duplicates.
+- `name_hash(n) = H("ce1/name" ‖ CE(n))`, `decl_hash(d) = H("ce1/decl" ‖ CE(d))`,
+  `axioms_hash(A) = H("ce1/axioms" ‖ CE(A))`.
 
-Private input `w`:
+### Environment root, version 4
 
-- `env_root`, and openings of environment declarations with one Merkle multi-proof;
-- the receipts of the assumed modules (`deps`), with openings against their interface roots;
-- the user declarations of the module, in dependency order;
-- approvals, each `(pk, sig)` with `sig = ML-DSA-87.sign(sk, "ce1/run/v1" ‖ SHA-256(J))`:
-  - in a final run (`public`), the owner's approval of this run's `J`;
-  - for each dependency whose owner is not this run's `owner`, that owner's approval of
-    `J_dep`;
-- `kernels`: the kernels to run, a non-empty subset of the kernels in image `I`;
-- `exports`: the names that the module exports;
-- `public`: whether the interface is published (a final run) or private (a module run);
-- in a module run, `salt`: 32 random bytes, chosen by the owner and kept with the module;
-- in a final run, one absence proof against `env_root` for each leaf (below).
+Two RFC 9162 Merkle trees, interior nodes `H(0x01 ‖ l ‖ r)`:
 
-The guest:
+- the **declaration tree**, one leaf per declaration, sorted by `name_hash(key(d))`:
+  `H(0x00 ‖ name_hash(key(d)) ‖ decl_hash(header(d)) ‖ decl_hash(d) ‖ axioms_hash(ax(d)))`
+  (as in version 3);
+- the **name tree**, one leaf per name `n` in `names(d)` of every declaration, sorted by
+  `name_hash(n)`, strictly increasing: `H(0x03 ‖ name_hash(n) ‖ name_hash(key(d)))`.
 
-1. checks the environment openings against `env_root`, and that every name they mention
-   is an environment opening;
-2. for each dependency: verifies its receipt (`env::verify(self_id, J_dep)`), requires
-   `J_dep.self_id = self_id`, `J_dep.env_root = env_root` and `J_dep.public = false`
-   (until public reuse is designed), and checks the openings
-   against `J_dep.iface_root`; then checks that the openings are closed, each within its
-   dependency ("Closure across runs", below);
-3. type-checks every user declaration, in order, with **each** kernel in `kernels`; it
-   fails if any kernel refuses;
-4. rejects the module if **any** user declaration uses a forbidden constant (`sorryAx`,
-   `Lean.ofReduceBool`, `Lean.trustCompiler`), and applies the axiom policy to every
-   exported declaration;
-5. builds the interface: the cone of `exports` (rules below), and its root. In a final
-   run it checks, for each leaf, that its name is absent from `env_root`; in a module run
-   it adds the salt leaf;
-6. builds `J` (next section), with `J.kernels = kernels ∩ ⋂ J_dep.kernels` over the
-   dependencies; it fails if `J.kernels` is empty (no policy could accept the receipt);
-7. checks the approvals **where the owner changes**: in a final run, the owner's approval
-   of `J`; in every run, for each dependency `d` with `d.owner ≠ owner`, an approval of
-   `J_d` by the key behind `d.owner` (`SHA-256` of the public key against the owner hash,
-   then the signature). A module run whose dependencies all have its own owner checks
-   no signature;
-8. commits `J`.
+`env_root = H(0x04 ‖ decl_root ‖ name_root)`. The name tree lets the guest prove that a
+name is **not** defined by the environment, constructors and recursors included
+(version 3 could only prove that no declaration has that key).
+
+**Absence proof** of name `n` against `env_root`: `decl_root`, and two adjacent leaves of
+the name tree (indices `i`, `i + 1`) with their paths, such that
+`h_i < name_hash(n) < h_{i+1}`; or the first leaf alone if `name_hash(n) < h_0`, or the
+last alone if it is greater than the last. Paths fix the indices, so adjacency is checked.
+
+### Openings
+
+- An **environment opening** is a declaration of the declaration tree, full or
+  statement-only (`header(d)` and `decl_hash(d)`), with its `ax(d)`. One multi-proof
+  covers all of them.
+- A **dependency opening** is a declaration of a dependency's interface, full or
+  statement-only (theorems only), with its `ax(d)`, its leaf salt and its audit path, for
+  each dependency it is opened from (see "Diamonds").
+
+### Interface leaves
+
+A **private** interface (module run) has one leaf per declaration of its cone, in the
+order of the run's declarations:
+
+```
+s_i     = H("ce1/leaf-salt" ‖ salt ‖ u32 i)
+leaf_i  = H(0x00 ‖ s_i ‖ name_hash(key(d)) ‖ decl_hash(header(d)) ‖ decl_hash(d) ‖ axioms_hash(ax(d)))
+```
+
+`salt` is 32 random bytes chosen by the owner and kept with the module. An opening shows
+`s_i`, never `salt`. Each leaf is salted, so the hashes of unopened leaves on an audit
+path confirm no guess about them.
+
+A **public** interface (final run) has one leaf per declaration of its cone, sorted by
+`name_hash(key(d))`, strictly increasing:
+
+```
+entry(d) = header(d) if d is a theorem, else d
+leaf     = H(0x02 ‖ name_hash(key(d)) ‖ decl_hash(entry(d)) ‖ axioms_hash(ax(d)) ‖ u32 origin)
+```
+
+`origin` is `0` for this owner's modules, `j + 1` for the module at index `j` of `uses`.
+A public leaf depends on a theorem's statement, never on its proof. It is not salted:
+the leaves are published.
 
 ### Journal, version 4
 
-One journal for all receipts. A "final" receipt is a module whose exports are the claimed
-theorems.
+Magic `"JRN4"`, then the fields in this order:
 
-| Field | Meaning |
-|---|---|
-| `version` | `4` |
-| `self_id` | image ID that this run required of its dependencies. The verifier requires it to equal the image of the receipt. Never zero. |
-| `kernels` | sorted set of the kernels that accepted **every** run in the tree: the kernels this run used, intersected with `J_dep.kernels` of each dependency. Each entry is a kernel ID (below). |
-| `env_root` | root of the environment |
-| `owner` | hash of the owner's public key. Never zero (anonymous: a fresh key). |
-| `uses` | sorted set, no duplicates, of `(iface_root, module, owner)`: one entry for each module in the tree whose owner is not `owner` ("uses X by Y"). The guest computes it as the union, over the dependencies `d`, of `d.uses` and (if `d.owner ≠ owner`) `d` itself, minus the entries whose owner is `owner`. Modules of the same owner are not listed: their count stays private. |
-| `module` | Lean module name (informational) |
-| `public` | whether the interface is published (final run) or private (module run) |
-| `note` | optional text from the owner; public, and covered by the approval. Verifiers show it as the owner's plain text (escaped), never as Margin's text |
-| `iface_root`, `iface_size` | Merkle root and size of the interface |
+| Field | Encoding | Meaning |
+|---|---|---|
+| `self_id` | 32 bytes | image this run required of its dependencies; the verifier requires it to be the receipt's image. Never zero |
+| `kernels` | `uvar n`, kernel ID ×n, sorted | the kernels that accepted every run of the tree |
+| `env_root` | 32 bytes | the environment |
+| `owner` | 32 bytes | hash of the owner's public key; never zero (anonymous: a fresh key) |
+| `uses` | `uvar n`, `(32 bytes, str, 32 bytes)` ×n, sorted, no duplicates | `(iface_root, module, owner)` of each module in the tree whose owner is not `owner` |
+| `module` | `str` | Lean module name (informational) |
+| `public` | `u8` (0 or 1) | final run (published interface) or module run |
+| `note` | `str` | text from the owner, public, covered by the approval; empty if none |
+| `iface_root` | 32 bytes | root of the interface |
+| `iface_size` | `uvar` | number of leaves |
 
-The interface leaves are not in the journal. For a public interface they are published
-with the receipt, as one bundle, and the verifier checks them against `iface_root`. A
-private interface is known only to the owner, who opens it in later runs.
+`uses` is the union, over the dependencies `d`, of `d.uses` and (if
+`d.owner ≠ owner`) `(d.iface_root, d.module, d.owner)`, minus the entries whose owner is
+`owner`. Modules of the same owner are not listed: their count stays private.
 
-### Kernel IDs
+A **kernel ID** is `(name: str, version: str, source: 20 bytes, patches: 32 bytes,
+config: 32 bytes)`: the upstream name, release and git commit, `H` of Margin's patches
+(zeros if none), and `H` of the kernel's configuration in the image (for nanoda: its
+JSON configuration and its list of built-in names, K3). Its text form is
+`name@source+patches+config`. The adapter that connects the guest to a kernel is part of
+the image, not of the kernel ID.
 
-A kernel ID names exactly the code that checked the development:
+### Approvals
 
-| Part | Example |
-|---|---|
-| `name` | `nanoda`, `con-ron` |
-| `version` | the upstream release, for example `0.4.33` |
-| `source` | the upstream git commit the image was built from (20 bytes) |
-| `patches` | `SHA-256` of Margin's patches to that source, zeros if none |
-| `config` | `SHA-256` of the kernel's configuration in the image (for nanoda: its JSON configuration, with `unsafe_permit_all_axioms` and the literal extensions) |
+An approval of journal `J` is `(pk, sig)` with
+`sig = ML-DSA-87.sign(sk, "ce1/run/v1" ‖ H(CE(J)))` (FIPS 204, pure, empty context), and
+`H("ce1/owner/ml-dsa-87" ‖ pk)` must equal the owner it is checked against. The same
+domain serves for publishing (a final `J`) and for citing (a module `J`); `J.public` says
+which. Trust lists use `ce1/lists/v2`; list keys are never owner keys.
 
-The text form is `name@source+patches+config`. The code that connects Margin to the
-kernel (the adapter) is not part of the kernel ID: it is part of the image, and a bug in
-it is handled by revoking the image.
+## Run
 
-The guest writes the kernel IDs from constants compiled into the image. The image ID
-binds the code, so the IDs are as trustworthy as the image (A4). `L.checkers` lists, for
-each image, the kernel IDs it contains.
+One run of guest `I` checks one module.
 
-With IDs in the journal, a verifier can stop trusting one kernel version (after a
-soundness bug) without revoking the image: receipts that another trusted kernel also
-checked stay valid.
+**Private input:**
 
-### Interface
+- `env_root`; environment openings, with one multi-proof; absence proofs;
+- the receipts of the dependencies (`deps`) and the dependency openings;
+- the user declarations of the module, in dependency order;
+- `kernels`: the kernels to run, by kernel ID;
+- `exports`; `public`; `owner`; `note`; in a module run, `salt`;
+- approvals: in a final run, the owner's approval of this run's `J`; for each dependency
+  whose owner is not `owner`, that owner's approval of `J_dep`.
 
-The interface is the **cone** of `exports`: follow references from the exported
-declarations, transitively, **through the dependencies**, and stop only at the
+**Checks.** The guest commits `J` only if every check holds. Each name is a constructor
+of `Check` in the model.
+
+1. Environment.
+   - `envOpened`: every environment opening is on `env_root`.
+   - `envClosed`: the environment openings are in dependency order: each mentions only
+     names of earlier openings, or its own.
+2. Dependencies.
+   - `depReceipts`: the receipt of each dependency verifies
+     (`env::verify(self_id, J_dep)`).
+   - `depsSameImage`: `J_dep.self_id = self_id`.
+   - `depsSameEnv`: `J_dep.env_root = env_root`.
+   - `depsPrivate`: `J_dep.public = false` (until public reuse is designed).
+   - `openedOnRoot`: each dependency opening is a leaf of each dependency it is opened
+     from, all with the same declaration and `ax(d)`.
+   - `openedClosed`: the dependency openings are in dependency order, and, for each
+     opening `o` and each dependency `D` it is opened from, every name in `refs(o)` (of
+     what is opened: statement-only openings mention only their statement) is an
+     environment opening, or a name of an earlier opening also opened from `D`.
+3. Names.
+   - `fresh`: every name in `names(d)` of every user declaration has an absence proof
+     against `env_root`.
+   - `notReserved`: no user declaration defines a built-in name of any kernel in
+     `kernels` (K3).
+   - `namesUnique`: no name is defined twice among the environment openings, the
+     dependency openings and the user declarations.
+4. Declarations.
+   - `userKinds`: every user declaration is a definition, a theorem, an opaque constant
+     or an inductive block, and is safe: no axioms, `Quot`, `unsafe` or `partial`
+     declarations.
+5. Kernels.
+   - `kernelsInImage`: every kernel in `kernels` is compiled into the image.
+   - `kernelsAccept`: each kernel in `kernels` accepts every user declaration, in order,
+     after the environment openings and the dependency openings.
+6. Axioms.
+   - `axiomsOK`: for every user declaration `d`, the guest computes `ax(d)` from the
+     `ax` of the declarations it mentions, and requires `ax(d) ⊆ Ax`, the image's
+     allowed axioms (`propext`, `Quot.sound`, `Classical.choice`). `sorryAx`,
+     `Lean.ofReduceBool`, `Lean.ofReduceNat` and `Lean.trustCompiler` are axioms outside
+     `Ax`: no other forbidden list is needed.
+7. Interface. The interface is the cone of `exports` ("Interface", below).
+   - `exportsIn`: every export is in the interface.
+   - `ifaceInPool`: every interface declaration is a user declaration or a dependency
+     opening.
+   - `coneClosed`: every name that an interface declaration mentions (all of `refs` in a
+     module run; statement and definition values in a final run) and that the run
+     defines is in the interface.
+   - `coneEnv`: every other name it mentions is an environment opening.
+8. Journal. `J` is built as in "Journal, version 4", with
+   `J.kernels = kernels ∩ ⋂ J_dep.kernels`.
+   - `kernelsNonempty`: `J.kernels` is not empty.
+9. Approvals, where the owner changes.
+   - `depApprovals`: for each dependency `D` with `D.owner ≠ owner`, an approval of
+     `J_D` by `D.owner`.
+   - `finalApproval`: in a final run, an approval of `J` by `owner`. A module run whose
+     dependencies all have its own owner checks no signature.
+10. The guest commits `J`.
+
+## Interface
+
+The interface is the **cone** of `exports`: the exported declarations and, transitively,
+the declarations they mention, through the dependencies; it stops only at the
 environment.
 
-- Theorems: the statement only.
-- Definitions, opaque constants, inductive blocks: in full. Their values fix what the
-  statements mean.
-- Each leaf carries the axiom set of its declaration and its **origin**: this module, or
-  the index of the module in `uses` that it comes from. Modules of the same owner all
-  count as "this module", so their number stays private.
-
-What dependents use and what readers see is the same thing. A declaration that is not in
-the cone stays private: dependents cannot use it.
-
-**Dependencies in the cone.** A declaration of a dependency that is in the cone must be
-opened in full if it is a definition, an opaque constant or an inductive block. A
-definition opened only as a statement would be an axiom whose meaning nobody sees; the
-guest rejects it. Theorems of dependencies may be opened as statements.
-
-**Closure.** The guest guarantees that the cone is closed: every name that a leaf
-mentions and that is not itself a leaf is a declaration of the environment. The verifier
-cannot check this without environment data; it gets all `iface_size` leaves and relies on
-the guest for the rest. A reader can therefore read every name in a statement as either
-a published leaf or an environment declaration, whose meaning `L.envs` vouches for.
-
-**Closure across runs.** Names are unique within a run, not across runs: two dependencies
-can each declare an `x`. So a leaf of a private interface also carries `env_refs`: which
-of the names it mentions the module's run read in the environment (its other names are
-leaves of the same interface, by closure). In a run that opens it, every name it
-mentions must be opened too: from the environment if it is in `env_refs`, otherwise from
-the same dependency. Every name then means, in the run, what it meant in the run that
-checked the declaration. Without this, a run could open dependency `A`'s `d := x` and
-`L : d = 0` with dependency `B`'s `x := 1`; the kernels, which trust openings, would
-accept `False` from `L`. Without `env_refs`, the run could open `A`'s `d := Real.pi`, where
-`A` declared its own `Real.pi := 0`, with the environment's `Real.pi`. A declaration in the
-interfaces of two dependencies (a diamond) is opened once, with an audit path in each;
-its leaves are equal, so it reads alike in both.
-
-**No shadowing.** In a final run, the guest proves for each leaf that its name is absent
-from `env_root`: the environment tree is sorted by name hash, so an absence proof is the
-two adjacent leaves and their paths. A published name therefore never also names an
-environment declaration: a user's own `Real.pi` is refused. Names of dependencies that
-are not opened need no proof: they are not in the cone, so they change the meaning of
-nothing that is shown.
-
-**Consent.** An owner who approves `J_d` for another owner allows that owner to publish
-the definitions of `d` that its statements mention (never the proofs). A theorem about a
-definition cannot be stated without the definition.
-
-Theorem entries depend on whether the interface is public:
-
-| Interface | Theorem entry | Opened by |
+| | Private (module run) | Public (final run) |
 |---|---|---|
-| private (module run) | commits to the full declaration, as in version 3: `SHA-256(0x00 ‖ name ‖ H(header) ‖ H(full) ‖ axioms)` | the owner's later runs, in full or as a statement |
-| public (final run) | proof-free: `SHA-256(tag ‖ name ‖ header ‖ axioms ‖ origin)` | nobody: nothing builds on a final receipt |
+| follows | type, value and proof (all of `refs`) | type, and value of definitions |
+| leaves | salted, full declarations | unsalted; theorems as statements |
+| opened by | the owner's later runs, and runs of owners it approves | nobody: final receipts are not dependencies |
 
-Private entries must allow full openings: kernels such as con-ron accept no axioms, so a
-theorem of a dependency cannot be given to them as a statement. Public entries depend
-only on the statement: every proof of the same statement gives the same entry, so a
-published entry shows nothing about the proof and cannot link two receipts.
+A private cone follows proofs so that kernels without axioms (con-ron) can be given the
+full proof of every opened theorem, and everything it mentions. A declaration that is not
+in the cone stays private: dependents cannot use it.
 
-**Salt.** A private interface has one more leaf, `SHA-256(0x02 ‖ salt)`. Without it,
-`iface_root` is a function of the proofs, and it is published in the `uses` of other
-owners' final journals: anyone who can guess the module could confirm the guess. The salt
-leaf is one more sibling hash in a dependent's audit paths and does not change full
-openings. Public interfaces have no salt: their entries do not depend on proofs.
+**Closure across runs.** Names are unique within a run, not across runs: two
+dependencies can each declare an `x`. `openedClosed` makes every name mean, in the run,
+what it meant in the run that checked the declaration: a name of an opened declaration
+is either an environment name (and then it was one in the dependency's run too, since
+that run proved every name it defined absent from `env_root`), or it is opened from the
+same dependency. Without it, a run could open `A`'s `d := x` and `L : d = 0` with `B`'s
+`x := 1`, and the kernels, which trust openings, would accept `False` from `L`.
 
-Definitions are in full in both cases: their values are public in a public interface.
+**Diamonds.** A declaration in the interfaces of several dependencies is opened once,
+with an audit path in each, and `openedClosed` holds for each of them. So everything it
+mentions, transitively, is opened from each of them too: the two dependencies agree on
+it. Checking closure for one of them only would let a run open `x := y` from `A` and `B`
+and take `y` from `B` alone, while `A`'s `L : x = 0` was checked with `A`'s `y`.
 
-### Verification
+**Consent.** An owner who approves `J_d` for another owner allows that owner to open its
+cone, proofs included, and to publish the definitions of `d` that its statements mention
+(never the proofs). A theorem about a definition cannot be stated without it.
 
-`V(L, receipt, leaves)` accepts `J` if and only if:
+## Verification
 
-1. the receipt is succinct and verifies against an image `I` in `L.checkers`;
-2. `J.public = true` (a module receipt is never accepted on its own);
-3. `J.self_id = I`;
-4. every kernel ID in `J.kernels` is listed for `I` in `L.checkers`;
-5. `J.kernels` satisfies the verifier's **kernel policy**;
-6. `J.env_root` is in `L.envs`;
-7. `leaves` are all the `J.iface_size` leaves of `J.iface_root` (closure and absence from
-   the environment are guaranteed by the guest, step 5).
+`V(L, receipt, leaves)` accepts `J` if and only if every check holds. Each name is a
+constructor of `VCheck` in the model.
 
-The kernel policy is the verifier's choice: an allow-list of exact kernel IDs, as
-clauses that must all hold (`docs/trust-lists-v2.md`). For example "nanoda at commit `A`",
-or "nanoda at `A`, and con-ron at `B` or `C`". The default policy is part of the signed
-trust lists. The two-kernel rule of the roadmap (Phase 1) is a policy with two clauses.
+1. `signed`: the trust lists' manifest is signed by at least `k` of the verifier's `n`
+   list signers.
+2. `recent`: the manifest's `sequence` is at least the verifier's floor, and its
+   `not_after` has not passed.
+3. `receiptOK`: the receipt is succinct and verifies against image `I`, with the control
+   root of `I`'s entry.
+4. `imageListed`: `I` is in `L.checkers` with status `accepted` or `superseded`.
+5. `isPublic`: `J.public = true`: a module receipt is never accepted on its own.
+6. `selfId`: `J.self_id = I`.
+7. `kernelsListed`: every kernel in `J.kernels` is listed for `I`.
+8. `policy`: `J.kernels` satisfies the kernel policy: for every clause, one of its kernels
+   is in `J.kernels`.
+9. `envListed`: `J.env_root` is in `L.envs` with status `accepted` or `superseded`, and
+   its `checked_by` satisfies the `env_require` policy.
+10. `allLeaves`: `leaves` are `J.iface_size` public leaves, sorted by name hash, strictly
+    increasing, whose RFC 9162 root is `J.iface_root`.
 
-### Authorship
+The kernel policy is the verifier's choice: an allow-list of exact kernel IDs, in
+clauses that must all hold (`docs/trust-lists-v2.md`). The default policy is part of the
+signed lists.
 
-The approval in step 7 shows that the owner approved `J`. There is no separate
-authorship claim (journal version 3 had one).
+A verifier shows every published leaf with its `origin` and axiom set, and marks every
+name in a statement that is not an environment name: a published definition or instance
+changes what the statement means, and a reader must see that it is not the
+environment's.
 
-Approvals are checked only where the owner changes, because each check costs about
-13.6 M cycles (spike, 2026-12-14: 11.1 M to decode the public key, 2.4 M to verify),
-which is many times a small module run. One check per build, plus one per module of
-another owner. P2 still holds:
+## Kernel contract
 
-- a module that names another owner reaches `uses` only through a run that checked that
-  owner's approval of it;
-- a final receipt names its owner only if the owner approved its `J`. That approval
-  covers the owner's own modules too: the guest checked each of them, and the owner
-  approves the result.
+What the guest guarantees about what it gives each kernel: the environment openings
+(E), the dependency openings (D), and the user declarations (U), in that order.
 
-**Limits.**
-
-- An approval never expires, and an owner key cannot be revoked yet. Both need state (a
-  registry); they wait for the stateful design.
-- An approval of `J_d` works for anyone who holds `J_d`, its receipt and the openings
-  they need: it is how a module is cited. An owner who gives these to one person
-  cannot stop that person from passing them on.
-- An owner who reuses a module across builds with different keys (for example a fresh
-  key per build, for anonymity) makes it a module of another owner: it appears in `uses`
-  and links the builds.
-- A dependent of another owner receives the openings it needs, and con-ron needs full
-  openings: proofs then go to that owner. Proofs stay with the owners who share them.
-
-**Signing domains.** Every signature carries a domain prefix that no other kind of
-signature uses: `ce1/run/v1` for approvals, `ce1/lists/v2` for trust lists. List signers
-use keys that are not owner keys.
-
-## Versioning
-
-Rule: **every trusted component has an exact ID** (a content hash or a git commit, never
-a name or a floating version), recorded in a machine-readable field where the verifier
-decides whether to trust it. A verifier's policy can then accept or refuse any exact
-version, as time passes, without revoking anything else.
-
-| Component | Exact ID | Recorded in |
-|---|---|---|
-| Guest (Margin's checker code) | Margin release and git commit; the image ID | `L.checkers` entry |
-| Kernels | kernel IDs (name, version, source commit, patch hash, configuration hash) | journal `kernels`; `L.checkers` entry |
-| Guest dependencies and runtime | `SHA-256` of the guest's `Cargo.lock`; `risc0-zkvm` version | `L.checkers` entry |
-| Guest toolchain | RISC Zero Rust toolchain version; digest of the build Docker image | `L.checkers` entry |
-| Proof system | RISC Zero version; recursion control root | `L.checkers` entry; the verifier |
-| Environment | `env_root`; Lean version and githash; exporter name, version and commit; Lake packages and their commits, `lake-manifest.json` hash; the kernels that checked it (`checked_by`); the Margin commit that computed the axiom sets; `env_root` format version | `L.envs` entry |
-| Verifier | release, git commit, signed checksums | release signatures; printed by the verifier |
-| Trust lists | sequence number; expiry date (`not_after`); `SHA-256` of the list file; signer keys | the list file and its signatures |
-| Formal proofs (Phase 2) | commit of `spec/lean` and of the proofs | `L.checkers` entry |
-
-The journal carries only what the guest itself can attest (the kernel IDs, compiled into
-the image). Everything else is fixed by the image ID or by `env_root`, and the trust lists
-describe it. Today most of this is free text in the lists' `name` field; it becomes
-structured fields (`spec/trust-lists.md`).
-
-## What a receipt guarantees today
-
-The design allows several kernels; the default today is one. With the default policy, an
-accepted receipt means:
-
-- **nanoda** (not formally verified) accepted the user's declarations. con-ron is in the
-  image, but its cost is too high for the default (`docs/kernels.md`);
-- **Lean's C++ kernel** checked the environment when it was exported
-  (`checked_by` in `L.envs`); no kernel in the guest re-checks it;
-- **Margin's own code** (not yet formally verified) applied the axiom policy and the
-  forbidden constants, and built the interface; nanoda itself runs with
-  `unsafe_permit_all_axioms`.
-
-The goal stays two independent kernels (roadmap Phase 1); the default policy changes when
-con-ron's cost allows it.
+- **K1 Scope.** Every declaration mentions only names defined by earlier declarations,
+  or by itself. No name is defined twice. (`envClosed`, `openedClosed`, `namesUnique`;
+  for U, the kernel checks it, A6.)
+- **K2 Faithful openings.** Every declaration of E and D is the committed declaration
+  (`envOpened`, `openedOnRoot`); statement-only openings are of theorems, safe
+  definitions and safe opaques.
+- **K3 Built-ins.** Each kernel treats some names specially (nanoda: `Nat` and its
+  operations, `Bool.true`/`false`, `String`, `Char`, `List`, `Quot` and its operations,
+  `eagerReduce`): it computes on them without reading their declarations. Each such
+  name, if defined, is defined by an environment declaration (`notReserved`, `fresh`).
+  The list is part of the kernel's `config` hash.
+- **K4 Safe module.** U contains no axioms, `Quot`, `unsafe` or `partial` declarations
+  (`userKinds`).
+- **K5 Axioms.** `ax(d)` of every declaration in E and D is what the environment or
+  the dependency committed; for U the guest computes it (`axiomsOK`).
 
 ## Assumptions
 
 | # | Assumption |
 |---|---|
 | A1 | RISC Zero succinct receipts are perfect: a receipt for `(I, J)` exists only if some run of `I` produced `J` (knowledge soundness), and it shows nothing except `J` (zero knowledge). |
-| A2 | SHA-256 is an injective free function: no collisions, no inversion. |
+| A2 | SHA-256 is an injective free function: no collisions, no inversion; different tags or prefix bytes give different hashes. |
 | A3 | ML-DSA-87 is unforgeable: only the holder of `sk` can make a signature that verifies with `pk`. |
-| A4 | `L` is correct: each image in `L.checkers` is the reproducible build of the published guest with the kernels it lists, and each root in `L.envs` is a correct environment. |
-| A5 | The guest is correct (lemma from Phase 2): if a run of `I` produces `J`, steps 1–8 hold for its input. |
-| A6 | Kernels resolve names: a kernel accepts only a context in which every declaration mentions only names declared before it, and no name twice. |
-| A7 | Kernels are sound: reading names as the kernel does, if every declaration of the context holds, so does every accepted declaration that passes the axiom policy. |
-| A8 | Meaning is local: whether a statement holds depends only on what the names it reaches mean. |
+| A4 | Fewer than `k` of the verifier's list signers are compromised, and honest signers sign only correct lists: each `accepted` image is the reproducible build of the published guest with the kernels it lists; each `accepted` environment is a release of Lean (and its packages) exported faithfully, in which every declaration with `ax(d) ⊆ Ax` holds, and every built-in name of a listed kernel means what that kernel assumes. |
+| A5 | The guest is correct (lemma from Phase 2): if a run of `I` produces `J`, every check of "Run" holds for its input. |
+| A6 | Kernels resolve names: given a context satisfying K1, a kernel accepts a module only if each of its declarations mentions only names defined before it, or by itself, and defines no name twice. |
+| A7 | Some kernel of every accepted journal is sound: at least one clause of the verifier's policy contains only sound kernels. A sound kernel, given a context satisfying K1–K5, accepts declaration `d` with `ax(d) ⊆ Ax` only if `d` holds whenever the context declarations with `ax ⊆ Ax` hold, names read as the kernel reads them. |
+| A8 | Meaning is local: whether a declaration holds depends only on the declarations of the names it reaches. |
+| A9 | Statement-only openings are weaker: if a declaration holds when a name is read as an unknown constant of its type, it holds when that name is read as its full declaration. |
 
-A6–A8 are about the kernels and about Lean; they are used only for P1's last two items
-("The model"). There is no probability in the model. The real bounds (about 98 bits for RISC Zero, the
-security of SHA-256 and ML-DSA-87) are outside it.
+A1–A5 are the protocol's; A6 and A7 are the kernels'; A8 and A9 are Lean's, as A4's
+"holds" is. There is no probability: the real bounds (about 98 bits for RISC Zero, the
+security of SHA-256 and ML-DSA-87) are outside the model.
 
 ## Properties
 
-"K accepts" is the end of the guarantee: the soundness of each kernel is not part of it.
+**P1 Soundness.** If `V(L, receipt, leaves)` accepts `J`, there is a tree of runs of
+image `J.self_id` over `J.env_root`, with `J` at the root, such that:
 
-**P1 Soundness.** For every attacker: if `V(L, receipt, leaves)` accepts `J`, there is a
-tree of runs of image `J.self_id` over `J.env_root`, with `J` at the root, such that:
+- every kernel in `J.kernels` accepted the declarations of every run, over the
+  environment and the openings of its dependencies;
+- the leaves are exactly the final interface;
+- every name a leaf mentions is a leaf or an environment declaration, no leaf defines an
+  environment name, and each leaf and every name it reaches means to a reader what it
+  meant to the kernels;
+- each leaf's axiom set is its `ax(d)`, a subset of `Ax`;
+- under A6–A9, every leaf holds, its names read as the environment's declarations or as
+  other leaves.
 
-- **for each kernel `K` in `J.kernels`**, `K` accepts the declarations of each run, over
-  the environment and the interfaces of its dependencies;
-- each theorem leaf `n : T` is a theorem of type `T` that these kernels accepted, and each
-  definition leaf is the definition that they accepted;
-- the leaves form a closed cone: every name a leaf mentions is a leaf or an environment
-  declaration, and no leaf names an environment declaration; so the leaves and the
-  environment fix the meaning of every statement;
-- the axioms of each leaf are a subset of `{propext, Quot.sound, Classical.choice}` and
-  equal its recorded set.
-
-**P2 Approval.** If `V` accepts `J`, the holder of the key behind `J.owner` signed the
-approval of `J`. For each `(X, m, Y)` in `J.uses`, the holder of the key behind `Y`
-approved a run whose interface root is `X`, and the tree uses that run. Nobody can be
-added to `owner` or `uses` without their signature, and no module of another owner in the
-tree can be removed from `uses`.
+**P2 Approval.** If `V` accepts `J`, the holder of the key behind `J.owner` approved `J`.
+For each `(X, m, Y)` in `J.uses`, the holder of the key behind `Y` approved a run whose
+interface root is `X`, and the tree uses that run. Nobody can be added to `owner` or
+`uses` without their approval, and no module of another owner in the tree is missing
+from `uses`.
 
 **P3 Zero knowledge.** For an honest prover, two developments that give the same `J` and
-the same leaves give receipts that the attacker cannot tell apart. What a final receipt
-and its bundle show:
+the same leaves give receipts that the attacker cannot tell apart. A final receipt and
+its leaves show:
 
-- the public leaves: theorem statements, and definitions in full. A definition's body can
-  contain proof terms (structure fields that are proofs, `decreasing_by` proofs,
-  subtype values), and these are shown;
-- each leaf's axiom set: it shows, for example, whether a theorem's proof used
-  `Classical.choice`;
+- the public leaves: theorem statements, and definitions in full (a definition's body
+  can contain proof terms, and these are shown);
+- each leaf's axiom set and origin;
 - `iface_size`, `owner`, `uses` (with the module names of other owners), `kernels`,
   `note`, `env_root`, the image ID, `module`.
 
-Nothing else about the development. Public theorem entries do not depend on proofs. The
-receipt does not show the cycle or segment count: in RISC Zero 3.1 the claim of a
-succinct receipt has no such field, its post-state is fixed (`pc 0`, zero root), and the
-seal has a fixed size.
+The receipt does not show the cycle or segment count: in RISC Zero 3.1 the claim of a
+succinct receipt has no such field, its post-state is fixed, and the seal has a fixed
+size. An owner who opens a module to another owner shows that owner its cone (proofs
+included) and the salted hashes of the rest.
 
-**P4 Composition.** If the receipts of the dependencies satisfy P1 and P2, the receipt of
-a run over them does too. P1 and P2 follow by induction on the tree.
+**P4 Composition.** If the receipts of the dependencies satisfy P1 and P2, the receipt
+of a run over them does too. P1 and P2 follow by induction on the tree.
+
+## Authorship
+
+The approval in check 9 shows that the owner approved `J`; there is no separate
+authorship claim (journal version 3 had one).
+
+Approvals are checked only where the owner changes, because each check costs about
+13.6 M cycles (spike, 2026-12-14: 11.1 M to decode the public key, 2.4 M to verify). One
+check per build, plus one per module of another owner. P2 still holds:
+
+- a module that names another owner reaches `uses` only through a run that checked that
+  owner's approval of it;
+- a final receipt names its owner only if the owner approved its `J`. That approval
+  covers the owner's own modules, which `uses` does not list: anyone can make a module
+  receipt with any `owner`, but it reaches an accepted journal of that owner only through
+  a run the owner approved.
+
+**Limits.**
+
+- An approval never expires, and an owner key cannot be revoked yet (needs state).
+- An approval of `J_d` works for anyone who holds `J_d`, its receipt and the openings
+  they need: it is how a module is cited.
+- An owner who reuses a module across builds with different keys makes it a module of
+  another owner: it appears in `uses` and links the builds. Reusing a `salt` across
+  builds of the same module with other images or environments links them too: use a
+  fresh salt per build.
+- Proofs go to every owner a module is opened for (private cones follow proofs).
+
+## Versioning
+
+Rule: **every trusted component has an exact ID** (a content hash or a git commit, never
+a name or a floating version), recorded in a machine-readable field where the verifier
+decides whether to trust it.
+
+| Component | Exact ID | Recorded in |
+|---|---|---|
+| Guest (Margin's checker code) | Margin release and git commit; the image ID | `L.checkers` entry |
+| Kernels | kernel IDs (name, version, source commit, patch hash, configuration hash with built-in names) | journal `kernels`; `L.checkers` entry |
+| Allowed axioms `Ax` | compiled into the image | `L.checkers` entry (`axioms`) |
+| Guest dependencies and runtime | `SHA-256` of the guest's `Cargo.lock`; `risc0-zkvm` version | `L.checkers` entry |
+| Guest toolchain | RISC Zero Rust toolchain version; digest of the build Docker image | `L.checkers` entry |
+| Proof system | RISC Zero version; recursion control root | `L.checkers` entry; the verifier |
+| Environment | `env_root`; Lean version and githash; exporter; Lake packages and `lake-manifest.json` hash; `checked_by`; the envbuild commit that computed `ax`; root format version | `L.envs` entry |
+| Verifier | release, git commit, signed checksums | release signatures; printed by the verifier |
+| Trust lists | the manifest's `sequence`, `not_after`, file hashes; signer keys | the manifest and its signatures |
+| Formal proofs (Phase 2) | commit of the specification and of the proofs | `L.checkers` entry |
+
+A revoked image forces every module checked with it to be proved again: dependencies
+must share the image (`depsSameImage`).
+
+## What a receipt guarantees today
+
+The design allows several kernels; the default policy today has one. With it, an
+accepted receipt means:
+
+- **nanoda** (not formally verified) accepted the user's declarations. con-ron is in the
+  image, but its cost is too high for the default (`docs/kernels.md`);
+- **Lean's C++ kernel** checked the environment when it was exported (`checked_by`); no
+  kernel in the guest re-checks it, and envbuild's conversion to `env_root` (with the
+  axiom sets) is trusted, recorded by its commit;
+- **Margin's own code** (not yet formally verified) enforced the kernel contract, applied
+  the axiom policy and built the interface.
+
+The goal stays two independent kernels (roadmap Phase 1).
 
 ## Model
 
 A strand space in Lean, on top of
 [StrandsLean](https://github.com/matteobusi/strandslean), on branch `model/strands` in
-`model/`. To audit it, read `model/MarginModel/Protocol.lean` (every definition, no
-proofs), then `model/MarginModel/Properties.lean` (every property, checked against its
-proof); `model/README.md` explains the rest.
+`model/`. Read `model/MarginModel/Protocol.lean` (every definition), then
+`model/MarginModel/Properties.lean` (every property, checked against its proof);
+`model/README.md` explains the rest.
 
-**What is modelled.**
+**Correspondence.** Every check of "Run" is a constructor of `Check` and every check of
+"Verification" one of `VCheck`, with the same name, except:
 
-- Messages: data, journals, trust lists, the proofs a prover keeps, keys, signatures,
-  and receipts `zk i j` ("image `i` committed journal `j`"). The witness is not a
-  subterm of `zk i j`: this is A1.
-- Interface trees: three kinds of leaf (public entry, private declaration with its
-  `env_refs`, salt), hashed injectively with disjoint ranges (A2).
-- The guest: any image commits anything; an image in `Good` commits only `out P inp` for
-  an input that passes its checks. Each check of "Run" is a constructor of `Check`, each
-  check of "Verification" one of `VCheck`, so the model can drop one at a time. Kernel
-  acceptance and the axiom policy stay abstract.
-- Statements: syntax, read by the protocol only for the names they mention. What they
-  mean is a parameter (any `Prop` for each way of reading names), constrained by A7 and
-  A8. A run reads a name as its kernels do; a reader, as the environment's declaration or
-  a published leaf.
-- Roles: the usual attacker (says anything, signs with compromised keys, runs its own
-  images); signers who sign only what they decide to; provers; verifiers.
-
-**Results** (no `sorry`, only the standard axioms):
-
-| Theorem | Statement in the model |
+| Check | In the model |
 |---|---|
-| `receipts_valid` (P1, P2, P4) | every receipt in a bundle is valid: a run made it, its approvals are genuine, its dependency receipts are valid |
-| `verifier_sound` | under A4, an accepted receipt gives a good image and environment, the approvals of P2, a good tree of runs for every kernel in `J.kernels`, leaves that are exactly the final interface, and, under A6, leaves that mean to a reader what they meant to the kernels |
-| `published_true` | under A4 and A6–A8, if correct environments state only true things, every published leaf holds, read as a reader reads it |
-| `public_entries_proof_free` | public entries carry no proof |
-| `proofs_not_transmitted` | the proofs a prover keeps are never sent; weaker than P3 (indistinguishability), which is not proved |
+| `userKinds`, `kernelsInImage` | none: the model has only definitions and theorems, and a kernel is a parameter of the image |
+| `receiptOK` | A1: a receipt is a symbolic term made only by a run |
+| `envListed`'s `env_require` | A4: listed environments are correct |
+| `allLeaves` | `allLeaves`, `distinct`, `onRoot` |
 
-**Each check is needed.** `Sanity/` has an honest execution that satisfies every
-hypothesis and, for each check the properties use, an attack without it in which a
-published leaf states `False`, an owner never approved, or a leaf does not mean what the
-kernels checked. Six checks are not needed: `depsPrivate`, `exportsIn`, and `coneEnv`
-and `namesUnique` (implied by A6, so defence in depth); in the verifier,
-`kernelsListed` (implied by `imageListed`) and `recent` (the model has no time).
+The formats are abstract: hashes are injective with disjoint ranges per tag (A2), so the
+model checks the protocol's logic, and the byte formats above must be checked against
+it by review and by tests.
 
-**Findings.**
+**Results.** `receipts_valid` (P1, P2, P4: every receipt in an execution was made by a
+run whose approvals are genuine and whose dependencies are valid); `verifier_sound` (P1
+and P2 for an accepted receipt); `published_true` (P1's last item, for any semantics of
+statements satisfying A8); `public_entries_proof_free`; `proofs_not_transmitted`
+(weaker than P3, which is not proved). No `sorry`, only Lean's standard axioms.
 
-- **A6 did not hold.** Steps 1 and 2 accepted openings without checking that the names
-  they mention are opened too, and the nanoda adapter trusts openings. A module could
-  declare a private `Real.pi` and open `Real.sin` without it: the kernels read
-  `Real.sin` with the module's `Real.pi`, a reader with the environment's
-  (`kernelsResolve_needed`). Fixed on branch `fix/opened-closure`.
-- **Capture across runs.** Names are unique within a run, not across the tree: a run
-  could open `A`'s `d := x` and `L : d = 0` with `B`'s `x := 1` and publish `False`
-  (`openedClosed_needed`; reproduced on the checker with the test kernel). The fix is
-  "Closure across runs"; without `env_refs` it is not enough (`envTags_needed`). It needs
-  the cone-closed interfaces of this design, so it is not yet in `margin-core`. The first
-  model missed it: its statements were opaque, true or not whatever their names meant.
+**Each check is needed.** For each check the properties use, `Sanity/` has an execution
+without it in which a published leaf states `False`, an owner never approved, or a leaf
+does not mean what the kernels checked. Not needed: `depsPrivate` (opening a public
+interface's leaves is refused by their format), `exportsIn` (about what the owner wanted
+published, not soundness), `coneEnv` (implied by A6), `kernelsListed` (implied by
+`imageListed` and A4), `recent` (the model has no time: A4 is stated for the lists the
+verifier accepts).
 
-**Not modelled:** a semantics for Lean itself (only a toy one, evaluated equations, is
-built); opening a definition without its body (forbidden for dependencies, never done by
-the prover); diamonds (names are unique in a run); how absence proofs are checked (the
-model has their result, `noShadowing`); leaf origins, `note`, `env_require`, rollback,
-revocation, the registry. A5 is Phase 2: `Check` becomes the Lean specification that the
-Aeneas output must refine.
+**Findings so far.** The model found three protocol bugs, all fixed above: the guest
+did not close environment and dependency openings (a private `Real.pi` changed what the
+environment's `Real.sin` meant to the kernels); names could be captured across
+dependencies (`A`'s `L : d = 0` read with `B`'s `x`); and closure without a way to tell
+environment names from a dependency's own was not enough (`A`'s own `Real.pi`). An
+independent review found the rest of the changes in this version: built-in names (K3),
+names defined by inductive blocks, diamonds, per-leaf salts, the axiom rule, and A6/A7
+stated for what kernels actually guarantee.
+
+**Not modelled:** a semantics for Lean (only a toy one is built); inductive blocks,
+universes and the kernel's built-in reduction (only a toy built-in); byte formats; time,
+revocation and list rollback; leaf origins; `note`; P3 as indistinguishability. A5 is
+Phase 2: `Check` becomes the specification that the Aeneas output of `margin-core` must
+refine.
 
 ## Decisions
 
@@ -418,41 +489,32 @@ Aeneas output must refine.
 |---|---|
 | One journal kind; a final receipt is a module with a public interface | one rule set; ready for public reuse later |
 | `owner` never zero; anonymous = a fresh key per build | no special case; a key per module would show the module count |
-| `uses` lists "X by Y" for modules of other owners | citation, not co-authorship; the owner's own module count stays private |
-| Forbidden constants rejected in every user declaration, not only in exports | one rule for every kernel; con-ron already refuses `sorry` anywhere |
-| Axiom policy on every exported declaration | one rule for libraries and final receipts; each leaf carries its axiom set |
-| No separate authorship claim | the approval in the guest already binds the owner to `J` |
-| Owner approval checked in the guest, where the owner changes (final run; dependencies of another owner) | nobody can be named without consent; one check per build instead of one per run |
+| `uses` lists "X by Y" for modules of other owners only | citation, not co-authorship; the owner's own module count stays private |
+| One axiom rule: `ax(d) ⊆ Ax` for every user declaration; user declarations are never axioms | the forbidden constants are axioms outside `Ax`; one rule for libraries and results |
+| Every name a user declaration defines is proved absent from the environment, in every run | no shadowing of environment names; environment names in dependency leaves need no tags; built-in names stay the environment's |
+| Environment root version 4 with a name tree | absence proofs must cover constructors and recursors |
+| Built-in names of each kernel in its kernel ID, refused in user declarations | kernels compute on them without reading their declarations |
+| The guest closes environment and dependency openings (K1) | kernels trust the context they are given |
+| Closure for each dependency a declaration is opened from | names are unique only within a run; diamonds must agree |
+| Private cones follow proofs | kernels without axioms need full proofs of opened theorems |
+| Public leaves sorted by name hash; the verifier recomputes the root from all of them | positions and distinct names checked at once |
+| A salt per private leaf | unopened leaves on audit paths confirm no guesses |
+| Owner approval checked in the guest, where the owner changes | nobody named without consent; one signature per build instead of one per run |
 | Dependencies: same image and same `env_root` | simple; revisit for environment receipts |
-| Private interfaces commit to full declarations; public theorem entries are proof-free and unsalted | kernels without axioms (con-ron) need full openings; published entries must not depend on proofs |
-| The cone goes through dependencies and stops only at the environment; dependency definitions in the cone opened in full | a statement must not depend on a definition nobody sees (review finding C1) |
-| The guest guarantees that the cone is closed; the verifier checks that it has all leaves | the verifier has no environment data; the guest already holds every environment declaration it references |
-| Absence proof against `env_root` for every public leaf | a published name never shadows an environment name |
-| A salt leaf in every private interface | private roots are published in `uses`; without salt they confirm guesses about the proofs (review finding H4) |
-| Approving `J_d` for others allows publishing the definitions of `d` that statements mention | a theorem about a definition cannot be stated without it |
-| Each public leaf carries its origin (this module, or an index into `uses`) | attribution of published definitions; same-owner modules stay one origin |
-| Kernel IDs include a `config` hash | a kernel's configuration (for example nanoda's axiom setting) changes what it accepts |
-| The guest fails if `J.kernels` is empty | fail early instead of producing a receipt no policy accepts |
-| `uses` excludes entries of the run's own owner | as specified; the model and the code follow it |
-| Domain prefix on every kind of signature; list keys are not owner keys | a signature of one kind can never be read as another |
-| Approvals do not expire; owner keys cannot be revoked yet | needs state; deferred to the stateful design, stated as a limit |
-| "Proofs stay with the owners who share them" | cross-owner reuse with con-ron gives full proofs to the other owner |
-| A section "What a receipt guarantees today" | the default policy is one unverified kernel; say so plainly (review finding H5) |
-| Public reuse deferred | it needs its own design session |
-| Optional `note` in the journal | replaces the note of the old authorship claim |
-| One image with several kernels; the prover chooses which to run | one tree and one receipt; Merkle checks and decoding are shared |
-| `kernels` in the journal, as an intersection over the tree; the verifier's policy decides | the verifier decides what to trust; distrusting a kernel needs no revocation |
-| Kernel IDs with version, source commit and patch hash | trust and distrust exact kernel versions over time |
-| Every trusted component has an exact ID in a structured field | trust and distrust exact versions over time |
-| Symbolic model, no probability | the cryptographic bounds come from upstream |
-| Model: a strand space on StrandsLean, receipts as `zk i j` without the witness as subterm | one framework now and for the stateful parts later; the proofs reuse the minimal-element method |
+| One approval domain; `J.public` tells publishing from citing | the journal already says which |
+| Kernel IDs with version, source commit, patch hash and configuration hash | trust and distrust exact kernel versions over time |
+| `kernels` in the journal, as an intersection over the tree; the verifier's policy decides | distrusting a kernel needs no revocation |
+| Trust lists signed as one manifest | an old environment list cannot be combined with a new checker list |
+| Verifiers mark non-environment names in statements | published definitions and instances change what a statement means |
+| Symbolic model on StrandsLean, receipts as `zk i j` without the witness as subterm | one framework now and for the stateful parts later |
 
 ## Open questions
 
 - **Environment receipts.** con-ron needs every environment declaration in full and
   re-checks it in every run, which is out of reach for large environments
   (`docs/kernels.md`). Checking an environment once, in a receipt that runs can reuse,
-  needs its own design (dependencies today require the same `env_root`).
-
-Measured: ML-DSA-87 verification in the guest, about 13.6 M cycles (see "Authorship"); a
-Keccak accelerator for SHAKE may lower it.
+  needs its own design. It would also replace trust in envbuild's conversion.
+- **Public reuse**, and with it statement-only consent (opening another owner's module
+  without receiving its proofs).
+- **State**: approval expiry, owner-key revocation, the verifier's memory of list
+  sequences.
