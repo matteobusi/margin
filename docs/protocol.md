@@ -247,43 +247,52 @@ A strand space in Lean, on top of
 [StrandsLean](https://github.com/matteobusi/strandslean) (a Lean 4 port of StrandsRocq).
 The first version is on branch `spike/strands-zk`, `model/MarginModel/Basic.lean`.
 
-**Messages.** Data (hashes, names, image IDs), secret atoms (the proofs a prover keeps),
-signing keys, signatures, pairs, and receipts `zk i j`: "image `i` committed journal
-`j`". The subterms of `zk i j` are `i`, `j` and their subterms, never the witness. This
-is how the model states zero knowledge (A1).
+Files: `Types.lean` (data, interface trees, hash), `Basic.lean` (messages, roles, generic
+theorems), `Protocol.lean` (what the image checks), `Verifier.lean` (the verifier).
 
-**Guest.** Abstract: a relation `Run i w j` ("image `i` on witness `w` commits `j`") with
-three facts, which A5 must give:
+**Messages.** Data (hash values, names, image IDs), journals, trust lists, secret atoms
+(the proofs a prover keeps), signing keys, signatures, pairs, and receipts `zk i j`:
+"image `i` committed journal `j`". The subterms of `zk i j` are `j` and its subterms,
+never the witness. This is how the model states zero knowledge (A1).
 
-- a journal is plain data (no keys, signatures, receipts or secrets);
-- each dependency receipt that `j` names is in `w`, with the same image;
-- each approval that the run checks is in `w`.
+**Hash.** Interface trees are hashed with domain separation (leaf, node, empty), and the
+hash is injective with disjoint ranges: this is A2. An audit path that takes a leaf to a
+root proves that the leaf is in the tree (`climb_sound`).
+
+**Guest.** Any image commits bytes; the attacker can run images of its own. An image in
+`Good` (a build of Margin's guest) commits only what steps 1–8 allow (`Spec`): same image,
+same environment and private dependencies, whose receipts are in the witness; each chosen
+kernel accepts; axiom policy; `kernels` and `uses` computed from the dependencies;
+`iface_root` from the entries; approvals where the owner changes and on a public run.
+Kernel acceptance (`Accepts`) and the axiom policy (`AxOK`) stay abstract.
 
 **Roles.**
 
-- Attacker: the usual strand-space moves (send data, pair, split, forward); sign with a
-  compromised key; read the journal of a receipt; prove anything it has a witness for.
-- Owner: signs only what it decides to approve.
+- Attacker: the usual strand-space moves; says any data, journal or list; signs with a
+  compromised key; reads journals; proves anything it has a witness for, with any image.
+- Signer (owner or list signer): signs only what it decides to (`Ap`).
 - Prover: gets dependency receipts from the network; keeps its proofs and approvals
   private; publishes a receipt.
-- Verifier: receives a receipt.
+- Verifier: receives signed lists and a receipt; its checks are `VAccepts`.
 
 **Results** (no `sorry`, only the standard axioms):
 
-| Property | Theorem | Statement in the model |
-|---|---|---|
-| P1 + P4 | `receipt_valid`, `soundness` | every receipt in a bundle is valid: a run made it, and its dependencies are valid, recursively |
-| P2 | `approval` | each approval that a run checked, signed by an uncompromised owner, was given by that owner |
-| P3 | `proofs_private` | the secrets in a prover's private witness never occur in a bundle |
+| Theorem | Statement in the model |
+|---|---|
+| `receipt_valid` (P1, P2, P4) | every receipt in a bundle is valid: a run made it, each signature in its witness by an uncompromised signer was approved, and the receipts in its witness are valid |
+| `tree_ok`, `receipt_tree` | a valid journal of a good image has a tree in which every kernel it lists accepted every run, and every module of another owner is in `uses` and approved by its owner; the owner approved a public journal |
+| `verifier_sound` | if fewer than `k` of the verifier's list signers are compromised and honest signers sign only correct lists (A4), an accepted receipt gives: a good image, a correct environment, the tree above for every kernel of a policy clause, and each opened leaf is the public entry of a declaration that the listed kernels accepted |
+| `leaves_proof_free` | public theorem leaves carry no proof |
+| `proofs_private` (P3) | the secrets in a prover's private witness never occur in a bundle |
 
 Each proof uses the minimal-element method (Lemmas 2.6–2.8 of the strand-space paper).
 P4 needs no separate induction: the minimal node with an invalid receipt is a run whose
-failing dependency is already in its witness, earlier on the same strand.
+invalid dependency is already in its witness, earlier on the same strand.
 
-**Not yet in the model:** the content of `Run` (steps 1–8: public runs, interface
-entries, the kernel list, the owner change rule), hashes and Merkle roots, the trust lists
-and the verifier's policy. The same framework covers the stateful parts later (registry,
-revocation, challenges).
+**Not yet in the model:** the statement cone and the content of environments, `sequence`
+across time (rollback), revocation, the registry, challenges. A5, the link between
+`Spec` and `margin-core`, is Phase 2: `Spec` becomes the Lean specification that the
+Aeneas output must refine.
 
 ## Decisions
 
