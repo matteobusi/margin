@@ -28,7 +28,7 @@ def modA : Input :=
     module := 1
     user := [xA, dA, lA]
     exports := [302]
-    iface := [xA, dA, lA] }
+    iface := [xA, dA, lA].map meaning }
 
 /-- Module `B`: its own `x := 1`. -/
 def xB : Decl := defn 300 (.num 1)
@@ -37,20 +37,20 @@ def modB : Input :=
     module := 2
     user := [xB]
     exports := [300]
-    iface := [xB] }
+    iface := [xB].map meaning }
 
 /-- The salt of leaf `k` of a run with salt `0`. -/
 def s0 (k : ℕ) : ℕ := hash.leafSalt 0 k
 
 /-- Opening `d`, leaf `k` of `dep`'s interface, with audit path `path`. -/
 def openAt (dep : Journal) (d : Decl) (k : ℕ) (path : Path) : Opening :=
-  { decl := d, sources := [⟨dep, s0 k, path⟩] }
+  { entry := meaning d, sources := [⟨dep, s0 k, path⟩] }
 
 /-- Audit paths in `A`'s interface `[x, d, L]`. -/
 def pathD : Path :=
-  [(true, hash.leaf (.priv (s0 0) xA)), (false, hash.root (Tree.ofList [.priv (s0 2) lA]))]
+  [(true, hash.leaf (.priv (s0 0) (meaning xA))), (false, hash.root (Tree.ofList [.priv (s0 2) (meaning lA)]))]
 def pathL : Path :=
-  [(true, hash.leaf (.priv (s0 0) xA)), (true, hash.leaf (.priv (s0 1) dA)),
+  [(true, hash.leaf (.priv (s0 0) (meaning xA))), (true, hash.leaf (.priv (s0 1) (meaning dA))),
     (false, hash.empty)]
 
 /-- The final run opens `B`'s `x`, then `A`'s `d` and `L`. Here `d` is `1`, so `L` states
@@ -62,7 +62,7 @@ def finalAB : Input :=
       openAt (out P modA) lA 2 pathL]
     user := [falseThm 2 [] 302]
     exports := [2]
-    iface := [falseThm 2 [] 302] }
+    iface := [falseThm 2 [] 302].map meaning }
 
 /-- **Without `openedClosed`**, a theorem of `A` is read with `B`'s `x`, and `False` is
 published. -/
@@ -86,12 +86,12 @@ def modPi : Input :=
     module := 1
     user := [piA, dPi, lPi]
     exports := [302]
-    iface := [piA, dPi, lPi] }
+    iface := [piA, dPi, lPi].map meaning }
 
 def pathDPi : Path :=
-  [(true, hash.leaf (.priv (s0 0) piA)), (false, hash.root (Tree.ofList [.priv (s0 2) lPi]))]
+  [(true, hash.leaf (.priv (s0 0) (meaning piA))), (false, hash.root (Tree.ofList [.priv (s0 2) (meaning lPi)]))]
 def pathLPi : Path :=
-  [(true, hash.leaf (.priv (s0 0) piA)), (true, hash.leaf (.priv (s0 1) dPi)),
+  [(true, hash.leaf (.priv (s0 0) (meaning piA))), (true, hash.leaf (.priv (s0 1) (meaning dPi))),
     (false, hash.empty)]
 
 /-- The final run opens the environment's `Real.pi`, then `A'`'s `d` and `L`. Here `d` is
@@ -103,7 +103,7 @@ def finalPi : Input :=
     opened := [openAt (out P modPi) dPi 1 pathDPi, openAt (out P modPi) lPi 2 pathLPi]
     user := [falseThm 2 [] 302]
     exports := [2]
-    iface := [falseThm 2 [] 302] }
+    iface := [falseThm 2 [] 302].map meaning }
 
 /-- **Without `fresh` in module runs**, a theorem of `A'` about its own `Real.pi` is read
 with the environment's, and `False` is published. The final run passes `openedClosed`. -/
@@ -123,7 +123,7 @@ theorem finalAB_refused : ¬ finalAB.openedClosed := fun h ↦ by
     [openAt (out P modA) lA 2 pathL] rfl ⟨out P modA, s0 1, pathD⟩ (by simp [openAt]) 300
     (by decide +kernel)
   revert this; decide +kernel
-theorem modPi_refused : ¬ ∀ d ∈ modPi.user, P.envDecl modPi.env d.name = none := by
+theorem modPi_refused : ¬ ∀ d ∈ modPi.user, ∀ n ∈ d.names, P.envDecl modPi.env n = none := by
   decide +kernel
 
 end MarginModel.Sanity

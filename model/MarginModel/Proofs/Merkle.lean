@@ -6,8 +6,18 @@ namespace MarginModel
 variable {σ : Syntax}
 
 @[simp] theorem meaning_name (d : Decl σ) : (meaning d).name = d.name := rfl
+@[simp] theorem meaning_names (d : Decl σ) : (meaning d).names = d.names := rfl
 @[simp] theorem meaning_stmt (d : Decl σ) : (meaning d).stmt = d.stmt := rfl
 @[simp] theorem meaning_isThm (d : Decl σ) : (meaning d).isThm = d.isThm := rfl
+@[simp] theorem meaning_axioms (d : Decl σ) : (meaning d).axioms = d.axioms := rfl
+
+@[simp] theorem names_nil : names ([] : List (Entry σ)) = [] := rfl
+@[simp] theorem names_cons (e : Entry σ) (E : List (Entry σ)) :
+    names (e :: E) = e.names ++ names E := rfl
+@[simp] theorem names_append (E F : List (Entry σ)) : names (E ++ F) = names E ++ names F := by
+  simp [names]
+theorem mem_names {E : List (Entry σ)} {n : ℕ} : n ∈ names E ↔ ∃ x ∈ E, n ∈ x.names := by
+  simp [names]
 
 /-- Theorems carry no proof in their meaning. -/
 theorem meaning_thm {d : Decl σ} (h : d.isThm = true) : (meaning d).body = none := by
@@ -40,19 +50,28 @@ theorem climb_sound (l : Leaf σ) : ∀ (p : Path) (t : Tree σ),
       · exact .inl (climb_sound l p l' (H.node_inj h).1)
       · exact .inr (climb_sound l p r (H.node_inj h).2)
 
+/-- **Roots are injective:** two lists of leaves with the same root are equal. -/
+theorem root_ofList_inj : ∀ a b : List (Leaf σ),
+    H.root (Tree.ofList a) = H.root (Tree.ofList b) → a = b
+  | [], [], _ => rfl
+  | [], _ :: _, h => absurd h (H.empty_ne_node _ _)
+  | _ :: _, [], h => absurd h.symm (H.empty_ne_node _ _)
+  | x :: a, y :: b, h => by
+    obtain ⟨h1, h2⟩ := H.node_inj h
+    rw [H.leaf_inj h1, root_ofList_inj a b h2]
+
 end HashFn
 
 /-- The leaves of an interface tree. -/
 theorem ifaceTree_leaves (H : HashFn σ) (inp : Input σ) : (ifaceTree H inp).leaves =
-    if inp.isPublic then inp.iface.map (fun d ↦ .pub (meaning d))
-    else inp.iface.mapIdx (fun k d ↦ .priv (H.leafSalt inp.salt k) d) := by
+    if inp.isPublic then inp.iface.map .pub
+    else inp.iface.mapIdx (fun k e ↦ .priv (H.leafSalt inp.salt k) e) := by
   unfold ifaceTree; split <;> simp
 
-/-- A private leaf on the root of a run's interface is a declaration of a private
-interface. -/
-theorem priv_on_root {P : Params σ} {inp : Input σ} {d : Decl σ} {r : ℕ} {p : Path}
-    (h : P.H.climb p (P.H.leaf (.priv r d)) = (out P inp).iface) :
-    inp.isPublic = false ∧ d ∈ inp.iface := by
+/-- A private leaf on the root of a run's interface is an entry of a private interface. -/
+theorem priv_on_root {P : Params σ} {inp : Input σ} {e : Entry σ} {r : ℕ} {p : Path}
+    (h : P.H.climb p (P.H.leaf (.priv r e)) = (out P inp).iface) :
+    inp.isPublic = false ∧ e ∈ inp.iface := by
   have := P.H.climb_sound _ p _ h
   rw [ifaceTree_leaves] at this
   split at this
@@ -62,17 +81,13 @@ theorem priv_on_root {P : Params σ} {inp : Input σ} {d : Decl σ} {r : ℕ} {p
     cases he
     exact ⟨by simpa using hp, List.getElem_mem _⟩
 
-/-- A public leaf on the root of a public run's interface is the meaning of an interface
-declaration. -/
-theorem pub_on_root {P : Params σ} {inp : Input σ} {e : Entry σ} {p : Path}
-    (hpub : inp.isPublic = true)
-    (h : P.H.climb p (P.H.leaf (.pub e)) = (out P inp).iface) :
-    ∃ d ∈ inp.iface, e = meaning d := by
-  have := P.H.climb_sound _ p _ h
-  rw [ifaceTree_leaves] at this
-  simp only [hpub, ite_true] at this
-  simp only [List.mem_map] at this
-  obtain ⟨q, hq, he⟩ := this
-  exact ⟨q, hq, by cases he; rfl⟩
+/-- The leaves whose root is that of a public run's interface are its interface. -/
+theorem shown_exact {P : Params σ} {inp : Input σ} (hpub : inp.isPublic = true)
+    {shown : List (Entry σ)} (h : P.H.root (Tree.ofList (shown.map .pub)) = (out P inp).iface) :
+    shown = inp.iface := by
+  have h' : (out P inp).iface = P.H.root (Tree.ofList (inp.iface.map .pub)) := by
+    simp [out, ifaceTree, hpub]
+  have := P.H.root_ofList_inj _ _ (h.trans h')
+  exact List.map_injective_iff.2 (fun _ _ h ↦ Leaf.pub.inj h) this
 
 end MarginModel

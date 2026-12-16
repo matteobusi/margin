@@ -54,6 +54,17 @@ instance : Codec Journal where
 
 variable (sha : Bytes → Digest)
 
+/-- `patches` of a kernel ID: Margin's patches to the upstream source, each `(file name,
+contents)`, sorted by name; zeros if there are none. -/
+def patchesHash (patches : List (String × Bytes)) : Digest :=
+  if patches = [] then ⟨List.replicate 32 0, by simp⟩
+  else hashOf sha "ce1/kernel-patches" (enc patches)
+
+/-- `config` of a kernel ID: the kernel's configuration in the image (its bytes, as
+compiled in) and its built-in names (K3), in Lean's text form, sorted. -/
+def configHash (config : Bytes) (builtins : List String) : Digest :=
+  hashOf sha "ce1/kernel-config" (enc config ++ enc builtins)
+
 def journalHash (J : Journal) : Digest := hashOf sha "ce1/journal" (enc J)
 
 /-- `owner = H("ce1/owner/ml-dsa-87" ‖ pk)`; ML-DSA-87 public keys are 2592 bytes. -/

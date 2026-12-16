@@ -6,7 +6,7 @@ open MarginModel
 #print axioms Properties.receipts_valid
 #print axioms Properties.proofs_not_transmitted
 #print axioms Properties.openings_show_one_leaf
-#print axioms Properties.public_entries_proof_free
+#print axioms Properties.entries_proof_free
 #print axioms Properties.openings_sound
 #print axioms Properties.verifier_sound
 #print axioms Properties.published_true
@@ -35,7 +35,7 @@ open MarginModel
 #print axioms Sanity.isPublic_needed
 #print axioms Sanity.selfId_needed
 #print axioms Sanity.envListed_needed
-#print axioms Sanity.onRoot_needed
+#print axioms Sanity.userKinds_needed
 #print axioms Sanity.fresh_needed
 #print axioms Sanity.coneClosed_needed
 #print axioms Sanity.openedClosed_needed
@@ -43,7 +43,6 @@ open MarginModel
 #print axioms Sanity.finalAB_refused
 #print axioms Sanity.modPi_refused
 #print axioms Sanity.allLeaves_needed
-#print axioms Sanity.distinct_needed
 #print axioms Formats.leaf_inj
 #print axioms Formats.node_inj
 #print axioms Formats.leaf_ne_node
@@ -51,4 +50,6 @@ open MarginModel
 #print axioms Formats.empty_ne_leaf
 #print axioms Formats.approvalMsg_inj
 #print axioms Formats.owner_inj
+#print axioms Formats.root_inj
+#print axioms Formats.Draft.instDeclFormNameDecl
 #print axioms Formats.instCodecJournal

@@ -8,7 +8,7 @@ can be met, and is a starting point.
 
 It encodes what Lean's kernel checks: names, universe levels, expressions and
 declarations, in the form a kernel receives them (`Lean.Declaration`), plus the statement
-form `stmt` that `header(d)` gives. Each type is a tag byte and its fields, in order.
+form `stmt` that `header(d)` gives, which keeps the declaration's kind. Each type is a tag byte and its fields, in order.
 Left out: `mdata` (kernels ignore it), free and meta variables, and `mutualDefnDecl`
 (only for unsafe and partial definitions, exported one at a time). Recursors are not
 encoded: kernels generate them from an `induct` declaration.
@@ -226,8 +226,18 @@ instance : Codec IndType where
   unamb {a a' r r'} h := by
     cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; simp
 
-/-- A declaration, as a kernel receives it, or its statement form (`stmt`). `all` lists
-the names of the mutual block a definition was elaborated in (one name if none). -/
+/-- The kind a statement form keeps. -/
+inductive StmtKind where
+  | thm | defn | «opaque»
+  deriving DecidableEq, Repr
+
+instance : Codec StmtKind where
+  enc | .thm => [0] | .defn => [1] | .opaque => [2]
+  unamb {a a' r r'} h := by cases a <;> cases a' <;> simp_all
+
+/-- A declaration, as a kernel receives it, or its statement form (`stmt`), which keeps its
+kind. `all` lists the names of the mutual block a definition was elaborated in (one name
+if none). -/
 inductive Decl where
   | «axiom» : ConstVal → (isUnsafe : Bool) → Decl
   | defn : ConstVal → (value : Expr) → Hints → Safety → (all : List Name) → Decl
@@ -235,7 +245,7 @@ inductive Decl where
   | «opaque» : ConstVal → (value : Expr) → (isUnsafe : Bool) → (all : List Name) → Decl
   | quot : Decl
   | induct : (lparams : List Name) → (nparams : ℕ) → List IndType → (isUnsafe : Bool) → Decl
-  | stmt : ConstVal → Decl
+  | stmt : StmtKind → ConstVal → Decl
   deriving DecidableEq, Repr
 
 def Decl.enc : Decl → Bytes
@@ -246,7 +256,7 @@ def Decl.enc : Decl → Bytes
   | .opaque c v u all => 3 :: (Codec.enc c ++ Codec.enc v ++ Codec.enc u ++ Codec.enc all)
   | .quot => [4]
   | .induct ls n ts u => 5 :: (Codec.enc ls ++ Codec.enc n ++ Codec.enc ts ++ Codec.enc u)
-  | .stmt c => 6 :: Codec.enc c
+  | .stmt k c => 6 :: (Codec.enc k ++ Codec.enc c)
 
 instance : Codec Decl where
   enc := Decl.enc
@@ -256,34 +266,110 @@ instance : Codec Decl where
 /-- `header(d)`: the statement form of a theorem, a safe definition or a safe opaque
 constant; `d` itself otherwise. -/
 def Decl.header : Decl → Decl
-  | .thm c _ _ => .stmt c
-  | .defn c _ _ .safe _ => .stmt c
-  | .opaque c _ false _ => .stmt c
+  | .thm c _ _ => .stmt .thm c
+  | .defn c _ _ .safe _ => .stmt .defn c
+  | .opaque c _ false _ => .stmt .opaque c
   | d => d
 
-/-- `entry(d)`: what a public leaf shows. A theorem as its statement, anything else in
-full. -/
+/-- `entry(d)`: what a leaf shows. A theorem as its statement, anything else in full. -/
 def Decl.entry : Decl → Decl
-  | .thm c _ _ => .stmt c
+  | .thm c _ _ => .stmt .thm c
   | d => d
 
-/-- `key(d)`: the first name `d` defines (`Quot` for `quot`; the first type of a block). -/
-def Decl.key : Decl → Name
-  | .axiom c _ | .defn c _ _ _ _ | .thm c _ _ | .opaque c _ _ _ | .stmt c => c.name
-  | .quot => .str .anonymous "Quot"
-  | .induct _ _ (t :: _) _ => t.name
-  | .induct _ _ [] _ => .anonymous
+def Decl.isThm : Decl → Bool
+  | .thm .. | .stmt .thm _ => true
+  | _ => false
 
-instance : DeclForm Name Decl := ⟨Decl.key, Decl.header, Decl.entry⟩
+def Decl.isStmt : Decl → Bool
+  | .stmt .. => true
+  | _ => false
+
+def quotName : Name := .str .anonymous "Quot"
+
+/-- `names(d)`. For a block: its types, their constructors, their recursors. (This draft
+has no nested blocks, whose auxiliary recursors `T.rec_1`, … come last.) -/
+def Decl.names : Decl → List Name
+  | .axiom c _ | .defn c _ _ _ _ | .thm c _ _ | .opaque c _ _ _ | .stmt _ c => [c.name]
+  | .quot => [quotName, .str quotName "mk", .str quotName "lift", .str quotName "ind"]
+  | .induct _ _ ts _ => ts.map (·.name) ++ ts.flatMap (·.ctors.map (·.name)) ++
+      ts.map (.str ·.name "rec")
+
+/-- `key(d)`: the first name `d` defines. -/
+def Decl.key (d : Decl) : Name := d.names.headD .anonymous
+
+def natName : Name := .str .anonymous "Nat"
+def stringName : Name := .str .anonymous "String"
+def eqName : Name := .str .anonymous "Eq"
+
+/-- The names an expression mentions: constants, the structures of projections, and the
+types of literals. -/
+def Expr.refs : Expr → List Name
+  | .bvar _ | .sort _ => []
+  | .const n _ => [n]
+  | .app f a => f.refs ++ a.refs
+  | .lam _ t b _ | .forallE _ t b _ => t.refs ++ b.refs
+  | .letE _ t v b _ => t.refs ++ v.refs ++ b.refs
+  | .lit (.natVal _) => [natName]
+  | .lit (.strVal _) => [stringName]
+  | .proj s _ e => s :: e.refs
+
+/-- `refs(d)`: in its type, value and proof (not `all`); a block's types and constructor
+types, without the block's own names; `Quot`'s, `Eq`. -/
+def Decl.refs : Decl → List Name
+  | .axiom c _ | .stmt _ c => c.type.refs
+  | .defn c v _ _ _ | .thm c v _ | .opaque c v _ _ => c.type.refs ++ v.refs
+  | .quot => [eqName]
+  | d@(.induct _ _ ts _) => (ts.flatMap fun t ↦ t.type.refs ++ t.ctors.flatMap (·.type.refs)).filter
+      (· ∉ d.names)
+
+instance : DeclForm Name Decl where
+  key := Decl.key
+  names := Decl.names
+  refs := Decl.refs
+  header := Decl.header
+  entry := Decl.entry
+  isThm := Decl.isThm
+  isStmt := Decl.isStmt
+  key_header d := by
+    cases d with
+    | defn c v h s all => cases s <;> rfl
+    | «opaque» c v u all => cases u <;> rfl
+    | _ => rfl
+  key_entry d := by cases d <;> rfl
+  names_header d := by
+    cases d with
+    | defn c v h s all => cases s <;> rfl
+    | «opaque» c v u all => cases u <;> rfl
+    | _ => rfl
+  names_entry d := by cases d <;> rfl
+  isThm_header d := by
+    cases d with
+    | defn c v h s all => cases s <;> rfl
+    | «opaque» c v u all => cases u <;> rfl
+    | _ => rfl
+  isThm_entry d := by cases d <;> rfl
+  header_stmt d := by
+    cases d with
+    | defn c v h s all => cases s <;> first | exact .inl rfl | exact .inr rfl
+    | «opaque» c v u all => cases u <;> first | exact .inl rfl | exact .inr rfl
+    | _ => first | exact .inl rfl | exact .inr rfl
+  stmt_fixed d h := by cases d <;> simp_all [Decl.isStmt, Decl.header, Decl.entry]
+  refs_header d := by
+    cases d with
+    | defn c v h s all => cases s <;> simp [Decl.header, Decl.refs]
+    | «opaque» c v u all => cases u <;> simp [Decl.header, Decl.refs]
+    | thm c v all => simp [Decl.header, Decl.refs]
+    | _ => exact List.Subset.refl _
+  entry_thm d := by
+    cases d with
+    | stmt k c => cases k <;> rfl
+    | _ => rfl
 
 /-- The reduction of A2 applies to this CE. -/
 example (sha : Bytes → Digest) (l l' : Leaf Name Decl) (h : leafHash sha l = leafHash sha l') :
     l = l' ∨ Collision sha := leaf_inj h
 
 /-! ## Test vectors -/
-
-/-- `Nat`. -/
-def natName : Name := .str .anonymous "Nat"
 
 example : enc natName = [0x01, 0x00, 0x03, 0x4e, 0x61, 0x74] := by decide +kernel
 

@@ -27,39 +27,39 @@ theorem RunOK.facts {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {i e : ℕ} 
     {Sound : ℕ → Prop} (hres : KernelsResolve P Sound) {k : ℕ} (hk : k ∈ Ks) (hks : Sound k)
     {inp : Input σ} (h : RunOK P i KP Ap e Ks inp) :
     WellScoped (inp.context ++ inp.user.map meaning) ∧ inp.env = e ∧
-      (∀ d ∈ inp.envOpened, P.envDecl e d.name = some d) ∧ inp.iface ⊆ inp.pool := by
+      (∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl e n = some d) ∧ inp.iface ⊆ inp.pool := by
   cases h with
-  | mk _ _ _ he henvd hacc _ _ _ hctx _ _ _ hiface _ _ =>
+  | mk _ _ _ he henvd hacc _ _ _ _ hctx _ _ _ hiface _ _ =>
     exact ⟨hres k _ _ hks (hacc k hk) hctx, he, henvd, hiface⟩
 
 /-- An opened declaration is one of the run's. -/
-theorem opened_pool {inp : Input σ} {o : Opening σ} (h : o ∈ inp.opened) : o.decl ∈ inp.pool :=
+theorem opened_pool {inp : Input σ} {o : Opening σ} (h : o ∈ inp.opened) : o.entry ∈ inp.pool :=
   List.mem_append_left _ (List.mem_map_of_mem h)
 
 /-- The full reading completes the kernels': it adds the bodies of statement-only
 environment openings. -/
 theorem fullMeaning_completes {inp : Input σ} (hws : WellScoped (inp.context ++ inp.user.map meaning))
-    (hfr : ∀ d ∈ inp.pool, P.envDecl inp.env d.name = none)
-    (henvd : ∀ d ∈ inp.envOpened, P.envDecl inp.env d.name = some d) :
+    (hfr : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
+    (henvd : ∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl inp.env n = some d) :
     Completes inp.kernelMeaning (inp.fullMeaning P) := by
   intro n y hy
-  rw [Input.kernelMeaning, resolve, scope_eq] at hy
-  obtain ⟨hyS, rfl⟩ := find_name_mem hy
+  rw [Input.kernelMeaning, scope_eq] at hy
+  obtain ⟨hyS, hn⟩ := resolve_mem hy
   rcases List.mem_append.1 hyS with h | h
   · obtain ⟨d, hd, rfl⟩ := List.mem_map.1 h
-    rw [envEntry_name, fullMeaning_env hfr henvd (henvd d hd)]
+    rw [envEntry_names] at hn
+    rw [fullMeaning_env hfr henvd (henvd d hd n hn)]
     unfold Input.envEntry
     split
     · exact .inr ⟨_, rfl, rfl⟩
     · exact .inl rfl
-  · obtain ⟨d, hd, rfl⟩ := List.mem_map.1 h
-    exact .inl (fullMeaning_pool (scope_nodup hws) hd)
+  · exact .inl (fullMeaning_pool (scope_nodup hws) h hn)
 
 /-- An environment declaration with allowed axioms holds, read in full, if meaning is
 local and the environment is correct. -/
 theorem env_holds {GoodEnv : ℕ → Prop} (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv)
-    {inp : Input σ} (hfr : ∀ d ∈ inp.pool, P.envDecl inp.env d.name = none)
-    (henvd : ∀ d ∈ inp.envOpened, P.envDecl inp.env d.name = some d)
+    {inp : Input σ} (hfr : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
+    (henvd : ∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl inp.env n = some d)
     (hge : GoodEnv inp.env) {n : ℕ} {d : Decl σ} (hd : P.envDecl inp.env n = some d)
     (hax : d.axioms ⊆ P.Ax) : S.Holds (inp.fullMeaning P) (meaning d) := by
   refine hloc _ _ _ ?_ (henv.holds _ n d hge hd hax)
@@ -82,17 +82,17 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
     (hsound : KernelsSound P S Sound) (henv : EnvsCorrect P S GoodEnv)
     {i e : ℕ} {Ks : List ℕ} (hge : GoodEnv e) {k : ℕ} (hk : k ∈ Ks) (hks : Sound k)
     {inp : Input σ} (h : RunOK P i KP Ap e Ks inp) :
-    ∀ d ∈ inp.pool, d.axioms ⊆ P.Ax → S.Holds (inp.fullMeaning P) (meaning d) := by
+    ∀ x ∈ inp.pool, x.axioms ⊆ P.Ax → S.Holds (inp.fullMeaning P) x := by
   have hfr := h.pool_fresh
   have hnr := h.pool_notReserved
   induction h with
-  | mk inp below _ he henvd hacc hax _ _ hctx_ws hclosed _ _ _ hrun hopen ih =>
+  | mk inp below _ he henvd hacc hax hkinds _ _ hctx_ws hclosed _ _ _ hrun hopen ih =>
     subst he
     have hws := hres k _ _ hks (hacc k hk) hctx_ws
     -- the opened declarations hold: each holds in the run of one of its dependencies, and
     -- reads here as there
-    have hOpen : ∀ o ∈ inp.opened, o.decl.axioms ⊆ P.Ax →
-        S.Holds (inp.fullMeaning P) (meaning o.decl) := by
+    have hOpen : ∀ o ∈ inp.opened, o.entry.axioms ⊆ P.Ax →
+        S.Holds (inp.fullMeaning P) o.entry := by
       intro o ho hoax
       obtain ⟨hne, hsrc⟩ := hopen o ho
       obtain ⟨s, hs⟩ := List.exists_mem_of_ne_nil _ hne
@@ -101,12 +101,12 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
       set a := below D
       obtain ⟨hwsa, hea, henva, hifacea⟩ := (hrun D hod).facts hres hk hks
       rw [← hea] at henva
-      have hfra : ∀ d ∈ a.pool, P.envDecl a.env d.name = none := by
+      have hfra : ∀ x ∈ a.pool, ∀ n ∈ x.names, P.envDecl a.env n = none := by
         rw [hea]; exact (hrun D hod).pool_fresh
-      have hha : S.Holds (a.fullMeaning P) (meaning o.decl) :=
+      have hha : S.Holds (a.fullMeaning P) o.entry :=
         ih D hod (hrun D hod).pool_fresh (hrun D hod).pool_notReserved _ (hifacea hf) hoax
       -- an opening from `D` is a declaration of `a`
-      have hfromD : ∀ o' ∈ inp.opened, D ∈ o'.sources.map (·.dep) → o'.decl ∈ a.pool := by
+      have hfromD : ∀ o' ∈ inp.opened, D ∈ o'.sources.map (·.dep) → o'.entry ∈ a.pool := by
         intro o' ho' hD
         obtain ⟨s', hs', hs'D⟩ := List.mem_map.1 hD
         have := ((hopen o' ho').2 s' hs').2
@@ -114,33 +114,33 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
         exact hifacea this
       -- the names reached: environment names, or names this run opens from `D`
       let G (n : ℕ) : Prop := P.envDecl inp.env n ≠ none ∨
-        ∃ o' ∈ inp.opened, D ∈ o'.sources.map (·.dep) ∧ o'.decl.name = n
+        ∃ o' ∈ inp.opened, D ∈ o'.sources.map (·.dep) ∧ n ∈ o'.entry.names
       have hrefs : ∀ o' ∈ inp.opened, D ∈ o'.sources.map (·.dep) →
-          ∀ n ∈ (meaning o'.decl).refs, G n := by
+          ∀ n ∈ o'.entry.refs, G n := by
         intro o' ho' hD n hn
         obtain ⟨A, B, hAB⟩ := List.append_of_mem ho'
         obtain ⟨s', hs', hs'D⟩ := List.mem_map.1 hD
-        rcases hclosed A o' B hAB s' hs' n hn with hE | rfl | ⟨o'', ho'', hD'', hname⟩
-        · simp only [Input.envNames, List.mem_map] at hE
-          obtain ⟨d, hd, rfl⟩ := hE
-          exact .inl (by rw [henvd d hd]; simp)
-        · exact .inr ⟨o', ho', hD, rfl⟩
+        rcases hclosed A o' B hAB s' hs' n hn with hE | hn' | ⟨o'', ho'', hD'', hname⟩
+        · simp only [Input.envNames, List.mem_flatMap] at hE
+          obtain ⟨d, hd, hnd⟩ := hE
+          exact .inl (by rw [henvd d hd n hnd]; simp)
+        · exact .inr ⟨o', ho', hD, hn'⟩
         · rw [hs'D] at hD''
           exact .inr ⟨o'', by rw [hAB]; simp [ho''], hD'', hname⟩
       have hag : ∀ n, G n → a.fullMeaning P n = inp.fullMeaning P n := by
-        rintro n (hn | ⟨o', ho', hD, rfl⟩)
+        rintro n (hn | ⟨o', ho', hD, hn⟩)
         · obtain ⟨d, hd⟩ := Option.ne_none_iff_exists'.1 hn
           rw [fullMeaning_env hfra henva (by rw [hea]; exact hd), fullMeaning_env hfr henvd hd]
-        · rw [fullMeaning_pool (scope_nodup hwsa) (hfromD o' ho' hD),
-            fullMeaning_pool (scope_nodup hws) (opened_pool ho')]
+        · rw [fullMeaning_pool (scope_nodup hwsa) (hfromD o' ho' hD) hn,
+            fullMeaning_pool (scope_nodup hws) (opened_pool ho') hn]
       refine hloc _ _ _ ?_ hha
       refine cone_agree G (hrefs o ho (List.mem_map_of_mem hs)) ?_ hag
-      rintro m y n (hm | ⟨o', ho', hD, rfl⟩) hy hn
+      rintro m y n (hm | ⟨o', ho', hD, hm⟩) hy hn
       · obtain ⟨d, hd⟩ := Option.ne_none_iff_exists'.1 hm
         rw [fullMeaning_env hfra henva (by rw [hea]; exact hd)] at hy
         cases hy
         exact .inl (henv.closed _ _ _ hge hd n hn)
-      · rw [fullMeaning_pool (scope_nodup hwsa) (hfromD o' ho' hD)] at hy
+      · rw [fullMeaning_pool (scope_nodup hwsa) (hfromD o' ho' hD) hm] at hy
         cases hy
         exact hrefs o' ho' hD n hn
     -- the context holds, read in full
@@ -149,10 +149,11 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
       intro y hy y' hy' hax'
       simp only [Input.context, List.mem_append, List.mem_map] at hy
       rcases hy with ⟨d, hd, rfl⟩ | ⟨o, ho, rfl⟩
-      · rw [envEntry_name, fullMeaning_env hfr henvd (henvd d hd)] at hy'
+      · rw [envEntry_name, fullMeaning_env hfr henvd (henvd d hd d.name (by simp [Decl.names]))]
+          at hy'
         cases hy'
-        exact env_holds hloc henv hfr henvd hge (henvd d hd) hax'
-      · rw [meaning_name, fullMeaning_pool (scope_nodup hws) (opened_pool ho)] at hy'
+        exact env_holds hloc henv hfr henvd hge (henvd d hd d.name (by simp [Decl.names])) hax'
+      · rw [fullMeaning_pool (scope_nodup hws) (opened_pool ho) (by simp [Entry.names])] at hy'
         cases hy'
         exact hOpen o ho hax'
     -- built-in names, read in full, are the environment's, which are standard (K3)
@@ -168,19 +169,18 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
         split at hy
         · rename_i y' hy'
           cases hy
-          obtain ⟨hyS, rfl⟩ := find_name_mem hy'
+          obtain ⟨hyS, hn⟩ := resolve_mem hy'
           rcases List.mem_append.1 hyS with h' | h'
           · obtain ⟨d, hd', rfl⟩ := List.mem_map.1 h'
-            rw [meaning_name, henvd d hd'] at hd
+            rw [henvd d hd' n (by simpa using hn)] at hd
             cases hd
-          · obtain ⟨d, hd', rfl⟩ := List.mem_map.1 h'
-            exact absurd hb (by rw [meaning_name]; exact hnr d hd')
+          · exact absurd hb (hnr _ h' n hn)
         · simp [envMeaning, hd] at hy
     have huser := hsound k _ _ hks (hacc k hk) hctx_ws _
-      (fullMeaning_completes hws hfr henvd) hstd hctx
-    intro d hd hax'
-    simp only [Input.pool, List.mem_append, List.mem_map] at hd
-    rcases hd with ⟨o, ho, rfl⟩ | hd
+      (fullMeaning_completes hws hfr henvd) hstd hctx hkinds
+    intro x hx hax'
+    simp only [Input.pool, List.mem_append, List.mem_map] at hx
+    rcases hx with ⟨o, ho, rfl⟩ | ⟨d, hd, rfl⟩
     · exact hOpen o ho hax'
     · exact huser d hd (hax d hd).1 (hax d hd).2
 

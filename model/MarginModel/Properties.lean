@@ -12,7 +12,8 @@ Every property of the model, with its complete statement, checked against its pr
 * A5 (the guest is correct): `guest`, which runs every check for images in `Good`;
 * A6 (kernels resolve names) and A7 (kernels are sound), for the kernels in `Sound`:
   `KernelsResolve` and `KernelsSound`, under the kernel contract the guest guarantees
-  (K1: `WellScoped`; K3: `BuiltinsStd`; K5: axiom sets); `SoundPolicy`, the verifier's
+  (K1: `WellScoped`; K3: `BuiltinsStd`; K4: no module axioms; K5: axiom sets);
+  `SoundPolicy`, the verifier's
   part (some clause of its policy has only sound kernels);
 * A8 (meaning is local): `Semantics.Local`;
 * A9 (statement-only openings are weaker): in `KernelsSound`, which holds over every
@@ -59,15 +60,18 @@ theorem receipts_valid (G : Guest) (hE : Execution G KP Ap B) (i : ℕ) (j : Msg
 /-- **Proofs are never transmitted.** A secret that only an honest prover's private
 witness holds is never seen, although the prover publishes receipts over it.
 
-This is weaker than P3 of `docs/protocol.md`. It follows from the roles: no role sends a
-secret, and a receipt does not contain its witness (A1). It says nothing about what
-deterministic commitments (interface roots, axiom sets, public definitions) reveal about
-the proofs, and it is not an indistinguishability property: P3 is not proved here. -/
+This is weaker than P3 of `docs/protocol.md`, and holds by construction: no role sends a
+secret, and a receipt does not contain its witness (A1). What does leave a run, leaves
+and openings, are entries, which hold no proof (`entries_proof_free`); in particular no
+leaf commits to a proof, so an opening confirms no guess about one. It says nothing about
+what public definitions or axiom sets reveal, and it is not an indistinguishability
+property: P3 is not proved here. -/
 theorem proofs_not_transmitted (G : Guest) (hE : Execution G KP Ap B) (y : ℕ) :
     ¬ Seen B (.sec y) :=
   fun ⟨n, hn, h⟩ ↦ proofs_not_sent hE.1 hE.2 y n hn h
 
-/-- **An opening shows one leaf.** A run's salt is never seen, and the salt `s_k` of leaf
+/-- **An opening shows one leaf** (by construction of the roles, like the above). A run's
+salt is never seen, and the salt `s_k` of leaf
 `k` of the run with salt `m` is seen only if an honest owner opened that leaf. The other
 leaves of an audit path show only their hashes, and without their salts these confirm no
 guess about them (that a salted hash hides what it hashes is not modelled: hashes are
@@ -82,8 +86,9 @@ theorem openings_show_one_leaf (G : Guest) (hE : Execution G KP Ap B) :
   ⟨fun m ⟨n, hn, h⟩ ↦ salt_not_sent hE.1 hE.2 m n hn h,
     fun _ _ ⟨_, hn, h⟩ ↦ leafSalt_opened hE.1 hE.2 hn h⟩
 
-/-- Theorems mean their statement only: public entries carry no proof. -/
-theorem public_entries_proof_free (d : Decl σ) (hthm : d.isThm = true) :
+/-- Theorems mean their statement only: entries, which are what leaves commit and openings
+show, carry no proof. -/
+theorem entries_proof_free (d : Decl σ) (hthm : d.isThm = true) :
     (meaning d).body = none :=
   meaning_thm hthm
 
@@ -105,7 +110,7 @@ and of every other owner whose modules were used, a good tree of runs for every 
 what the kernels checked. -/
 theorem verifier_sound (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg) (i : ℕ)
-    (J : Journal) (shown : List (Shown σ)) (received : Received B sigs i J)
+    (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : VAccepts P V L sigs i J shown) :
     Accepted P Good GoodEnv KP Ap V i J shown :=
   let ⟨_, hv⟩ := received
@@ -121,9 +126,9 @@ theorem published_true (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (Sound : ℕ → Prop) (sound_policy : SoundPolicy V Sound)
     (kernels_resolve : KernelsResolve P Sound) (kernels_sound : KernelsSound P S Sound)
     (envs_correct : EnvsCorrect P S GoodEnv) (L : TrustLists) (sigs : Msg) (i : ℕ) (J : Journal)
-    (shown : List (Shown σ)) (received : Received B sigs i J)
+    (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : VAccepts P V L sigs i J shown) :
-    ∀ e ∈ shown, S.Holds (readerMeaning P J.env (shown.map (·.1))) e.1 :=
+    ∀ e ∈ shown, S.Holds (readerMeaning P J.env shown) e :=
   let ⟨_, hv⟩ := received
   shown_holds (fun _ _ ↦ trivial) hE.1 hE.2 lists.1 lists.2 sound_policy meaning_local
     kernels_resolve
@@ -131,13 +136,14 @@ theorem published_true (hE : Execution (guest P Good) KP Ap B) (V : Policy)
 
 /-! ## Checks the properties do not need
 
-Both properties hold for an image that skips the checks `depsPrivate`, `exportsIn`,
-`coneEnv` and `kernelsNonempty`, and a verifier that skips `recent` and `kernelsListed`.
+Both properties hold for an image that skips the checks `depsPrivate`, `depsUsed`,
+`exportsIn`, `coneEnv` and `kernelsNonempty`, and a verifier that skips `recent` and
+`kernelsListed`.
 `Sanity/` breaks a property without each of the other checks. -/
 
 theorem verifier_sound_needed_only (hE : Execution (guestWith P Good Check.Needed) KP Ap B)
     (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg)
-    (i : ℕ) (J : Journal) (shown : List (Shown σ)) (received : Received B sigs i J)
+    (i : ℕ) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
     Accepted P Good GoodEnv KP Ap V i J shown :=
   let ⟨_, hv⟩ := received
@@ -148,9 +154,9 @@ theorem published_true_needed_only (hE : Execution (guestWith P Good Check.Neede
     (meaning_local : S.Local) (Sound : ℕ → Prop) (sound_policy : SoundPolicy V Sound)
     (kernels_resolve : KernelsResolve P Sound) (kernels_sound : KernelsSound P S Sound)
     (envs_correct : EnvsCorrect P S GoodEnv) (L : TrustLists)
-    (sigs : Msg) (i : ℕ) (J : Journal) (shown : List (Shown σ)) (received : Received B sigs i J)
+    (sigs : Msg) (i : ℕ) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
-    ∀ e ∈ shown, S.Holds (readerMeaning P J.env (shown.map (·.1))) e.1 :=
+    ∀ e ∈ shown, S.Holds (readerMeaning P J.env shown) e :=
   let ⟨_, hv⟩ := received
   shown_holds (fun _ h ↦ h) hE.1 hE.2 lists.1 lists.2 sound_policy meaning_local
     kernels_resolve

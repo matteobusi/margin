@@ -67,7 +67,7 @@ theorem tree_ok (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {j : Ms
     refine ⟨inp, w, rfl, hc, ?_, ?_⟩
     · refine .mk inp below hi rfl (chk .envOpened (by decide))
         (fun k hk ↦ chk .kernelsAccept (by decide) k (mem_out_kernels (hK hk)).1)
-        (chk .axiomsOK (by decide))
+        (chk .axiomsOK (by decide)) (chk .userKinds (by decide))
         (fun d hd hne ha ↦ hsig _ _ (chk .depApprovals (by decide) d hd hne) ha)
         (fun d hd ↦ (hbelow d hd).choose_spec.1)
         (context_scoped (chk .envClosed (by decide))
@@ -94,50 +94,53 @@ theorem tree_ok (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {j : Ms
 theorem RunOK.iface_pool {e : ℕ} {Ks : List ℕ} {inp : Input σ}
     (h : RunOK P i KP Ap e Ks inp) : inp.iface ⊆ inp.pool := by
   cases h with
-  | mk _ _ _ _ _ _ _ _ _ _ _ _ _ hiface _ _ => exact hiface
+  | mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ hiface _ _ => exact hiface
 
-/-- In a good tree, no declaration of a run is an environment declaration: each run
-proved its own names absent, and openings come from runs below. -/
+/-- In a good tree, no name a declaration of a run defines is an environment name: each
+run proved its own names absent, and openings come from runs below. -/
 theorem RunOK.pool_fresh {e : ℕ} {Ks : List ℕ} {inp : Input σ}
-    (h : RunOK P i KP Ap e Ks inp) : ∀ d ∈ inp.pool, P.envDecl e d.name = none := by
+    (h : RunOK P i KP Ap e Ks inp) : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl e n = none := by
   induction h with
-  | mk inp below _ _ _ _ _ _ _ _ _ hfresh _ _ hrun hopen ih =>
-    intro d hd
-    rcases List.mem_append.1 hd with hd | hd
-    · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hd
+  | mk inp below _ _ _ _ _ _ _ _ _ _ hfresh _ _ hrun hopen ih =>
+    intro x hx
+    rcases List.mem_append.1 hx with hx | hx
+    · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hx
       obtain ⟨hne, hsrc⟩ := hopen o ho
       obtain ⟨s, hs⟩ := List.exists_mem_of_ne_nil _ hne
       obtain ⟨hsd, hif⟩ := hsrc s hs
       exact ih s.dep hsd _ ((hrun s.dep hsd).iface_pool hif)
-    · exact hfresh d hd
+    · obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hx
+      exact hfresh d hd
 
 /-- In a good tree, every declaration of a run has allowed axioms. -/
 theorem RunOK.pool_axioms {e : ℕ} {Ks : List ℕ} {inp : Input σ}
-    (h : RunOK P i KP Ap e Ks inp) : ∀ d ∈ inp.pool, d.axioms ⊆ P.Ax := by
+    (h : RunOK P i KP Ap e Ks inp) : ∀ x ∈ inp.pool, x.axioms ⊆ P.Ax := by
   induction h with
-  | mk inp below _ _ _ _ hax _ _ _ _ _ _ _ hrun hopen ih =>
-    intro d hd
-    rcases List.mem_append.1 hd with hd | hd
-    · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hd
+  | mk inp below _ _ _ _ hax _ _ _ _ _ _ _ _ hrun hopen ih =>
+    intro x hx
+    rcases List.mem_append.1 hx with hx | hx
+    · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hx
       obtain ⟨hne, hsrc⟩ := hopen o ho
       obtain ⟨s, hs⟩ := List.exists_mem_of_ne_nil _ hne
       obtain ⟨hsd, hif⟩ := hsrc s hs
       exact ih s.dep hsd _ ((hrun s.dep hsd).iface_pool hif)
-    · exact (hax d hd).2
+    · obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hx
+      exact (hax d hd).2
 
-/-- In a good tree, no declaration of a run has a built-in name. -/
+/-- In a good tree, no declaration of a run defines a built-in name. -/
 theorem RunOK.pool_notReserved {e : ℕ} {Ks : List ℕ} {inp : Input σ}
-    (h : RunOK P i KP Ap e Ks inp) : ∀ d ∈ inp.pool, d.name ∉ P.builtins.map (·.name) := by
+    (h : RunOK P i KP Ap e Ks inp) : ∀ x ∈ inp.pool, ∀ n ∈ x.names, n ∉ P.builtinNames := by
   induction h with
-  | mk inp below _ _ _ _ _ _ _ _ _ _ hnr _ hrun hopen ih =>
-    intro d hd
-    rcases List.mem_append.1 hd with hd | hd
-    · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hd
+  | mk inp below _ _ _ _ _ _ _ _ _ _ _ hnr _ hrun hopen ih =>
+    intro x hx
+    rcases List.mem_append.1 hx with hx | hx
+    · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hx
       obtain ⟨hne, hsrc⟩ := hopen o ho
       obtain ⟨s, hs⟩ := List.exists_mem_of_ne_nil _ hne
       obtain ⟨hsd, hif⟩ := hsrc s hs
       exact ih s.dep hsd _ ((hrun s.dep hsd).iface_pool hif)
-    · exact hnr d hd
+    · obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hx
+      exact hnr d hd
 
 /-- **Final approval.** The owner of a valid public journal approved it. -/
 theorem final_approved (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {J : Journal}

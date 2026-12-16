@@ -27,9 +27,9 @@ A symbolic model of Margin's protocol (`docs/protocol.md`) as a strand space, on
 | `keys_secret` | the key of an uncompromised principal is never seen |
 | `signatures_authentic` | a seen signature of an uncompromised principal was approved by it |
 | `receipts_valid` (P1, P2, P4) | every seen receipt is valid: a run made it, its approvals are genuine, its dependency receipts are valid |
-| `proofs_not_transmitted` | the proofs a prover keeps are never sent (weaker than P3, indistinguishability, which is not proved) |
-| `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened; with a fresh salt per run, unopened leaves on an audit path confirm no guess |
-| `public_entries_proof_free` | public entries carry no proof |
+| `proofs_not_transmitted` | the proofs a prover keeps are never sent (by construction of the roles; weaker than P3, indistinguishability, which is not proved) |
+| `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened; with a fresh salt per run, unopened leaves on an audit path confirm no guess (by construction of the roles) |
+| `entries_proof_free` | entries, which leaves commit and openings show, carry no proof |
 | `openings_sound` | an audit path to the root proves the leaf is in the tree |
 | `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment; the approvals of the owner and of every other owner whose modules were used; a good tree of runs for every kernel the journal lists; leaves that are exactly the final interface; and, if a clause of the policy has only kernels that resolve names (A6), leaves that mean what the kernels checked |
 | `published_true` | for any semantics of statements in which meaning is local (A8): under A4, A6, A7 with A9 (for the kernels of one policy clause) and correct, closed environments, every published leaf holds, read as a reader reads it |
@@ -52,6 +52,7 @@ name it has in `docs/protocol.md`.
 | `fresh` | a module's own `Real.pi` reads as the environment's (final run), or a dependency's own `Real.pi` is read as the environment's (module run) | `fresh_needed`, `freshDep_needed` |
 | `notReserved` | a module declares its own built-in name; the kernels compute on the built-in, a reader reads the module's | `notReserved_needed` |
 | `namesUnique` | `Real.pi` is given to the kernels twice; they trust their context | `namesUnique_needed` |
+| `userKinds` | a module declares an axiom of `False`, which the kernels (like nanoda in Margin's configuration) accept | `userKinds_needed` |
 | `kernelsAccept` | an unchecked `False` is published | `kernelsAccept_needed` |
 | `axiomsOK` | a `False` proved with `sorryAx` is published | `axiomsOK_needed` |
 | `ifaceInPool` | the interface holds a `False` the run never declared | `ifaceInPool_needed` |
@@ -63,13 +64,14 @@ name it has in `docs/protocol.md`.
 | verifier `isPublic` | a module receipt is accepted as a result | `isPublic_needed` |
 | verifier `selfId` | a final run that required the attacker's image of its dependencies is accepted | `selfId_needed` |
 | verifier `envListed` | a run over a bad environment is accepted | `envListed_needed` |
-| verifier `allLeaves`, `distinct` | a definition a statement mentions is not shown | `allLeaves_needed`, `distinct_needed` |
-| verifier `onRoot` | a leaf the interface does not have is shown | `onRoot_needed` |
+| verifier `allLeaves` | a leaf the interface does not have is shown | `allLeaves_needed` |
 | verifier `policy` | restated in the conclusion (`Accepted.policy`) | — |
 
 Not needed (`…_needed_only`):
 
 - `depsPrivate`: a public interface's leaves have another format and cannot be opened;
+- `depsUsed`: about what `uses` claims, not soundness (a dependency nothing is opened
+  from adds nothing to the run);
 - `exportsIn`: it is about what the owner wanted published, not about soundness;
 - `coneEnv`: implied by A6;
 - `kernelsNonempty`: implied by a sound policy (A7); the guest fails early with it;
@@ -82,30 +84,39 @@ Not needed (`…_needed_only`):
   reads them only for the names they mention, so the properties hold for any syntax,
   Lean's included. What statements mean is a parameter too (any `Prop`-valued
   semantics), constrained by A7 and A8. Names are numbers (only their equality matters).
-  Declarations are definitions and theorems; a theorem means its statement. `Sanity/`
+  Declarations are definitions, theorems and axioms (refused in modules); a theorem means
+  its statement. `Sanity/`
   uses a toy syntax (numbers, names and sums) and evaluates equations (`toySem`, local
   by `toy_local`). There is no semantics for Lean itself: that Lean's meets A8 and that
   its kernels meet A6 and A7 are assumptions.
-- **Inductive blocks.** Each declaration defines one name; a block is modelled as its
-  names, in order (types, constructors, recursor), each a separate declaration. Every
-  check is per name, so nothing the properties use is lost, and the model allows more
-  than the protocol (a block's names opened separately), so the properties hold of it
-  a fortiori.
-- **Openings.** Environment declarations may be opened as statements only
-  (`stmtOnly`); A9 is part of A7, which holds over every completion of the kernels'
-  reading (the toy semantics satisfies it: `holds_mono`). Dependency definitions are
-  always opened in full (the design forbids anything else), dependency theorems as
-  statements; cones follow statements and definition values only, as in the design.
+- **Inductive blocks.** A declaration defines several names (`Decl.names`: its key, then
+  `aux`), so a block is one declaration, opened, resolved and checked as a whole; every
+  check is per name. How a kernel names a block's recursors is not modelled: A6 assumes
+  each kernel adds exactly `names(d)`.
+- **Openings.** A dependency opening is an entry (`entry(d)`: a theorem's statement,
+  anything else in full, with its kind), which is what its leaf commits: the kind cannot
+  be changed, a definition cannot be opened without its body, and no leaf commits to a
+  proof. Environment declarations may be opened as statements only (`stmtOnly`); A9 is
+  part of A7, which holds over every completion of the kernels' reading (the toy
+  semantics satisfies it: `holds_mono`). Cones follow statements and definition values
+  only, as in the design.
+- **Parameters across images.** `Ax`, the built-in names and the formats are the same for
+  every image in `Good`: they are fixed by the protocol version (`ce1`), and a verifier
+  takes images and environments of its version only (A4).
 - **Formats.** In the protocol model, hashes are numbers, injective with disjoint
   ranges (A2). `Formats/` defines the bytes and reduces A2 to SHA-256 collisions; the
   two are connected by the field names of `HashFn`, not by an instance (the model's
   declarations are a structure over any syntax; the formats' are CE's, whose bytes are
-  not fixed). That a salted leaf hides its declaration from
-  whoever lacks its salt is not modelled, only who gets which salt. Absence proofs are
-  their result (`fresh`); the guest's private input and the trust lists' JSON are not
+  not fixed). `Formats/` also has audit paths, absence proofs and openings, and
+  `root_inj` (a root over a fixed number of leaves determines them), which is what the
+  model's `allLeaves` abstracts; the model takes absence proofs as their result (`fresh`,
+  with A4 making `envDecl` a function). That a salted leaf hides its entry from whoever
+  lacks its salt is not modelled, only who gets which salt. The trust lists' JSON is not
   in `Formats/`.
-- **The rest.** Leaf origins; `note`; `env_require`; time, list expiry and rollback;
-  revocation; P3 as indistinguishability.
+- **The rest.** `note`; `env_require`; time, list expiry and rollback; revocation of
+  owner keys; P3 as indistinguishability; that every owner of a module in the tree
+  appears in `uses` (P2's last clause: only that every entry of `uses` was approved is
+  proved).
 
 ## What else is trusted
 

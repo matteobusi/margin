@@ -19,14 +19,12 @@ namespace MarginModel.Sanity
 open MarginModel
 
 /-- A meaning attack, with parameters `P`: a final run that passes the checks `run`, and
-leaves that pass the leaf checks of the verifier that `vrun` keeps, that do not mean what
+leaves on its interface root (if the verifier keeps `allLeaves`), that do not mean what
 the kernels checked. -/
 def MeaningAttack (P : Params) (run : Check → Prop) (vrun : VCheck → Prop) : Prop :=
-  ∃ (inp : Input) (w : Msg) (shown : List Shown), (∀ c, run c → c.holds P w inp) ∧ inp.isPublic = true ∧
-    (vrun .allLeaves → shown.length = (out P inp).size) ∧
-    (vrun .distinct → (shown.map (·.1.name)).Nodup) ∧
-    (∀ e ∈ shown, P.H.climb e.2 (P.H.leaf (.pub e.1)) = (out P inp).iface) ∧
-    ¬ SameMeaning P inp (shown.map (·.1))
+  ∃ (inp : Input) (w : Msg) (shown : List Entry), (∀ c, run c → c.holds P w inp) ∧ inp.isPublic = true ∧
+    (vrun .allLeaves → P.H.root (Tree.ofList (shown.map .pub)) = (out P inp).iface) ∧
+    ¬ SameMeaning P inp shown
 
 
 /-- A module's own `Real.pi` (`100`), with another value. -/
@@ -38,21 +36,20 @@ def thmC : Decl := thm 1 (.const 200) (.num 5)
 def thmS : Decl := thm 1 (.const 100) (.num 9)
 def thmT : Decl := thm 1 (.const 101) (.num 10)
 
-/-- Unfolds the leaf checks of a concrete run. -/
+/-- The root check of a concrete run. -/
 macro "leaf_checks" : tactic => `(tactic| (
-  simp [shown1, shown2, out, ifaceTree, List.mapIdx, Tree.ofList, HashFn.root, HashFn.climb, P, base]
-  try (rintro a b (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) <;> rfl)))
+  intro _; simp [shown1, shown2, out, ifaceTree, Tree.ofList, HashFn.root, P, base]))
 
 /-- **Without `fresh`**, the module publishes its own `Real.pi`, and a statement about it
 reads as a statement about the environment's. -/
 def inpSh : Input :=
   { base with
     user := [piFake, thmS]
-    iface := [piFake, thmS] }
+    iface := [piFake, thmS].map meaning }
 theorem fresh_needed : MeaningAttack P (· ≠ .fresh) (fun _ ↦ True) := by
   refine ⟨inpSh, .pair (.data 0) (.sig 1 (approval .publish (out P inpSh))),
     shown2 (meaning piFake) (meaning thmS), by run_checks, rfl,
-    fun _ ↦ by simp [shown2, out, inpSh], fun _ ↦ by decide, by simp only [inpSh]; leaf_checks, ?_⟩
+    by simp only [inpSh]; leaf_checks, ?_⟩
   intro h
   have := h.read (meaning thmS) (by simp [shown2]) 100
     (.inr (.ref 100 (by simp [meaning, thm, Entry.refs, Stmt.consts, Term.consts, thmS])))
@@ -63,38 +60,12 @@ cannot find it. -/
 def inpCC : Input :=
   { base with
     user := [defX, thmC]
-    iface := [thmC] }
+    iface := [thmC].map meaning }
 theorem coneClosed_needed : MeaningAttack P (· ≠ .coneClosed) (fun _ ↦ True) := by
-  refine ⟨inpCC, .pair (.data 0) (.sig 1 (approval .publish (out P inpCC))), shown1 thmC, by run_checks,
-    rfl, fun _ ↦ by simp [shown1, out, inpCC], fun _ ↦ by decide,
-    by simp only [inpCC]; leaf_checks, ?_⟩
+  refine ⟨inpCC, .pair (.data 0) (.sig 1 (approval .publish (out P inpCC))), shown1 thmC,
+    by run_checks, rfl, by simp only [inpCC]; leaf_checks, ?_⟩
   intro h
   have := h.read (meaning thmC) (by simp [shown1]) 200
-    (.inr (.ref 200 (by simp [meaning, thm, Entry.refs, Stmt.consts, Term.consts, thmC])))
-  exact absurd this (by decide +kernel)
-
-/-- **Without `allLeaves`**, a definition the statement mentions is not shown. -/
-def inpAL : Input :=
-  { base with
-    user := [defX, thmC]
-    iface := [defX, thmC] }
-def shownAL : List Shown :=
-  [(meaning thmC, [(true, hash.leaf (.pub (meaning defX))), (false, hash.empty)])]
-theorem allLeaves_needed : MeaningAttack P (fun _ ↦ True) (· ≠ .allLeaves) := by
-  refine ⟨inpAL, .pair (.data 0) (.sig 1 (approval .publish (out P inpAL))), shownAL, by run_checks, rfl,
-    fun h ↦ absurd rfl h, fun _ ↦ by decide, by simp only [inpAL, shownAL]; leaf_checks, ?_⟩
-  intro h
-  have := h.read (meaning thmC) (by simp [shownAL]) 200
-    (.inr (.ref 200 (by simp [meaning, thm, Entry.refs, Stmt.consts, Term.consts, thmC])))
-  exact absurd this (by decide +kernel)
-
-/-- **Without `distinct`**, the same leaf is shown twice in place of the definition. -/
-theorem distinct_needed : MeaningAttack P (fun _ ↦ True) (· ≠ .distinct) := by
-  refine ⟨inpAL, .pair (.data 0) (.sig 1 (approval .publish (out P inpAL))), shownAL ++ shownAL,
-    by run_checks, rfl, fun _ ↦ by simp [shownAL, out, inpAL], fun h ↦ absurd rfl h,
-    by simp only [inpAL, shownAL]; leaf_checks, ?_⟩
-  intro h
-  have := h.read (meaning thmC) (by simp [shownAL]) 200
     (.inr (.ref 200 (by simp [meaning, thm, Entry.refs, Stmt.consts, Term.consts, thmC])))
   exact absurd this (by decide +kernel)
 

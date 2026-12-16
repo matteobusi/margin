@@ -54,10 +54,10 @@ def inpH : Input :=
     envOpened := [piDecl, sinDecl]
     stmtOnly := [101]
     user := [thm1]
-    iface := [thm1] }
+    iface := [thm1].map meaning }
 def JH : Journal := out P inpH
 /-- The one leaf of a one-entry public interface. -/
-def shown1 (d : Decl) : List Shown := [(meaning d, [(false, hash.empty)])]
+def shown1 (d : Decl) : List Entry := [meaning d]
 
 /-- Owner `1` approves `JH`. -/
 def apH (a : ℕ) (m : Msg) : Prop := a = 1 ∧ m = approval .publish JH
@@ -74,7 +74,7 @@ theorem execH : Execution (guest P Good0) KP0 (Ap apH) (run1 L0 2 7 JH) :=
 
 theorem acceptsH : VAccepts P V0 L0 (.sig 2 (.lists L0)) 7 JH (shown1 thm1) := by
   intro c
-  cases c <;> simp [VCheck.holds, V0, L0, JH, out, inpH, base, shown1, HashFn.climb,
+  cases c <;> simp [VCheck.holds, V0, L0, JH, out, inpH, base, shown1,
     ifaceTree, HashFn.root, Tree.ofList, P]
   exact ⟨[2], by simp⟩
 
@@ -85,7 +85,7 @@ theorem honest_accepted : Accepted P Good0 GoodEnv0 KP0 (Ap apH) V0 7 JH (shown1
 
 /-- **`published_true` is not vacuous.** -/
 theorem honest_true :
-    ∀ e ∈ shown1 thm1, toySem.Holds (readerMeaning P JH.env ((shown1 thm1).map (·.1))) e.1 :=
+    ∀ e ∈ shown1 thm1, toySem.Holds (readerMeaning P JH.env (shown1 thm1)) e :=
   Properties.published_true execH V0
     ⟨fewer_compromised V0 rfl, signers_honest V0 rfl (by simp [apH])⟩ toySem toy_local
     AllSound ⟨[0], by simp [V0], fun _ _ ↦ trivial⟩ P_resolves P_sound P_envs_correct L0 _ 7 JH _
@@ -98,8 +98,8 @@ one check each and get one. -/
 theorem no_false {B : Bundle Strand} {extra : ℕ → Msg → Prop} (hx : ∀ m, ¬ extra 2 m)
     (hE : Execution (guest P Good0) KP0 (Ap extra) B) {V : Policy} (hV : V.signers = [2])
     (hV1 : V.threshold = 1) {c : List ℕ} (hc : c ∈ V.require) {L : TrustLists} {sigs : Msg} {i : ℕ} {J : Journal}
-    {shown : List Shown} (received : Received B sigs i J)
-    (hacc : VAccepts P V L sigs i J shown) : ∀ e ∈ shown, e.1.stmt ≠ falseStmt :=
+    {shown : List Entry} (received : Received B sigs i J)
+    (hacc : VAccepts P V L sigs i J shown) : ∀ e ∈ shown, e.stmt ≠ falseStmt :=
   fun e he h ↦ not_holds_false h (Properties.published_true hE V
     ⟨fewer_compromised V hV1, signers_honest V hV hx⟩ toySem toy_local AllSound
     ⟨c, hc, fun _ _ ↦ trivial⟩ P_resolves P_sound P_envs_correct L sigs i J shown received hacc

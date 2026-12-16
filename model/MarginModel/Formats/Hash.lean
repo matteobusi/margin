@@ -6,8 +6,10 @@ another's encoding), then the fields. `sha` is SHA-256, a parameter: nothing her
 anything about it.
 
 **What CE must satisfy** is all this file assumes of it: encodings of names and
-declarations that read back one way, and `key`, `header`, `entry` (`DeclForm`). The bytes
-of CE are fixed with `margin-core`.
+declarations that read back one way, and `key`, `names`, `refs`, `header`, `entry`, with
+the laws of `DeclForm`. The bytes of CE are fixed with `margin-core`, as version `ce1` of
+the formats: CE bytes that change make a new version, with new domains (`ce2/…`), so that
+no hash of one version equals a hash of another unless SHA-256 collides.
 
 **A2, reduced.** The model assumes (A2) that interface hashes are injective and that
 hashes of different kinds never coincide. For these formats, each such equation either
@@ -23,14 +25,16 @@ model's `HashFn`: `leaf_inj`, `node_inj`, `leaf_ne_node`, `empty_ne_node`,
 | `ce1/decl` | `CE(d)` | `decl_hash(d)` |
 | `ce1/axioms` | `CE(A)` | `axioms_hash(A)` |
 | `ce1/leaf-salt` | salt (32) ‖ `u32 i` | `s_i` |
-| `ce1/leaf/private` | `s_i` ‖ `name_hash(key d)` ‖ `decl_hash(header d)` ‖ `decl_hash(d)` ‖ `axioms_hash(ax d)` | private leaf |
-| `ce1/leaf/public` | `name_hash(key e)` ‖ `decl_hash(e)` ‖ `axioms_hash(ax d)` ‖ `u32 origin`, `e = entry(d)` | public leaf |
+| `ce1/leaf/private` | `s_i` ‖ `name_hash(key e)` ‖ `decl_hash(e)` ‖ `axioms_hash(ax d)`, `e = entry(d)` | private leaf |
+| `ce1/leaf/public` | `name_hash(key e)` ‖ `decl_hash(e)` ‖ `axioms_hash(ax d)`, `e = entry(d)` | public leaf |
 | `ce1/leaf/env-decl` | `name_hash(key d)` ‖ `decl_hash(header d)` ‖ `decl_hash(d)` ‖ `axioms_hash(ax d)` | declaration-tree leaf |
 | `ce1/leaf/env-name` | `name_hash(n)` ‖ `name_hash(key d)` | name-tree leaf |
 | `ce1/node` | left (32) ‖ right (32) | interior node |
 | `ce1/empty` | nothing | root of no leaves |
-| `ce1/env-root` | `decl_root` ‖ `name_root` | `env_root` |
+| `ce1/env-root` | `decl_root` ‖ `uvar` count ‖ `name_root` ‖ `uvar` count | `env_root` |
 | `ce1/journal` | `CE(J)` | `journal_hash(J)` (`Journal.lean`) |
+| `ce1/kernel-patches` | `list` of (`str` file name, `list u8` contents) | kernel ID `patches` (`Journal.lean`) |
+| `ce1/kernel-config` | `list u8` configuration ‖ `list str` built-in names | kernel ID `config` (`Journal.lean`) |
 | `ce1/owner/ml-dsa-87` | public key (2592) | `owner` (`Journal.lean`) |
 -/
 import MarginModel.Formats.Codec
@@ -39,15 +43,41 @@ import Mathlib.Data.Nat.Log
 namespace MarginModel.Formats
 
 /-- What the protocol needs of declarations, besides encodings of names `N` and
-declarations `D` that read back one way (`Codec N`, `Codec D`): `key(d)`, the first name
-`d` defines; `header(d)`, its statement form (a theorem, safe definition or safe opaque
-constant without its value; anything else itself); `entry(d)`, what a public leaf shows
-(a theorem's header; anything else itself). CE itself is fixed with `margin-core`;
-`Draft/CE.lean` is one that satisfies this. -/
+declarations `D` that read back one way (`Codec N`, `Codec D`):
+
+* `names(d)`: the names `d` adds to an environment, in the order Lean's kernel adds them
+  (an inductive block: its types, their constructors, their recursors, then the
+  auxiliary recursors of a nested block); `key(d)`, the first;
+* `refs(d)`: the names `d` mentions (`const` names, `proj` structure names, the types of
+  literals), in its type, value and proof, without the names it defines;
+* `header(d)`: the statement form of a theorem, safe definition or safe opaque constant
+  (its name, universe parameters, type and kind, without its value); anything else itself;
+* `entry(d)`: what a leaf shows, a theorem's header and anything else itself;
+* `isThm d`: whether `d` is a theorem or the statement form of one;
+* `isStmt d`: whether `d` is a statement form.
+
+The laws: `header` and `entry` keep the key, the names and the kind; a statement form is
+its own header and entry, and is never a full declaration; `header(d)` mentions no more
+than `d`. CE itself is fixed with `margin-core`; `Draft/CE.lean` is one that satisfies
+this. -/
 class DeclForm (N : outParam Type) (D : Type) where
   key : D → N
+  names : D → List N
+  refs : D → List N
   header : D → D
   entry : D → D
+  isThm : D → Bool
+  isStmt : D → Bool
+  key_header : ∀ d, key (header d) = key d
+  key_entry : ∀ d, key (entry d) = key d
+  names_header : ∀ d, names (header d) = names d
+  names_entry : ∀ d, names (entry d) = names d
+  isThm_header : ∀ d, isThm (header d) = isThm d
+  isThm_entry : ∀ d, isThm (entry d) = isThm d
+  header_stmt : ∀ d, header d = d ∨ isStmt (header d) = true
+  stmt_fixed : ∀ d, isStmt d = true → header d = d ∧ entry d = d
+  refs_header : ∀ d, refs (header d) ⊆ refs d
+  entry_thm : ∀ d, entry d = if isThm d then header d else d
 
 export DeclForm (key header entry)
 
@@ -92,17 +122,17 @@ def axiomsHash (A : List N) : Digest := hashOf sha "ce1/axioms" (enc A)
 def leafSalt (salt : Digest) (i : UInt32) : Digest :=
   hashOf sha "ce1/leaf-salt" (enc salt ++ enc i)
 
-/-- A private leaf: its salt `s_i`, the declaration, and `ax(d)`. -/
+/-- A private leaf: its salt `s_i`, `entry(d)` and `ax(d)`. It commits to a theorem's
+statement, never to its proof. -/
 structure PrivLeaf (N D : Type) where
   salt : Digest
-  decl : D
+  entry : D
   axioms : List N
 
-/-- A public leaf: `entry(d)`, `ax(d)`, and its origin. -/
+/-- A public leaf: `entry(d)` and `ax(d)`. -/
 structure PubLeaf (N D : Type) where
   entry : D
   axioms : List N
-  origin : UInt32
 
 /-- A leaf of an interface tree (the model's `Leaf`). -/
 inductive Leaf (N D : Type) where
@@ -110,11 +140,10 @@ inductive Leaf (N D : Type) where
   | pub : PubLeaf N D → Leaf N D
 
 def leafHash : Leaf N D → Digest
-  | .priv l => hashOf sha "ce1/leaf/private" (enc l.salt ++ enc (nameHash sha (key l.decl)) ++
-      enc (declHash sha (header l.decl)) ++ enc (declHash sha l.decl) ++
-      enc (axiomsHash sha l.axioms))
+  | .priv l => hashOf sha "ce1/leaf/private" (enc l.salt ++ enc (nameHash sha (key l.entry)) ++
+      enc (declHash sha l.entry) ++ enc (axiomsHash sha l.axioms))
   | .pub l => hashOf sha "ce1/leaf/public" (enc (nameHash sha (key l.entry)) ++
-      enc (declHash sha l.entry) ++ enc (axiomsHash sha l.axioms) ++ enc l.origin)
+      enc (declHash sha l.entry) ++ enc (axiomsHash sha l.axioms))
 
 /-! ## Trees -/
 
@@ -152,8 +181,105 @@ def envDeclLeaf (d : D) (A : List N) : Digest :=
 def envNameLeaf (n k : N) : Digest :=
   hashOf sha "ce1/leaf/env-name" (enc (nameHash sha n) ++ enc (nameHash sha k))
 
-def envRoot (declRoot nameRoot : Digest) : Digest :=
-  hashOf sha "ce1/env-root" (enc declRoot ++ enc nameRoot)
+/-- `env_root`: the roots of the two trees, each with its number of leaves (so that audit
+paths, which depend on the size, are checked against the committed size). -/
+def envRoot (declRoot : Digest) (declCount : ℕ) (nameRoot : Digest) (nameCount : ℕ) : Digest :=
+  hashOf sha "ce1/env-root" (enc declRoot ++ enc declCount ++ enc nameRoot ++ enc nameCount)
+
+/-! ## Audit paths and absence proofs -/
+
+/-- An audit path (RFC 9162 §2.1.3.1): the leaf's index, the tree's size, and the sibling
+hashes from the leaf up. The size must be the committed one (`iface_size`, or a count in
+`env_root`). -/
+structure AuditPath where
+  index : ℕ
+  size : ℕ
+  siblings : List Digest
+
+instance : Codec AuditPath where
+  enc p := enc p.index ++ enc p.size ++ enc p.siblings
+  unamb {a a' r r'} h := by
+    cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; simp
+
+/-- RFC 9162 §2.1.3.2, step "while `LSB(fn)` is not set and `fn` is not 0": shift both. -/
+def shiftZeros : ℕ → ℕ → ℕ × ℕ
+  | 0, sn => (0, sn)
+  | fn + 1, sn => if (fn + 1) % 2 = 1 then (fn + 1, sn) else shiftZeros ((fn + 1) / 2) (sn / 2)
+termination_by fn => fn
+decreasing_by omega
+
+/-- RFC 9162 §2.1.3.2 with Margin's node hash: the root an audit path gives for leaf hash
+`r` at index `fn` of a tree whose last index is `sn`, or `none` if the path has the wrong
+length. -/
+def climbFrom : ℕ → ℕ → Digest → List Digest → Option Digest
+  | _, sn, r, [] => if sn = 0 then some r else none
+  | fn, sn, r, p :: ps =>
+    if sn = 0 then none
+    else if fn % 2 = 1 ∨ fn = sn then
+      let (fn', sn') := shiftZeros fn sn
+      climbFrom (fn' / 2) (sn' / 2) (node sha p r) ps
+    else climbFrom (fn / 2) (sn / 2) (node sha r p) ps
+
+/-- An audit path proves leaf hash `h` at its index, in a tree of root `rt` and size `n`. -/
+def AuditPath.verifies (p : AuditPath) (rt : Digest) (n : ℕ) (h : Digest) : Prop :=
+  p.size = n ∧ p.index < n ∧ climbFrom sha p.index (n - 1) h p.siblings = some rt
+
+/-- Digests compared as 256-bit big-endian numbers: byte by byte. -/
+def Digest.lt (a b : Digest) : Prop := List.Lex (· < ·) a.1 b.1
+
+/-- A leaf of the name tree, as an absence proof shows it: its name hash, the hash of the
+key of the declaration that defines the name, and its audit path. -/
+structure NameLeaf where
+  nameHash : Digest
+  keyHash : Digest
+  path : AuditPath
+
+instance : Codec NameLeaf where
+  enc l := enc l.nameHash ++ enc l.keyHash ++ enc l.path
+  unamb {a a' r r'} h := by
+    cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; simp
+
+/-- **An absence proof** of a name whose hash is `h`, against a name tree of root `rt` and
+size `n`: the adjacent leaves around `h`, or the first leaf alone if `h` is below it, the
+last alone if `h` is above it, or nothing if the tree is empty. -/
+def Absent (rt : Digest) (n : ℕ) (h : Digest) (lo hi : Option NameLeaf) : Prop :=
+  let ok (l : NameLeaf) := l.path.verifies sha rt n
+    (hashOf sha "ce1/leaf/env-name" (enc l.nameHash ++ enc l.keyHash))
+  match lo, hi with
+  | some a, some b => ok a ∧ ok b ∧ b.path.index = a.path.index + 1 ∧
+      Digest.lt a.nameHash h ∧ Digest.lt h b.nameHash
+  | none, some b => ok b ∧ b.path.index = 0 ∧ Digest.lt h b.nameHash
+  | some a, none => ok a ∧ a.path.index + 1 = n ∧ Digest.lt a.nameHash h
+  | none, none => n = 0 ∧ rt = empty sha
+
+/-! ## What travels in a run's private input -/
+
+/-- A dependency opening, for one dependency it is opened from: `entry(d)`, `ax(d)`, the
+leaf's salt and its audit path in that dependency's interface. Openings travel between
+owners: this is their format. -/
+structure DepOpening (N D : Type) where
+  entry : D
+  axioms : List N
+  salt : Digest
+  path : AuditPath
+
+instance : Codec (DepOpening N D) where
+  enc o := enc o.entry ++ enc o.axioms ++ enc o.salt ++ enc o.path
+  unamb {a a' r r'} h := by
+    cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h; simp
+
+/-- An environment opening: `d` in full (`declHash = none`), or `header(d)` with
+`decl_hash(d)` (statement-only); `ax(d)`; its audit path in the declaration tree. -/
+structure EnvOpening (N D : Type) where
+  decl : D
+  declHash : Option Digest
+  axioms : List N
+  path : AuditPath
+
+instance : Codec (EnvOpening N D) where
+  enc o := enc o.decl ++ enc o.declHash ++ enc o.axioms ++ enc o.path
+  unamb {a a' r r'} h := by
+    cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h; simp
 
 /-! ## A2, reduced to collisions -/
 
@@ -168,7 +294,7 @@ theorem leaf_inj {l l' : Leaf N D} (h : leafHash sha l = leafHash sha l') :
     | priv b =>
       rcases hashOf_eq h with ⟨-, hb⟩ | hc
       · simp only [List.append_assoc, enc_append_eq, enc_eq] at hb
-        obtain ⟨hs, -, -, hd, hA⟩ := hb
+        obtain ⟨hs, -, hd, hA⟩ := hb
         rcases hashOf_enc_inj hd with hd | hc
         · rcases hashOf_enc_inj hA with hA | hc
           · cases a; cases b; simp_all
@@ -181,7 +307,7 @@ theorem leaf_inj {l l' : Leaf N D} (h : leafHash sha l = leafHash sha l') :
     | pub b =>
       rcases hashOf_eq h with ⟨-, hb⟩ | hc
       · simp only [List.append_assoc, enc_append_eq, enc_eq] at hb
-        obtain ⟨-, hd, hA, ho⟩ := hb
+        obtain ⟨-, hd, hA⟩ := hb
         rcases hashOf_enc_inj hd with hd | hc
         · rcases hashOf_enc_inj hA with hA | hc
           · cases a; cases b; simp_all
@@ -202,5 +328,43 @@ theorem empty_ne_node (a b : Digest) (h : empty sha = node sha a b) : Collision 
 
 theorem empty_ne_leaf (l : Leaf N D) (h : empty sha = leafHash sha l) : Collision sha := by
   cases l <;> exact hashOf_dom (by decide) h
+
+/-- **Roots are injective for a fixed count:** two lists of leaf hashes of the same length
+with the same root are equal, unless SHA-256 collides. (The verifier's `allLeaves`
+recomputes the root over `iface_size` leaves; this is what makes them the committed ones.)
+-/
+theorem root_inj : ∀ (l l' : List Digest), l.length = l'.length → root sha l = root sha l' →
+    l = l' ∨ Collision sha
+  | l, l', hlen, h => by
+    by_cases h1 : l.length ≤ 1
+    · have h1' : l'.length ≤ 1 := hlen ▸ h1
+      rw [root.eq_1 sha l, root.eq_1 sha l'] at h
+      simp only [h1, h1', ↓reduceDIte] at h
+      match l, l', hlen with
+      | [], [], _ => exact .inl rfl
+      | [a], [b], _ => simp only [List.head?_cons, Option.getD_some] at h; exact .inl (by rw [h])
+      | [], _ :: _, hl | _ :: _, [], hl => simp at hl
+      | _ :: _ :: _, _, _ => simp at h1
+    · have h1' : ¬ l'.length ≤ 1 := hlen ▸ h1
+      rw [root.eq_1 sha l, root.eq_1 sha l'] at h
+      simp only [h1, h1', ↓reduceDIte] at h
+      rcases node_inj h with ⟨ha, hb⟩ | hc
+      · rw [hlen] at ha hb
+        have hs := split_lt (n := l'.length) (by omega)
+        rcases root_inj (l.take (split l'.length)) (l'.take (split l'.length))
+          (by simp [hlen]) ha with ht | hc
+        · rcases root_inj (l.drop (split l'.length)) (l'.drop (split l'.length))
+            (by simp [hlen]) hb with hd | hc
+          · exact .inl (by
+              rw [← List.take_append_drop (split l'.length) l, ht, hd, List.take_append_drop])
+          · exact .inr hc
+        · exact .inr hc
+      · exact .inr hc
+termination_by l => l.length
+decreasing_by
+  all_goals
+    have := split_pos l'.length
+    simp only [List.length_take, List.length_drop]
+    omega
 
 end MarginModel.Formats

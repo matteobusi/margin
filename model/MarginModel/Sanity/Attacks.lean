@@ -21,23 +21,23 @@ open MarginModel StrandsLean Node Bundle
 signs only `L0`, where a verifier with policy `V` that runs the checks `vrun` accepts
 journal `J` with leaves `shown`, and `bad` holds. -/
 def Attack (G : Guest) (V : Policy) (vrun : VCheck → Prop)
-    (bad : (ℕ → Msg → Prop) → Journal → List Shown → Prop) : Prop :=
+    (bad : (ℕ → Msg → Prop) → Journal → List Entry → Prop) : Prop :=
   ∃ (extra : ℕ → Msg → Prop) (B : Bundle Strand), (∀ m, ¬ extra 2 m) ∧
     Execution G KP0 (Ap extra) B ∧
     ∃ L sigs i n0 J shown, (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B ∧
       (∀ c, vrun c → c.holds P V L sigs i J shown) ∧ bad (Ap extra) J shown
 
 /-- A published leaf states `False`. -/
-def ProvesFalse (_ : ℕ → Msg → Prop) (_ : Journal) (shown : List Shown) : Prop :=
-  ∃ e ∈ shown, e.1.stmt = falseStmt
+def ProvesFalse (_ : ℕ → Msg → Prop) (_ : Journal) (shown : List Entry) : Prop :=
+  ∃ e ∈ shown, e.stmt = falseStmt
 /-- The owner of the journal never approved it. -/
-def OwnerNotApproved (Ap : ℕ → Msg → Prop) (J : Journal) (_ : List Shown) : Prop :=
+def OwnerNotApproved (Ap : ℕ → Msg → Prop) (J : Journal) (_ : List Entry) : Prop :=
   ¬ Ap J.owner (approval .publish J)
 /-- A published leaf does not hold, read as a reader reads it. -/
-def PublishesUntrue (_ : ℕ → Msg → Prop) (J : Journal) (shown : List Shown) : Prop :=
-  ∃ e ∈ shown, ¬ toySem.Holds (readerMeaning P J.env (shown.map (·.1))) e.1
+def PublishesUntrue (_ : ℕ → Msg → Prop) (J : Journal) (shown : List Entry) : Prop :=
+  ∃ e ∈ shown, ¬ toySem.Holds (readerMeaning P J.env shown) e
 /-- A module of another owner in `uses` was never approved by its owner. -/
-def UsesNotApproved (Ap : ℕ → Msg → Prop) (J : Journal) (_ : List Shown) : Prop :=
+def UsesNotApproved (Ap : ℕ → Msg → Prop) (J : Journal) (_ : List Entry) : Prop :=
   ¬ UsesApproved KP0 Ap J
 
 /-- Margin's image without check `c`. -/
@@ -55,16 +55,14 @@ def falseThm (n : ℕ) (ax : List ℕ := []) (uses : ℕ := 102) : Decl :=
 /-- A private journal claiming a module whose interface holds `badAxiom`, of image `i`. -/
 def fakeDep (i : ℕ) : Journal :=
   { self := i, kernels := [0], env := 5, owner := 1, uses := [], module := 2,
-    isPublic := false, iface := hash.leaf (.priv 0 badAxiom), size := 1 }
+    isPublic := false, iface := hash.leaf (.priv 0 (meaning badAxiom)), size := 1 }
 
-/-- The two leaves of a two-entry public interface `[a, b]`. -/
-def shown2 (a b : Entry) : List Shown :=
-  [(a, [(false, hash.root (Tree.ofList [.pub b]))]),
-    (b, [(true, hash.leaf (.pub a)), (false, hash.empty)])]
+/-- The leaves of a two-entry public interface `[a, b]`. -/
+def shown2 (a b : Entry) : List Entry := [a, b]
 
 /-- Opening `d` from `dep` alone, along `path` (leaf salt `0`). -/
 def openIn (dep : Journal) (d : Decl) (path : Path) : Opening :=
-  { decl := d, sources := [⟨dep, 0, path⟩] }
+  { entry := meaning d, sources := [⟨dep, 0, path⟩] }
 
 /-- The audit path of the one declaration of a private interface. -/
 def privPath : Path := [(false, hash.empty)]
@@ -83,8 +81,10 @@ macro "verifier_checks" : tactic => `(tactic| (
   intro c hc
   cases c <;> first
     | exact absurd rfl hc
+    | exact absurd rfl hc.1
+    | exact absurd rfl hc.2
     | (simp [VCheck.holds, V0, L0, out, ifaceTree, List.mapIdx, HashFn.root, HashFn.climb,
-        Tree.ofList, P, shown1, shown2, base, privRun, openIn, fakeDep]
+        Tree.ofList, P, shown1, shown2, base, privRun, openIn, fakeDep, meaning, List.mapIdx.go]
        try exact ⟨[2], by simp⟩)))
 
 /-- An honest prover whose private witness holds the owner's approval of `J`. -/
@@ -115,7 +115,7 @@ theorem oneRunFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J : Journ
 def inpKA : Input :=
   { base with
     user := [falseThm 1]
-    iface := [falseThm 1] }
+    iface := [falseThm 1].map meaning }
 theorem kernelsAccept_needed : Attack (without .kernelsAccept) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpKA) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpKA]; verifier_checks)
@@ -125,7 +125,7 @@ def inpAX : Input :=
   { base with
     envOpened := [sorryAx]
     user := [falseThm 1 [0] 0]
-    iface := [falseThm 1 [0] 0] }
+    iface := [falseThm 1 [0] 0].map meaning }
 theorem axiomsOK_needed : Attack (without .axiomsOK) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpAX) (d := falseThm 1 [0] 0) rfl
     (withApproval (goodRun (by run_checks)))
@@ -133,7 +133,7 @@ theorem axiomsOK_needed : Attack (without .axiomsOK) V0 (fun _ ↦ True) ProvesF
 
 /-- **Without `ifaceInPool`**, the interface holds a theorem of `False` the run never
 declared. -/
-def inpIP : Input := { base with iface := [falseThm 1] }
+def inpIP : Input := { base with iface := [falseThm 1].map meaning }
 theorem ifaceInPool_needed : Attack (without .ifaceInPool) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpIP) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpIP]; verifier_checks)
@@ -144,7 +144,7 @@ def inpEO : Input :=
   { base with
     envOpened := [badAxiom]
     user := [falseThm 1]
-    iface := [falseThm 1] }
+    iface := [falseThm 1].map meaning }
 theorem envOpened_needed : Attack (without .envOpened) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpEO) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpEO]; verifier_checks)
@@ -168,7 +168,7 @@ def inpEC : Input :=
   { base with
     envOpened := [sinDecl]
     user := [falseThm 1]
-    iface := [falseThm 1] }
+    iface := [falseThm 1].map meaning }
 theorem inpEC_unscoped : ¬ WellScoped inpEC.context := fun h ↦
   absurd (h.refs_prefix _ [] (List.append_nil _).symm (meaning sinDecl) (by decide +kernel) 100
     (by decide +kernel)) (by decide +kernel)
@@ -187,7 +187,7 @@ def inpNU : Input :=
   { base with
     envOpened := [piDecl, piDecl]
     user := [falseThm 1]
-    iface := [falseThm 1] }
+    iface := [falseThm 1].map meaning }
 theorem namesUnique_needed : Attack (without .namesUnique) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpNU) (d := falseThm 1) rfl
     (withApproval (goodRun (by
@@ -199,9 +199,9 @@ the built-in `40` to be `7` and accept `40 = 7`, which a reader reads with the m
 `40`: a published leaf is false. -/
 def fake40 : Decl := defn 40 (.num 0)
 def thm40 : Decl := thm 1 (.const 40) (.num 7)
-def inpNR : Input := { base with user := [fake40, thm40], iface := [fake40, thm40] }
+def inpNR : Input := { base with user := [fake40, thm40], iface := [fake40, thm40].map meaning }
 theorem thm40_untrue : ¬ toySem.Holds
-    (readerMeaning P 5 ((shown2 (meaning fake40) (meaning thm40)).map Prod.fst)) (meaning thm40) :=
+    (readerMeaning P 5 (shown2 (meaning fake40) (meaning thm40))) (meaning thm40) :=
   fun h ↦ falseB_sound (by decide +kernel) (show toyHolds _ (meaning thm40) from h)
 theorem notReserved_needed :
     Attack (without .notReserved) V0 (fun _ ↦ True) PublishesUntrue :=
@@ -218,7 +218,7 @@ def inpOR : Input :=
   { base with
     opened := [openIn (fakeDep 7) badAxiom []]
     user := [falseThm 1]
-    iface := [falseThm 1] }
+    iface := [falseThm 1].map meaning }
 theorem openedOnRoot_needed : Attack (without .openedOnRoot) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpOR) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpOR]; verifier_checks)
@@ -230,10 +230,20 @@ def inpDR : Input :=
     deps := [fakeDep 7]
     opened := [openIn (fakeDep 7) badAxiom []]
     user := [falseThm 1]
-    iface := [falseThm 1] }
+    iface := [falseThm 1].map meaning }
 theorem depReceipts_needed : Attack (without .depReceipts) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpDR) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpDR]; verifier_checks)
+
+/-- **Without `userKinds`**, the module declares an axiom of `False`. The toy kernels, like
+nanoda in Margin's configuration, accept axioms; it records no axioms (the guest computes
+`ax(d)` from what `d` mentions). -/
+def axFalse : Decl :=
+  { name := 1, stmt := falseStmt, body := .num 0, isThm := false, isAxiom := true, axioms := [] }
+def inpUK : Input := { base with user := [axFalse], iface := [axFalse].map meaning }
+theorem userKinds_needed : Attack (without .userKinds) V0 (fun _ ↦ True) ProvesFalse :=
+  oneRunFalse (J := out P inpUK) (d := axFalse) rfl (withApproval (goodRun (by run_checks)))
+    (by simp only [inpUK]; verifier_checks)
 
 /-- **Without `finalApproval`**, a final receipt names owner `1`, who never approved it. -/
 theorem finalApproval_needed :
@@ -254,7 +264,7 @@ def finalOver (d : Journal) (thm : Decl) : Input :=
     opened := [openIn d thm privPath]
     user := [falseThm 2 [] thm.name]
     exports := [2]
-    iface := [falseThm 2 [] thm.name] }
+    iface := [falseThm 2 [] thm.name].map meaning }
 
 /-- The usual ending of a two-run attack that publishes `False`. -/
 theorem twoRunsFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J J' : Journal}
@@ -273,7 +283,7 @@ def depEnv6 : Input :=
     env := 6
     envOpened := [badAxiom]
     user := [falseThm 1]
-    iface := [falseThm 1] }
+    iface := [falseThm 1].map meaning }
 theorem depsSameEnv_needed : Attack (without .depsSameEnv) V0 (fun _ ↦ True) ProvesFalse :=
   twoRunsFalse (J := out P (finalOver (out P depEnv6) (falseThm 1))) (i' := 7)
     (J' := out P depEnv6) (d := falseThm 2 [] 1) rfl
@@ -287,7 +297,7 @@ def depOf3 : Input :=
   { privRun 3 with
     user := [thmA]
     exports := [3]
-    iface := [thmA] }
+    iface := [thmA].map meaning }
 def thm2 : Decl := thm 2 (.num 1) (.num 1)
 def inpDA : Input :=
   { base with
@@ -295,7 +305,7 @@ def inpDA : Input :=
     opened := [openIn (out P depOf3) thmA privPath]
     user := [thm2]
     exports := [2]
-    iface := [thm2] }
+    iface := [thm2].map meaning }
 theorem depApprovals_needed :
     Attack (without .depApprovals) V0 (fun _ ↦ True) UsesNotApproved := by
   refine ⟨approves (out P inpDA), run2 L0 2 7 (out P inpDA) 7 (out P depOf3),
@@ -320,7 +330,7 @@ def depVia9 : Input :=
     deps := [fakeDep 9]
     opened := [openIn (fakeDep 9) badAxiom []]
     user := [falseThm 1]
-    iface := [falseThm 1] }
+    iface := [falseThm 1].map meaning }
 theorem depsSameImage_needed :
     Attack (without .depsSameImage) V0 (fun _ ↦ True) ProvesFalse := by
   let J := out P (finalOver (out P depVia9) (falseThm 1))
@@ -339,7 +349,8 @@ def J9 (kernels : List ℕ) : Journal :=
     isPublic := true, iface := hash.root (Tree.ofList [.pub (meaning (falseThm 1))]),
     size := 1 }
 /-- Lists that accept image `9`. -/
-def L9 : TrustLists := { sequence := 0, checkers := [(9, [0])], envs := [5] }
+def L9 : TrustLists :=
+  { sequence := 0, checkers := [(9, [0], .accepted)], envs := [(5, .accepted)] }
 
 /-- **Without `signed`**, lists signed by signer `3`, whom the verifier does not trust,
 accept the attacker's image. -/
@@ -356,9 +367,7 @@ theorem imageListed_needed :
   ⟨fun _ _ ↦ False, run1 L0 2 9 (J9 [0]), by simp,
     run1_exec (.inl ⟨rfl, rfl⟩) (attackerProve (badRun (by decide))),
     L0, _, 9, 5, J9 [0], shown1 (falseThm 1), vNode_run1,
-    by simp only [J9]; intro c hc; cases c <;> simp at hc <;>
-      (simp [VCheck.holds, V0, L0, out, ifaceTree, List.mapIdx, HashFn.root, HashFn.climb, Tree.ofList, P,
-        shown1]; try exact ⟨[2], by simp⟩),
+    by simp only [J9]; verifier_checks,
     _, List.mem_singleton_self _, rfl⟩
 
 /-- **Without `isPublic`**, a module receipt of owner `1`, who never approved it as a
@@ -381,7 +390,7 @@ def inpSelf : Input :=
     deps := [fakeDep 9]
     opened := [openIn (fakeDep 9) badAxiom []]
     user := [falseThm 1]
-    iface := [falseThm 1] }
+    iface := [falseThm 1].map meaning }
 theorem selfId_needed : Attack full V0 (· ≠ .selfId) ProvesFalse :=
   ⟨approves (out P inpSelf), run2 L0 2 7 (out P inpSelf) 9 (fakeDep 9), approves_not2 _,
     run2_exec (.inl ⟨rfl, rfl⟩) (withApproval (goodRun (by run_checks)))
@@ -396,13 +405,13 @@ def inpEnv6 : Input :=
     env := 6
     envOpened := [badAxiom]
     user := [falseThm 1]
-    iface := [falseThm 1] }
+    iface := [falseThm 1].map meaning }
 theorem envListed_needed : Attack full V0 (· ≠ .envListed) ProvesFalse :=
   oneRunFalse (J := out P inpEnv6) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpEnv6]; verifier_checks)
 
-/-- **Without `onRoot`**, the honest receipt `JH` is shown with a leaf it does not have. -/
-theorem onRoot_needed : Attack full V0 (· ≠ .onRoot) ProvesFalse :=
+/-- **Without `allLeaves`**, the honest receipt `JH` is shown with a leaf it does not have. -/
+theorem allLeaves_needed : Attack full V0 (· ≠ .allLeaves) ProvesFalse :=
   oneRunFalse (J := JH) (d := falseThm 1) rfl (withApproval (goodRun fun c _ ↦ checksH c))
     (by simp only [JH, inpH]; verifier_checks)
 
