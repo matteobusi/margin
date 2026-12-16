@@ -19,7 +19,7 @@ open MarginModel
 #print axioms Sanity.no_false
 #print axioms Sanity.kernelsAccept_needed
 #print axioms Sanity.axiomsOK_needed
-#print axioms Sanity.ifaceInPool_needed
+#print axioms Sanity.ifaceCone_needed
 #print axioms Sanity.envOpened_needed
 #print axioms Sanity.envClosed_needed
 #print axioms Sanity.namesUnique_needed
@@ -35,7 +35,6 @@ open MarginModel
 #print axioms Sanity.isPublic_needed
 #print axioms Sanity.selfId_needed
 #print axioms Sanity.envListed_needed
-#print axioms Sanity.userKinds_needed
 #print axioms Sanity.fresh_needed
 #print axioms Sanity.coneClosed_needed
 #print axioms Sanity.openedClosed_needed
@@ -52,7 +51,7 @@ open MarginModel
 #print axioms Formats.approvalMsg_inj
 #print axioms Formats.owner_inj
 #print axioms Formats.root_inj
-#print axioms Formats.Draft.instDeclFormNameDecl
+#print axioms Formats.Draft.instDeclFormNameExprDecl
 #print axioms Formats.instCodecJournal
 #print axioms Formats.hashLaws
 #print axioms Formats.climbFrom_eq
@@ -61,3 +60,6 @@ open MarginModel
 #print axioms Formats.absent_sound
 #print axioms Formats.envRoot_inj
 #print axioms owners_listed
+#print axioms Formats.envOpening_sound
+#print axioms Sanity.finalT_checks
+#print axioms Sanity.modT_checks

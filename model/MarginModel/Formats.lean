@@ -10,7 +10,8 @@ The byte formats of `docs/protocol.md`, as Lean definitions: the specification t
 * `Formats/Hash.lean`: what CE must satisfy (`DeclForm`, with its laws, and encodings
   that read back one way); every hash, with its domain; interface leaves, trees (RFC 9162
   shape), the environment root; audit paths (RFC 9162 verification), absence proofs, and
-  the openings that travel between owners. **A2 reduced**: for any SHA-256 with no
+  the openings: environment openings give the kernels the environment's declaration or
+  its statement form (`envOpening_sound`). **A2 reduced**: for any SHA-256 with no
   collision, these formats satisfy `HashLaws` (`hashLaws`), the structure the model's
   `HashFn` extends; and a root over a fixed number of leaves determines them
   (`root_inj`), which links the verifier's `allLeaves` to the model's.

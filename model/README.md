@@ -32,7 +32,7 @@ A symbolic model of Margin's protocol (`docs/protocol.md`) as a strand space, on
 | `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened; with a fresh salt per run, unopened leaves on an audit path confirm no guess (by construction of the roles) |
 | `entries_proof_free` | entries, which leaves commit and openings show, carry no proof |
 | `openings_sound` | an audit path to the root proves the leaf is in the tree |
-| `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment of the verifier's version; the approvals of the owner and of every other owner whose modules were used; a good tree of runs for every kernel the journal lists, every other owner in it listed in `uses` (P2); leaves that are exactly the final interface; and, if a clause of the policy has only kernels that resolve names (A6), leaves that mean what the kernels checked |
+| `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment of the verifier's version; the approvals of the owner and of every other owner whose modules were used; leaves with allowed axioms; a good tree of runs for every kernel the journal lists, every other owner in it listed in `uses` (P2); leaves that are exactly the final interface; and, if a clause of the policy has only kernels that resolve names (A6), leaves whose names all resolve and that mean what the kernels checked |
 | `published_true` | for any semantics of statements in which meaning is local (A8): under A4, A6, A7 with A9 (for the kernels of one policy clause) and correct, closed environments, every published leaf holds, read as a reader reads it |
 | `…_needed_only` | the two above, for an image and a verifier that skip the checks not needed |
 
@@ -53,10 +53,9 @@ name it has in `docs/protocol.md`.
 | `fresh` | a module's own `Real.pi` reads as the environment's (final run), or a dependency's own `Real.pi` is read as the environment's (module run) | `fresh_needed`, `freshDep_needed` |
 | `notReserved` | a module declares its own built-in name; the kernels compute on the built-in, a reader reads the module's | `notReserved_needed` |
 | `namesUnique` | `Real.pi` is given to the kernels twice; they trust their context | `namesUnique_needed` |
-| `userKinds` | a module declares an axiom of `False`, which the kernels (like nanoda in Margin's configuration) accept | `userKinds_needed` |
 | `kernelsAccept` | an unchecked `False` is published | `kernelsAccept_needed` |
 | `axiomsOK` | a `False` proved with `sorryAx` is published | `axiomsOK_needed` |
-| `ifaceInPool` | the interface holds a `False` the run never declared | `ifaceInPool_needed` |
+| `ifaceCone` | the interface holds a `False` the run never declared | `ifaceCone_needed` |
 | `coneClosed` | a definition a statement mentions is not shown | `coneClosed_needed` |
 | `depApprovals` | a module of another owner is used without approval | `depApprovals_needed` |
 | `finalApproval` | a final receipt names an owner who never approved it | `finalApproval_needed` |
@@ -74,7 +73,12 @@ Not needed (`…_needed_only`):
 - `depsPrivate`: a public interface's leaves have another format and cannot be opened;
 - `depsUsed`: about what `uses` claims, not soundness (a dependency nothing is opened
   from adds nothing to the run);
-- `exportsIn`: it is about what the owner wanted published, not about soundness;
+- `userKinds`: for axioms, implied by `axiomsOK` and `fresh` (an axiom's own name is in
+  its `ax`, and A4 makes `Ax` environment names); what else it refuses (`unsafe`,
+  `partial`, `Quot`, nested blocks) is not in the model;
+- `exportsIn`: that exports are the module's own names, and published; with `ifaceCone`
+  it makes the interface exactly the cone of the module's exports (consent: a citer
+  publishes only what its own declarations need), not soundness;
 - `coneEnv`: implied by A6;
 - `kernelsNonempty`: implied by a sound policy (A7); the guest fails early with it;
 - verifier `kernelsListed`: implied by `imageListed`, A4 and A5;
@@ -93,15 +97,17 @@ Not needed (`…_needed_only`):
   its kernels meet A6 and A7 are assumptions.
 - **Inductive blocks.** A declaration defines several names (`Decl.names`: its key, then
   `aux`), so a block is one declaration, opened, resolved and checked as a whole; every
-  check is per name. How a kernel names a block's recursors is not modelled: A6 assumes
-  each kernel adds exactly `names(d)`.
+  check is per name (`Sanity/Owners.lean` cites a block). How a kernel names a block's
+  recursors is not modelled: A6 assumes each kernel adds exactly `names(d)`.
 - **Openings.** A dependency opening is an entry (`entry(d)`: a theorem's statement,
   anything else in full, with its kind), which is what its leaf commits: the kind cannot
   be changed, a definition cannot be opened without its body, and no leaf commits to a
   proof. Environment declarations may be opened as statements only (`stmtOnly`); A9 is
   part of A7, which holds over every completion of the kernels' reading (the toy
   semantics satisfies it: `holds_mono`). Cones follow statements and definition values
-  only, as in the design.
+  only, as in the design. An environment opening is the environment's declaration (or
+  its statement); that the bytes give the kernels exactly that is
+  `Formats.envOpening_sound`.
 - **Versions.** The model is one format version: `P` (`Ax`, the built-in names, the
   formats) and `Good`, `GoodEnv` are that version's, and A4 (`ListOK`) speaks only of
   entries listed for it. Entries of other versions may be in the lists, and `formats`
@@ -109,7 +115,9 @@ Not needed (`…_needed_only`):
 - **Formats.** In the protocol model, hashes are numbers, injective with disjoint
   ranges (A2). `Formats/` defines the bytes and proves that, for any SHA-256 with no
   collision, they satisfy `HashLaws`, the structure the model's `HashFn` extends
-  (`Formats.hashLaws`). The model is not instantiated with the formats: its hashes are
+  (`Formats.hashLaws`), and that a statement form is determined by the key, universe
+  parameters, type and kind, so no leaf commits to a proof (`DeclForm.header_det`). The
+  model is not instantiated with the formats: its hashes are
   numbers and its declarations a structure over any syntax, the formats' digests and
   CE's, whose bytes are not fixed; relating the two is the refinement of Phase 2. The
   model's trees are lists (`Tree.ofList`); the real ones are RFC 9162's, whose root over

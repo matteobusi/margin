@@ -67,11 +67,13 @@ instance {N D : Type} [Codec N] [Codec D] : Codec (Opened N D) where
 * the environment: `env_root`, then the roots and sizes of its two trees (checked against
   `env_root`), the environment openings, and one absence proof (`lo`, `hi`) for each name
   the module's declarations define, in the order of `user` and of `names(d)`;
-* `deps`, then the dependency openings, in the order the kernels receive them;
+* `deps` (distinct journals; `cite` present exactly when the dependency's owner is not
+  `owner`), then the dependency openings, in the order the kernels receive them (each
+  source's `dep` an index into `deps`);
 * `user`: the module's declarations, in dependency order;
 * `kernels`: the kernels to run;
-* `exports`, and `iface`: the keys of the interface's declarations (the cone of `exports`,
-  from an honest prover), which the guest sorts by name hash;
+* `exports`: names the module's declarations define, no duplicates; the guest computes
+  the interface, their cone, and sorts it by name hash;
 * `isPublic`, `owner`, `module`, `note`;
 * `salt`: in a module run, 32 fresh random bytes; `none` in a final run;
 * `publish`: in a final run, the owner's `publish` approval of this run's journal, which
@@ -90,7 +92,6 @@ structure Input (N D : Type) where
   user : List D
   kernels : List KernelId
   exports : List N
-  iface : List N
   isPublic : Bool
   owner : Digest
   module : String
@@ -101,13 +102,12 @@ structure Input (N D : Type) where
 instance {N D : Type} [Codec N] [Codec D] : Codec (Input N D) where
   enc i := enc i.selfId ++ enc i.envRoot ++ enc i.declRoot ++ enc i.declCount ++
     enc i.nameRoot ++ enc i.nameCount ++ enc i.envOpened ++ enc i.absent ++ enc i.deps ++
-    enc i.opened ++ enc i.user ++ enc i.kernels ++ enc i.exports ++ enc i.iface ++
-    enc i.isPublic ++ enc i.owner ++ enc i.module ++ enc i.note ++ enc i.salt ++
+    enc i.opened ++ enc i.user ++ enc i.kernels ++ enc i.exports ++ enc i.isPublic ++ enc i.owner ++ enc i.module ++ enc i.note ++ enc i.salt ++
     enc i.publish
   unamb {a a' r r'} h := by
     cases a; cases a'; peel
     obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-      rfl, rfl, rfl, rfl, rfl⟩ := h
+      rfl, rfl, rfl, rfl⟩ := h
     simp
 
 end MarginModel.Formats

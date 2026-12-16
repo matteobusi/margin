@@ -131,10 +131,10 @@ theorem axiomsOK_needed : Attack (without .axiomsOK) V0 (fun _ ↦ True) ProvesF
     (withApproval (goodRun (by run_checks)))
     (by simp only [inpAX]; verifier_checks)
 
-/-- **Without `ifaceInPool`**, the interface holds a theorem of `False` the run never
+/-- **Without `ifaceCone`**, the interface holds a theorem of `False` the run never
 declared. -/
-def inpIP : Input := { base with iface := [falseThm 1].map meaning }
-theorem ifaceInPool_needed : Attack (without .ifaceInPool) V0 (fun _ ↦ True) ProvesFalse :=
+def inpIP : Input := { base with exports := [], iface := [falseThm 1].map meaning }
+theorem ifaceCone_needed : Attack (without .ifaceCone) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpIP) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpIP]; verifier_checks)
 
@@ -160,6 +160,7 @@ macro "trusting_kernels" h:term : tactic => `(tactic| (
        exact InOrder.of_wellScoped (WellScoped.of_decide (by decide +kernel)))
     | (simp only [Check.holds]; exact InOrder.of_noRefs (by decide +kernel))
     | (simp only [Check.holds]; exact openedClosed_of_decide (by decide +kernel))
+    | (simp only [Check.holds]; exact ifaceCone_of_decide (by decide +kernel))
     | (simp only [Check.holds, P]; decide +kernel)))
 
 /-- **Without `envClosed`**, the environment's `Real.sin` is given to the kernels without
@@ -234,16 +235,6 @@ def inpDR : Input :=
 theorem depReceipts_needed : Attack (without .depReceipts) V0 (fun _ ↦ True) ProvesFalse :=
   oneRunFalse (J := out P inpDR) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpDR]; verifier_checks)
-
-/-- **Without `userKinds`**, the module declares an axiom of `False`. The toy kernels, like
-nanoda in Margin's configuration, accept axioms; it records no axioms (the guest computes
-`ax(d)` from what `d` mentions). -/
-def axFalse : Decl :=
-  { name := 1, stmt := falseStmt, body := .num 0, isThm := false, isAxiom := true, axioms := [] }
-def inpUK : Input := { base with user := [axFalse], iface := [axFalse].map meaning }
-theorem userKinds_needed : Attack (without .userKinds) V0 (fun _ ↦ True) ProvesFalse :=
-  oneRunFalse (J := out P inpUK) (d := axFalse) rfl (withApproval (goodRun (by run_checks)))
-    (by simp only [inpUK]; verifier_checks)
 
 /-- **Without `finalApproval`**, a final receipt names owner `1`, who never approved it. -/
 theorem finalApproval_needed :

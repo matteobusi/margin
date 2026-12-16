@@ -80,14 +80,14 @@ theorem tree_ok (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {j : Ms
     refine ⟨inp, w, rfl, hc, ?_, ?_⟩
     · refine .mk inp below hi rfl (chk .envOpened (by decide))
         (fun k hk ↦ chk .kernelsAccept (by decide) k (mem_out_kernels (hK hk)).1)
-        (chk .axiomsOK (by decide)) (chk .userKinds (by decide))
+        (fun d hd ↦ ⟨(chk .axiomsOK (by decide) d hd).1, (chk .axiomsOK (by decide) d hd).2.1⟩)
         (fun d hd hne ha ↦ hsig _ _ (chk .depApprovals (by decide) d hd hne) ha)
         (fun d hd ↦ (hbelow d hd).choose_spec.1)
         (context_scoped (chk .envClosed (by decide))
           (fun o ho ↦ (chk .openedOnRoot (by decide) o ho).1) (chk .openedClosed (by decide))
           (chk .namesUnique (by decide)))
         (chk .openedClosed (by decide)) (chk .fresh (by decide)) (chk .notReserved (by decide))
-        (chk .ifaceInPool (by decide))
+        (fun x hx ↦ (chk .ifaceCone (by decide) x hx).mem)
         (fun d hd ↦ (hbelow d hd).choose_spec.2.2.1) ?_
       intro o ho
       obtain ⟨hne, hsrc⟩ := chk .openedOnRoot (by decide) o ho
@@ -107,14 +107,14 @@ theorem tree_ok (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {j : Ms
 theorem RunOK.iface_pool {e : ℕ} {Ks : List ℕ} {inp : Input σ}
     (h : RunOK P i KP Ap e Ks inp) : inp.iface ⊆ inp.pool := by
   cases h with
-  | mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ hiface _ _ => exact hiface
+  | mk _ _ _ _ _ _ _ _ _ _ _ _ _ hiface _ _ => exact hiface
 
 /-- In a good tree, no name a declaration of a run defines is an environment name: each
 run proved its own names absent, and openings come from runs below. -/
 theorem RunOK.pool_fresh {e : ℕ} {Ks : List ℕ} {inp : Input σ}
     (h : RunOK P i KP Ap e Ks inp) : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl e n = none := by
   induction h with
-  | mk inp below _ _ _ _ _ _ _ _ _ _ hfresh _ _ hrun hopen ih =>
+  | mk inp below _ _ _ _ _ _ _ _ _ hfresh _ _ hrun hopen ih =>
     intro x hx
     rcases List.mem_append.1 hx with hx | hx
     · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hx
@@ -129,7 +129,7 @@ theorem RunOK.pool_fresh {e : ℕ} {Ks : List ℕ} {inp : Input σ}
 theorem RunOK.pool_axioms {e : ℕ} {Ks : List ℕ} {inp : Input σ}
     (h : RunOK P i KP Ap e Ks inp) : ∀ x ∈ inp.pool, x.axioms ⊆ P.Ax := by
   induction h with
-  | mk inp below _ _ _ _ hax _ _ _ _ _ _ _ _ hrun hopen ih =>
+  | mk inp below _ _ _ _ hax _ _ _ _ _ _ _ hrun hopen ih =>
     intro x hx
     rcases List.mem_append.1 hx with hx | hx
     · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hx
@@ -144,7 +144,7 @@ theorem RunOK.pool_axioms {e : ℕ} {Ks : List ℕ} {inp : Input σ}
 theorem RunOK.pool_notReserved {e : ℕ} {Ks : List ℕ} {inp : Input σ}
     (h : RunOK P i KP Ap e Ks inp) : ∀ x ∈ inp.pool, ∀ n ∈ x.names, n ∉ P.builtinNames := by
   induction h with
-  | mk inp below _ _ _ _ _ _ _ _ _ _ _ hnr _ hrun hopen ih =>
+  | mk inp below _ _ _ _ _ _ _ _ _ _ hnr _ hrun hopen ih =>
     intro x hx
     rcases List.mem_append.1 hx with hx | hx
     · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hx

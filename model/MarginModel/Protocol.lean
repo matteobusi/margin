@@ -122,11 +122,17 @@ def names (E : List (Entry σ)) : List ℕ := E.flatMap (·.names)
 /-- How a list of entries reads names: a name means the first entry that defines it. -/
 def resolve (E : List (Entry σ)) (n : ℕ) : Option (Entry σ) := E.find? (n ∈ ·.names)
 
-/-- The axioms of the declarations `d` mentions (its own, if any, are in `d.axioms`), with
-names read as `M`: what the guest computes `ax(d)` from. (The design adds `d` itself if
-it is an axiom; user declarations are never axioms, `userKinds`.) -/
+/-- `ax(d)`, with names read as `M`: `d` itself if it is an axiom, and the axioms of the
+declarations it mentions. -/
 def axiomsOf (M : ℕ → Option (Entry σ)) (d : Decl σ) : List ℕ :=
-  d.refs.flatMap fun n ↦ ((M n).map (·.axioms)).getD []
+  (if d.isAxiom then [d.name] else []) ++ d.refs.flatMap fun n ↦ ((M n).map (·.axioms)).getD []
+
+/-- The cone of the names `roots` in entries `E`: the entries that define a root, and,
+transitively, those that define a name a cone entry mentions. Cones follow statements
+and definition values (`refs` of entries), never proofs. -/
+inductive InCone (E : List (Entry σ)) (roots : List ℕ) : Entry σ → Prop
+  | root {x} : x ∈ E → (∃ n ∈ x.names, n ∈ roots) → InCone E roots x
+  | step {x y} : InCone E roots y → x ∈ E → (∃ n ∈ x.names, n ∈ y.refs) → InCone E roots x
 
 /-- Entries in dependency order: each mentions only names of earlier entries, or its
 own. -/
@@ -515,7 +521,7 @@ inductive Check where
   | userKinds
   | kernelsAccept
   | axiomsOK
-  | exportsIn | ifaceInPool | coneClosed | coneEnv
+  | exportsIn | ifaceCone | coneClosed | coneEnv
   | kernelsNonempty
   | depApprovals | finalApproval
   deriving DecidableEq
@@ -542,17 +548,18 @@ def Check.holds (P : Params σ) (w : Msg) (inp : Input σ) : Check → Prop
   | .fresh => ∀ d ∈ inp.user, ∀ n ∈ d.names, P.envDecl inp.env n = none
   | .notReserved => ∀ d ∈ inp.user, ∀ n ∈ d.names, n ∉ P.builtinNames
   | .namesUnique => (inp.envNames ++ inp.names).Nodup
-  -- 4. No module declaration is an axiom (K4).
+  -- 4. No module declaration is an axiom (K4). (In the model, implied by `axiomsOK` and
+  -- `fresh`: an axiom's own name is in its `ax`, and `Ax` holds environment names.)
   | .userKinds => ∀ d ∈ inp.user, d.isAxiom = false
   -- 5. Each chosen kernel accepts the module, after the context.
   | .kernelsAccept => ∀ k ∈ inp.kernels, P.Accepts k inp.context inp.user
-  -- 6. Each declaration records at least the axioms of what it mentions, and only allowed
-  -- ones.
-  | .axiomsOK => ∀ d ∈ inp.user,
-      axiomsOf (resolve (inp.context ++ inp.user.map meaning)) d ⊆ d.axioms ∧ d.axioms ⊆ P.Ax
-  -- 7. The interface holds the exports, and only declarations of the run.
-  | .exportsIn => ∀ n ∈ inp.exports, ∃ x ∈ inp.iface, n ∈ x.names
-  | .ifaceInPool => inp.iface ⊆ inp.pool
+  -- 6. Each declaration records its `ax(d)`, which has only allowed axioms.
+  | .axiomsOK => ∀ d ∈ inp.user, let A := axiomsOf (resolve (inp.context ++ inp.user.map meaning)) d
+      A ⊆ d.axioms ∧ d.axioms ⊆ P.Ax ∧ d.axioms ⊆ A
+  -- 7. The interface is the cone of the exports, which are the module's own names: it
+  -- holds the exports, and only declarations of the run in their cone.
+  | .exportsIn => ∀ n ∈ inp.exports, (∃ d ∈ inp.user, n ∈ d.names) ∧ ∃ x ∈ inp.iface, n ∈ x.names
+  | .ifaceCone => ∀ x ∈ inp.iface, InCone inp.pool inp.exports x
   -- 7. The cone is closed. A name an interface entry mentions is, if the run declares it,
   -- in the interface; otherwise an environment name. Cones follow statements and
   -- definition values, never proofs: proofs stay with their owner.
@@ -578,11 +585,11 @@ def guestWith (P : Params σ) (Good : ℕ → Prop) (run : Check → Prop) : Gue
 guest) runs every check. -/
 def guest (P : Params σ) (Good : ℕ → Prop) : Guest := guestWith P Good fun _ ↦ True
 
-/-- The checks the properties need. The others (`depsPrivate`, `depsUsed`, `exportsIn`,
-`coneEnv`, `kernelsNonempty`) are not needed: `Properties.lean` proves the properties for
-an image that skips them. -/
+/-- The checks the properties need. The others (`depsPrivate`, `depsUsed`, `userKinds`,
+`exportsIn`, `coneEnv`, `kernelsNonempty`) are not needed: `Properties.lean` proves the
+properties for an image that skips them. -/
 abbrev Check.Needed (c : Check) : Prop :=
-  c ∉ [Check.depsPrivate, .depsUsed, .exportsIn, .coneEnv, .kernelsNonempty]
+  c ∉ [Check.depsPrivate, .depsUsed, .userKinds, .exportsIn, .coneEnv, .kernelsNonempty]
 
 /-! ## 7. What the verifier checks -/
 
@@ -751,6 +758,8 @@ structure EnvsCorrect (P : Params σ) (S : Semantics σ) (GoodEnv : ℕ → Prop
   allowed.) -/
   holds : ∀ e n d, GoodEnv e → P.envDecl e n = some d → d.axioms ⊆ P.Ax →
     S.Holds (envMeaning P e) (meaning d)
+  /-- The allowed axioms are environment declarations. -/
+  axioms : ∀ e n, GoodEnv e → n ∈ P.Ax → P.envDecl e n ≠ none
   /-- Built-in names are their standard declarations. -/
   builtins : ∀ e n d, GoodEnv e → P.envDecl e n = some d → n ∈ P.builtinNames →
     d ∈ P.builtins
@@ -784,7 +793,7 @@ inductive RunOK (P : Params σ) (i : ℕ) (KP : ℕ → Prop) (Ap : ℕ → Msg 
       inp.self = i → inp.env = e → (∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl e n = some d) →
       (∀ k ∈ Ks, P.Accepts k inp.context inp.user) →
       (∀ d ∈ inp.user, axiomsOf (resolve (inp.context ++ inp.user.map meaning)) d ⊆ d.axioms ∧
-        d.axioms ⊆ P.Ax) → (∀ d ∈ inp.user, d.isAxiom = false) →
+        d.axioms ⊆ P.Ax) →
       (∀ d ∈ inp.deps, d.owner ≠ inp.owner → ¬ KP d.owner → Ap d.owner (approval .cite d)) →
       (∀ d ∈ inp.deps, d = out P (below d)) →
       WellScoped inp.context → inp.openedClosed →
@@ -829,10 +838,13 @@ def Input.fullMeaning (P : Params σ) (inp : Input σ) (n : ℕ) : Option (Entry
 /-- The published entries `E` of the final run `inp` **mean what the kernels checked**:
 
 * each entry is what the kernels had under each name it defines;
+* each name an entry mentions means something to a reader: an environment declaration
+  or another entry;
 * each name an entry defines, and every name its meaning depends on, means the same to a
   reader as to the run, read in full. -/
 structure SameMeaning (P : Params σ) (inp : Input σ) (E : List (Entry σ)) : Prop where
   checked : ∀ x ∈ E, ∀ n ∈ x.names, inp.kernelMeaning n = some x
+  resolves : ∀ x ∈ E, ∀ n ∈ x.refs, readerMeaning P inp.env E n ≠ none
   read : ∀ x ∈ E, ∀ n, n ∈ x.names ∨ DependsOn (inp.fullMeaning P) x n →
     readerMeaning P inp.env E n = inp.fullMeaning P n
 
@@ -841,6 +853,7 @@ structure SameMeaning (P : Params σ) (inp : Input σ) (E : List (Entry σ)) : P
 
 * the image is a build of Margin's guest, and the environment is correct;
 * the owner approved `J`, and every module of another owner in `uses` was approved;
+* every leaf's axioms are allowed;
 * `J` lists at least one kernel of each clause of the policy;
 * `J` was committed by a run with input `inp`, whose tree is good for every kernel `J`
   lists; every other owner of a run in its tree is in `uses`; the leaves are exactly its
@@ -853,6 +866,7 @@ structure Accepted (P : Params σ) (Good GoodEnv : ℕ → Prop) (KP : ℕ → P
   good_env : GoodEnv J.env
   owner_approved : ¬ KP J.owner → Ap J.owner (approval .publish J)
   uses_approved : UsesApproved KP Ap J
+  leaves_axioms : ∀ x ∈ shown, x.axioms ⊆ P.Ax
   policy : ∀ c ∈ V.require, ∃ k ∈ c, k ∈ J.kernels
   final_run : ∃ inp, J = out P inp ∧ RunOK P i KP Ap J.env J.kernels inp ∧
     (∀ r, InTree P inp r → r.owner ≠ J.owner → ∃ u ∈ J.uses, u.2.2 = r.owner) ∧

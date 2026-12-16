@@ -122,7 +122,7 @@ theorem final_meaning {GoodEnv : ℕ → Prop} {inp : Input σ} {w : Msg}
   set envE := inp.envOpened.map inp.envEntry
   have hnodup := hscope.nodup
   have hnodF := scope_nodup hws
-  have hpool := hc .ifaceInPool (by decide)
+  have hpool : inp.iface ⊆ inp.pool := fun x hx ↦ (hc .ifaceCone (by decide) x hx).mem
   have hKiface : ∀ x ∈ inp.iface, ∀ n ∈ x.names, inp.kernelMeaning n = some x := fun x hx n hn ↦ by
     rw [Input.kernelMeaning, scope_eq]
     exact resolve_of_mem hnodup (List.mem_append_right _ (hpool hx)) hn
@@ -167,6 +167,11 @@ theorem final_meaning {GoodEnv : ℕ → Prop} {inp : Input σ} {w : Msg}
           rw [hFenv hd] at hy
           cases hy
           exact .inr (hcl _ _ _ hge hd n hn)
-  exact ⟨hKiface, fun x hx n hn ↦ hread n (hreach x hx n hn)⟩
+  refine ⟨hKiface, fun x hx n hn ↦ ?_, fun x hx n hn ↦ hread n (hreach x hx n hn)⟩
+  rw [hread n (hrefs x hx n hn)]
+  rcases hrefs x hx n hn with ⟨x', hx', hn'⟩ | hn'
+  · simp [hFiface x' hx' n hn']
+  · obtain ⟨d, hd⟩ := Option.ne_none_iff_exists'.1 hn'
+    simp [hFenv hd]
 
 end MarginModel

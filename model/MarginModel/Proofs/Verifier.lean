@@ -43,6 +43,7 @@ theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
   have hc' : ∀ c : Check, c.Needed → c.holds P w inp := fun c h ↦ hc c (hrun c h)
   have hroot := hacc .allLeaves (by decide)
   refine ⟨hG, hGE, final_approved hG hrun hval hpub, huses,
+    fun x hx ↦ hrunok.pool_axioms x (hrunok.iface_pool (shown_exact hpub hroot ▸ hx)),
     hacc .policy (by decide), inp, rfl, hrunok, fun _ h ↦ owners_listed h,
     shown_exact hpub hroot, ?_⟩
   rintro Sound ⟨c, hc, hcs⟩ hres hcl

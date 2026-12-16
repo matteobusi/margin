@@ -35,6 +35,13 @@ theorem WellScoped.refs_prefix {E : List (Entry σ)} (h : WellScoped E) :
       have := List.append_inj' hAB rfl
       exact ih A B' this.1 y hy n hn
 
+/-- A cone entry is an entry of the list. -/
+theorem InCone.mem {E : List (Entry σ)} {roots : List ℕ} {x : Entry σ} (h : InCone E roots x) :
+    x ∈ E := by
+  cases h with
+  | root hx _ => exact hx
+  | step _ hx _ => exact hx
+
 theorem InOrder.prefix {A B : List (Entry σ)} (h : InOrder (A ++ B)) : InOrder A := by
   intro A' e B' hA n hn
   exact h A' e (B' ++ B) (by simp [hA]) n hn

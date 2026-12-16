@@ -12,7 +12,8 @@ Every property of the model, with its complete statement, checked against its pr
 * A5 (the guest is correct): `guest`, which runs every check for images in `Good`;
 * A6 (kernels resolve names) and A7 (kernels are sound), for the kernels in `Sound`:
   `KernelsResolve` and `KernelsSound`, under the kernel contract the guest guarantees
-  (K1: `WellScoped`; K3: `BuiltinsStd`; K4: no module axioms; K5: axiom sets);
+  (K1: `WellScoped`; K3: `BuiltinsStd`; K4: no module axioms, from `axiomsOK`, `fresh`
+  and A4; K5: axiom sets);
   `SoundPolicy`, the verifier's
   part (some clause of its policy has only sound kernels);
 * A8 (meaning is local): `Semantics.Local`;
@@ -137,8 +138,8 @@ theorem published_true (hE : Execution (guest P Good) KP Ap B) (V : Policy)
 /-! ## Checks the properties do not need
 
 Both properties hold for an image that skips the checks `depsPrivate`, `depsUsed`,
-`exportsIn`, `coneEnv` and `kernelsNonempty`, and a verifier that skips `recent` and
-`kernelsListed`.
+`userKinds`, `exportsIn`, `coneEnv` and `kernelsNonempty`, and a verifier that skips
+`recent` and `kernelsListed`.
 `Sanity/` breaks a property without each of the other checks. -/
 
 theorem verifier_sound_needed_only (hE : Execution (guestWith P Good Check.Needed) KP Ap B)

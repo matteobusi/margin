@@ -18,11 +18,14 @@ The properties are not vacuous, and each check is needed.
   need (except `policy`, which `Accepted` restates, and the leaf checks below), an
   execution without it in which a leaf states `False` or is false, or an owner never
   approved.
-* `Sanity/Meaning.lean`: for `fresh`, `coneClosed`, `allLeaves` and `distinct`, a final
-  run without it whose leaves do not mean what the kernels checked.
+* `Sanity/Meaning.lean`: for `fresh` and `coneClosed`, a final run without
+  it whose leaves do not mean what the kernels checked.
 * `Sanity/Capture.lean`: two executions in which a dependency's theorem is read with
   names it did not mean, and `False` is published: two dependencies declare `x`
   (`openedClosed`), and a dependency declares its own `Real.pi` (`fresh` in its run).
+* `Sanity/Owners.lean`: two honest runs of two owners, every check passing: owner `3`'s
+  module declares a block (one declaration, two names), owner `1` cites it with `3`'s
+  approval, and lists it in `uses`.
 -/
 import MarginModel.Sanity.Meaning
-import MarginModel.Sanity.Capture
+import MarginModel.Sanity.Owners

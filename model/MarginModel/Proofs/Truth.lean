@@ -29,7 +29,7 @@ theorem RunOK.facts {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {i e : ℕ} 
     WellScoped (inp.context ++ inp.user.map meaning) ∧ inp.env = e ∧
       (∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl e n = some d) ∧ inp.iface ⊆ inp.pool := by
   cases h with
-  | mk _ _ _ he henvd hacc _ _ _ _ hctx _ _ _ hiface _ _ =>
+  | mk _ _ _ he henvd hacc _ _ _ hctx _ _ _ hiface _ _ =>
     exact ⟨hres k _ _ hks (hacc k hk) hctx, he, henvd, hiface⟩
 
 /-- An opened declaration is one of the run's. -/
@@ -86,8 +86,16 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
   have hfr := h.pool_fresh
   have hnr := h.pool_notReserved
   induction h with
-  | mk inp below _ he henvd hacc hax hkinds _ _ hctx_ws hclosed _ _ _ hrun hopen ih =>
+  | mk inp below _ he henvd hacc hax _ _ hctx_ws hclosed hfresh _ _ hrun hopen ih =>
     subst he
+    -- no module declaration is an axiom (K4): its own name would be in its axioms, which
+    -- are environment names, but its names are fresh
+    have hkinds : ∀ d ∈ inp.user, d.isAxiom = false := by
+      intro d hd
+      by_contra hA
+      rw [Bool.not_eq_false] at hA
+      have hmem : d.name ∈ d.axioms := (hax d hd).1 (by simp [axiomsOf, hA])
+      exact henv.axioms _ _ hge ((hax d hd).2 hmem) (hfresh d hd d.name (by simp [Decl.names]))
     have hws := hres k _ _ hks (hacc k hk) hctx_ws
     -- the opened declarations hold: each holds in the run of one of its dependencies, and
     -- reads here as there

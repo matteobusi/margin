@@ -486,19 +486,20 @@ theorem P_sound : KernelsSound P toySem AllSound := by
   · have hK : resolve (ctx ++ user.map meaning) y.name = some y :=
       resolve_of_mem hall.nodup (List.mem_append_left _ hy) (by simp [Entry.names])
     have hsub : y.axioms ⊆ P.Ax := fun a ha ↦ hax (hrec (by
-      simp only [axiomsOf, List.mem_flatMap]
-      exact ⟨y.name, by simp [Decl.refs, hn], by simp [hK, ha]⟩))
+      simp only [axiomsOf, List.mem_append, List.mem_flatMap]
+      exact .inr ⟨y.name, by simp [Decl.refs, hn], by simp [hK, ha]⟩))
     rcases hcomp y.name y hK with hM | ⟨y', hM, rfl⟩
     · exact (falseB_mono hcK hf (hctx y hy y hM hsub)).elim
     · exact (falseB_mono hcK hf (hctx _ hy y' hM hsub)).elim
 
 theorem P_envs_correct : EnvsCorrect P toySem GoodEnv0 := by
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
   · rintro e n d rfl h hax
     simp only [P, envDecl] at h
     split at h <;> cases h
     · exact absurd (hax (a := 0) (by simp [sorryAx, thm])) (by simp [P])
     all_goals simp_all [toySem, toyHolds, meaning, piDecl, sinDecl, defn]
+  · simp [P]
   · rintro e n d rfl h hb
     simp only [P, Params.builtinNames, seven, defn, Decl.names, List.flatMap_cons,
       List.flatMap_nil, List.append_nil, List.mem_singleton] at hb

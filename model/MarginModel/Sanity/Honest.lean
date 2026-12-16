@@ -12,6 +12,29 @@ namespace MarginModel.Sanity
 
 open MarginModel StrandsLean Node Bundle
 
+/-- Each entry is a root, or defines a name a later entry mentions: a way to compute that
+a list is in a cone. -/
+def coneOrder (E : List Entry) (roots : List ℕ) : List Entry → Bool
+  | [] => true
+  | x :: B => decide (x ∈ E ∧ ((∃ n ∈ x.names, n ∈ roots) ∨ ∃ y ∈ B, ∃ n ∈ x.names, n ∈ y.refs))
+      && coneOrder E roots B
+
+theorem inCone_of_order {E : List Entry} {roots : List ℕ} :
+    ∀ I, coneOrder E roots I = true → ∀ x ∈ I, InCone E roots x
+  | [], _ => by simp
+  | x :: B, h => by
+    simp only [coneOrder, Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨⟨hx, hr | ⟨y, hy, hxy⟩⟩, hB⟩ := h
+    all_goals
+      intro z hz
+      rcases List.mem_cons.1 hz with rfl | hz
+      · first | exact .root hx hr | exact .step (inCone_of_order B hB y hy) hx hxy
+      · exact inCone_of_order B hB z hz
+
+theorem ifaceCone_of_decide {inp : Input} (h : coneOrder inp.pool inp.exports inp.iface = true) :
+    ∀ x ∈ inp.iface, InCone inp.pool inp.exports x :=
+  inCone_of_order _ h
+
 /-- Discharges the checks of a concrete run, one check at a time, by computation. The
 check `hc` excludes, if any, is skipped. -/
 macro "run_checks" : tactic => `(tactic| (
@@ -24,6 +47,7 @@ macro "run_checks" : tactic => `(tactic| (
     | (simp only [Check.holds]
        exact InOrder.of_wellScoped (WellScoped.of_decide (by decide +kernel)))
     | (simp only [Check.holds]; exact openedClosed_of_decide (by decide +kernel))
+    | (simp only [Check.holds]; exact ifaceCone_of_decide (by decide +kernel))
     | (simp only [Check.holds, P]; decide +kernel)))
 
 /-- A run of image `7` commits `out P inp` on `w`, if `inp` passes the checks `run`. -/

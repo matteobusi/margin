@@ -43,42 +43,55 @@ import Mathlib.Data.Nat.Log
 
 namespace MarginModel.Formats
 
+/-- The kind of a declaration that has a statement form: a theorem, a safe definition or a
+safe opaque constant; `other` for any other declaration. A statement form has the kind of
+its declaration. -/
+inductive Kind where
+  | thm | defn | «opaque» | other
+  deriving DecidableEq
+
 /-- What the protocol needs of declarations, besides encodings of names `N` and
-declarations `D` that read back one way (`Codec N`, `Codec D`):
+declarations `D` that read back one way (`Codec N`, `Codec D`); `E` are expressions:
 
 * `names(d)`: the names `d` adds to an environment, in the order Lean's kernel adds them
-  (an inductive block: its types, their constructors, their recursors, then the
-  auxiliary recursors of a nested block); `key(d)`, the first;
+  (an inductive block: its types, their constructors, their recursors); `key(d)`, the
+  first;
 * `refs(d)`: the names `d` mentions (`const` names, `proj` structure names, the types of
   literals), in its type, value and proof, without the names it defines;
-* `header(d)`: the statement form of a theorem, safe definition or safe opaque constant
-  (its name, universe parameters, type and kind, without its value); anything else itself;
+* `levels(d)`, `type(d)`: its universe parameters and type; `kind(d)`;
+* `header(d)`: the statement form of a theorem, safe definition or safe opaque constant;
+  anything else itself;
 * `entry(d)`: what a leaf shows, a theorem's header and anything else itself;
-* `isThm d`: whether `d` is a theorem or the statement form of one;
 * `isStmt d`: whether `d` is a statement form.
 
-The laws: `header` and `entry` keep the key, the names and the kind; a statement form is
-its own header and entry, and is never a full declaration; `header(d)` mentions no more
-than `d`. CE itself is fixed with `margin-core`; `Draft/CE.lean` is one that satisfies
-this. -/
-class DeclForm (N : outParam Type) (D : Type) where
+The laws: `header` and `entry` keep the key, the names and the kind; **a statement form is
+determined by the key, universe parameters, type and kind** (`header_det`: so it holds no
+value and no proof); it is its own header and entry, and is never a full declaration;
+`header(d)` mentions no more than `d`. CE itself is fixed with `margin-core`;
+`Draft/CE.lean` is one that satisfies this. -/
+class DeclForm (N E : outParam Type) (D : Type) where
   key : D → N
   names : D → List N
   refs : D → List N
+  levels : D → List N
+  type : D → E
+  kind : D → Kind
   header : D → D
   entry : D → D
-  isThm : D → Bool
   isStmt : D → Bool
   key_header : ∀ d, key (header d) = key d
   key_entry : ∀ d, key (entry d) = key d
   names_header : ∀ d, names (header d) = names d
   names_entry : ∀ d, names (entry d) = names d
-  isThm_header : ∀ d, isThm (header d) = isThm d
-  isThm_entry : ∀ d, isThm (entry d) = isThm d
-  header_stmt : ∀ d, header d = d ∨ isStmt (header d) = true
+  kind_header : ∀ d, kind (header d) = kind d
+  kind_entry : ∀ d, kind (entry d) = kind d
+  header_stmt : ∀ d, kind d ≠ .other → isStmt (header d) = true
+  header_other : ∀ d, kind d = .other → header d = d
+  header_det : ∀ d d', kind d ≠ .other → key d = key d' → levels d = levels d' →
+    type d = type d' → kind d = kind d' → header d = header d'
   stmt_fixed : ∀ d, isStmt d = true → header d = d ∧ entry d = d
   refs_header : ∀ d, refs (header d) ⊆ refs d
-  entry_thm : ∀ d, entry d = if isThm d then header d else d
+  entry_thm : ∀ d, entry d = if kind d = .thm then header d else d
 
 export DeclForm (key header entry)
 
@@ -109,7 +122,7 @@ theorem hashOf_enc_inj {α} [Codec α] {d : String} {a a' : α}
     (h : hashOf sha d (enc a) = hashOf sha d (enc a')) : a = a' ∨ Collision sha :=
   (hashOf_eq h).imp (fun h ↦ Codec.inj h.2) id
 
-variable (sha) {N D : Type} [Codec N] [Codec D] [DeclForm N D]
+variable (sha) {N E D : Type} [Codec N] [Codec D] [DeclForm N E D]
 
 /-! ## Names, declarations, axiom sets -/
 
@@ -130,10 +143,16 @@ structure PrivLeaf (N D : Type) where
   entry : D
   axioms : List N
 
-/-- A public leaf: `entry(d)` and `ax(d)`. -/
+/-- A public leaf: `entry(d)` and `ax(d)`. The verifier is given the published leaves as
+`CE(list PubLeaf)`, sorted by name hash. -/
 structure PubLeaf (N D : Type) where
   entry : D
   axioms : List N
+
+instance {N D : Type} [Codec N] [Codec D] : Codec (PubLeaf N D) where
+  enc l := enc l.entry ++ enc l.axioms
+  unamb {a a' r r'} h := by
+    cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl⟩ := h; simp
 
 /-- A leaf of an interface tree (the model's `Leaf`). -/
 inductive Leaf (N D : Type) where
@@ -271,18 +290,35 @@ instance : Codec (DepOpening N D) where
   unamb {a a' r r'} h := by
     cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h; simp
 
-/-- An environment opening: `d` in full (`declHash = none`), or `header(d)` with
-`decl_hash(d)` (statement-only); `ax(d)`; its audit path in the declaration tree. -/
-structure EnvOpening (N D : Type) where
-  decl : D
-  declHash : Option Digest
-  axioms : List N
-  path : AuditPath
+/-- An environment opening, with `ax(d)` and its audit path in the declaration tree: `d` in
+full, or (statement-only) the bytes `h` of `header(d)` with `decl_hash(d)`. The kernels
+are given `d`, or `h` (`given`), never anything else. -/
+inductive EnvOpening (N D : Type) where
+  | full (decl : D) (axioms : List N) (path : AuditPath)
+  | stmt (header : D) (declHash : Digest) (axioms : List N) (path : AuditPath)
+
+def EnvOpening.encode : EnvOpening N D → Bytes
+  | .full d A p => 0 :: (Codec.enc d ++ Codec.enc A ++ Codec.enc p)
+  | .stmt h x A p => 1 :: (Codec.enc h ++ Codec.enc x ++ Codec.enc A ++ Codec.enc p)
 
 instance : Codec (EnvOpening N D) where
-  enc o := enc o.decl ++ enc o.declHash ++ enc o.axioms ++ enc o.path
+  enc := EnvOpening.encode
   unamb {a a' r r'} h := by
-    cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h; simp
+    cases a <;> cases a' <;> simp only [EnvOpening.encode] at h <;> peel <;> simp_all
+
+/-- What the kernels are given. -/
+def EnvOpening.given : EnvOpening N D → D
+  | .full d _ _ | .stmt d _ _ _ => d
+
+def EnvOpening.axioms : EnvOpening N D → List N
+  | .full _ A _ | .stmt _ _ A _ => A
+
+/-- The declaration-tree leaf an opening claims: for a statement-only one, from `h`'s hash
+and the given `decl_hash(d)`. -/
+def EnvOpening.leaf : EnvOpening N D → Digest
+  | .full d A _ => envDeclLeaf sha d A
+  | .stmt h x A _ => hashOf sha "ce1/leaf/env-decl" (enc (nameHash sha (key h)) ++
+      enc (declHash sha h) ++ enc x ++ enc (axiomsHash sha A))
 
 /-! ## A2, reduced to collisions -/
 
@@ -343,6 +379,34 @@ def hashLaws (hnc : ¬ Collision sha) : HashLaws Digest (Leaf N D) where
   leaf_ne_node l a b h := hnc (leaf_ne_node l a b h)
   empty_ne_node a b h := hnc (empty_ne_node a b h)
   empty_ne_leaf l h := hnc (empty_ne_leaf l h)
+
+/-- **Environment openings are faithful:** an opening whose leaf is the environment's
+leaf for `d` gives the kernels `d` or `header(d)`, with `ax(d)`, unless SHA-256 collides.
+(The path proves the leaf is the environment's: `AuditPath.verifies_sound`.) -/
+theorem envOpening_sound {o : EnvOpening N D} {d : D} {A : List N}
+    (h : o.leaf sha = envDeclLeaf sha d A) :
+    ((o.given = d ∨ o.given = header d) ∧ o.axioms = A) ∨ Collision sha := by
+  cases o with
+  | full d' A' p =>
+    rcases hashOf_eq h with ⟨-, hb⟩ | hc
+    · simp only [List.append_assoc, enc_append_eq, enc_eq] at hb
+      obtain ⟨-, -, hd, hA⟩ := hb
+      rcases hashOf_enc_inj hd with rfl | hc
+      · rcases hashOf_enc_inj hA with rfl | hc
+        · exact .inl ⟨.inl rfl, rfl⟩
+        · exact .inr hc
+      · exact .inr hc
+    · exact .inr hc
+  | stmt h' x A' p =>
+    rcases hashOf_eq h with ⟨-, hb⟩ | hc
+    · simp only [List.append_assoc, enc_append_eq, enc_eq] at hb
+      obtain ⟨-, hd, -, hA⟩ := hb
+      rcases hashOf_enc_inj hd with hd | hc
+      · rcases hashOf_enc_inj hA with rfl | hc
+        · exact .inl ⟨.inr hd, rfl⟩
+        · exact .inr hc
+      · exact .inr hc
+    · exact .inr hc
 
 /-- **Roots are injective for a fixed count:** two lists of leaf hashes of the same length
 with the same root are equal, unless SHA-256 collides. (The verifier's `allLeaves`
