@@ -86,9 +86,10 @@ Every encoding reads back one way: an encoding followed by any bytes determines 
 and the rest (`Codec.unamb`), which is what a parser of untrusted bytes needs, and what
 makes hashing injective. A parser accepts exactly the encodings: a journal is `CE(J)`
 with no trailing bytes, `public` is `0` or `1`, `uvar` is in shortest form, and sorted
-lists are strictly sorted (so with no duplicates). For these formats every hash assumption of the model (A2) holds
-unless SHA-256 has a collision (`Formats/Hash.lean`). `Formats/Vectors.lean` has exact
-bytes for small values.
+lists are strictly sorted (so with no duplicates). For these formats every hash
+assumption of the model (A2) holds unless SHA-256 has a collision (`Formats/Hash.lean`),
+and audit paths and absence proofs are sound (`Formats/Paths.lean`).
+`Formats/Vectors.lean` has exact bytes for small values.
 
 ### Declarations and names
 
@@ -254,6 +255,9 @@ One run of guest `I` checks one module.
 - approvals: in a final run, the owner's approval of this run's `J`; for each dependency
   whose owner is not `owner`, that owner's approval of `J_dep`.
 
+Its bytes are `Input` in `Formats/Input.lean`. Only the prover makes it and only the
+guest reads it: every check is on parsed values, so its format is no trust boundary.
+
 **Checks.** The guest commits `J` only if every check holds. Each name is a constructor
 of `Check` in the model.
 
@@ -382,16 +386,18 @@ constructor of `VCheck` in the model.
    root of `I`'s entry; its claim has exit code `Halted(0)` and no unresolved
    assumptions. (The guest's `env::verify` of a dependency asserts the same, and the
    final receipt resolves every assumption.)
-4. `imageListed`: `I` is in `L.checkers` with status `accepted` or `superseded`, for the
-   verifier's format version.
+4. `imageListed`: `I` is in `L.checkers` with status `accepted` or `superseded`.
 5. `isPublic`: `J.public = true`: a module receipt is never accepted on its own.
 6. `selfId`: `J.self_id = I`.
 7. `kernelsListed`: every kernel in `J.kernels` is listed for `I`.
 8. `policy`: `J.kernels` satisfies the kernel policy: for every clause, one of its kernels
    is in `J.kernels`.
-9. `envListed`: `J.env_root` is in `L.envs` with status `accepted` or `superseded`, of the
-   same format version as `I`, and its `checked_by` satisfies the `env_require` policy.
-10. `allLeaves`: `leaves` are `J.iface_size` public leaves, sorted by name hash, strictly
+9. `envListed`: `J.env_root` is in `L.envs` with status `accepted` or `superseded`, and
+   its `checked_by` satisfies the `env_require` policy.
+10. `formats`: the entries of `I` and of `J.env_root` are of the verifier's format
+    version. A4 vouches for an entry only for its own version: an environment correct
+    for `ce2` is read by a `ce1` image with `ce1`'s CE and `Ax`.
+11. `allLeaves`: `leaves` are `J.iface_size` public leaves, sorted by name hash, strictly
     increasing, whose RFC 9162 root is `J.iface_root` (a root over a fixed count
     determines its leaves: `Formats.root_inj`).
 
@@ -467,7 +473,7 @@ For each `(X, m, Y)` in `J.uses`, the holder of the key behind `Y` approved a ru
 interface root is `X`, and the tree uses that run. Nobody can be added to `owner` or
 `uses` without their approval. Every other owner whose module is in the tree appears in
 `uses` (not every module: a module of `Y` that only `Y`'s own modules build on is not
-listed; this clause is not proved in the model).
+listed).
 
 **P3 Zero knowledge.** For an honest prover, two developments that give the same `J` and
 the same leaves give receipts that the attacker cannot tell apart. A final receipt and
@@ -571,22 +577,27 @@ A strand space in Lean, on top of
 | `kernelsAccept`'s kernel contract | `WellScoped` (K1), `BuiltinsStd` (K3), `userKinds` (K4), `axiomsOK` (K5), hypotheses of A6 and A7 |
 | statement-only environment openings | `Input.stmtOnly`; A9 is `Completes` in A7; each run is read in full (`fullMeaning`) |
 | `receiptOK` | A1: a receipt is a symbolic term made only by a run |
-| `imageListed`, `envListed`: format version; `env_require` | A4: images and environments not revoked are correct, of one version |
+| `envListed`'s `env_require` | A4: listed environments are correct |
+| format versions | the model is one version: `P`, `Good` and `GoodEnv` are its, A4 speaks of its entries only, and `formats` refuses the others |
 | `allLeaves` | the root over the leaves, in order (`Tree.ofList`); count and order make the RFC 9162 root determine them (`Formats.root_inj`) |
 | absence proofs | their result, `envDecl e n = none` (A4 makes `envDecl` a function) |
 
 In the protocol model, hashes are numbers, injective with disjoint ranges (A2), so it
 checks the protocol's logic. The formats are in `Formats/`: every encoding reads back one
-way, and each hash property the model assumes (the fields of `HashFn`) holds for them
-unless SHA-256 has a collision. The two are linked by those field names, not by an
-instance: the model's declarations are a structure over any syntax, the formats' are
-CE's, and the model's trees are lists. `Formats/` also defines audit paths, absence
-proofs and openings. Not in `Formats/`: the rest of the private input (made by the
-prover alone) and the trust lists' JSON (a profile in `docs/trust-lists-v2.md`).
+way, and for any SHA-256 with no collision they satisfy `HashLaws`, the structure of
+hash laws the model's `HashFn` extends (`Formats.hashLaws`). The model is not
+instantiated with the formats (its hashes are numbers and its declarations a structure
+over any syntax; relating them to digests and CE is Phase 2's refinement), and its trees
+are lists, which `Formats.root_inj` justifies for `allLeaves`. `Formats/Paths.lean`
+proves that RFC 9162's verification climbs the tree `root` builds, so that an audit path
+that verifies proves its leaf, and that absence proofs are sound against a strictly
+sorted name tree (each unless SHA-256 collides). `Formats/Input.lean` fixes the private
+input. Not in `Formats/`: the trust lists' JSON (a profile in `docs/trust-lists-v2.md`).
 
 **Results.** `receipts_valid` (P1, P2, P4: every receipt in an execution was made by a
 run whose approvals are genuine and whose dependencies are valid); `verifier_sound` (P1
-and P2 for an accepted receipt); `published_true` (P1's last item, for any semantics of
+and P2 for an accepted receipt, including that every other owner in the tree is in
+`uses`); `published_true` (P1's last item, for any semantics of
 statements satisfying A8); `entries_proof_free`; `proofs_not_transmitted`;
 `openings_show_one_leaf` (both by construction of the roles, and weaker than P3, which is
 not proved). No `sorry`, only Lean's standard axioms.
@@ -648,11 +659,10 @@ vacuous and to build the attacks.
   theorems and axioms (opaque, `Quot`, `unsafe` and `partial` are what `userKinds`
   refuses or the environment has);
 - CE's bytes; that a salted hash hides what it hashes (the model has who gets which
-  salt, `openings_show_one_leaf`, not hiding); the environment's trees (absence proofs
-  are their result);
-- time, list rollback and owner-key revocation; `note`; `env_require`; that `Ax` and the
-  formats are the same for every image of a version (the model has one `Params`); P2's
-  last clause; P3 as indistinguishability.
+  salt, `openings_show_one_leaf`, not hiding); that an honest prover can always build an
+  audit path (only soundness is proved; vectors check examples);
+- time, list rollback and owner-key revocation; `note`; `env_require`; P3 as
+  indistinguishability.
 
 A5 is Phase 2: `Check` becomes the specification that the Aeneas output of `margin-core`
 must refine.
