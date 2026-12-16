@@ -24,6 +24,19 @@ theorem mem_out_uses {inp : Input σ} {u : ℕ × ℕ × ℕ} :
     u ∈ (out P inp).uses ↔ ∃ d ∈ inp.deps, u ∈ usesOf inp.owner d := by
   simp [out, List.mem_dedup, List.mem_flatMap]
 
+/-- **Every other owner in the tree is in `uses`** (P2's last clause): `out` keeps, for
+each dependency, its own triple and its `uses`, less the run's owner. -/
+theorem owners_listed {inp r : Input σ} (ht : InTree P inp r) (hne : r.owner ≠ inp.owner) :
+    ∃ u ∈ (out P inp).uses, u.2.2 = r.owner := by
+  induction ht with
+  | self => exact absurd rfl hne
+  | @dep inp r r' hmem _ ih =>
+    by_cases ho : r.owner = r'.owner
+    · exact ⟨_, mem_out_uses.mpr ⟨_, hmem, mem_usesOf.mpr ⟨.inl rfl, by simp [out]; omega⟩⟩,
+        by simp [out, ho]⟩
+    · obtain ⟨u, hu, hou⟩ := ih ho
+      exact ⟨u, mem_out_uses.mpr ⟨_, hmem, mem_usesOf.mpr ⟨.inr hu, by omega⟩⟩, hou⟩
+
 /-- **The tree theorem.** A valid journal `J` of a good image `i` with `J.self = i` was
 committed by a run with input `inp` (on witness `w`, passing its checks) such that the
 runs below it are good for any kernels `Ks` that `J` lists, and every module of another

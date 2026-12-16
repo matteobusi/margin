@@ -1,0 +1,26 @@
+/-
+# What the protocol assumes of hashing (A2)
+
+One definition, shared by the model and the formats: the model's `HashFn` is
+`HashLaws ℕ (Leaf σ)` (hashes as numbers, leaves of any syntax), and `Formats.hashLaws`
+builds `HashLaws Digest (Formats.Leaf N D)` for the real formats from any SHA-256 with no
+collision.
+-/
+import Mathlib.Logic.Function.Basic
+
+namespace MarginModel
+
+/-- Hashes of tree nodes, for hash values `H` and leaves `L`, with domain separation:
+leaf hashes are injective, node hashes are injective, and hashes of different kinds (leaf,
+node, empty tree) never coincide. -/
+structure HashLaws (H L : Type) where
+  leaf : L → H
+  node : H → H → H
+  empty : H
+  leaf_inj : Function.Injective leaf
+  node_inj : ∀ {a b c d}, node a b = node c d → a = c ∧ b = d
+  leaf_ne_node : ∀ l a b, leaf l ≠ node a b
+  empty_ne_node : ∀ a b, empty ≠ node a b
+  empty_ne_leaf : ∀ l, empty ≠ leaf l
+
+end MarginModel

@@ -378,6 +378,7 @@ def envDecl : ℕ → ℕ → Option Decl
   | 5, 100 => some piDecl
   | 5, 101 => some sinDecl
   | 6, 102 => some badAxiom
+  | 8, 102 => some badAxiom
   | _, _ => none
 
 /-- The toy kernels' one built-in name, `40`: they take it to be `7` without reading its
@@ -511,11 +512,15 @@ theorem P_envs_correct : EnvsCorrect P toySem GoodEnv0 := by
 
 /-! ## Lists and verifiers -/
 
+/-- The honest lists: image `7` and environment `5` of format version `1`, and
+environment `8` of version `2` (correct for its own version, which A4 lets list signers
+sign; to version `1` it holds `badAxiom`). -/
 def L0 : TrustLists :=
-  { sequence := 0, checkers := [(7, [0], .accepted)], envs := [(5, .accepted)] }
+  { sequence := 0, checkers := [⟨7, [0], 1, .accepted⟩],
+    envs := [⟨5, 1, .accepted⟩, ⟨8, 2, .accepted⟩] }
 
-/-- The verifier: trusts signer `2`, threshold 1, requires kernel `0`. -/
-def V0 : Policy := { signers := [2], threshold := 1, minSeq := 0, require := [[0]] }
+/-- The verifier: format version `1`; trusts signer `2`, threshold 1, requires kernel `0`. -/
+def V0 : Policy := { signers := [2], threshold := 1, minSeq := 0, require := [[0]], format := 1 }
 
 /-- What honest principals sign in the sanity checks: signer `2` signs `L0`, and `extra`. -/
 def Ap (extra : ℕ → Msg → Prop) (a : ℕ) (m : Msg) : Prop :=
@@ -529,11 +534,11 @@ theorem fewer_compromised (V : Policy) (hV : V.threshold = 1) :
   | cons s _ => exact (h s (by simp)).elim
 
 /-- A4 holds if `extra` makes signer `2` sign nothing else. -/
-theorem signers_honest (V : Policy) (hV : V.signers = [2]) {extra : ℕ → Msg → Prop}
-    (hx : ∀ m, ¬ extra 2 m) :
-    ∀ s L, s ∈ V.signers → Ap extra s (.lists L) → ListOK Good0 GoodEnv0 L := by
+theorem signers_honest (V : Policy) (hV : V.signers = [2]) (hf : V.format = 1)
+    {extra : ℕ → Msg → Prop} (hx : ∀ m, ¬ extra 2 m) :
+    ∀ s L, s ∈ V.signers → Ap extra s (.lists L) → ListOK Good0 GoodEnv0 V.format L := by
   intro s L hs hap
-  simp only [hV, List.mem_singleton] at hs
+  simp only [hV, hf, List.mem_singleton] at hs ⊢
   subst hs
   rcases hap with ⟨-, h⟩ | h
   · cases h; simp [ListOK, L0, Good0, GoodEnv0]

@@ -30,7 +30,7 @@ Where `docs/protocol.md` and this file differ, this file is what is proved.
 -/
 import StrandsLean.Common.EmbeddedTraceStrands
 import StrandsLean.Common.Bundles
-import Mathlib.Logic.Function.Basic
+import MarginModel.HashLaws
 
 namespace MarginModel
 
@@ -153,12 +153,28 @@ inductive Status where
   | accepted | superseded | revoked
   deriving DecidableEq, Repr
 
+/-- An image's entry in the trust lists: the kernels it contains, its format version (`ce1`:
+CE, the domains and `Ax`) and its status. -/
+structure ImageEntry where
+  image : ℕ
+  kernels : List ℕ
+  format : ℕ
+  status : Status
+  deriving DecidableEq, Repr
+
+/-- An environment's entry in the trust lists: its root, format version and status. -/
+structure EnvEntry where
+  root : ℕ
+  format : ℕ
+  status : Status
+  deriving DecidableEq, Repr
+
 /-- Trust lists (`checkers.json` and `envs.json` together): a sequence number, the images
-with the kernels each contains, and the environment roots, each with its status. -/
+and the environment roots. -/
 structure TrustLists where
   sequence : ℕ
-  checkers : List (ℕ × List ℕ × Status)
-  envs : List (ℕ × Status)
+  checkers : List ImageEntry
+  envs : List EnvEntry
   deriving DecidableEq, Repr
 
 /-! ## 2. Interface trees and their hash -/
@@ -189,23 +205,15 @@ def Tree.ofList : List (Leaf σ) → Tree σ
   | [] => .empty
   | l :: ls => .node (.leaf l) (Tree.ofList ls)
 
-/-- **Assumption A2.** The hash of interface trees, with domain separation: leaf hashes are
-injective (a public and a private entry never hash alike), node hashes are
-injective, and hashes of different kinds never coincide. For the real formats each field
-holds unless SHA-256 has a collision (`Formats/Hash.lean`): A2 is "nobody finds a SHA-256
-collision". -/
-structure HashFn (σ : Syntax) where
+/-- **Assumption A2.** The hash of interface trees, with domain separation (`HashLaws`,
+in `HashLaws.lean`): leaf hashes are injective (a public and a private entry never hash
+alike), node hashes are injective, and hashes of different kinds never coincide. The
+formats satisfy the same `HashLaws` for any SHA-256 with no collision
+(`Formats.hashLaws`): A2 is "nobody finds a SHA-256 collision". -/
+structure HashFn (σ : Syntax) extends HashLaws ℕ (Leaf σ) where
   /-- `s_k = H("ce1/leaf-salt" ‖ salt ‖ k)`: the salt of leaf `k` of a private interface
   whose run has salt `salt`. -/
   leafSalt : ℕ → ℕ → ℕ
-  leaf : Leaf σ → ℕ
-  node : ℕ → ℕ → ℕ
-  empty : ℕ
-  leaf_inj : Function.Injective leaf
-  node_inj : ∀ {a b c d}, node a b = node c d → a = c ∧ b = d
-  leaf_ne_node : ∀ l a b, leaf l ≠ node a b
-  empty_ne_node : ∀ a b, empty ≠ node a b
-  empty_ne_leaf : ∀ l, empty ≠ leaf l
 
 /-- The root of a tree. -/
 def HashFn.root (H : HashFn σ) : Tree σ → ℕ
@@ -581,17 +589,19 @@ abbrev Check.Needed (c : Check) : Prop :=
 /-- A verifier's configuration: the list signers it trusts and the threshold `k` of
 `k`-of-`n`, the lowest list `sequence` it accepts, and its kernel policy (allow-list
 clauses: a journal passes if, for every clause, it lists at least one kernel of that
-clause; `[[a], [b]]` requires both `a` and `b`, `[[a, b]]` either). -/
+clause; `[[a], [b]]` requires both `a` and `b`, `[[a, b]]` either); and the format version
+it implements. -/
 structure Policy where
   signers : List ℕ
   threshold : ℕ
   minSeq : ℕ
   require : List (List ℕ)
+  format : ℕ
 
 /-- The checks of the verifier, in the order of `docs/protocol.md`, "Verification". -/
 inductive VCheck where
   | signed | recent | imageListed | isPublic | selfId | kernelsListed | policy | envListed
-  | allLeaves
+  | formats | allLeaves
   deriving DecidableEq
 
 /-- What each check requires: trust lists `L`, signatures `sigs` on them, the receipt
@@ -603,15 +613,19 @@ def VCheck.holds (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i :
       ∀ s ∈ S, Msg.sig s (.lists L) ⊏ sigs
   | .recent => V.minSeq ≤ L.sequence
   -- 1. `L` lists image `i`, not revoked. 2. `J` is public. 3. `J.self_id` is `i`.
-  | .imageListed => ∃ ks st, (i, ks, st) ∈ L.checkers ∧ st ≠ .revoked
+  | .imageListed => ∃ c ∈ L.checkers, c.image = i ∧ c.status ≠ .revoked
   | .isPublic => J.isPublic = true
   | .selfId => J.self = i
   -- 4. `L` lists every kernel of `J` for `i`. 5. The kernel policy.
-  | .kernelsListed => ∀ k ∈ J.kernels, ∃ ks st, (i, ks, st) ∈ L.checkers ∧ st ≠ .revoked ∧ k ∈ ks
+  | .kernelsListed => ∀ k ∈ J.kernels, ∃ c ∈ L.checkers, c.image = i ∧ c.status ≠ .revoked ∧
+      k ∈ c.kernels
   | .policy => ∀ c ∈ V.require, ∃ k ∈ c, k ∈ J.kernels
   -- 6. `L` lists the environment, not revoked.
-  | .envListed => ∃ st, (J.env, st) ∈ L.envs ∧ st ≠ .revoked
-  -- 7. These are all the leaves: the tree of the leaves, in order, has root `J.iface`.
+  | .envListed => ∃ e ∈ L.envs, e.root = J.env ∧ e.status ≠ .revoked
+  -- 7. The entries of the image and of the environment are of the verifier's version.
+  | .formats => (∀ c ∈ L.checkers, c.image = i → c.format = V.format) ∧
+      ∀ e ∈ L.envs, e.root = J.env → e.format = V.format
+  -- 8. These are all the leaves: the tree of the leaves, in order, has root `J.iface`.
   -- (The real tree is RFC 9162's over `J.iface_size` leaves sorted by name hash; its root
   -- is injective for a fixed count, `Formats.root_inj`.)
   | .allLeaves => P.H.root (Tree.ofList (shown.map .pub)) = J.iface
@@ -625,11 +639,17 @@ def VAccepts (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : ℕ
 not needed: `Properties.lean` proves the properties for a verifier that skips them. -/
 abbrev VCheck.Needed (c : VCheck) : Prop := c ∉ [VCheck.recent, .kernelsListed]
 
-/-- **Assumption A4 (correct lists).** What honest list signers sign: every image listed
-and not revoked is a build of Margin's guest, and every environment root listed and not
-revoked is a correct environment. -/
-def ListOK (Good GoodEnv : ℕ → Prop) (L : TrustLists) : Prop :=
-  (∀ c ∈ L.checkers, c.2.2 ≠ .revoked → Good c.1) ∧ ∀ e ∈ L.envs, e.2 ≠ .revoked → GoodEnv e.1
+/-- **Assumption A4 (correct lists),** as a verifier of format version `f` relies on it:
+every image listed for `f` and not revoked is a build of Margin's guest, and every
+environment root listed for `f` and not revoked is a correct environment.
+
+The model is the part of the protocol of one version: `P`, `Good` and `GoodEnv` are those
+of version `f`. Entries of other versions are correct for their own version, which this
+version's guest does not implement: A4 tells a verifier of `f` nothing about them, and
+`formats` refuses them. -/
+def ListOK (Good GoodEnv : ℕ → Prop) (f : ℕ) (L : TrustLists) : Prop :=
+  (∀ c ∈ L.checkers, c.status ≠ .revoked → c.format = f → Good c.image) ∧
+  ∀ e ∈ L.envs, e.status ≠ .revoked → e.format = f → GoodEnv e.root
 
 /-- **Assumption A4 (trust lists),** for verifier configuration `V`: fewer than
 `threshold` of its list signers are compromised, and honest list signers sign only
@@ -637,7 +657,7 @@ correct lists. -/
 def TrustedLists (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop) (Good GoodEnv : ℕ → Prop)
     (V : Policy) : Prop :=
   (∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) → S.length < V.threshold) ∧
-  ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L
+  ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv V.format L
 
 /-- A verifier strand of execution `B` received signatures `sigs` and the receipt
 `zk i (jr J)`. -/
@@ -775,6 +795,12 @@ inductive RunOK (P : Params σ) (i : ℕ) (KP : ℕ → Prop) (Ap : ℕ → Msg 
         s.dep ∈ inp.deps ∧ o.entry ∈ (below s.dep).iface) →
       RunOK P i KP Ap e Ks inp
 
+/-- Run `r` is in the tree of run `inp`: it is `inp`, or it is in the tree of a run that
+committed one of `inp`'s dependencies. -/
+inductive InTree (P : Params σ) : Input σ → Input σ → Prop
+  | self (inp : Input σ) : InTree P inp inp
+  | dep {inp r : Input σ} (r' : Input σ) : out P r' ∈ inp.deps → InTree P r' r → InTree P inp r
+
 /-- Every module of another owner that journal `J` lists in `uses` was approved by that
 owner, if uncompromised. -/
 def UsesApproved (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop) (J : Journal) : Prop :=
@@ -817,7 +843,8 @@ structure SameMeaning (P : Params σ) (inp : Input σ) (E : List (Entry σ)) : P
 * the owner approved `J`, and every module of another owner in `uses` was approved;
 * `J` lists at least one kernel of each clause of the policy;
 * `J` was committed by a run with input `inp`, whose tree is good for every kernel `J`
-  lists; the leaves are exactly its interface;
+  lists; every other owner of a run in its tree is in `uses`; the leaves are exactly its
+  interface;
 * if some clause of the policy has only kernels that resolve names (A6), and correct
   environments are closed, the leaves mean what the kernels checked. -/
 structure Accepted (P : Params σ) (Good GoodEnv : ℕ → Prop) (KP : ℕ → Prop)
@@ -827,7 +854,9 @@ structure Accepted (P : Params σ) (Good GoodEnv : ℕ → Prop) (KP : ℕ → P
   owner_approved : ¬ KP J.owner → Ap J.owner (approval .publish J)
   uses_approved : UsesApproved KP Ap J
   policy : ∀ c ∈ V.require, ∃ k ∈ c, k ∈ J.kernels
-  final_run : ∃ inp, J = out P inp ∧ RunOK P i KP Ap J.env J.kernels inp ∧ shown = inp.iface ∧
+  final_run : ∃ inp, J = out P inp ∧ RunOK P i KP Ap J.env J.kernels inp ∧
+    (∀ r, InTree P inp r → r.owner ≠ J.owner → ∃ u ∈ J.uses, u.2.2 = r.owner) ∧
+    shown = inp.iface ∧
     (∀ Sound, SoundPolicy V Sound → KernelsResolve P Sound → EnvsClosed P GoodEnv →
       SameMeaning P inp shown)
 

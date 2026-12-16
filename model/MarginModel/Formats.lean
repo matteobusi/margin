@@ -10,21 +10,27 @@ The byte formats of `docs/protocol.md`, as Lean definitions: the specification t
 * `Formats/Hash.lean`: what CE must satisfy (`DeclForm`, with its laws, and encodings
   that read back one way); every hash, with its domain; interface leaves, trees (RFC 9162
   shape), the environment root; audit paths (RFC 9162 verification), absence proofs, and
-  the openings that travel between owners. **A2 reduced**: each field of the model's
-  `HashFn` (`leaf_inj`, `node_inj`, `leaf_ne_node`, `empty_ne_node`, `empty_ne_leaf`)
-  holds for these formats unless SHA-256 has a collision; and a root over a fixed number
-  of leaves determines them (`root_inj`), which links the verifier's `allLeaves` to the
-  model's.
+  the openings that travel between owners. **A2 reduced**: for any SHA-256 with no
+  collision, these formats satisfy `HashLaws` (`hashLaws`), the structure the model's
+  `HashFn` extends; and a root over a fixed number of leaves determines them
+  (`root_inj`), which links the verifier's `allLeaves` to the model's.
+* `Formats/Paths.lean`: RFC 9162's verification algorithm climbs the tree `root` builds
+  (`climbFrom_eq`, `root_pairUp`), so **an audit path that verifies proves the leaf at its
+  index** (`AuditPath.verifies_sound`); **absence proofs are sound** against a strictly
+  sorted name tree (`absent_sound`); `env_root` fixes the trees' roots and sizes
+  (`envRoot_inj`). Each unless SHA-256 collides.
 * `Formats/Journal.lean`: the journal, kernel IDs, owner IDs, the messages an approval
   signs (`approvalMsg_inj`: one message, one purpose and one journal).
+* `Formats/Input.lean`: the private input of a run, which the prover makes and the guest
+  parses.
 * `Formats/Vectors.lean`: exact bytes for small values.
 * `Formats/Draft/CE.lean`, **not normative**: a CE for Lean's names, levels, expressions
   and declarations that satisfies the requirements. The real CE is fixed with
   `margin-core`, in the Aeneas phase.
 
-Not here: the rest of the guest's private input (user declarations, kernel choices,
-approvals), which only the prover makes; trust lists (a JSON profile, signed as bytes;
-see `docs/trust-lists-v2.md`).
+Not here: trust lists (a JSON profile, signed as bytes; see `docs/trust-lists-v2.md`).
 -/
 import MarginModel.Formats.Vectors
+import MarginModel.Formats.Paths
+import MarginModel.Formats.Input
 import MarginModel.Formats.Draft.CE

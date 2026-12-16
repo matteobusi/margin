@@ -17,7 +17,7 @@ theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
     (hB : IsBundle B) (hS : BundleInSS B (Space (guestWith P Good run) KP Ap))
     {V : Policy}
     (hthr : ∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) → S.length < V.threshold)
-    (hsign : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L)
+    (hsign : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv V.format L)
     {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal} {shown : List (Entry σ)}
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
@@ -30,10 +30,11 @@ theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
     exact absurd (hthr S hnd hsub h) (by omega)
   have h0 := first_mem hB hv Nat.one_pos
   have hok := hsign s L (hsub hsS) (sig_approved hB hS hs h0 (hsigs s hsS))
-  obtain ⟨ks, st, hck, hst⟩ := hacc .imageListed (by decide)
-  have hG : Good i := hok.1 _ hck hst
-  obtain ⟨est, hel, hest⟩ := hacc .envListed (by decide)
-  have hGE : GoodEnv J.env := hok.2 _ hel hest
+  have hfmt := hacc .formats (by decide)
+  obtain ⟨c, hck, hci, hst⟩ := hacc .imageListed (by decide)
+  have hG : Good i := hci ▸ hok.1 _ hck hst (hfmt.1 _ hck hci)
+  obtain ⟨e, hel, he, hest⟩ := hacc .envListed (by decide)
+  have hGE : GoodEnv J.env := he ▸ hok.2 _ hel hest (hfmt.2 _ hel he)
   have hval := receipt_valid hB hS i _ hv (.jr J) (sub_refl _)
   have hself : J.self = i := hacc .selfId (by decide)
   have hpub : J.isPublic = true := hacc .isPublic (by decide)
@@ -42,7 +43,8 @@ theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
   have hc' : ∀ c : Check, c.Needed → c.holds P w inp := fun c h ↦ hc c (hrun c h)
   have hroot := hacc .allLeaves (by decide)
   refine ⟨hG, hGE, final_approved hG hrun hval hpub, huses,
-    hacc .policy (by decide), inp, rfl, hrunok, shown_exact hpub hroot, ?_⟩
+    hacc .policy (by decide), inp, rfl, hrunok, fun _ h ↦ owners_listed h,
+    shown_exact hpub hroot, ?_⟩
   rintro Sound ⟨c, hc, hcs⟩ hres hcl
   obtain ⟨k, hkc, hk⟩ := hacc .policy (by decide) c hc
   exact final_meaning hc' hpub hres hk (hcs k hkc) hrunok.pool_fresh hGE hcl hroot
@@ -53,7 +55,7 @@ theorem shown_holds (hrun : ∀ c : Check, c.Needed → run c)
     (hB : IsBundle B) (hS : BundleInSS B (Space (guestWith P Good run) KP Ap))
     {V : Policy}
     (hthr : ∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) → S.length < V.threshold)
-    (hsign : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L)
+    (hsign : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv V.format L)
     {Sound : ℕ → Prop} (hpol : SoundPolicy V Sound) (hloc : S.Local)
     (hres : KernelsResolve P Sound) (hsound : KernelsSound P S Sound)
     (henv : EnvsCorrect P S GoodEnv)
@@ -62,7 +64,7 @@ theorem shown_holds (hrun : ∀ c : Check, c.Needed → run c)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env shown) e := by
   have hA := verifier_sound_with hrun hB hS hthr hsign hv hacc
-  obtain ⟨inp, rfl, hrunok, rfl, hmean⟩ := hA.final_run
+  obtain ⟨inp, rfl, hrunok, -, rfl, hmean⟩ := hA.final_run
   have hsame := hmean Sound hpol hres henv.closed
   obtain ⟨c, hc, hcs⟩ := hpol
   obtain ⟨k, hkc, hk⟩ := hA.policy c hc

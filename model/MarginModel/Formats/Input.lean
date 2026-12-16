@@ -1,0 +1,113 @@
+/-
+# Formats: the private input of a run
+
+What the prover gives the guest (`docs/protocol.md`, "Run"). Only the prover makes it and
+only the guest of the same image reads it, so its bytes are no trust boundary: every
+check is on the parsed values, and a prover that gives other bytes only fails the run.
+It is fixed here so that the prover and the guest agree, and as the refinement target
+for the guest's parser (which must accept exactly these encodings: `Codec Input`).
+
+Dependencies are given by their journals: the prover adds each dependency's receipt to
+the run as an assumption, and the guest checks it with `env::verify(self_id, CE(J_dep))`.
+-/
+import MarginModel.Formats.Journal
+
+namespace MarginModel.Formats
+
+/-- An approval: the signer's ML-DSA-87 public key (2592 bytes; its owner ID is
+`ownerId pk`) and its signature (4627 bytes) on `approvalMsg`. -/
+structure Approval where
+  pk : Fixed 2592
+  sig : Fixed 4627
+
+instance : Codec Approval where
+  enc a := enc a.pk ++ enc a.sig
+  unamb {a a' r r'} h := by
+    cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl⟩ := h; simp
+
+/-- A dependency: its journal; and, if its owner is not the run's, that owner's `cite`
+approval of it. -/
+structure Dep where
+  journal : Journal
+  cite : Option Approval
+
+instance : Codec Dep where
+  enc d := enc d.journal ++ enc d.cite
+  unamb {a a' r r'} h := by
+    cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl⟩ := h; simp
+
+/-- Where a declaration is opened from: the dependency's index in `deps`, the leaf's salt
+and its audit path in that dependency's interface. -/
+structure Source where
+  dep : ℕ
+  salt : Digest
+  path : AuditPath
+
+instance : Codec Source where
+  enc s := enc s.dep ++ enc s.salt ++ enc s.path
+  unamb {a a' r r'} h := by
+    cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; simp
+
+/-- A dependency opening, as the run receives it: `entry(d)` and `ax(d)` once, and a
+source for each dependency it is opened from (a diamond has several). Each source with
+the entry and axioms is a `DepOpening`. -/
+structure Opened (N D : Type) where
+  entry : D
+  axioms : List N
+  sources : List Source
+
+instance {N D : Type} [Codec N] [Codec D] : Codec (Opened N D) where
+  enc o := enc o.entry ++ enc o.axioms ++ enc o.sources
+  unamb {a a' r r'} h := by
+    cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; simp
+
+/-- The private input of a run, in the order of its fields.
+
+* `selfId`: the image required of the dependencies (`self_id`);
+* the environment: `env_root`, then the roots and sizes of its two trees (checked against
+  `env_root`), the environment openings, and one absence proof (`lo`, `hi`) for each name
+  the module's declarations define, in the order of `user` and of `names(d)`;
+* `deps`, then the dependency openings, in the order the kernels receive them;
+* `user`: the module's declarations, in dependency order;
+* `kernels`: the kernels to run;
+* `exports`, and `iface`: the keys of the interface's declarations (the cone of `exports`,
+  from an honest prover), which the guest sorts by name hash;
+* `isPublic`, `owner`, `module`, `note`;
+* `salt`: in a module run, 32 fresh random bytes; `none` in a final run;
+* `publish`: in a final run, the owner's `publish` approval of this run's journal, which
+  the prover computes before the run; `none` in a module run. -/
+structure Input (N D : Type) where
+  selfId : Digest
+  envRoot : Digest
+  declRoot : Digest
+  declCount : ℕ
+  nameRoot : Digest
+  nameCount : ℕ
+  envOpened : List (EnvOpening N D)
+  absent : List (Option NameLeaf × Option NameLeaf)
+  deps : List Dep
+  opened : List (Opened N D)
+  user : List D
+  kernels : List KernelId
+  exports : List N
+  iface : List N
+  isPublic : Bool
+  owner : Digest
+  module : String
+  note : String
+  salt : Option Digest
+  publish : Option Approval
+
+instance {N D : Type} [Codec N] [Codec D] : Codec (Input N D) where
+  enc i := enc i.selfId ++ enc i.envRoot ++ enc i.declRoot ++ enc i.declCount ++
+    enc i.nameRoot ++ enc i.nameCount ++ enc i.envOpened ++ enc i.absent ++ enc i.deps ++
+    enc i.opened ++ enc i.user ++ enc i.kernels ++ enc i.exports ++ enc i.iface ++
+    enc i.isPublic ++ enc i.owner ++ enc i.module ++ enc i.note ++ enc i.salt ++
+    enc i.publish
+  unamb {a a' r r'} h := by
+    cases a; cases a'; peel
+    obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
+      rfl, rfl, rfl, rfl, rfl⟩ := h
+    simp
+
+end MarginModel.Formats

@@ -15,9 +15,9 @@ no hash of one version equals a hash of another unless SHA-256 collides.
 hashes of different kinds never coincide. For these formats, each such equation either
 holds or gives two different byte strings with the same SHA-256 digest
 (`Collision sha`). So A2 is exactly "nobody finds a SHA-256 collision": the encodings add
-no assumption of their own. The theorems below carry the names of the fields of the
-model's `HashFn`: `leaf_inj`, `node_inj`, `leaf_ne_node`, `empty_ne_node`,
-`empty_ne_leaf`.
+no assumption of their own. The theorems below carry the names of the fields of
+`HashLaws`, which the model's `HashFn` extends: `leaf_inj`, `node_inj`, `leaf_ne_node`,
+`empty_ne_node`, `empty_ne_leaf`; `hashLaws` puts them together.
 
 | Domain | Input after the domain | Spec name |
 |---|---|---|
@@ -38,6 +38,7 @@ model's `HashFn`: `leaf_inj`, `node_inj`, `leaf_ne_node`, `empty_ne_node`,
 | `ce1/owner/ml-dsa-87` | public key (2592) | `owner` (`Journal.lean`) |
 -/
 import MarginModel.Formats.Codec
+import MarginModel.HashLaws
 import Mathlib.Data.Nat.Log
 
 namespace MarginModel.Formats
@@ -178,8 +179,11 @@ def envDeclLeaf (d : D) (A : List N) : Digest :=
   hashOf sha "ce1/leaf/env-decl" (enc (nameHash sha (key d)) ++ enc (declHash sha (header d)) ++
     enc (declHash sha d) ++ enc (axiomsHash sha A))
 
-def envNameLeaf (n k : N) : Digest :=
-  hashOf sha "ce1/leaf/env-name" (enc (nameHash sha n) ++ enc (nameHash sha k))
+/-- A name-tree leaf, from its name hash and the hash of its declaration's key. -/
+def nameLeafHash (x : Digest × Digest) : Digest :=
+  hashOf sha "ce1/leaf/env-name" (enc x.1 ++ enc x.2)
+
+def envNameLeaf (n k : N) : Digest := nameLeafHash sha (nameHash sha n, nameHash sha k)
 
 /-- `env_root`: the roots of the two trees, each with its number of leaves (so that audit
 paths, which depend on the size, are checked against the committed size). -/
@@ -243,8 +247,7 @@ instance : Codec NameLeaf where
 size `n`: the adjacent leaves around `h`, or the first leaf alone if `h` is below it, the
 last alone if `h` is above it, or nothing if the tree is empty. -/
 def Absent (rt : Digest) (n : ℕ) (h : Digest) (lo hi : Option NameLeaf) : Prop :=
-  let ok (l : NameLeaf) := l.path.verifies sha rt n
-    (hashOf sha "ce1/leaf/env-name" (enc l.nameHash ++ enc l.keyHash))
+  let ok (l : NameLeaf) := l.path.verifies sha rt n (nameLeafHash sha (l.nameHash, l.keyHash))
   match lo, hi with
   | some a, some b => ok a ∧ ok b ∧ b.path.index = a.path.index + 1 ∧
       Digest.lt a.nameHash h ∧ Digest.lt h b.nameHash
@@ -328,6 +331,18 @@ theorem empty_ne_node (a b : Digest) (h : empty sha = node sha a b) : Collision 
 
 theorem empty_ne_leaf (l : Leaf N D) (h : empty sha = leafHash sha l) : Collision sha := by
   cases l <;> exact hashOf_dom (by decide) h
+
+/-- **The formats satisfy A2:** with a SHA-256 that has no collision, leaf, node and
+empty-tree hashes satisfy the model's `HashLaws`. -/
+def hashLaws (hnc : ¬ Collision sha) : HashLaws Digest (Leaf N D) where
+  leaf := leafHash sha
+  node := node sha
+  empty := empty sha
+  leaf_inj _ _ h := (leaf_inj h).resolve_right hnc
+  node_inj h := (node_inj h).resolve_right hnc
+  leaf_ne_node l a b h := hnc (leaf_ne_node l a b h)
+  empty_ne_node a b h := hnc (empty_ne_node a b h)
+  empty_ne_leaf l h := hnc (empty_ne_leaf l h)
 
 /-- **Roots are injective for a fixed count:** two lists of leaf hashes of the same length
 with the same root are equal, unless SHA-256 collides. (The verifier's `allLeaves`

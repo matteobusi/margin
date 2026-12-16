@@ -43,6 +43,7 @@ open MarginModel
 #print axioms Sanity.finalAB_refused
 #print axioms Sanity.modPi_refused
 #print axioms Sanity.allLeaves_needed
+#print axioms Sanity.formats_needed
 #print axioms Formats.leaf_inj
 #print axioms Formats.node_inj
 #print axioms Formats.leaf_ne_node
@@ -53,3 +54,10 @@ open MarginModel
 #print axioms Formats.root_inj
 #print axioms Formats.Draft.instDeclFormNameDecl
 #print axioms Formats.instCodecJournal
+#print axioms Formats.hashLaws
+#print axioms Formats.climbFrom_eq
+#print axioms Formats.root_pairUp
+#print axioms Formats.AuditPath.verifies_sound
+#print axioms Formats.absent_sound
+#print axioms Formats.envRoot_inj
+#print axioms owners_listed

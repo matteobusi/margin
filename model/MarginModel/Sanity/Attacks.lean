@@ -350,7 +350,7 @@ def J9 (kernels : List ℕ) : Journal :=
     size := 1 }
 /-- Lists that accept image `9`. -/
 def L9 : TrustLists :=
-  { sequence := 0, checkers := [(9, [0], .accepted)], envs := [(5, .accepted)] }
+  { sequence := 0, checkers := [⟨9, [0], 1, .accepted⟩], envs := [⟨5, 1, .accepted⟩] }
 
 /-- **Without `signed`**, lists signed by signer `3`, whom the verifier does not trust,
 accept the attacker's image. -/
@@ -409,6 +409,15 @@ def inpEnv6 : Input :=
 theorem envListed_needed : Attack full V0 (· ≠ .envListed) ProvesFalse :=
   oneRunFalse (J := out P inpEnv6) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpEnv6]; verifier_checks)
+
+/-- **Without `formats`**, a final run over environment `8`, listed for format version `2`
+only, is accepted by a verifier of version `1`: to version `1`'s guest, `8` has a theorem of
+`False`. -/
+def inpEnv8 : Input :=
+  { inpEnv6 with env := 8 }
+theorem formats_needed : Attack full V0 (· ≠ .formats) ProvesFalse :=
+  oneRunFalse (J := out P inpEnv8) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
+    (by simp only [inpEnv8, inpEnv6]; verifier_checks)
 
 /-- **Without `allLeaves`**, the honest receipt `JH` is shown with a leaf it does not have. -/
 theorem allLeaves_needed : Attack full V0 (· ≠ .allLeaves) ProvesFalse :=

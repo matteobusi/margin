@@ -12,8 +12,9 @@ A symbolic model of Margin's protocol (`docs/protocol.md`) as a strand space, on
 3. **`MarginModel/Sanity.lean`** and the files it lists: an honest execution that
    satisfies every hypothesis, and an attack for each check the properties need.
 4. **`MarginModel/Formats.lean`**: the byte formats, as Lean definitions, with proofs
-   that every encoding reads back one way and that A2 holds for them unless SHA-256 has
-   a collision. CE's bytes are left to `margin-core`: only what CE must satisfy is
+   that every encoding reads back one way, that A2 holds for them unless SHA-256 has
+   a collision (they satisfy the model's `HashLaws`), and that audit paths and absence
+   proofs are sound. CE's bytes are left to `margin-core`: only what CE must satisfy is
    fixed (a non-normative draft shows it can be met).
 5. **`lake env lean Axioms.lean`**: everything depends only on `propext`,
    `Classical.choice` and `Quot.sound`. There is no `sorry`, `native_decide` or `axiom`.
@@ -31,7 +32,7 @@ A symbolic model of Margin's protocol (`docs/protocol.md`) as a strand space, on
 | `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened; with a fresh salt per run, unopened leaves on an audit path confirm no guess (by construction of the roles) |
 | `entries_proof_free` | entries, which leaves commit and openings show, carry no proof |
 | `openings_sound` | an audit path to the root proves the leaf is in the tree |
-| `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment; the approvals of the owner and of every other owner whose modules were used; a good tree of runs for every kernel the journal lists; leaves that are exactly the final interface; and, if a clause of the policy has only kernels that resolve names (A6), leaves that mean what the kernels checked |
+| `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment of the verifier's version; the approvals of the owner and of every other owner whose modules were used; a good tree of runs for every kernel the journal lists, every other owner in it listed in `uses` (P2); leaves that are exactly the final interface; and, if a clause of the policy has only kernels that resolve names (A6), leaves that mean what the kernels checked |
 | `published_true` | for any semantics of statements in which meaning is local (A8): under A4, A6, A7 with A9 (for the kernels of one policy clause) and correct, closed environments, every published leaf holds, read as a reader reads it |
 | `…_needed_only` | the two above, for an image and a verifier that skip the checks not needed |
 
@@ -64,6 +65,7 @@ name it has in `docs/protocol.md`.
 | verifier `isPublic` | a module receipt is accepted as a result | `isPublic_needed` |
 | verifier `selfId` | a final run that required the attacker's image of its dependencies is accepted | `selfId_needed` |
 | verifier `envListed` | a run over a bad environment is accepted | `envListed_needed` |
+| verifier `formats` | a run over an environment listed for another format version, which to this version's guest has a theorem of `False`, is accepted | `formats_needed` |
 | verifier `allLeaves` | a leaf the interface does not have is shown | `allLeaves_needed` |
 | verifier `policy` | restated in the conclusion (`Accepted.policy`) | — |
 
@@ -100,23 +102,24 @@ Not needed (`…_needed_only`):
   part of A7, which holds over every completion of the kernels' reading (the toy
   semantics satisfies it: `holds_mono`). Cones follow statements and definition values
   only, as in the design.
-- **Parameters across images.** `Ax`, the built-in names and the formats are the same for
-  every image in `Good`: they are fixed by the protocol version (`ce1`), and a verifier
-  takes images and environments of its version only (A4).
+- **Versions.** The model is one format version: `P` (`Ax`, the built-in names, the
+  formats) and `Good`, `GoodEnv` are that version's, and A4 (`ListOK`) speaks only of
+  entries listed for it. Entries of other versions may be in the lists, and `formats`
+  refuses them. That every image of a version has the same `P` is A4 and A5.
 - **Formats.** In the protocol model, hashes are numbers, injective with disjoint
-  ranges (A2). `Formats/` defines the bytes and reduces A2 to SHA-256 collisions; the
-  two are connected by the field names of `HashFn`, not by an instance (the model's
-  declarations are a structure over any syntax; the formats' are CE's, whose bytes are
-  not fixed). `Formats/` also has audit paths, absence proofs and openings, and
-  `root_inj` (a root over a fixed number of leaves determines them), which is what the
-  model's `allLeaves` abstracts; the model takes absence proofs as their result (`fresh`,
-  with A4 making `envDecl` a function). That a salted leaf hides its entry from whoever
-  lacks its salt is not modelled, only who gets which salt. The trust lists' JSON is not
-  in `Formats/`.
+  ranges (A2). `Formats/` defines the bytes and proves that, for any SHA-256 with no
+  collision, they satisfy `HashLaws`, the structure the model's `HashFn` extends
+  (`Formats.hashLaws`). The model is not instantiated with the formats: its hashes are
+  numbers and its declarations a structure over any syntax, the formats' digests and
+  CE's, whose bytes are not fixed; relating the two is the refinement of Phase 2. The
+  model's trees are lists (`Tree.ofList`); the real ones are RFC 9162's, whose root over
+  a fixed count determines its leaves (`root_inj`), which is what the model's
+  `allLeaves` needs; audit paths and absence proofs are proved sound in `Formats/Paths`,
+  and the model takes absence proofs as their result (`fresh`, with A4 making `envDecl`
+  a function). That a salted leaf hides its entry from whoever lacks its salt is not
+  modelled, only who gets which salt. The trust lists' JSON is not in `Formats/`.
 - **The rest.** `note`; `env_require`; time, list expiry and rollback; revocation of
-  owner keys; P3 as indistinguishability; that every owner of a module in the tree
-  appears in `uses` (P2's last clause: only that every entry of `uses` was approved is
-  proved).
+  owner keys; P3 as indistinguishability.
 
 ## What else is trusted
 

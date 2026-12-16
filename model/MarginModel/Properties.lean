@@ -6,9 +6,9 @@ Every property of the model, with its complete statement, checked against its pr
 
 * A1 (zero knowledge, knowledge soundness): `Subterm` (a receipt shows only its journal)
   and `Pen.prove` (a receipt is made only from a witness), in `Protocol.lean`;
-* A2 (hash): the fields of `HashFn`;
+* A2 (hash): `HashFn`, whose laws are `HashLaws` (which the formats satisfy without collisions);
 * A3 (signatures): `Pen.key` and `Pen.sign`;
-* A4 (trust lists): `TrustedLists`;
+* A4 (trust lists): `TrustedLists`, for the verifier's format version;
 * A5 (the guest is correct): `guest`, which runs every check for images in `Good`;
 * A6 (kernels resolve names) and A7 (kernels are sound), for the kernels in `Sound`:
   `KernelsResolve` and `KernelsSound`, under the kernel contract the guest guarantees
@@ -106,7 +106,7 @@ theorem openings_sound (H : HashFn σ) (l : Leaf σ) (p : Path) (t : Tree σ)
 receipt `zk i (jr J)` and accepted it, with lists `L` and published leaves `shown`, then
 everything in `Accepted` holds: a good image and environment, the approvals of the owner
 and of every other owner whose modules were used, a good tree of runs for every kernel
-`J` lists, leaves that are exactly the final interface, and (under A6) leaves that mean
+`J` lists, with every other owner in it listed in `uses` (P2), leaves that are exactly the final interface, and (under A6) leaves that mean
 what the kernels checked. -/
 theorem verifier_sound (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg) (i : ℕ)
