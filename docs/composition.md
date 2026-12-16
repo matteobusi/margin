@@ -1,5 +1,9 @@
 # Large developments: cheaper guest, per-module receipts, GPU clusters
 
+> **Legacy.** This document describes the legacy implementation (`MOD1`/`JRN2`
+> journals, authorship claims). The protocol being designed is in `docs/protocol.md` and
+> does not keep compatibility with it; where the two differ, `docs/protocol.md` holds.
+
 Status: implemented (steps 1-4), 2026-11-26. Target: grh-compact (Lean v4.35.0, Mathlib 56a0058).
 
 ## Validation so far

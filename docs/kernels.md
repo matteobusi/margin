@@ -22,7 +22,8 @@ Status: draft, 2026-12-14.
 | Default verifier policy: nanoda, for now | con-ron costs about 10–15 times more cycles today (spike); switch the default to "con-ron and nanoda" once that cost is down |
 | Two independent kernels stay the goal; the 2026-12-12 roadmap decision "two kernels must agree" is the target, not today's default | `docs/protocol.md`, "What a receipt guarantees today" |
 | con-ron's cost on large environments needs environment receipts | it re-checks every environment declaration in full in every run; open question in `docs/protocol.md` |
-| Kernel IDs include a `config` hash | nanoda runs with `unsafe_permit_all_axioms`; a different configuration is a different kernel |
+| Kernel IDs include a `config` hash | nanoda runs with `unsafe_permit_all_axioms`; a different configuration is a different kernel. The guest refuses user axioms itself (`userKinds`, K4), so A7 asks nothing of the kernel about them |
+| Every kernel adds exactly `names(d)` for a declaration (A6) | the guest's name checks use `names(d)`; a kernel that names a nested block's auxiliary recursors differently from Lean's kernel is not conformant, and needs a patch before it is listed |
 | Forbidden constants (`sorryAx`, …) rejected in every user declaration of a module | one rule for every kernel |
 | Patches as for nanoda: in `third_party/`, checked by CI, the patch hash in the kernel ID; never inside what con-ron's theorem covers | keep each kernel's assurance |
 | con-leche and lean4lean later | after a spike that runs compiled Lean in the guest |

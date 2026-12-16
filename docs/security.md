@@ -1,5 +1,9 @@
 # Security notes
 
+> **Legacy.** This document describes the legacy implementation (`MOD1`/`JRN2`
+> journals, authorship claims). The protocol being designed is in `docs/protocol.md` and
+> does not keep compatibility with it; where the two differ, `docs/protocol.md` holds.
+
 Status: pre-alpha. Nothing here has been audited.
 
 ## What a receipt reveals

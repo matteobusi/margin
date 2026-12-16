@@ -1,6 +1,6 @@
 # Trust lists, format 2 (draft for DESIGN.md v2)
 
-Status: draft, 2026-12-15. Replaces the format in `spec/trust-lists.md` once implemented.
+Status: draft, 2026-12-16. Replaces the format in `spec/trust-lists.md` once implemented.
 
 ## Role
 
@@ -24,6 +24,24 @@ tagged Mathlib release, plus commits on request). The maintainer signs them toda
 hash or a commit in a structured field (`docs/protocol.md`, "Versioning"). Policies are
 allow-lists of exact IDs.
 
+## JSON profile
+
+Every list file and the manifest are I-JSON (RFC 7493), read strictly, so that two
+verifiers never read one signed file differently:
+
+- UTF-8, no byte-order mark; a duplicate member name anywhere refuses the file;
+- a member the verifier does not know refuses the file (as do unknown statuses and
+  formats, "Statuses");
+- digests, image IDs, keys and commits are lowercase hex of their exact length (32-byte
+  digests: 64 characters; git commits: 40);
+- numbers are integers in `[0, 2^53)`;
+- `not_after` and `since` are RFC 3339 UTC instants with `Z`
+  (`2027-03-14T00:00:00Z`); a list is valid while the current time is strictly before
+  `not_after`;
+- names (`Ax`, built-in names) are Lean names in their text form;
+- kernel IDs are written `name@version/source/patches/config` (`docs/protocol.md`,
+  "Journal"), and compared as their fields.
+
 ## The manifest
 
 The two lists are signed together, as one manifest, so that a verifier never combines a
@@ -34,7 +52,7 @@ current list of one kind with an old one of the other (for example a current
 {
   "format": 2,
   "sequence": 18,
-  "not_after": "2027-03-14",
+  "not_after": "2027-03-14T00:00:00Z",
   "checkers": "<SHA-256 of checkers.json>",
   "envs": "<SHA-256 of envs.json>"
 }
@@ -50,7 +68,7 @@ sequence, expiry or signature of their own.
   "format": 2,
   "default_policy": {
     "require": [
-      ["nanoda@<source>+<patches>+<config>"]
+      ["nanoda@<version>/<source>/<patches>/<config>"]
     ],
     "env_require": [
       ["lean4@<githash>"]
@@ -58,9 +76,10 @@ sequence, expiry or signature of their own.
   },
   "checkers": [{
     "image_id": "…",
+    "format_version": "ce1",
     "status": "accepted",
     "status_reason": "…",
-    "since": "2026-12-14",
+    "since": "2026-12-14T00:00:00Z",
     "margin": { "release": "0.1.0", "commit": "…" },
     "kernels": [
       { "name": "nanoda",  "version": "0.4.33", "source": "…", "patches": "…", "config": "…" },
@@ -78,11 +97,15 @@ sequence, expiry or signature of their own.
 
 - `kernels`: the kernel IDs compiled into the image; a journal's `kernels` must be a
   subset.
+- `format_version`: the format version the image implements (`ce1`: CE, the domains and
+  `Ax`). A verifier accepts only entries of the versions it implements, and an image only
+  with an environment of the same version.
 - `axioms`: the allowed axioms `Ax` compiled into the guest, shown so that verifiers see
-  what they accept. Every user declaration must have `ax(d) ⊆ Ax`; `sorryAx` and the
-  compiler axioms are simply not in `Ax`.
-- A kernel's `config` hash covers its configuration and its list of built-in names
-  (`docs/protocol.md`, K3).
+  what they accept; it must equal the version's `Ax`, or the verifier refuses the entry.
+  Every user declaration must have `ax(d) ⊆ Ax`; `sorryAx` and the compiler axioms are
+  simply not in `Ax`.
+- A kernel's `patches` and `config` hashes are computed as in `docs/protocol.md`
+  ("Journal"); `config` covers its configuration and its list of built-in names (K3).
 - `verification`: `{ "spec": "<commit of spec/lean>", "proofs": "<commit of the guest
   proofs>" }` once Margin's own correctness proofs exist (roadmap Phase 2); `null` before.
   It concerns Margin's code, never a user's development.
@@ -94,7 +117,7 @@ sequence, expiry or signature of their own.
   "format": 2,
   "envs": [{
     "env_root": "…",
-    "root_format": 4,
+    "format_version": "ce1",
     "status": "accepted",
     "lean": { "version": "4.36.0", "githash": "…" },
     "exporter": { "name": "lean4export", "version": "3.1.0", "commit": "…" },
@@ -126,7 +149,9 @@ sequence, expiry or signature of their own.
 | `superseded` | accepted: a newer entry exists, nothing is wrong with this one |
 | `revoked` | refused (`status_reason` says why, for example a soundness bug) |
 
-A status, format or field the verifier does not know makes it refuse the list.
+A status, format or field the verifier does not know makes it refuse the list. An entry
+appears at most once (by `image_id`, by `env_root`): a list with a repeated entry is
+refused.
 
 ## `sequence` and expiry
 
@@ -150,23 +175,28 @@ protocol model.
 ## Kernel policy
 
 `require` is a list of clauses; each clause is a list of exact kernel IDs
-(`name@source+patches+config`). `env_require` has the same form and applies to the
+(`name@version/source/patches/config`). `env_require` has the same form and applies to the
 `checked_by` of the environment entry. A journal satisfies the policy if, for every clause, at least
 one kernel in `J.kernels` is in the clause.
 
 | Policy | `require` |
 |---|---|
-| nanoda only (default today) | `[["nanoda@A+P"]]` |
-| nanoda and con-ron | `[["nanoda@A+P"], ["con-ron@B+0"]]` |
-| con-ron, either of two versions | `[["con-ron@B+0", "con-ron@C+0"]]` |
+| nanoda only (default today) | `[["nanoda@A"]]` |
+| nanoda and con-ron | `[["nanoda@A"], ["con-ron@B"]]` |
+| con-ron, either of two versions | `[["con-ron@B", "con-ron@C"]]` |
+
+(`A`, `B`, `C` stand for `version/source/patches/config`.)
 
 - Trust a new version: add its exact ID to a clause.
 - Distrust a version: remove it. Receipts that another listed kernel also checked stay
   valid if that kernel satisfies the clause.
 - There are no wildcards and no deny-list: a kernel version is accepted only once it is
   named.
-- The default policy is part of the signed list. A verifier's own policy (command line)
-  replaces it, with the same format.
+- The default policy is part of the signed list, and the list signers vouch for it (A4).
+  A verifier's own policy (command line) replaces it, with the same format.
+- A policy with no clause, or with an empty clause, is refused; so is a verifier
+  configuration with no signer or a threshold `k = 0`. Signatures count once per
+  distinct signer key.
 
 ## Implicit trust and fixes
 
