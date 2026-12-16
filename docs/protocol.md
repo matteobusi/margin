@@ -518,7 +518,8 @@ In the protocol model, hashes are numbers, injective with disjoint ranges (A2), 
 checks the protocol's logic. The formats are in `Formats/`: every encoding reads back one
 way, and each hash property the model assumes (the fields of `HashFn`) holds for them
 unless SHA-256 has a collision. The two are linked by those field names, not by an
-instance: the model's declarations are toy terms, the formats' are Lean's. Not in
+instance: the model's declarations are a structure over any syntax, the formats' are
+CE's. Not in
 `Formats/`: the guest's private input (parsed, never hashed or signed whole) and the
 trust lists' JSON (signed as bytes).
 
@@ -564,10 +565,18 @@ block's names to stay together would need blocks in the model. A check written o
 `key(d)` instead of `names(d)` is an implementation bug, for the refinement proof to
 catch.
 
+**What is a parameter.** The syntax of statements and bodies (`Syntax`: the protocol
+reads it only for the names it mentions), what statements mean (`Semantics`, under A8),
+and the kernels (`Accepts`, under A6 and A7): the properties hold for every instance,
+Lean's included. `Sanity/` uses toy instances only to show the properties are not
+vacuous and to build the attacks.
+
 **Not modelled:**
 
-- a semantics for Lean (only a toy one is built); universes, recursors, literals;
-- byte formats; that a salted hash hides what it hashes (the model has who gets which
+- that Lean's semantics meets A8 and its kernels A6 and A7 (assumptions); names as
+  hierarchies (only their equality matters); declaration kinds other than definitions
+  and theorems (inductive blocks are their names; user axioms are refused);
+- CE's bytes; that a salted hash hides what it hashes (the model has who gets which
   salt, `openings_show_one_leaf`, not hiding);
 - time, revocation and list rollback; leaf origins; `note`; `env_require`; P3 as
   indistinguishability.
