@@ -175,8 +175,9 @@ protocol model.
 ## Kernel policy
 
 `require` is a list of clauses; each clause is a list of exact kernel IDs
-(`name@version/source/patches/config`). `env_require` has the same form and applies to the
-`checked_by` of the environment entry. A journal satisfies the policy if, for every clause, at least
+(`name@version/source/patches/config`). `env_require` has the same clause rules over
+checker IDs: kernel IDs, or `lean4@<githash>` for Lean's own kernel at export; it applies
+to the `checked_by` of the environment entry. A journal satisfies the policy if, for every clause, at least
 one kernel in `J.kernels` is in the clause.
 
 | Policy | `require` |

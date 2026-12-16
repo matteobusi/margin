@@ -1,5 +1,9 @@
 # Roadmap to a production Margin
 
+> **Partly legacy.** Parts of this document describe the legacy implementation
+> (`assumed_id`, claims, the legacy `env_root` format). The protocol being designed is in
+> `docs/protocol.md`; where the two differ, `docs/protocol.md` holds.
+
 Status: draft, 2026-12-11. Margin is pre-alpha and unaudited (`docs/security.md`).
 
 A Margin receipt may back a high-stakes claim, so the goal is to shrink the trusted
