@@ -4,11 +4,13 @@ import Mathlib.Data.Finset.Card
 
 namespace MarginModel
 
-variable {P : Params}
+variable {σ : Syntax}
+
+variable {P : Params σ}
 
 /-! ### Looking up names -/
 
-theorem find_name_of_nodup {S : List Entry} (hS : (names S).Nodup) {x : Entry} (hx : x ∈ S) :
+theorem find_name_of_nodup {S : List (Entry σ)} (hS : (names S).Nodup) {x : Entry σ} (hx : x ∈ S) :
     S.find? (·.name == x.name) = some x := by
   induction S with
   | nil => simp at hx
@@ -19,22 +21,22 @@ theorem find_name_of_nodup {S : List Entry} (hS : (names S).Nodup) {x : Entry} (
     · have hne : y.name ≠ x.name := fun h ↦ hS.1 (h ▸ List.mem_map_of_mem hx)
       simp [hne, ih hS.2 hx]
 
-theorem find_name_mem {S : List Entry} {n : ℕ} {y : Entry} (h : S.find? (·.name == n) = some y) :
+theorem find_name_mem {S : List (Entry σ)} {n : ℕ} {y : Entry σ} (h : S.find? (·.name == n) = some y) :
     y ∈ S ∧ y.name = n :=
   ⟨List.mem_of_find?_eq_some h, by simpa using List.find?_some h⟩
 
 /-! ### The final run -/
 
 /-- Everything the kernels know: the environment declarations, then the run's. -/
-theorem scope_eq (inp : Input) : inp.context ++ inp.user.map meaning =
+theorem scope_eq (inp : Input σ) : inp.context ++ inp.user.map meaning =
     inp.envOpened.map inp.envEntry ++ inp.pool.map meaning := by
   simp [Input.context, Input.pool, List.map_append, List.map_map, Function.comp_def]
 
-theorem names_pool (inp : Input) : names (inp.pool.map meaning) = inp.names := by
+theorem names_pool (inp : Input σ) : names (inp.pool.map meaning) = inp.names := by
   simp [names, Input.names, List.map_map, Function.comp_def]
 
 /-- The leaves a verifier accepted are exactly the entries of the final run's interface. -/
-theorem shown_exact {inp : Input} (hpub : inp.isPublic = true) {shown : List Shown}
+theorem shown_exact {inp : Input σ} (hpub : inp.isPublic = true) {shown : List (Shown σ)}
     (hall : shown.length = (out P inp).size) (hdist : (shown.map (·.1.name)).Nodup)
     (hroot : ∀ e ∈ shown, P.H.climb e.2 (P.H.leaf (.pub e.1)) = (out P inp).iface) :
     (∀ e ∈ shown, ∃ q ∈ inp.iface, e.1 = meaning q) ∧
@@ -66,17 +68,17 @@ theorem shown_exact {inp : Input} (hpub : inp.isPublic = true) {shown : List Sho
   exact ⟨e, he, h⟩
 
 /-- A reader reads an environment name as the environment's declaration. -/
-theorem readerMeaning_env {e n : ℕ} {d : Decl} (E : List Entry) (h : P.envDecl e n = some d) :
+theorem readerMeaning_env {e n : ℕ} {d : Decl σ} (E : List (Entry σ)) (h : P.envDecl e n = some d) :
     readerMeaning P e E n = some (meaning d) := by
   simp only [readerMeaning, h]
 
 /-- A reader reads another name as the entries `E` do. -/
-theorem readerMeaning_other {e n : ℕ} (E : List Entry) (h : P.envDecl e n = none) :
+theorem readerMeaning_other {e n : ℕ} (E : List (Entry σ)) (h : P.envDecl e n = none) :
     readerMeaning P e E n = resolve E n := by
   simp only [readerMeaning, h, resolve]
 
 /-- What the kernels know has no name twice. -/
-theorem scope_nodup {inp : Input} (h : WellScoped (inp.context ++ inp.user.map meaning)) :
+theorem scope_nodup {inp : Input σ} (h : WellScoped (inp.context ++ inp.user.map meaning)) :
     (names (inp.envOpened.map meaning ++ inp.pool.map meaning)).Nodup := by
   have := h.nodup
   rw [scope_eq] at this
@@ -84,8 +86,8 @@ theorem scope_nodup {inp : Input} (h : WellScoped (inp.context ++ inp.user.map m
 
 /-- An environment name reads, in full, as the environment's declaration, if the run's
 environment declarations are the environment's and none of its own is. -/
-theorem fullMeaning_env {inp : Input} (hfr : ∀ d ∈ inp.pool, P.envDecl inp.env d.name = none)
-    (henvd : ∀ d ∈ inp.envOpened, P.envDecl inp.env d.name = some d) {n : ℕ} {d : Decl}
+theorem fullMeaning_env {inp : Input σ} (hfr : ∀ d ∈ inp.pool, P.envDecl inp.env d.name = none)
+    (henvd : ∀ d ∈ inp.envOpened, P.envDecl inp.env d.name = some d) {n : ℕ} {d : Decl σ}
     (h : P.envDecl inp.env n = some d) : inp.fullMeaning P n = some (meaning d) := by
   unfold Input.fullMeaning
   split
@@ -102,8 +104,8 @@ theorem fullMeaning_env {inp : Input} (hfr : ∀ d ∈ inp.pool, P.envDecl inp.e
   · simp [envMeaning, h]
 
 /-- A declaration of the run reads, in full, as itself. -/
-theorem fullMeaning_pool {inp : Input}
-    (hnd : (names (inp.envOpened.map meaning ++ inp.pool.map meaning)).Nodup) {d : Decl}
+theorem fullMeaning_pool {inp : Input σ}
+    (hnd : (names (inp.envOpened.map meaning ++ inp.pool.map meaning)).Nodup) {d : Decl σ}
     (hp : d ∈ inp.pool) : inp.fullMeaning P d.name = some (meaning d) := by
   have := find_name_of_nodup hnd (List.mem_append_right _ (List.mem_map_of_mem hp))
   simp only [Input.fullMeaning, resolve, meaning_name] at this ⊢
@@ -112,12 +114,12 @@ theorem fullMeaning_pool {inp : Input}
 /-- **The published leaves mean what the kernels checked**, if kernels resolve names
 (A6), no declaration of the run is an environment declaration, and the environment is
 closed. -/
-theorem final_meaning {GoodEnv : ℕ → Prop} {inp : Input} {w : Msg}
+theorem final_meaning {GoodEnv : ℕ → Prop} {inp : Input σ} {w : Msg}
     (hc : ∀ c : Check, c.Needed → c.holds P w inp)
     (hpub : inp.isPublic = true) {Sound : ℕ → Prop} (hres : KernelsResolve P Sound) {k : ℕ}
     (hk : k ∈ (out P inp).kernels) (hks : Sound k)
     (hfresh : ∀ d ∈ inp.pool, P.envDecl inp.env d.name = none)
-    (hge : GoodEnv inp.env) (hcl : EnvsClosed P GoodEnv) {shown : List Shown}
+    (hge : GoodEnv inp.env) (hcl : EnvsClosed P GoodEnv) {shown : List (Shown σ)}
     (hall : shown.length = (out P inp).size) (hdist : (shown.map (·.1.name)).Nodup)
     (hroot : ∀ e ∈ shown, P.H.climb e.2 (P.H.leaf (.pub e.1)) = (out P inp).iface) :
     SameMeaning P inp (shown.map (·.1)) := by
@@ -164,7 +166,7 @@ theorem final_meaning {GoodEnv : ℕ → Prop} {inp : Input} {w : Msg}
     · have := hscope.refs_prefix _ [] (by simp) _ (hifaceS q hq) n hn
       rw [names, List.map_append, List.mem_append] at this
       have hE := this.resolve_right (by rwa [← names, names_pool])
-      simp only [envE, names, List.map_map, Function.comp_def, envEntry_name,
+      simp only [envE, List.map_map, Function.comp_def, envEntry_name,
         List.mem_map] at hE
       obtain ⟨d, hd, rfl⟩ := hE
       exact .inr (by rw [hc .envOpened (by decide) d hd]; simp)

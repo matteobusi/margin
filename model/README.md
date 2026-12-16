@@ -78,10 +78,14 @@ Not needed (`…_needed_only`):
 
 ## What is not modelled
 
-- **Lean.** Statements are syntax, read only for the names they mention; what they mean
-  is a parameter (any `Prop`-valued semantics) constrained by A7 and A8. `Sanity/` uses
-  evaluated equations over numbers, names and sums (`toySem`, local by `toy_local`).
-  There is no semantics for Lean itself, nor universes, recursors or literals.
+- **Lean.** The syntax of statements and bodies is a parameter (`Syntax`): the protocol
+  reads them only for the names they mention, so the properties hold for any syntax,
+  Lean's included. What statements mean is a parameter too (any `Prop`-valued
+  semantics), constrained by A7 and A8. Names are numbers (only their equality matters).
+  Declarations are definitions and theorems; a theorem means its statement. `Sanity/`
+  uses a toy syntax (numbers, names and sums) and evaluates equations (`toySem`, local
+  by `toy_local`). There is no semantics for Lean itself: that Lean's meets A8 and that
+  its kernels meet A6 and A7 are assumptions.
 - **Inductive blocks.** Each declaration defines one name; a block is modelled as its
   names, in order (types, constructors, recursor), each a separate declaration. Every
   check is per name, so nothing the properties use is lost, and the model allows more
@@ -95,7 +99,8 @@ Not needed (`…_needed_only`):
 - **Formats.** In the protocol model, hashes are numbers, injective with disjoint
   ranges (A2). `Formats/` defines the bytes and reduces A2 to SHA-256 collisions; the
   two are connected by the field names of `HashFn`, not by an instance (the model's
-  toy declarations are not Lean's, and CE's bytes are not fixed). That a salted leaf hides its declaration from
+  declarations are a structure over any syntax; the formats' are CE's, whose bytes are
+  not fixed). That a salted leaf hides its declaration from
   whoever lacks its salt is not modelled, only who gets which salt. Absence proofs are
   their result (`fresh`); the guest's private input and the trust lists' JSON are not
   in `Formats/`.

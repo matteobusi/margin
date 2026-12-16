@@ -3,11 +3,13 @@ import MarginModel.Proofs.Meaning
 
 namespace MarginModel
 
-variable {P : Params} {S : Semantics}
+variable {σ : Syntax}
+
+variable {P : Params σ} {S : Semantics σ}
 
 /-- Two readings agree on what `x` depends on if they agree on a set of names `G` that
 holds `x`'s names and is closed under the first reading. -/
-theorem cone_agree {M M' : ℕ → Option Entry} {x : Entry} (G : ℕ → Prop)
+theorem cone_agree {M M' : ℕ → Option (Entry σ)} {x : Entry σ} (G : ℕ → Prop)
     (hbase : ∀ n ∈ x.refs, G n) (hstep : ∀ m y n, G m → M m = some y → n ∈ y.refs → G n)
     (hag : ∀ n, G n → M n = M' n) : ∀ n, DependsOn M x n → M n = M' n := by
   intro n hn
@@ -23,7 +25,7 @@ is over `e`, its environment declarations are `e`'s, and its interface is its
 declarations. -/
 theorem RunOK.facts {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {i e : ℕ} {Ks : List ℕ}
     {Sound : ℕ → Prop} (hres : KernelsResolve P Sound) {k : ℕ} (hk : k ∈ Ks) (hks : Sound k)
-    {inp : Input} (h : RunOK P i KP Ap e Ks inp) :
+    {inp : Input σ} (h : RunOK P i KP Ap e Ks inp) :
     WellScoped (inp.context ++ inp.user.map meaning) ∧ inp.env = e ∧
       (∀ d ∈ inp.envOpened, P.envDecl e d.name = some d) ∧ inp.iface ⊆ inp.pool := by
   cases h with
@@ -31,12 +33,12 @@ theorem RunOK.facts {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {i e : ℕ} 
     exact ⟨hres k _ _ hks (hacc k hk) hctx, he, henvd, hiface⟩
 
 /-- An opened declaration is one of the run's. -/
-theorem opened_pool {inp : Input} {o : Opening} (h : o ∈ inp.opened) : o.decl ∈ inp.pool :=
+theorem opened_pool {inp : Input σ} {o : Opening σ} (h : o ∈ inp.opened) : o.decl ∈ inp.pool :=
   List.mem_append_left _ (List.mem_map_of_mem h)
 
 /-- The full reading completes the kernels': it adds the bodies of statement-only
 environment openings. -/
-theorem fullMeaning_completes {inp : Input} (hws : WellScoped (inp.context ++ inp.user.map meaning))
+theorem fullMeaning_completes {inp : Input σ} (hws : WellScoped (inp.context ++ inp.user.map meaning))
     (hfr : ∀ d ∈ inp.pool, P.envDecl inp.env d.name = none)
     (henvd : ∀ d ∈ inp.envOpened, P.envDecl inp.env d.name = some d) :
     Completes inp.kernelMeaning (inp.fullMeaning P) := by
@@ -56,9 +58,9 @@ theorem fullMeaning_completes {inp : Input} (hws : WellScoped (inp.context ++ in
 /-- An environment declaration with allowed axioms holds, read in full, if meaning is
 local and the environment is correct. -/
 theorem env_holds {GoodEnv : ℕ → Prop} (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv)
-    {inp : Input} (hfr : ∀ d ∈ inp.pool, P.envDecl inp.env d.name = none)
+    {inp : Input σ} (hfr : ∀ d ∈ inp.pool, P.envDecl inp.env d.name = none)
     (henvd : ∀ d ∈ inp.envOpened, P.envDecl inp.env d.name = some d)
-    (hge : GoodEnv inp.env) {n : ℕ} {d : Decl} (hd : P.envDecl inp.env n = some d)
+    (hge : GoodEnv inp.env) {n : ℕ} {d : Decl σ} (hd : P.envDecl inp.env n = some d)
     (hax : d.axioms ⊆ P.Ax) : S.Holds (inp.fullMeaning P) (meaning d) := by
   refine hloc _ _ _ ?_ (henv.holds _ n d hge hd hax)
   refine cone_agree (fun m ↦ P.envDecl inp.env m ≠ none) (henv.closed _ _ _ hge hd) ?_ ?_
@@ -79,7 +81,7 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
     {Sound : ℕ → Prop} (hloc : S.Local) (hres : KernelsResolve P Sound)
     (hsound : KernelsSound P S Sound) (henv : EnvsCorrect P S GoodEnv)
     {i e : ℕ} {Ks : List ℕ} (hge : GoodEnv e) {k : ℕ} (hk : k ∈ Ks) (hks : Sound k)
-    {inp : Input} (h : RunOK P i KP Ap e Ks inp) :
+    {inp : Input σ} (h : RunOK P i KP Ap e Ks inp) :
     ∀ d ∈ inp.pool, d.axioms ⊆ P.Ax → S.Holds (inp.fullMeaning P) (meaning d) := by
   have hfr := h.pool_fresh
   have hnr := h.pool_notReserved

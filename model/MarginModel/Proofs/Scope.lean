@@ -5,9 +5,11 @@ import Mathlib.Data.List.Induction
 
 namespace MarginModel
 
+variable {σ : Syntax}
+
 /-! ### Well-scoped lists -/
 
-theorem WellScoped.nodup {E : List Entry} (h : WellScoped E) : (names E).Nodup := by
+theorem WellScoped.nodup {E : List (Entry σ)} (h : WellScoped E) : (names E).Nodup := by
   induction h with
   | nil => simp [names]
   | snoc E e _ hn _ ih =>
@@ -16,7 +18,7 @@ theorem WellScoped.nodup {E : List Entry} (h : WellScoped E) : (names E).Nodup :
     exact ih.concat hn
 
 /-- In a well-scoped list, an entry of a prefix mentions only names of that prefix. -/
-theorem WellScoped.refs_prefix {E : List Entry} (h : WellScoped E) :
+theorem WellScoped.refs_prefix {E : List (Entry σ)} (h : WellScoped E) :
     ∀ A B, E = A ++ B → ∀ y ∈ A, ∀ n ∈ y.refs, n ∈ names A := by
   induction h with
   | nil => intro A B hAB y hy; simp [List.nil_eq_append_iff.1 hAB |>.1] at hy
@@ -37,12 +39,12 @@ theorem WellScoped.refs_prefix {E : List Entry} (h : WellScoped E) :
       have := List.append_inj' hAB rfl
       exact ih A B' this.1 y hy n hn
 
-theorem InOrder.prefix {A B : List Entry} (h : InOrder (A ++ B)) : InOrder A := by
+theorem InOrder.prefix {A B : List (Entry σ)} (h : InOrder (A ++ B)) : InOrder A := by
   intro A' e B' hA n hn
   exact h A' e (B' ++ B) (by simp [hA]) n hn
 
 /-- Entries in order, followed by entries each mentioning only names before it. -/
-theorem InOrder.append {A B : List Entry} (hA : InOrder A)
+theorem InOrder.append {A B : List (Entry σ)} (hA : InOrder A)
     (hB : ∀ X e Y, B = X ++ e :: Y → ∀ n ∈ e.refs, n = e.name ∨ n ∈ names A ∨ n ∈ names X) :
     InOrder (A ++ B) := by
   intro X e Y h n hn
@@ -64,7 +66,7 @@ theorem InOrder.append {A B : List Entry} (hA : InOrder A)
     · exact .inr (by simp [names] at h ⊢; exact .inr h)
 
 /-- Entries in order and with distinct names are well scoped. -/
-theorem WellScoped.of_inOrder : ∀ {E : List Entry}, InOrder E → (names E).Nodup → WellScoped E
+theorem WellScoped.of_inOrder : ∀ {E : List (Entry σ)}, InOrder E → (names E).Nodup → WellScoped E
   | E, ho, hn => by
     induction E using List.reverseRecOn with
     | nil => exact .nil
@@ -79,7 +81,7 @@ theorem WellScoped.of_inOrder : ∀ {E : List Entry}, InOrder E → (names E).No
       · exact .inr h
 
 /-- A well-scoped list is in order. -/
-theorem InOrder.of_wellScoped {E : List Entry} (h : WellScoped E) : InOrder E := by
+theorem InOrder.of_wellScoped {E : List (Entry σ)} (h : WellScoped E) : InOrder E := by
   induction h with
   | nil => intro A e B h; simp at h
   | snoc E e' _ _ href ih =>
@@ -94,12 +96,12 @@ theorem InOrder.of_wellScoped {E : List Entry} (h : WellScoped E) : InOrder E :=
       obtain ⟨h1, -⟩ := List.append_inj' hAB rfl
       exact ih A e B' h1 n hn
 
-@[simp] theorem envEntry_name (inp : Input) (d : Decl) : (inp.envEntry d).name = d.name := by
+@[simp] theorem envEntry_name (inp : Input σ) (d : Decl σ) : (inp.envEntry d).name = d.name := by
   unfold Input.envEntry; split <;> rfl
 
 /-- **The context of a run that passes its checks is well scoped** (K1): environment
 openings in order, dependency openings closed in order, and no name twice. -/
-theorem context_scoped {inp : Input} (henv : InOrder (inp.envOpened.map inp.envEntry))
+theorem context_scoped {inp : Input σ} (henv : InOrder (inp.envOpened.map inp.envEntry))
     (hroot : ∀ o ∈ inp.opened, o.sources ≠ []) (hcl : inp.openedClosed)
     (huniq : (inp.envNames ++ inp.names).Nodup) : WellScoped inp.context := by
   unfold Input.context

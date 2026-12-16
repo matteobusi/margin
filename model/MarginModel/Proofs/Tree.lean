@@ -5,12 +5,14 @@ import Mathlib.Data.List.Dedup
 
 namespace MarginModel
 
+variable {σ : Syntax}
+
 open StrandsLean Node Bundle
 
-variable {P : Params} {Good : ℕ → Prop} {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {i : ℕ}
+variable {P : Params σ} {Good : ℕ → Prop} {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {i : ℕ}
   {run : Check → Prop}
 
-theorem mem_out_kernels {inp : Input} {k : ℕ} (h : k ∈ (out P inp).kernels) :
+theorem mem_out_kernels {inp : Input σ} {k : ℕ} (h : k ∈ (out P inp).kernels) :
     k ∈ inp.kernels ∧ ∀ d ∈ inp.deps, k ∈ d.kernels := by
   simpa [out, List.mem_filter] using h
 
@@ -18,7 +20,7 @@ theorem mem_usesOf {owner : ℕ} {d : Journal} {u : ℕ × ℕ × ℕ} :
     u ∈ usesOf owner d ↔ (u = (d.iface, d.module, d.owner) ∨ u ∈ d.uses) ∧ u.2.2 ≠ owner := by
   simp [usesOf, List.mem_filter]
 
-theorem mem_out_uses {inp : Input} {u : ℕ × ℕ × ℕ} :
+theorem mem_out_uses {inp : Input σ} {u : ℕ × ℕ × ℕ} :
     u ∈ (out P inp).uses ↔ ∃ d ∈ inp.deps, u ∈ usesOf inp.owner d := by
   simp [out, List.mem_dedup, List.mem_flatMap]
 
@@ -51,7 +53,7 @@ theorem tree_ok (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {j : Ms
         ih (.jr d) hrec d rfl hds Ks (fun k hk ↦ (mem_out_kernels (hK hk)).2 d hd)
       exact ⟨dinp, dw, h1, h2, hde ▸ h3, h4⟩
     classical
-    let below : Journal → Input := fun d ↦
+    let below : Journal → Input σ := fun d ↦
       if h : ∃ dinp dw, d = out P dinp ∧ (∀ c, run c → c.holds P dw dinp) ∧
           RunOK P i KP Ap (out P inp).env Ks dinp ∧ UsesApproved KP Ap d
       then h.choose else inp
@@ -89,14 +91,14 @@ theorem tree_ok (hG : Good i) (hrun : ∀ c : Check, c.Needed → run c) {j : Ms
       · exact (hbelow d hd).choose_spec.2.2.2 u hu'' ha
 
 /-- The interface of a good run is made of its declarations. -/
-theorem RunOK.iface_pool {e : ℕ} {Ks : List ℕ} {inp : Input}
+theorem RunOK.iface_pool {e : ℕ} {Ks : List ℕ} {inp : Input σ}
     (h : RunOK P i KP Ap e Ks inp) : inp.iface ⊆ inp.pool := by
   cases h with
   | mk _ _ _ _ _ _ _ _ _ _ _ _ _ hiface _ _ => exact hiface
 
 /-- In a good tree, no declaration of a run is an environment declaration: each run
 proved its own names absent, and openings come from runs below. -/
-theorem RunOK.pool_fresh {e : ℕ} {Ks : List ℕ} {inp : Input}
+theorem RunOK.pool_fresh {e : ℕ} {Ks : List ℕ} {inp : Input σ}
     (h : RunOK P i KP Ap e Ks inp) : ∀ d ∈ inp.pool, P.envDecl e d.name = none := by
   induction h with
   | mk inp below _ _ _ _ _ _ _ _ _ hfresh _ _ hrun hopen ih =>
@@ -110,7 +112,7 @@ theorem RunOK.pool_fresh {e : ℕ} {Ks : List ℕ} {inp : Input}
     · exact hfresh d hd
 
 /-- In a good tree, every declaration of a run has allowed axioms. -/
-theorem RunOK.pool_axioms {e : ℕ} {Ks : List ℕ} {inp : Input}
+theorem RunOK.pool_axioms {e : ℕ} {Ks : List ℕ} {inp : Input σ}
     (h : RunOK P i KP Ap e Ks inp) : ∀ d ∈ inp.pool, d.axioms ⊆ P.Ax := by
   induction h with
   | mk inp below _ _ _ _ hax _ _ _ _ _ _ _ hrun hopen ih =>
@@ -124,7 +126,7 @@ theorem RunOK.pool_axioms {e : ℕ} {Ks : List ℕ} {inp : Input}
     · exact (hax d hd).2
 
 /-- In a good tree, no declaration of a run has a built-in name. -/
-theorem RunOK.pool_notReserved {e : ℕ} {Ks : List ℕ} {inp : Input}
+theorem RunOK.pool_notReserved {e : ℕ} {Ks : List ℕ} {inp : Input σ}
     (h : RunOK P i KP Ap e Ks inp) : ∀ d ∈ inp.pool, d.name ∉ P.builtins.map (·.name) := by
   induction h with
   | mk inp below _ _ _ _ _ _ _ _ _ _ hnr _ hrun hopen ih =>

@@ -28,7 +28,9 @@ namespace MarginModel.Properties
 
 open MarginModel StrandsLean
 
-variable {P : Params} {Good GoodEnv : ℕ → Prop} {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop}
+variable {σ : Syntax}
+
+variable {P : Params σ} {Good GoodEnv : ℕ → Prop} {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop}
   {B : Bundle Strand}
 
 /-! ## Signatures and keys -/
@@ -81,7 +83,7 @@ theorem openings_show_one_leaf (G : Guest) (hE : Execution G KP Ap B) :
     fun _ _ ⟨_, hn, h⟩ ↦ leafSalt_opened hE.1 hE.2 hn h⟩
 
 /-- Theorems mean their statement only: public entries carry no proof. -/
-theorem public_entries_proof_free (d : Decl) (hthm : d.isThm = true) :
+theorem public_entries_proof_free (d : Decl σ) (hthm : d.isThm = true) :
     (meaning d).body = none :=
   meaning_thm hthm
 
@@ -89,7 +91,7 @@ theorem public_entries_proof_free (d : Decl) (hthm : d.isThm = true) :
 
 /-- An audit path that takes the hash of leaf `l` to the root of tree `t` proves that `l`
 is in `t`. -/
-theorem openings_sound (H : HashFn) (l : Leaf) (p : Path) (t : Tree)
+theorem openings_sound (H : HashFn σ) (l : Leaf σ) (p : Path) (t : Tree σ)
     (h : H.climb p (H.leaf l) = H.root t) : l ∈ t.leaves :=
   H.climb_sound l p t h
 
@@ -103,7 +105,7 @@ and of every other owner whose modules were used, a good tree of runs for every 
 what the kernels checked. -/
 theorem verifier_sound (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg) (i : ℕ)
-    (J : Journal) (shown : List Shown) (received : Received B sigs i J)
+    (J : Journal) (shown : List (Shown σ)) (received : Received B sigs i J)
     (hacc : VAccepts P V L sigs i J shown) :
     Accepted P Good GoodEnv KP Ap V i J shown :=
   let ⟨_, hv⟩ := received
@@ -115,11 +117,11 @@ resolve names (A6) and are sound for `S` (A7), and environments are correct, eve
 published leaf holds, its names read as a reader reads them: as the environment's
 declarations, or as the other published leaves. -/
 theorem published_true (hE : Execution (guest P Good) KP Ap B) (V : Policy)
-    (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics) (meaning_local : S.Local)
+    (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics σ) (meaning_local : S.Local)
     (Sound : ℕ → Prop) (sound_policy : SoundPolicy V Sound)
     (kernels_resolve : KernelsResolve P Sound) (kernels_sound : KernelsSound P S Sound)
     (envs_correct : EnvsCorrect P S GoodEnv) (L : TrustLists) (sigs : Msg) (i : ℕ) (J : Journal)
-    (shown : List Shown) (received : Received B sigs i J)
+    (shown : List (Shown σ)) (received : Received B sigs i J)
     (hacc : VAccepts P V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env (shown.map (·.1))) e.1 :=
   let ⟨_, hv⟩ := received
@@ -135,18 +137,18 @@ Both properties hold for an image that skips the checks `depsPrivate`, `exportsI
 
 theorem verifier_sound_needed_only (hE : Execution (guestWith P Good Check.Needed) KP Ap B)
     (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg)
-    (i : ℕ) (J : Journal) (shown : List Shown) (received : Received B sigs i J)
+    (i : ℕ) (J : Journal) (shown : List (Shown σ)) (received : Received B sigs i J)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
     Accepted P Good GoodEnv KP Ap V i J shown :=
   let ⟨_, hv⟩ := received
   verifier_sound_with (fun _ h ↦ h) hE.1 hE.2 lists.1 lists.2 hv hacc
 
 theorem published_true_needed_only (hE : Execution (guestWith P Good Check.Needed) KP Ap B)
-    (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics)
+    (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics σ)
     (meaning_local : S.Local) (Sound : ℕ → Prop) (sound_policy : SoundPolicy V Sound)
     (kernels_resolve : KernelsResolve P Sound) (kernels_sound : KernelsSound P S Sound)
     (envs_correct : EnvsCorrect P S GoodEnv) (L : TrustLists)
-    (sigs : Msg) (i : ℕ) (J : Journal) (shown : List Shown) (received : Received B sigs i J)
+    (sigs : Msg) (i : ℕ) (J : Journal) (shown : List (Shown σ)) (received : Received B sigs i J)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env (shown.map (·.1))) e.1 :=
   let ⟨_, hv⟩ := received

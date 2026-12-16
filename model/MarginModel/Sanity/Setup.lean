@@ -22,6 +22,51 @@ namespace MarginModel.Sanity
 
 open MarginModel StrandsLean
 
+/-! ## A toy syntax -/
+
+/-- A term: a number, a name, or a sum. -/
+inductive Term where
+  | num : ℕ → Term
+  | const : ℕ → Term
+  | add : Term → Term → Term
+  deriving DecidableEq, Repr
+
+/-- A statement: `ℕ` (the type of a definition) or an equation (what a theorem states). -/
+inductive Stmt where
+  | nat : Stmt
+  | eq : Term → Term → Stmt
+  deriving DecidableEq, Repr
+
+/-- The names a term mentions. -/
+def Term.consts : Term → List ℕ
+  | .num _ => []
+  | .const n => [n]
+  | .add a b => a.consts ++ b.consts
+
+/-- The names a statement mentions. -/
+def Stmt.consts : Stmt → List ℕ
+  | .nat => []
+  | .eq a b => a.consts ++ b.consts
+
+/-- The toy syntax. -/
+abbrev Toy : Syntax where
+  Stmt := Stmt
+  Term := Term
+  stmtConsts := Stmt.consts
+  consts := Term.consts
+
+/-! The model's types, for the toy syntax. -/
+abbrev Decl := MarginModel.Decl Toy
+abbrev Entry := MarginModel.Entry Toy
+abbrev Leaf := MarginModel.Leaf Toy
+abbrev Tree := MarginModel.Tree Toy
+abbrev HashFn := MarginModel.HashFn Toy
+abbrev Params := MarginModel.Params Toy
+abbrev Opening := MarginModel.Opening Toy
+abbrev Input := MarginModel.Input Toy
+abbrev Shown := MarginModel.Shown Toy
+abbrev Semantics := MarginModel.Semantics Toy
+
 /-! ## A2 can hold -/
 
 /-- Injective encodings of terms, statements, declarations and entries. -/

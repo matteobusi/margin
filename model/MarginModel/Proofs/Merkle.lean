@@ -3,25 +3,27 @@ import MarginModel.Protocol
 
 namespace MarginModel
 
-@[simp] theorem meaning_name (d : Decl) : (meaning d).name = d.name := rfl
-@[simp] theorem meaning_stmt (d : Decl) : (meaning d).stmt = d.stmt := rfl
-@[simp] theorem meaning_isThm (d : Decl) : (meaning d).isThm = d.isThm := rfl
+variable {σ : Syntax}
+
+@[simp] theorem meaning_name (d : Decl σ) : (meaning d).name = d.name := rfl
+@[simp] theorem meaning_stmt (d : Decl σ) : (meaning d).stmt = d.stmt := rfl
+@[simp] theorem meaning_isThm (d : Decl σ) : (meaning d).isThm = d.isThm := rfl
 
 /-- Theorems carry no proof in their meaning. -/
-theorem meaning_thm {d : Decl} (h : d.isThm = true) : (meaning d).body = none := by
+theorem meaning_thm {d : Decl σ} (h : d.isThm = true) : (meaning d).body = none := by
   simp [meaning, h]
 
-@[simp] theorem Tree.leaves_ofList : ∀ l : List Leaf, (Tree.ofList l).leaves = l
+@[simp] theorem Tree.leaves_ofList : ∀ l : List (Leaf σ), (Tree.ofList l).leaves = l
   | [] => rfl
   | e :: es => by simp [Tree.ofList, Tree.leaves, Tree.leaves_ofList es]
 
 namespace HashFn
 
-variable (H : HashFn)
+variable (H : HashFn σ)
 
 /-- **Openings are sound.** If an audit path takes the hash of `l` to the root of `t`,
 then `l` is a leaf of `t`. -/
-theorem climb_sound (l : Leaf) : ∀ (p : Path) (t : Tree),
+theorem climb_sound (l : Leaf σ) : ∀ (p : Path) (t : Tree σ),
     H.climb p (H.leaf l) = H.root t → l ∈ t.leaves
   | [], t, h => by
     cases t with
@@ -41,14 +43,14 @@ theorem climb_sound (l : Leaf) : ∀ (p : Path) (t : Tree),
 end HashFn
 
 /-- The leaves of an interface tree. -/
-theorem ifaceTree_leaves (H : HashFn) (inp : Input) : (ifaceTree H inp).leaves =
+theorem ifaceTree_leaves (H : HashFn σ) (inp : Input σ) : (ifaceTree H inp).leaves =
     if inp.isPublic then inp.iface.map (fun d ↦ .pub (meaning d))
     else inp.iface.mapIdx (fun k d ↦ .priv (H.leafSalt inp.salt k) d) := by
-  unfold ifaceTree; split <;> simp [Tree.leaves]
+  unfold ifaceTree; split <;> simp
 
 /-- A private leaf on the root of a run's interface is a declaration of a private
 interface. -/
-theorem priv_on_root {P : Params} {inp : Input} {d : Decl} {r : ℕ} {p : Path}
+theorem priv_on_root {P : Params σ} {inp : Input σ} {d : Decl σ} {r : ℕ} {p : Path}
     (h : P.H.climb p (P.H.leaf (.priv r d)) = (out P inp).iface) :
     inp.isPublic = false ∧ d ∈ inp.iface := by
   have := P.H.climb_sound _ p _ h
@@ -62,7 +64,7 @@ theorem priv_on_root {P : Params} {inp : Input} {d : Decl} {r : ℕ} {p : Path}
 
 /-- A public leaf on the root of a public run's interface is the meaning of an interface
 declaration. -/
-theorem pub_on_root {P : Params} {inp : Input} {e : Entry} {p : Path}
+theorem pub_on_root {P : Params σ} {inp : Input σ} {e : Entry σ} {p : Path}
     (hpub : inp.isPublic = true)
     (h : P.H.climb p (P.H.leaf (.pub e)) = (out P inp).iface) :
     ∃ d ∈ inp.iface, e = meaning d := by

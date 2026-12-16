@@ -3,9 +3,11 @@ import MarginModel.Proofs.Truth
 
 namespace MarginModel
 
+variable {σ : Syntax}
+
 open StrandsLean Node Bundle
 
-variable {P : Params} {S : Semantics} {Good GoodEnv : ℕ → Prop} {KP : ℕ → Prop}
+variable {P : Params σ} {S : Semantics σ} {Good GoodEnv : ℕ → Prop} {KP : ℕ → Prop}
   {Ap : ℕ → Msg → Prop}
   {B : Bundle Strand} {run : Check → Prop}
 
@@ -16,7 +18,7 @@ theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
     {V : Policy}
     (hthr : ∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) → S.length < V.threshold)
     (hsign : ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv L)
-    {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal} {shown : List Shown}
+    {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal} {shown : List (Shown σ)}
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
     Accepted P Good GoodEnv KP Ap V i J shown := by
@@ -57,7 +59,7 @@ theorem shown_holds (hrun : ∀ c : Check, c.Needed → run c)
     {Sound : ℕ → Prop} (hpol : SoundPolicy V Sound) (hloc : S.Local)
     (hres : KernelsResolve P Sound) (hsound : KernelsSound P S Sound)
     (henv : EnvsCorrect P S GoodEnv)
-    {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal} {shown : List Shown}
+    {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal} {shown : List (Shown σ)}
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env (shown.map (·.1))) e.1 := by
