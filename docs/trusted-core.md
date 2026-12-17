@@ -21,7 +21,7 @@ Status: draft, 2026-12-14.
 - Merkle multi-proof verification and openings (environment, dependencies);
 - the axiom policy (`ax(d) ⊆ Ax`) and the kernel contract (`docs/protocol.md`);
 - the interface (cone) and its root;
-- journal v4: encoding, and the guest's computation of `kernels`, `uses` and `owner`;
+- the journal (`Formats/Journal.lean`): encoding, and the guest's computation of `kernels`, `uses` and `owner`;
 - the owner's approval: the ML-DSA-87 check (or a narrow interface to it);
 - the calls to the kernels, through a generic interface;
 - the verifier's rules: journal decoding and acceptance (`docs/protocol.md`, "Verification").
