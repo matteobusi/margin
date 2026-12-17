@@ -43,7 +43,8 @@ def validSigners (V : Policy) (L : TrustLists) (sigs : List Msg) : List ℕ :=
 def vcheck (P : Params σ) (V : Policy) (now : ℕ) (L : TrustLists) (sigs : List Msg) (i : ℕ)
     (J : Journal) (shown : List (Entry σ)) : VCheck → Bool
   -- The configuration is usable; the lists name each image and environment once.
-  | .configOK => V.signers ≠ [] ∧ 0 < V.threshold ∧ V.require ≠ [] ∧ V.require.all (· ≠ [])
+  | .configOK => V.signers ≠ [] ∧ 0 < V.threshold ∧ V.require ≠ [] ∧ V.require.all (· ≠ []) ∧
+      V.envRequire ≠ [] ∧ V.envRequire.all (· ≠ [])
   | .listsOK => (L.checkers.map (·.image)).Nodup ∧ (L.envs.map (·.root)).Nodup
   -- The lists: signed by `threshold` trusted signers, recent enough, not expired.
   | .signed => V.threshold ≤ (validSigners V L sigs).length
@@ -58,7 +59,8 @@ def vcheck (P : Params σ) (V : Policy) (now : ℕ) (L : TrustLists) (sigs : Lis
   | .policy => V.require.all fun c ↦ c.any (· ∈ J.kernels)
   -- The environment: listed and not revoked. Image and environment of the verifier's
   -- version; the image built with the version's axioms.
-  | .envListed => L.envs.any fun e ↦ e.root = J.env ∧ e.status ≠ .revoked
+  | .envListed => L.envs.any fun e ↦ e.root = J.env ∧ e.status ≠ .revoked ∧
+      V.envRequire.all fun c ↦ c.any (· ∈ e.checkedBy)
   | .formats => (L.checkers.all fun c ↦ c.image = i → c.format = V.format ∧ c.axioms = P.Ax) ∧
       L.envs.all fun e ↦ e.root = J.env → e.format = V.format
   -- The leaves: as many as the journal says, in strictly increasing name order; their

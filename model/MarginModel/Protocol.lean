@@ -170,10 +170,12 @@ structure ImageEntry where
   status : Status
   deriving DecidableEq, Repr
 
-/-- An environment's entry in the trust lists: its root, format version and status. -/
+/-- An environment's entry in the trust lists: its root, format version, the checkers
+that checked it (`checked_by`) and its status. -/
 structure EnvEntry where
   root : ℕ
   format : ℕ
+  checkedBy : List ℕ
   status : Status
   deriving DecidableEq, Repr
 
@@ -603,13 +605,15 @@ abbrev Check.Needed (c : Check) : Prop :=
 /-- A verifier's configuration: the list signers it trusts and the threshold `k` of
 `k`-of-`n`, the lowest list `sequence` it accepts, and its kernel policy (allow-list
 clauses: a journal passes if, for every clause, it lists at least one kernel of that
-clause; `[[a], [b]]` requires both `a` and `b`, `[[a, b]]` either); and the format version
-it implements. -/
+clause; `[[a], [b]]` requires both `a` and `b`, `[[a, b]]` either); the same over the
+checkers of the environment (`env_require`); and the format version it checks the
+receipt against. -/
 structure Policy where
   signers : List ℕ
   threshold : ℕ
   minSeq : ℕ
   require : List (List ℕ)
+  envRequire : List (List ℕ)
   format : ℕ
 
 /-- The checks of the verifier, in the order of `docs/protocol.md`, "Verification". -/
@@ -624,7 +628,8 @@ def VCheck.holds (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i :
     (J : Journal) (shown : List (Entry σ)) : VCheck → Prop
   -- The configuration is usable: signers, a positive threshold, a policy without empty
   -- clauses. The lists name each image and environment once.
-  | .configOK => V.signers ≠ [] ∧ 0 < V.threshold ∧ V.require ≠ [] ∧ ∀ c ∈ V.require, c ≠ []
+  | .configOK => V.signers ≠ [] ∧ 0 < V.threshold ∧ V.require ≠ [] ∧ (∀ c ∈ V.require, c ≠ []) ∧
+      V.envRequire ≠ [] ∧ ∀ c ∈ V.envRequire, c ≠ []
   | .listsOK => (L.checkers.map (·.image)).Nodup ∧ (L.envs.map (·.root)).Nodup
   -- At least `threshold` distinct trusted signers signed `L`; `L` is recent enough.
   | .signed => ∃ S : List ℕ, S.Nodup ∧ V.threshold ≤ S.length ∧ S ⊆ V.signers ∧
@@ -638,8 +643,9 @@ def VCheck.holds (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i :
   | .kernelsListed => ∀ k ∈ J.kernels, ∃ c ∈ L.checkers, c.image = i ∧ c.status ≠ .revoked ∧
       k ∈ c.kernels
   | .policy => ∀ c ∈ V.require, ∃ k ∈ c, k ∈ J.kernels
-  -- 6. `L` lists the environment, not revoked.
-  | .envListed => ∃ e ∈ L.envs, e.root = J.env ∧ e.status ≠ .revoked
+  -- 6. `L` lists the environment, not revoked, checked by checkers that meet `env_require`.
+  | .envListed => ∃ e ∈ L.envs, e.root = J.env ∧ e.status ≠ .revoked ∧
+      ∀ c ∈ V.envRequire, ∃ k ∈ c, k ∈ e.checkedBy
   -- 7. The entries of the image and of the environment are of the verifier's version.
   | .formats => (∀ c ∈ L.checkers, c.image = i → c.format = V.format) ∧
       ∀ e ∈ L.envs, e.root = J.env → e.format = V.format
@@ -655,8 +661,9 @@ def VAccepts (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : ℕ
 
 /-- The verifier checks the properties need. The others (`configOK`, `listsOK`, `recent`,
 `kernelsListed`) are not needed: `Properties.lean` proves the properties for a verifier
-that skips them. (`configOK` and `listsOK` guard what A4 assumes: a threshold of `0` makes
-`TrustedLists` false; a duplicate entry is not a correct list.) -/
+that skips them. (`configOK` guards what A4 assumes: a threshold of `0` makes
+`TrustedLists` false. `listsOK` makes a revocation mean one thing to every verifier: with
+an image listed twice, `accepted` and `revoked`, soundness still rests on A4.) -/
 abbrev VCheck.Needed (c : VCheck) : Prop :=
   c ∉ [VCheck.configOK, .listsOK, .recent, .kernelsListed]
 

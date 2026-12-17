@@ -518,10 +518,10 @@ environment `8` of version `2` (correct for its own version, which A4 lets list 
 sign; to version `1` it holds `badAxiom`). -/
 def L0 : TrustLists :=
   { sequence := 0, notAfter := 1, checkers := [⟨7, [0], 1, [], .accepted⟩],
-    envs := [⟨5, 1, .accepted⟩, ⟨8, 2, .accepted⟩] }
+    envs := [⟨5, 1, [0], .accepted⟩, ⟨8, 2, [0], .accepted⟩] }
 
 /-- The verifier: format version `1`; trusts signer `2`, threshold 1, requires kernel `0`. -/
-def V0 : Policy := { signers := [2], threshold := 1, minSeq := 0, require := [[0]], format := 1 }
+def V0 : Policy := { signers := [2], threshold := 1, minSeq := 0, require := [[0]], envRequire := [[0]], format := 1 }
 
 /-- What honest principals sign in the sanity checks: signer `2` signs `L0`, and `extra`. -/
 def Ap (extra : ℕ → Msg → Prop) (a : ℕ) (m : Msg) : Prop :=

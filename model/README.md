@@ -193,7 +193,11 @@ Five independent reviews found the rest:
    threshold of `0`, an empty policy, an image listed twice: now `configOK` and
    `listsOK`); lists used at their `not_after`; `refs` still free in the CE laws (fifth
    review: now fixed as the draft's, normative); rules not versioned with `ce1`; nested
-   environment blocks without the names the guest cannot compute.
+   environment blocks without the names the guest cannot compute;
+6. an incomplete list of a nested block's auxiliary names hiding axioms (the model gives
+   the guest and the kernels the same names, so it cannot show this: the bytes are not
+   linked to it yet); no `env_require` in layer 2; lists of two formats with no rule
+   against falling back.
 
 ## Build
 

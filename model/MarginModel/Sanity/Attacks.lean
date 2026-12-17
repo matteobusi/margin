@@ -341,7 +341,7 @@ def J9 (kernels : List ℕ) : Journal :=
     size := 1 }
 /-- Lists that accept image `9`. -/
 def L9 : TrustLists :=
-  { sequence := 0, notAfter := 1, checkers := [⟨9, [0], 1, [], .accepted⟩], envs := [⟨5, 1, .accepted⟩] }
+  { sequence := 0, notAfter := 1, checkers := [⟨9, [0], 1, [], .accepted⟩], envs := [⟨5, 1, [0], .accepted⟩] }
 
 /-- **Without `signed`**, lists signed by signer `3`, whom the verifier does not trust,
 accept the attacker's image. -/

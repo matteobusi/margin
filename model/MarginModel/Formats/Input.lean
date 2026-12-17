@@ -67,8 +67,10 @@ instance {N D : Type} [Codec N] [Codec D] : Codec (Opened N D) where
 * the environment: `env_root`, then the roots and sizes of its two trees (checked against
   `env_root`), the environment openings, and one absence proof (`lo`, `hi`) for each name
   the module's declarations define, in the order of `user` and of `names(d)`; and, for
-  each environment opening in order, the names of a nested block other than its key
-  (which the guest does not compute), each with its name-tree leaf, `[]` otherwise;
+  each environment opening in order, the auxiliary recursors of a nested block that the
+  run needs (which the guest does not compute), each with its name-tree leaf, `[]`
+  otherwise. A leaf shows a name is the block's, not that the list is complete: the
+  guest refuses a declaration that mentions a name it cannot resolve (`axiomsOK`);
 * `deps` (distinct journals; `cite` present exactly when the dependency's owner is not
   `owner`), then the dependency openings, in the order the kernels receive them (each
   source's `dep` an index into `deps`);
