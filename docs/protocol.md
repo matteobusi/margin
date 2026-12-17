@@ -75,8 +75,9 @@ the bound on `uvar`. `margin-core`'s encoders and parsers must refine it.
     when not empty, starts with `key(d)`. The guest computes `names(d)` only for what it
     may get as a user declaration or a dependency's entry (never a nested block); for an
     environment opening it uses the list the declaration leaf commits (A4);
-  - `refs(d)` exactly as `Decl.refs` of `Formats/Draft/CE.lean`, and which declarations
-    are assumed (axioms and statement forms) exactly as `Decl.assumed`. These are
+  - `refs(d)` exactly as `Decl.refs` of `Formats/Draft/CE.lean`, which declarations
+    are assumed (axioms and statement forms) exactly as `Decl.assumed`, and `names(d)`
+    of a non-nested declaration exactly as `Decl.names`. These are
     normative: they are about Lean's syntax trees, not bytes, and the laws alone would
     allow a `refs` that is always empty, which makes every closure check vacuous, or an
     axiom that is not counted in `ax`.
@@ -94,11 +95,12 @@ the bound on `uvar`. `margin-core`'s encoders and parsers must refine it.
   `margin/lists/v2`. `ce1` is this document's: it is frozen when v1 is released, and
   until then may change without a new name. The legacy code and releases up to 0.0.9
   hash `ce1/…` domains without the length prefix and are not `ce1` in this sense: no
-  list may carry their roots or images as `format_version: "ce1"`.
+  list may carry their roots or images as `format_version: "ce1"`, and no list signed
+  before the v1 release carries any `ce1` entry.
 - **Every hash has a domain**: every hash that the guest or the verifier computes or
   checks over protocol data is `H_dom(x) = H(str(dom) ‖ x)`, and every signed message
   starts with its domain the same way. Domains are distinct strings, so hashes of
-  different kinds differ unless SHA-256 collides. (Hashes of files that only identify
+  different kinds differ unless their two inputs collide. (Hashes of files that only identify
   them, such as the trust lists' file hashes and `guest_lock`, are plain SHA-256.)
 
 Every encoding reads back one way: an encoding followed by any bytes determines the value
@@ -660,7 +662,7 @@ A strand space in Lean, on top of
 | `receiptOK` | A1: a receipt is a symbolic term made only by a run |
 | `envListed`'s `env_require` | A4: listed environments are correct |
 | format versions | the model is one version: `P`, `Good` and `GoodEnv` are its, A4 speaks of its entries only, and `formats` refuses the others |
-| `allLeaves` | the root over the leaves, in order (`Tree.ofList`); count and order make the RFC 9162 root determine them (`Formats.root_inj`) |
+| `allLeaves` | the root over the leaves, in order (`Tree.ofList`); count and order make the RFC 9162 root determine them, unless two inputs of the two trees collide (`Formats.root_inj`) |
 | absence proofs | their result, `envDecl e n = none` (A4 makes `envDecl` a function) |
 | `axiomsOK` fails closed on a name that resolves to nothing | layers 1 and 2 (`Check.axiomsOK`) |
 
