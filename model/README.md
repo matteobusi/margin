@@ -38,9 +38,9 @@ The code (`margin-core`, through Aeneas) is layer 4.
 3. **`MarginModel/Sanity.lean`** and the files it lists: an honest execution that
    satisfies every hypothesis, and an attack for each check the properties need.
 4. **`MarginModel/Formats.lean`**: the byte formats, as Lean definitions, with proofs
-   that every encoding reads back one way, that A2 holds for them unless SHA-256 has
-   a collision (they satisfy the model's `HashLaws`), and that audit paths and absence
-   proofs are sound. CE's bytes are left to `margin-core`: only what CE must satisfy is
+   that every encoding reads back one way, that each law of A2 holds for them unless two
+   inputs the theorem names collide (`CollisionIn`), and that audit paths and absence
+   proofs are sound in the same sense. CE's bytes are left to `margin-core`: only what CE must satisfy is
    fixed (a non-normative draft shows it can be met).
 5. **`MarginModel/Algorithms.lean`**: layer 2, the roles as algorithms, each with its
    refinement theorem. **`MarginModel/Link.lean`**: layer 1's abstract parts, read off
@@ -80,7 +80,7 @@ the verifier could check would be a check instead (as `configOK` is).
 | `TrustedLists` (A4) | list signers and what they list | the signers; non-vacuous for every accepted configuration (`lists_satisfiable`) | only its configuration part: `configOK` |
 | `SoundPolicy` (A7) | which kernels are sound | the verifier's choice of policy | no: trust in kernels |
 | `KernelsResolve`, `KernelsSound` (A6, A7, A9) | kernels | kernel authors, reviews | no |
-| `Link/`: `ι` injective; no two declarations define a name (`hu`); the name tree lists every name (`hall`); a declaration defines a name | reading layer 1 off the bytes | CE (names are countable); A4; the guest refuses a block with no types | the guest checks the name tree's order (`absent_sound`), not its completeness |
+| `Link/`: `ι` injective; no two declarations define a name (`hu`); the name tree lists every name (`hall`) and is strictly sorted (`hs`); a declaration defines a name | reading layer 1 off the bytes | CE (names are countable); A4 (for environment declarations, including a block with no types); the guest refuses a user block with no types | no: the guest checks only that an absence proof's neighbours are adjacent and bracket the name, not the tree's order or completeness |
 | `EnvsCorrect`, `EnvsClosed` (A4) | listed environments | Lean's kernel at export, list signers | no |
 | `Semantics.Local` (A8) | Lean's meaning | Lean | no |
 | `Received` | what the verifier got | itself | given |
@@ -175,7 +175,10 @@ Not needed (`…_needed_only`):
   1's `envDecl` is not instantiated with `Link.envDeclOf`; `env_root` is not composed
   with the declaration and name roots (`Formats.envRoot_inj` is separate); no byte-level
   guest maps a `Formats.Input` to a layer-1 input; dependency openings, leaf salts, the
-  journal's bytes and the verifier's inputs; and leaf order (layer 2 sorts by name, the
+  journal's bytes and the verifier's inputs; layer 1's leaves and `Formats.leafHash`
+  (`root_ofList_link` takes any leaf hash), so what `allLeaves` needs is not composed;
+  the size of each named input set (a tree of more than `2^256` leaves collides by
+  pigeonhole: `root_inj` is meaningful for real sizes only); and leaf order (layer 2 sorts by name, the
   bytes by name hash: any strict order on names does for the proofs, and the link's
   injective `ι` cannot follow hash order on all names). That a salted leaf hides its entry from whoever lacks its salt is not
   modelled, only who gets which salt. The trust lists' JSON is not in `Formats/`.
@@ -195,7 +198,7 @@ openings (a private `Real.pi` changed what the environment's `Real.sin` meant to
 kernels); names could be captured across dependencies (`A`'s `L : d = 0` read with `B`'s
 `x`); and closure did not tell environment names from a dependency's own (`A`'s own
 `Real.pi`). Stating `openings_show_one_leaf` showed that a run's salt must be fresh.
-Six independent reviews found the rest:
+Independent reviews found the rest:
 
 1. built-in names (K3), names defined by inductive blocks, diamonds, per-leaf salts, the
    axiom rule, A6/A7 as kernels actually behave, statement-only openings (which needed

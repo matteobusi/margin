@@ -6,7 +6,8 @@ and `Codec`, in `Hash.lean`); the bytes of CE are fixed with `margin-core`, in t
 phase, shaped to the types the implementation has. This draft shows the requirements
 can be met, and is a starting point.
 
-**`Expr.refs`, `Decl.refs` and `Decl.assumed` are normative.** They are about Lean's syntax trees, not
+**`Expr.refs`, `Decl.refs`, `Decl.assumed` and `Decl.names` (for non-nested
+declarations) are normative.** They are about Lean's syntax trees, not
 bytes: whatever the bytes, a CE's `exprRefs` and `refs` return these names (a CE with
 `refs` always empty meets the `DeclForm` laws, and every closure check is then vacuous;
 one whose `assumed` leaves out axioms meets them too, and `ax(d)` then misses them).

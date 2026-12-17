@@ -82,8 +82,9 @@ declaration; `header(d)` mentions no more than `d`; `refs(d)` misses no name its
 expressions mention (`refs_complete`). What `exprRefs` and `refs` return is fixed for
 every CE: `Expr.refs` and `Decl.refs` of `Draft/CE.lean` (every constant, the structure
 of every projection, the type of every literal), which are normative although the draft's
-bytes are not. The laws alone would allow `refs` always empty. So is `assumed`, as the
-draft's `Decl.assumed`. `Draft/CE.lean` is one CE
+bytes are not. The laws alone would allow `refs` always empty. So are `assumed`, as the
+draft's `Decl.assumed`, and `names` for non-nested declarations, as `Decl.names` (the
+laws would allow leaving out a recursor, which `fresh` would then not check). `Draft/CE.lean` is one CE
 that satisfies all this. -/
 class DeclForm (N E : outParam Type) (D : Type) where
   key : D → N
