@@ -9,6 +9,10 @@ refinement theorem: whatever the function accepts, layer 1 accepts, so the prope
 * `Algorithms/Verifier.lean`: `verify`, and `verify_accepted`.
 * `Algorithms/Guest.lean`: `run` (Margin's image), `execution_refines`, `system_sound`
   (with `verify`), and `run_complete` (honest inputs are committed).
+* `Algorithms/Honest.lean`: where honest roles must agree: the owner's openings pass the
+  citer's `openedOnRoot` (`openLeaf_ok`); the guest's public journals pass the verifier's
+  checks on the receipt (`receipt_checks`).
 -/
 import MarginModel.Algorithms.Verifier
 import MarginModel.Algorithms.Guest
+import MarginModel.Algorithms.Honest

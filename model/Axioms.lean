@@ -78,3 +78,5 @@ open MarginModel
 #print axioms Algorithms.journal_proof_free
 #print axioms Formats.DeclForm.entry_proof_free
 #print axioms Sanity.formatsImage_needed
+#print axioms Algorithms.openLeaf_ok
+#print axioms Algorithms.receipt_checks

@@ -57,6 +57,7 @@ layer 4.
 | `…_needed_only` | the two above, for an image and a verifier that skip the checks not needed |
 | `published_attributed` | every published leaf was declared by a run of the tree whose owner is the journal's or is listed in `uses` |
 | `lists_satisfiable`, `lists_unsatisfiable` | for every configuration `configOK` accepts, A4 can hold with honest signers; with a threshold of `0` it cannot (the properties would be vacuous) |
+| `Algorithms.openLeaf_ok`, `Algorithms.receipt_checks` | honest roles agree: an owner's opening passes the citer's `openedOnRoot`; a public journal of `run` passes the verifier's checks on the receipt (count, strict order and root of the leaves) |
 | `Algorithms.journal_proof_free`, `Formats.DeclForm.entry_proof_free` | the journal, and a theorem's entry (so its leaf), are the same whatever the proofs |
 
 ## Assumptions: who guarantees them
