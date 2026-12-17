@@ -155,6 +155,12 @@ is one of them and it verifies; each `pk` counts once; it needs `k`.
   other kernels on the full export, off-chain (for example nanoda natively). The
   verifier's `env_require` policy applies to it, with the same clause rules as
   `require`.
+- **Nested blocks (A4).** Before signing a list, its signers check, for every pair of a
+  listed image and a listed environment of the same format version, that each kernel of
+  the image adds, for every nested inductive block of the environment, exactly the
+  `names(d)` its declaration leaf commits. Listing a new image re-checks it against
+  every listed environment; listing a new environment, against every listed image. A
+  pair that fails is not listed together: the image or the environment is withheld.
 
 ## Statuses
 

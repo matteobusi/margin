@@ -71,10 +71,15 @@ the bound on `uvar`. `margin-core`'s encoders and parsers must refine it.
     and kind** (theorem, definition or opaque) of `d`, so that it holds no value and no
     proof; it is not the encoding of any full declaration and is its own header;
   - `key(d)`, `names(d)`, `refs(d)`, `header(d)` and `entry(d)` as functions of `d`, as
-    defined below; `header` and `entry` keep the key, the names and the kind;
-  - `refs(d)` exactly as `Decl.refs` of `Formats/Draft/CE.lean`. This is normative: it
-    is about Lean's syntax trees, not bytes, and the laws alone would allow a `refs`
-    that is always empty, which makes every closure check vacuous.
+    defined below; `header` and `entry` keep the key, the names and the kind; `names(d)`,
+    when not empty, starts with `key(d)`. The guest computes `names(d)` only for what it
+    may get as a user declaration or a dependency's entry (never a nested block); for an
+    environment opening it uses the list the declaration leaf commits (A4);
+  - `refs(d)` exactly as `Decl.refs` of `Formats/Draft/CE.lean`, and which declarations
+    are assumed (axioms and statement forms) exactly as `Decl.assumed`. These are
+    normative: they are about Lean's syntax trees, not bytes, and the laws alone would
+    allow a `refs` that is always empty, which makes every closure check vacuous, or an
+    axiom that is not counted in `ax`.
 
   `Formats/Draft/CE.lean` is a CE that meets these; its bytes are not normative.
 - **Versions.** Every domain starts with the format version, `ce1`. CE's bytes, once
@@ -86,7 +91,10 @@ the bound on `uvar`. `margin-core`'s encoders and parsers must refine it.
   to them that changes what an accepted receipt means is a new version, with new domains,
   even if no encoding changes. The one exception is the trust lists' domain, `margin/lists/v2`: lists
   hold entries of several versions. **Protocol v1** is `ce1` with the lists of
-  `margin/lists/v2`.
+  `margin/lists/v2`. `ce1` is this document's: it is frozen when v1 is released, and
+  until then may change without a new name. The legacy code and releases up to 0.0.9
+  hash `ce1/…` domains without the length prefix and are not `ce1` in this sense: no
+  list may carry their roots or images as `format_version: "ce1"`.
 - **Every hash has a domain**: every hash that the guest or the verifier computes or
   checks over protocol data is `H_dom(x) = H(str(dom) ‖ x)`, and every signed message
   starts with its domain the same way. Domains are distinct strings, so hashes of
@@ -99,9 +107,10 @@ makes hashing injective. A parser accepts exactly the encodings of canonical val
 (`Parses`, with each format's `Canonical`) and refuses anything else, never normalizing
 it: a journal is `CE(J)` with no trailing bytes, `public` is `0` or `1`, `uvar` is in
 shortest form, and sorted lists are strictly sorted (so with no duplicates). For these formats every hash
-assumption of the model (A2) holds unless SHA-256 has a collision (`Formats/Hash.lean`),
-and audit paths and absence proofs are sound (`Formats/Paths.lean`).
-`Formats/Vectors.lean` has conformance vectors, checked by Lean's kernel: exact bytes for small values, the bytes hashed for the tree, leaf, environment-root, journal and approval domains (for given input digests: SHA-256 itself is the library's), RFC 9162 tree shapes, a journal and its approval messages. An implementation must reproduce them.
+assumption of the model (A2) holds unless two of the inputs hashed collide, inputs each
+theorem names (`CollisionIn`, `Formats/Hash.lean`), and audit paths and absence proofs
+are sound in the same sense (`Formats/Paths.lean`).
+`Formats/Vectors.lean` has conformance vectors, checked by Lean's kernel: exact bytes for small values, the bytes hashed for every domain but the trust lists' (for given input digests: SHA-256 itself is the library's), RFC 9162 tree shapes, a journal and its approval messages. An implementation must reproduce them.
 
 ### Declarations and names
 
@@ -323,7 +332,7 @@ of `Check` in the model.
      openings and user declarations, taken together, have no repetition.
 4. Declarations.
    - `userKinds`: every user declaration is a definition, a theorem, an opaque constant
-     or an inductive block, in full, and safe: no axioms, statement forms, `Quot`,
+     or an inductive block with at least one type, in full, and safe: no axioms, statement forms, `Quot`,
      `unsafe` or `partial` declarations, and no nested inductive blocks (whose names
      depend on the kernel's analysis). Nanoda runs with every axiom permitted, and a
      kernel takes a statement form as an axiom: both are refused here, and also by
@@ -508,7 +517,7 @@ What the guest guarantees about what it gives each kernel: the environment openi
 | # | Assumption |
 |---|---|
 | A1 | RISC Zero succinct receipts are perfect: a receipt for `(I, J)` exists only if some run of `I` produced `J` (knowledge soundness), and it shows nothing except `J` (zero knowledge). |
-| A2 | SHA-256 is an injective free function: no collisions, no inversion. That hashes of different domains differ is not assumed: it is proved for the formats (`Formats/Hash.lean`). |
+| A2 | Nobody finds a SHA-256 collision among the inputs the protocol hashes, or inverts it. (The model idealizes this as injective hashes with disjoint ranges, which no real hash is; the formats prove each such law unless two named inputs collide, `Formats/Hash.lean`. That hashes of different domains differ is proved, not assumed.) |
 | A3 | ML-DSA-87 is unforgeable: only the holder of `sk` can make a signature that verifies with `pk`. |
 | A4 | Fewer than `k` of the verifier's list signers are compromised, and honest signers sign only correct lists: each image not `revoked` is the reproducible build of the published guest of its format version with the kernels it lists; each environment not `revoked` is a release of Lean (and its packages) exported faithfully: its declaration keys are unique, each declaration leaf commits the `names(d)` Lean added, its name tree is strictly sorted and lists exactly those names, with the committed counts; it is closed (its declarations mention only its names); it defines the names in `Ax` and the names kernels expand literals into; every safe declaration with `ax(d) ⊆ Ax` holds (others are never opened, and nothing safe mentions them); every built-in name of a listed kernel means what that kernel assumes; and, for every nested block of a listed environment of its version, each kernel of a listed image adds exactly the names Lean adds (tested at listing). The default policy satisfies A7's clause condition. |
 | A5 | The guest is correct (lemma from Phase 2): if a run of `I` produces `J`, every check of "Run" holds for its input, and each kernel adapter gives its kernel exactly the context and the module. |
@@ -653,14 +662,14 @@ A strand space in Lean, on top of
 | format versions | the model is one version: `P`, `Good` and `GoodEnv` are its, A4 speaks of its entries only, and `formats` refuses the others |
 | `allLeaves` | the root over the leaves, in order (`Tree.ofList`); count and order make the RFC 9162 root determine them (`Formats.root_inj`) |
 | absence proofs | their result, `envDecl e n = none` (A4 makes `envDecl` a function) |
+| `axiomsOK` fails closed on a name that resolves to nothing | layers 1 and 2 (`Check.axiomsOK`) |
 
-Hashes are numbers, injective with disjoint ranges (A2), and trees are lists: the model
-checks the protocol's logic. `Formats/` checks the bytes: every encoding reads back one
-way; for any SHA-256 with no collision they satisfy the model's hash laws
-(`Formats.hashLaws`); audit paths and absence proofs are sound (`Formats/Paths.lean`); a
-statement form holds no proof (`DeclForm.header_proof_free`); an environment opening
-gives the kernels `d` or `header(d)` (`envOpening_sound`). Relating the model's hashes
-and declarations to digests and CE is Phase 2's refinement.
+Hashes are numbers, injective with disjoint ranges (A2), and trees are RFC 9162's: the
+model checks the protocol's logic. `Formats/` checks the bytes: every encoding reads back
+one way; each of the model's hash laws holds unless two named inputs collide; audit
+paths and absence proofs are sound (`Formats/Paths.lean`); a statement form holds no
+proof (`DeclForm.header_proof_free`); an environment opening gives the kernels `d` or
+`header(d)` (`envOpening_sound`). `Link/` relates parts of the two (below).
 
 **Results.** `receipts_valid` (P1, P2, P4); `verifier_sound` (P1 and P2 for an accepted
 receipt); `published_true` (P1's last item, for any semantics satisfying A8);
@@ -678,11 +687,14 @@ its checks (layer 1, `Protocol.lean`); and the roles as algorithms that run (lay
 layer 1's guest may commit, and whatever `verify` accepts, layer 1's verifier accepts, so
 the properties hold for the algorithms (`Algorithms.system_sound`); an honest input is
 committed (`Algorithms.run_complete`). The attacker exists only in layer 1. The formats
-(`Formats/`) are layer 3, and `Link/` reads layer 1's abstract parts off them: its
-interface root is the RFC 9162 root over leaf digests (`Link.root_ofList_link`); a
-declaration has `entry(d)`, `header(d)`, `names(d)` and only `refs(d)`; an environment
-opening or absence proof that verifies gives layer 1's `envOpened` and `fresh`
-(`Link.envOpening_link`, `Link.envDecl_link`, `Link.fresh_link`). The code is layer 4: A5 is Phase 2, in which the Aeneas output
+(`Formats/`) are layer 3. `Link/` has component lemmas toward reading layer 1 off them:
+the bytes' root is layer 1's tree folded with SHA-256 (`Link.root_ofList_link`); a
+declaration read from CE has `entry(d)`, `header(d)`, `names(d)` and only `refs(d)`; an
+environment opening or absence proof that verifies gives what layer 1's `envOpened` and
+`fresh` ask (`Link.envOpening_link`, `Link.envDecl_link`, `Link.fresh_link`). Not yet
+composed: layer 1's `envDecl` read off a listed environment, `env_root` with the two
+tree roots, a byte-level guest, dependency openings, leaf salts, the journal and the
+verifier's inputs; and leaf order (the model sorts by name, the bytes by name hash). The code is layer 4: A5 is Phase 2, in which the Aeneas output
 of `margin-core` must refine layer 2. Two things are below layer 2 and `margin-core`
 implements them besides: `receiptOK` (layer 2 has A1's symbolic receipts), and the order
 of lists, which layer 2 treats as sets: the encoder writes `kernels` and `uses` strictly
@@ -709,7 +721,7 @@ sorted by encoding, and the parser refuses an input whose `kernels` are not
 | A cite approval names no citer | the openings decide who can cite; one signature per module |
 | The guest computes the interface: exactly the cone of the module's own exports | no prover freedom. Not consent: a cite approval lets the citer publish any entry it was given |
 | Statement-only environment openings carry the header bytes, which are hashed and given to the kernels | the kernels get exactly what the leaf binds |
-| Formats defined in Lean (`Formats/`), the prose describes them | encodings proved to read back one way; A2 reduced to SHA-256 collisions; the target `margin-core` refines |
+| Formats defined in Lean (`Formats/`), the prose describes them | encodings proved to read back one way; A2 reduced to collisions among named inputs; the target `margin-core` refines |
 | CE's bytes left to `margin-core`; the protocol fixes only its requirements | they depend on the exporter and the kernel interface; the refinement target should match the implementation's types |
 | Every hash and signed message starts with its domain as a `str` (no bare tag bytes, so no RFC 9162 `0x00`/`0x01`) | one rule for domain separation, proved once; RFC 9162 keeps only the tree shape |
 | Leaves sorted by name hash; the verifier recomputes the root from all public ones | positions and distinct names checked at once; a private leaf's index shows nothing of the run's order |
