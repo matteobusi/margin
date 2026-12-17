@@ -110,12 +110,9 @@ and audit paths and absence proofs are sound (`Formats/Paths.lean`).
   `Quot.ind`; for an inductive block, its types, then the constructors of each type, then
   the recursor `T.rec` of each type. (Nested blocks, whose auxiliary recursors depend on
   the kernel's analysis, are refused in modules in `ce1`: `userKinds`. For a nested
-  environment block, the guest computes the names above and does not reproduce the
-  auxiliary recursors `T.rec_1`, …: the prover gives those it needs in the input's
-  `nestedNames`, each with its name-tree leaf, which maps it to `key(d)`. A leaf proves
-  that a name belongs to the block, not that the list is complete: an omitted name is
-  one the guest cannot resolve, and `axiomsOK` refuses a declaration that mentions a
-  name it cannot resolve.) `key(d)` is the
+  environment block, `names(d)` includes the auxiliary recursors `T.rec_1`, …, as Lean's
+  kernel added them at export; the guest does not compute them but takes `names(d)`
+  from the opening, which the declaration-tree leaf commits.) `key(d)` is the
   first of them. Every rule about names below is about
   every name in `names(d)`; `key(d)` only orders and identifies leaves. A declaration
   *defines* `n` if `n ∈ names(d)`. A block is one declaration: it is opened, published
@@ -138,7 +135,7 @@ and audit paths and absence proofs are sound (`Formats/Paths.lean`).
   proofs, and `d` itself if it is an axiom or a statement form (both are taken without
   checking). Strictly sorted by `CE(n)` as bytes.
 - `name_hash(n) = H_{ce1/name}(CE(n))`, `decl_hash(d) = H_{ce1/decl}(CE(d))`,
-  `axioms_hash(A) = H_{ce1/axioms}(CE(A))`.
+  `axioms_hash(A) = H_{ce1/axioms}(CE(A))`, `names_hash(d) = H_{ce1/names}(CE(names(d)))`.
 
 ### Environment root
 
@@ -149,7 +146,7 @@ big-endian numbers (byte by byte).
 
 - the **declaration tree**, one leaf per declaration, sorted by `name_hash(key(d))`,
   strictly increasing (keys are unique):
-  `H_{ce1/leaf/env-decl}(name_hash(key(d)) ‖ decl_hash(header(d)) ‖ decl_hash(d) ‖ axioms_hash(ax(d)))`;
+  `H_{ce1/leaf/env-decl}(name_hash(key(d)) ‖ decl_hash(header(d)) ‖ decl_hash(d) ‖ axioms_hash(ax(d)) ‖ names_hash(d))`;
 - the **name tree**, one leaf per name `n` in `names(d)` of every declaration, sorted by
   `name_hash(n)`, strictly increasing: `H_{ce1/leaf/env-name}(name_hash(n) ‖ name_hash(key(d)))`.
 
@@ -172,10 +169,12 @@ nothing if `name_count = 0` and `name_root = H_{ce1/empty}()`.
 ### Openings
 
 - An **environment opening** (`EnvOpening`) is a declaration `d` of the declaration tree,
-  with `ax(d)` and its audit path: `full(d)`, or `stmt(h, decl_hash(d))`, the bytes `h`
-  of `header(d)`, for a theorem, safe definition or safe opaque. The guest checks the
-  leaf from `h`'s hash and the given `decl_hash(d)`, and gives the kernels `d`, or `h`:
-  never a declaration it did not hash (`envOpening_sound`: they get `d` or `header(d)`).
+  with `ax(d)`, `names(d)` and its audit path: `full(d)`, or `stmt(h, decl_hash(d))`,
+  the bytes `h` of `header(d)`, for a theorem, safe definition or safe opaque. The guest
+  checks the leaf from `h`'s hash and the given `decl_hash(d)`, gives the kernels `d`, or
+  `h`: never a declaration it did not hash, and uses the names it was given, which the
+  leaf commits (`envOpening_sound`: they get `d` or `header(d)`, with `ax(d)` and
+  `names(d)`).
 - A **dependency opening** (`DepOpening`) is a leaf of a dependency's interface:
   `entry(d)` (a theorem's statement, anything else in full), `ax(d)`, the leaf's salt and
   its audit path, for each dependency it is opened from (see "Diamonds"). Leaves commit
@@ -341,7 +340,7 @@ of `Check` in the model.
      committed `ax`, not its own name), the computed `ax` of an earlier user declaration,
      and `d` itself if it is an axiom or a statement form (which `userKinds` refuses). A
      name `d` mentions that resolves to no declaration of the context or the module
-     refuses the run (so an incomplete `nestedNames` cannot hide axioms). It records it,
+     refuses the run. It records it,
      and requires `ax(d) ⊆ Ax`, the version's allowed axioms (`propext`, `Quot.sound`,
      `Classical.choice`). `sorryAx`,
      `Lean.ofReduceBool`, `Lean.ofReduceNat` and `Lean.trustCompiler` are axioms outside
@@ -511,7 +510,7 @@ What the guest guarantees about what it gives each kernel: the environment openi
 | A1 | RISC Zero succinct receipts are perfect: a receipt for `(I, J)` exists only if some run of `I` produced `J` (knowledge soundness), and it shows nothing except `J` (zero knowledge). |
 | A2 | SHA-256 is an injective free function: no collisions, no inversion. That hashes of different domains differ is not assumed: it is proved for the formats (`Formats/Hash.lean`). |
 | A3 | ML-DSA-87 is unforgeable: only the holder of `sk` can make a signature that verifies with `pk`. |
-| A4 | Fewer than `k` of the verifier's list signers are compromised, and honest signers sign only correct lists: each image not `revoked` is the reproducible build of the published guest of its format version with the kernels it lists; each environment not `revoked` is a release of Lean (and its packages) exported faithfully: its declaration keys are unique, its name tree is strictly sorted and lists exactly the names its declarations define, with the committed counts; it is closed (its declarations mention only its names); it defines the names in `Ax` and the names kernels expand literals into; every safe declaration with `ax(d) ⊆ Ax` holds (others are never opened, and nothing safe mentions them); every built-in name of a listed kernel means what that kernel assumes; and, for every nested block of a listed environment of its version, each kernel of a listed image adds exactly the names Lean adds (tested at listing). The default policy satisfies A7's clause condition. |
+| A4 | Fewer than `k` of the verifier's list signers are compromised, and honest signers sign only correct lists: each image not `revoked` is the reproducible build of the published guest of its format version with the kernels it lists; each environment not `revoked` is a release of Lean (and its packages) exported faithfully: its declaration keys are unique, each declaration leaf commits the `names(d)` Lean added, its name tree is strictly sorted and lists exactly those names, with the committed counts; it is closed (its declarations mention only its names); it defines the names in `Ax` and the names kernels expand literals into; every safe declaration with `ax(d) ⊆ Ax` holds (others are never opened, and nothing safe mentions them); every built-in name of a listed kernel means what that kernel assumes; and, for every nested block of a listed environment of its version, each kernel of a listed image adds exactly the names Lean adds (tested at listing). The default policy satisfies A7's clause condition. |
 | A5 | The guest is correct (lemma from Phase 2): if a run of `I` produces `J`, every check of "Run" holds for its input, and each kernel adapter gives its kernel exactly the context and the module. |
 | A6 | Kernels resolve names: given a context satisfying K1, a kernel accepts a module only if each of its declarations mentions only names defined before it, or by itself, and defines no name twice; and the names a kernel adds for `d` are exactly `names(d)`. |
 | A7 | Some kernel of every accepted journal is sound: at least one clause of the verifier's policy contains only sound kernels. A sound kernel refuses a theorem whose type is not a proposition, and, given a context satisfying K1–K5 (in particular, a module without axioms or statement forms), accepts declaration `d` with `ax(d) ⊆ Ax` only if `d` holds whenever the context declarations with `ax ⊆ Ax` hold, names read as the kernel reads them. |
@@ -679,7 +678,11 @@ its checks (layer 1, `Protocol.lean`); and the roles as algorithms that run (lay
 layer 1's guest may commit, and whatever `verify` accepts, layer 1's verifier accepts, so
 the properties hold for the algorithms (`Algorithms.system_sound`); an honest input is
 committed (`Algorithms.run_complete`). The attacker exists only in layer 1. The formats
-(`Formats/`) are layer 3; the code is layer 4: A5 is Phase 2, in which the Aeneas output
+(`Formats/`) are layer 3, and `Link/` reads layer 1's abstract parts off them: its
+interface root is the RFC 9162 root over leaf digests (`Link.root_ofList_link`); a
+declaration has `entry(d)`, `header(d)`, `names(d)` and only `refs(d)`; an environment
+opening or absence proof that verifies gives layer 1's `envOpened` and `fresh`
+(`Link.envOpening_link`, `Link.envDecl_link`, `Link.fresh_link`). The code is layer 4: A5 is Phase 2, in which the Aeneas output
 of `margin-core` must refine layer 2. Two things are below layer 2 and `margin-core`
 implements them besides: `receiptOK` (layer 2 has A1's symbolic receipts), and the order
 of lists, which layer 2 treats as sets: the encoder writes `kernels` and `uses` strictly
