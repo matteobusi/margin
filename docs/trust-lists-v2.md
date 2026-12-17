@@ -35,11 +35,13 @@ verifiers never read one signed file differently:
 - digests, image IDs, keys and commits are lowercase hex of their exact length (32-byte
   digests: 64 characters; git commits: 40);
 - numbers are integers in `[0, 2^53)`;
-- `not_after` and `since` are RFC 3339 UTC instants with `Z`
+- `not_after` and `since` are RFC 3339 UTC instants with `Z` and no fractional seconds
   (`2027-03-14T00:00:00Z`); a list is valid while the current time is strictly before
   `not_after`;
-- names (`Ax`, built-in names) are Lean names in their text form (as Lean prints them,
-  `«»` included), compared as strings;
+- names (`Ax`, built-in names) are Lean names in their text form, compared as strings:
+  components separated by `.`, a string component wrapped in `«»` unless it is an
+  identifier atom, a numeric component in decimal (Lean 4's `Name.toString` with
+  escaping); lists of names are sorted by UTF-8 bytes, strictly;
 - kernel IDs are written `name@version/source/patches/config` (`docs/protocol.md`,
   "Journal"), and compared as their fields.
 
@@ -113,7 +115,8 @@ is one of them and it verifies; each `pk` counts once; it needs `k`.
   `Ax`). A verifier accepts only entries of the versions it implements, and an image only
   with an environment of the same version.
 - `axioms`: the allowed axioms `Ax` compiled into the guest, shown so that verifiers see
-  what they accept; it must equal the version's `Ax`, or the verifier refuses the entry.
+  what they accept, sorted by UTF-8 bytes; it must equal the version's `Ax`, exactly, or
+  the verifier refuses the entry.
   Every user declaration must have `ax(d) ⊆ Ax`; `sorryAx` and the compiler axioms are
   simply not in `Ax`.
 - A kernel's `patches` and `config` hashes are computed as in `docs/protocol.md`
@@ -167,8 +170,14 @@ refused.
 
 ## `sequence` and expiry
 
-`sequence` and `not_after` are the manifest's. Each published change increases
-`sequence`. Three rules stop an attacker from serving an
+`sequence` and `not_after` are the manifest's. Each signed manifest, a re-signing with
+no change included, increases `sequence`.
+
+**New list formats.** The list format is the manifest's domain (`margin/lists/v2`). A
+new format, even one that only adds a field, is a new domain, published next to the old
+one for as long as deployed verifiers read it, each with its own `sequence`; a verifier
+uses the newest format it implements. (An unknown field refuses a list, so adding one in
+place would stop every deployed verifier.) Three rules stop an attacker from serving an
 older signed list from before a revocation:
 
 - **Expiry.** Every list has `not_after`, a date covered by the signatures. The verifier
@@ -189,7 +198,8 @@ protocol model.
 `require` is a list of clauses; each clause is a list of exact kernel IDs
 (`name@version/source/patches/config`). `env_require` has the same clause rules over
 checker IDs: kernel IDs, or `lean4@<githash>` for Lean's own kernel at export; it applies
-to the `checked_by` of the environment entry. A journal satisfies the policy if, for every clause, at least
+to the `checked_by` of the environment entry. A checker ID is a kernel ID or
+`lean4@` followed by a 40-character commit; no kernel is named `lean4`. A journal satisfies the policy if, for every clause, at least
 one kernel in `J.kernels` is in the clause.
 
 | Policy | `require` |
@@ -227,3 +237,4 @@ one kernel in `J.kernels` is in the clause.
 | The axiom policy is fixed in the guest | Shown in the entry (`axioms`) |
 | Unknown statuses, formats or fields | Refused |
 | The default `signers.json` (the release key) comes from the website | Trust on first use, documented; publish the key in more places |
+| The release key signed raw `SHA256SUMS` bytes, without a domain (legacy) | A list-signer key signs only messages that start with a domain; release checksums are signed under `margin/release/v1` |

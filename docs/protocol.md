@@ -56,7 +56,7 @@ specification. `margin-core`'s encoders and parsers must refine it.
 
 - `H` is SHA-256; `‖` is concatenation.
 - `u8` is a byte; `u32` is 4 bytes, little-endian; `uvar` is unsigned LEB128, shortest
-  form, at most `2^64 − 1`; `str` is the UTF-8 byte length (`uvar`), then the bytes,
+  form, at most `2^64 − 1` (a parser rule beyond the Lean, whose `uvar` is unbounded); `str` is the UTF-8 byte length (`uvar`), then the bytes,
   which must be valid UTF-8; `list` is the count (`uvar`), then the elements; a 32-byte
   digest is its bytes. Byte strings are ordered lexicographically, a proper prefix first.
 - `CE` is the canonical encoding of Lean's names and declarations. Its bytes are fixed
@@ -70,15 +70,22 @@ specification. `margin-core`'s encoders and parsers must refine it.
     and kind** (theorem, definition or opaque) of `d`, so that it holds no value and no
     proof; it is not the encoding of any full declaration and is its own header;
   - `key(d)`, `names(d)`, `refs(d)`, `header(d)` and `entry(d)` as functions of `d`, as
-    defined below; `header` and `entry` keep the key, the names and the kind.
+    defined below; `header` and `entry` keep the key, the names and the kind;
+  - `refs(d)` exactly as `Decl.refs` of `Formats/Draft/CE.lean`. This is normative: it
+    is about Lean's syntax trees, not bytes, and the laws alone would allow a `refs`
+    that is always empty, which makes every closure check vacuous.
 
-  `Formats/Draft/CE.lean` is a non-normative CE that meets these.
+  `Formats/Draft/CE.lean` is a CE that meets these; its bytes are not normative.
 - **Versions.** Every domain starts with the format version, `ce1`. CE's bytes, once
   fixed, are part of `ce1`: any change to them or to any format here is a new version
   with new domains (`ce2/…`), so that no hash, root or signed message of one version is
   valid in another. `Ax` is part of the version too, and so are owner IDs and approvals:
-  a new version gives every owner a new ID, on purpose. The one exception is the trust
-  lists' domain, `margin/lists/v2`: lists hold entries of several versions.
+  a new version gives every owner a new ID, on purpose. So are the rules: the checks of
+  "Run" and "Verification", the kernel contract and what A4 asks of an image. A change
+  to them that changes what an accepted receipt means is a new version, even with the
+  same bytes. The one exception is the trust lists' domain, `margin/lists/v2`: lists
+  hold entries of several versions. **Protocol v1** is `ce1` with the lists of
+  `margin/lists/v2`.
 - **Every hash has a domain**: every hash that the guest or the verifier computes or
   checks over protocol data is `H_dom(x) = H(str(dom) ‖ x)`, and every signed message
   starts with its domain the same way. Domains are distinct strings, so hashes of
@@ -103,7 +110,8 @@ and audit paths and absence proofs are sound (`Formats/Paths.lean`).
   the recursor `T.rec` of each type. (Nested blocks, whose auxiliary recursors depend on
   the kernel's analysis, are refused in modules in `ce1`: `userKinds`. For a nested
   environment block, the guest does not reproduce that naming: its other names are those
-  the name tree maps to `key(d)`, each given with its name-tree path.) `key(d)` is the
+  the name tree maps to `key(d)`, each given with its name-tree leaf, in the input's
+  `nestedNames`.) `key(d)` is the
   first of them. Every rule about names below is about
   every name in `names(d)`; `key(d)` only orders and identifies leaves. A declaration
   *defines* `n` if `n ∈ names(d)`. A block is one declaration: it is opened, published
@@ -324,8 +332,11 @@ of `Check` in the model.
      after the environment openings and the dependency openings.
 6. Axioms.
    - `axiomsOK`: for every user declaration `d`, the guest computes `ax(d)` from the
-     `ax` of the declarations it mentions (and `d` itself if it is an axiom or a statement
-     form), records it,
+     `ax` of the declarations it mentions: the committed `ax` of an environment or
+     dependency declaration (a dependency's theorem, opened as a statement form, adds its
+     committed `ax`, not its own name), the computed `ax` of an earlier user declaration,
+     and `d` itself if it is an axiom or a statement form (which `userKinds` refuses). It
+     records it,
      and requires `ax(d) ⊆ Ax`, the version's allowed axioms (`propext`, `Quot.sound`,
      `Classical.choice`). `sorryAx`,
      `Lean.ofReduceBool`, `Lean.ofReduceNat` and `Lean.trustCompiler` are axioms outside
@@ -412,34 +423,36 @@ as the release in the image's entry (`risc0.version`) serializes it; `leaves` is
 `env_root` (`Formats/Input.lean`). An owner gives a citer a `Citation`: the module's
 journal, receipt, `cite` approval and openings.
 
-1. `signed`: the trust lists' manifest is signed by at least `k` of the verifier's `n`
-   list signers.
-2. `recent`: the manifest's `sequence` is at least the verifier's floor, and its
-   `not_after` has not passed.
-3. `receiptOK`: the receipt is succinct and verifies against image `I`, with the control
+1. `configOK`: the verifier's configuration has at least one list signer, a threshold
+   `k > 0`, and a kernel policy with at least one clause, none empty.
+2. `listsOK`: the lists name each image and each environment root at most once.
+3. `signed`: the trust lists' manifest is signed by at least `k` of the verifier's `n`
+   list signers, counted once per distinct key.
+4. `recent`: the manifest's `sequence` is at least the verifier's floor, and the current
+   time is strictly before its `not_after`.
+5. `receiptOK`: the receipt is succinct and verifies against image `I`, with the control
    root of `I`'s entry; its claim has exit code `Halted(0)` and no unresolved
    assumptions. (The guest's `env::verify` of a dependency asserts the same, and the
    final receipt resolves every assumption.)
-4. `imageListed`: `I` is in `L.checkers` with status `accepted` or `superseded`.
-5. `isPublic`: `J.public = true`: a module receipt is never accepted on its own.
-6. `selfId`: `J.self_id = I`.
-7. `kernelsListed`: every kernel in `J.kernels` is listed for `I`.
-8. `policy`: `J.kernels` satisfies the kernel policy: for every clause, one of its kernels
+6. `imageListed`: `I` is in `L.checkers` with status `accepted` or `superseded`.
+7. `isPublic`: `J.public = true`: a module receipt is never accepted on its own.
+8. `selfId`: `J.self_id = I`.
+9. `kernelsListed`: every kernel in `J.kernels` is listed for `I`.
+10. `policy`: `J.kernels` satisfies the kernel policy: for every clause, one of its kernels
    is in `J.kernels`.
-9. `envListed`: `J.env_root` is in `L.envs` with status `accepted` or `superseded`, and
+11. `envListed`: `J.env_root` is in `L.envs` with status `accepted` or `superseded`, and
    its `checked_by` satisfies the `env_require` policy.
-10. `formats`: the entries of `I` and of `J.env_root` are of the verifier's format
+12. `formats`: the entries of `I` and of `J.env_root` are of the verifier's format
     version, and `I`'s `axioms` are that version's `Ax`. A4 vouches for an entry only
     for its own version: an environment correct for `ce2` is read by a `ce1` image with
     `ce1`'s CE and `Ax`.
-11. `allLeaves`: `leaves` are `J.iface_size` public leaves, sorted by name hash, strictly
+13. `allLeaves`: `leaves` are `J.iface_size` public leaves, sorted by name hash, strictly
     increasing, whose RFC 9162 root is `J.iface_root` (a root over a fixed count
     determines its leaves: `Formats.root_inj`).
 
 The kernel policy is the verifier's choice: an allow-list of exact kernel IDs, in
 clauses that must all hold (`docs/trust-lists-v2.md`). The default policy is part of the
-signed lists. A verifier refuses a configuration with no list signer, a threshold of
-`0`, an empty policy or an empty clause; it counts signatures by distinct public key.
+signed lists.
 
 A verifier reads a name as the declaration that defines it: the environment's, or the
 published leaf whose `names(d)` contains it. A name is an environment name if the
@@ -453,7 +466,9 @@ must, for each published leaf:
 3. show every subterm that mentions such a name, explicitly: notation, coercions,
    implicit and instance arguments are not hidden (`instance : OfNat Nat 2 := ⟨3⟩` makes
    `2 = 3` read as true);
-4. show `note`, `module` and names as text from the owner, not as claims of Margin.
+4. show `note`, `module` and names as text from the owner, not as claims of Margin, with
+   control and bidirectional characters escaped (a U+202E in a `«»` name reorders what
+   follows it).
 
 ## Kernel contract
 
@@ -490,7 +505,7 @@ What the guest guarantees about what it gives each kernel: the environment openi
 | A1 | RISC Zero succinct receipts are perfect: a receipt for `(I, J)` exists only if some run of `I` produced `J` (knowledge soundness), and it shows nothing except `J` (zero knowledge). |
 | A2 | SHA-256 is an injective free function: no collisions, no inversion. That hashes of different domains differ is not assumed: it is proved for the formats (`Formats/Hash.lean`). |
 | A3 | ML-DSA-87 is unforgeable: only the holder of `sk` can make a signature that verifies with `pk`. |
-| A4 | Fewer than `k` of the verifier's list signers are compromised, and honest signers sign only correct lists: each image not `revoked` is the reproducible build of the published guest of its format version with the kernels it lists; each environment not `revoked` is a release of Lean (and its packages) exported faithfully: its declaration keys are unique, its name tree is strictly sorted and lists exactly the names its declarations define, with the committed counts; it is closed (its declarations mention only its names); it defines the names in `Ax` and the names kernels expand literals into; every safe declaration with `ax(d) ⊆ Ax` holds (others are never opened, and nothing safe mentions them); and every built-in name of a listed kernel means what that kernel assumes. The default policy satisfies A7's clause condition. |
+| A4 | Fewer than `k` of the verifier's list signers are compromised, and honest signers sign only correct lists: each image not `revoked` is the reproducible build of the published guest of its format version with the kernels it lists; each environment not `revoked` is a release of Lean (and its packages) exported faithfully: its declaration keys are unique, its name tree is strictly sorted and lists exactly the names its declarations define, with the committed counts; it is closed (its declarations mention only its names); it defines the names in `Ax` and the names kernels expand literals into; every safe declaration with `ax(d) ⊆ Ax` holds (others are never opened, and nothing safe mentions them); every built-in name of a listed kernel means what that kernel assumes; and, for every nested block of a listed environment of its version, each kernel of a listed image adds exactly the names Lean adds (tested at listing). The default policy satisfies A7's clause condition. |
 | A5 | The guest is correct (lemma from Phase 2): if a run of `I` produces `J`, every check of "Run" holds for its input, and each kernel adapter gives its kernel exactly the context and the module. |
 | A6 | Kernels resolve names: given a context satisfying K1, a kernel accepts a module only if each of its declarations mentions only names defined before it, or by itself, and defines no name twice; and the names a kernel adds for `d` are exactly `names(d)`. |
 | A7 | Some kernel of every accepted journal is sound: at least one clause of the verifier's policy contains only sound kernels. A sound kernel refuses a theorem whose type is not a proposition, and, given a context satisfying K1–K5 (in particular, a module without axioms or statement forms), accepts declaration `d` with `ax(d) ⊆ Ax` only if `d` holds whenever the context declarations with `ax ⊆ Ax` hold, names read as the kernel reads them. |
@@ -623,7 +638,8 @@ A strand space in Lean, on top of
 | `kernelsInImage` | none: a kernel is a parameter of the image |
 | `userKinds` | only assumed declarations (`isAxiom`: axioms and statement forms), which `axiomsOK` and `fresh` already refuse; the rest (`unsafe`, `partial`, `Quot`, nested blocks) is not in the model, so the check is needed though the model does not show it |
 | `kernelsAccept`'s kernel contract | `WellScoped` (K1), `BuiltinsStd` (K3), no assumed module declarations (K4), `axiomsOK` (K5), hypotheses of A6 and A7 |
-| `notReserved` | over one list of built-in names, the image's |
+| `notReserved` | over one list of built-in names for all images (`Params.builtins`): exact for one image, or for images whose kernels have the same built-ins. No attack: a tree has one image (`depsSameImage`); per-image lists in the model do not change the protocol |
+| `configOK`, `listsOK` | in `VCheck`, not needed by the properties: `TrustedLists` (A4) already rules out what they refuse |
 | statement-only environment openings | `Input.stmtOnly`; A9 is `Completes` in A7; each run is read in full (`fullMeaning`); that the bytes give the kernels `d` or `header(d)` is `Formats.envOpening_sound` |
 | the interface, computed by the guest | layer 1: an input that `exportsIn`, `ifaceCone` and `coneClosed` make the cone of the exports; layer 2: computed (`Algorithms.cone`, sorted by name), the two cone checks then proved |
 | `recent`'s `not_after`; `formats`' `axioms`; `allLeaves`' count and order | layer 2 (`Algorithms.verify`); the properties do not need them |
