@@ -625,7 +625,8 @@ A strand space in Lean, on top of
 | `kernelsAccept`'s kernel contract | `WellScoped` (K1), `BuiltinsStd` (K3), no assumed module declarations (K4), `axiomsOK` (K5), hypotheses of A6 and A7 |
 | `notReserved` | over one list of built-in names, the image's |
 | statement-only environment openings | `Input.stmtOnly`; A9 is `Completes` in A7; each run is read in full (`fullMeaning`); that the bytes give the kernels `d` or `header(d)` is `Formats.envOpening_sound` |
-| the interface, computed by the guest | an input that `exportsIn`, `ifaceCone` and `coneClosed` make the cone of the exports |
+| the interface, computed by the guest | layer 1: an input that `exportsIn`, `ifaceCone` and `coneClosed` make the cone of the exports; layer 2: computed (`Algorithms.cone`, sorted by name), the two cone checks then proved |
+| `recent`'s `not_after`; `formats`' `axioms`; `allLeaves`' count and order | layer 2 (`Algorithms.verify`); the properties do not need them |
 | `receiptOK` | A1: a receipt is a symbolic term made only by a run |
 | `envListed`'s `env_require` | A4: listed environments are correct |
 | format versions | the model is one version: `P`, `Good` and `GoodEnv` are its, A4 speaks of its entries only, and `formats` refuses the others |
@@ -645,11 +646,19 @@ receipt); `published_true` (P1's last item, for any semantics satisfying A8);
 `entries_proof_free`, `proofs_not_transmitted`, `openings_show_one_leaf` (by
 construction; weaker than P3, which is not proved). For each check the properties use,
 `Sanity/` has an attack without it; `Properties.lean` proves the properties without the
-others. No `sorry`, only Lean's standard axioms. What each check is for, what is not
-modelled, and what the model and four independent reviews found: `model/README.md`.
+others; per-name `fresh` and per-source `openedClosed` each have an attack on the
+narrower check. No `sorry`, only Lean's standard axioms. What each check is for, what is
+not modelled, and what the model and the independent reviews found: `model/README.md`.
 
-A5 is Phase 2: `Check` becomes the specification that the Aeneas output of `margin-core`
-must refine.
+**Layers.** The model reads at three levels, each linked to the one above by a
+refinement theorem: the properties (layer 0, `Properties.lean`); the strand space with
+its checks (layer 1, `Protocol.lean`); and the roles as algorithms that run (layer 2,
+`Algorithms/`): the guest `run` and the verifier `verify`. Whatever `run` commits,
+layer 1's guest may commit, and whatever `verify` accepts, layer 1's verifier accepts, so
+the properties hold for the algorithms (`Algorithms.system_sound`); an honest input is
+committed (`Algorithms.run_complete`). The attacker exists only in layer 1. The formats
+(`Formats/`) are layer 3; the code is layer 4: A5 is Phase 2, in which the Aeneas output
+of `margin-core` must refine layer 2.
 
 ## Decisions
 
