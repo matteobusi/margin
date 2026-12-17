@@ -55,6 +55,24 @@ layer 4.
 | `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment of the verifier's version; the approvals of the owner and of every other owner whose modules were used; leaves with allowed axioms; a good tree of runs for every kernel the journal lists, every other owner in it listed in `uses` (P2); leaves that are exactly the final interface; and, if a clause of the policy has only kernels that resolve names (A6), leaves whose names all resolve and that mean what the kernels checked |
 | `published_true` | for any semantics of statements in which meaning is local (A8): under A4, A6, A7 with A9 (for the kernels of one policy clause) and correct, closed environments, every published leaf holds, read as a reader reads it |
 | `…_needed_only` | the two above, for an image and a verifier that skip the checks not needed |
+| `published_attributed` | every published leaf was declared by a run of the tree whose owner is the journal's or is listed in `uses` |
+| `lists_satisfiable`, `lists_unsatisfiable` | for every configuration `configOK` accepts, A4 can hold with honest signers; with a threshold of `0` it cannot (the properties would be vacuous) |
+| `Algorithms.journal_proof_free`, `Formats.DeclForm.entry_proof_free` | the journal, and a theorem's entry (so its leaf), are the same whatever the proofs |
+
+## Assumptions: who guarantees them
+
+Every hypothesis of the properties, and why the verifier does not check it. A hypothesis
+the verifier could check would be a check instead (as `configOK` is).
+
+| Hypothesis | About | Guaranteed by | Can the verifier check it? |
+|---|---|---|---|
+| `Execution` | what principals can do (A1, A3) | cryptography, the roles | no |
+| `TrustedLists` (A4) | list signers and what they list | the signers; non-vacuous for every accepted configuration (`lists_satisfiable`) | only its configuration part: `configOK` |
+| `SoundPolicy` (A7) | which kernels are sound | the verifier's choice of policy | no: trust in kernels |
+| `KernelsResolve`, `KernelsSound` (A6, A7, A9) | kernels | kernel authors, reviews | no |
+| `EnvsCorrect`, `EnvsClosed` (A4) | listed environments | Lean's kernel at export, list signers | no |
+| `Semantics.Local` (A8) | Lean's meaning | Lean | no |
+| `Received` | what the verifier got | itself | given |
 
 ## What each check is for
 

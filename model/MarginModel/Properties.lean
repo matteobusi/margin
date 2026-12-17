@@ -117,6 +117,25 @@ theorem verifier_sound (hE : Execution (guest P Good) KP Ap B) (V : Policy)
   let ⟨_, hv⟩ := received
   verifier_sound_with (fun _ _ ↦ trivial) hE.1 hE.2 lists.1 lists.2 hv (fun c _ ↦ hacc c)
 
+/-- **Every published leaf is attributed.** Each was declared by a run of the final run's
+tree whose owner is the journal's owner or an owner listed in `uses`, and so (with
+`Accepted.uses_approved`) one who approved its module being cited, if uncompromised. A
+leaf is never a declaration nobody in the tree made. -/
+theorem published_attributed (hE : Execution (guest P Good) KP Ap B) (V : Policy)
+    (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg) (i : ℕ)
+    (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
+    (hacc : VAccepts P V L sigs i J shown) :
+    ∃ inp, J = out P inp ∧ ∀ x ∈ shown, ∃ r, InTree P inp r ∧ x ∈ r.user.map meaning ∧
+      (r.owner = J.owner ∨ ∃ u ∈ J.uses, u.2.2 = r.owner) := by
+  obtain ⟨inp, hJ, hrun, howners, hshown, -⟩ :=
+    (verifier_sound hE V lists L sigs i J shown received hacc).final_run
+  refine ⟨inp, hJ, fun x hx ↦ ?_⟩
+  obtain ⟨r, hr, hxr⟩ := hrun.pool_declared x (hrun.iface_pool (hshown ▸ hx))
+  refine ⟨r, hr, hxr, ?_⟩
+  by_cases ho : r.owner = J.owner
+  · exact .inl ho
+  · exact .inr (howners r hr ho)
+
 /-- **Published theorems are true**, for any semantics `S` of statements in which meaning
 is local (A8). Under A4, if some clause of the verifier's policy has only kernels that
 resolve names (A6) and are sound for `S` (A7), and environments are correct, every
@@ -134,6 +153,29 @@ theorem published_true (hE : Execution (guest P Good) KP Ap B) (V : Policy)
   shown_holds (fun _ _ ↦ trivial) hE.1 hE.2 lists.1 lists.2 sound_policy meaning_local
     kernels_resolve
     kernels_sound envs_correct hv (fun c _ ↦ hacc c)
+
+/-! ## The assumptions are never vacuous because of the configuration
+
+A property is worthless if its assumptions cannot hold. What the verifier can check about
+them, it checks (`configOK`); the rest is about the world (keys, kernels, environments).
+For every configuration `configOK` accepts, A4 holds with nobody compromised and signers
+that sign correct lists; for one it refuses (threshold `0`), A4 cannot hold, so the
+properties would say nothing. -/
+
+theorem lists_satisfiable (P : Params σ) (V : Policy) (L : TrustLists)
+    (sigs : Msg) (i : ℕ) (J : Journal) (shown : List (Entry σ))
+    (hcfg : VCheck.configOK.holds P V L sigs i J shown) (Good GoodEnv : ℕ → Prop)
+    (hL : ListOK Good GoodEnv V.format L) :
+    TrustedLists (fun _ ↦ False) (fun _ m ↦ m = .lists L) Good GoodEnv V := by
+  refine ⟨fun S _ _ hS ↦ ?_, fun s L' _ h ↦ ?_⟩
+  · cases S with
+    | nil => exact hcfg.2.1
+    | cons s _ => exact absurd (hS s (List.mem_cons_self ..)) id
+  · cases h; exact hL
+
+theorem lists_unsatisfiable (V : Policy) (h : V.threshold = 0) (KP : ℕ → Prop)
+    (Ap : ℕ → Msg → Prop) (Good GoodEnv : ℕ → Prop) : ¬ TrustedLists KP Ap Good GoodEnv V :=
+  fun hl ↦ absurd (hl.1 [] List.nodup_nil (List.nil_subset _) (by simp)) (by omega)
 
 /-! ## Checks the properties do not need
 

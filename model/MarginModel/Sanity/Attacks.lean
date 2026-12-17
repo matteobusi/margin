@@ -351,13 +351,14 @@ theorem signed_needed : Attack full V0 (· ≠ .signed) ProvesFalse :=
     L9, _, 9, 5, J9 [0], shown1 (falseThm 1), vNode_run1,
     by simp only [J9, L9]; verifier_checks, _, List.mem_singleton_self _, rfl⟩
 
-/-- **Without `imageListed`**, the attacker's image is accepted by a verifier that also
-skips `kernelsListed`, which is not needed (it refuses the same receipts). -/
+/-- **Without `imageListed`**, the attacker's image `11`, listed nowhere, is accepted by a
+verifier that also skips `kernelsListed`, which is not needed (it refuses the same
+receipts). -/
 theorem imageListed_needed :
     Attack full V0 (fun c ↦ c ≠ .imageListed ∧ c ≠ .kernelsListed) ProvesFalse :=
-  ⟨fun _ _ ↦ False, run1 L0 2 9 (J9 [0]), by simp,
+  ⟨fun _ _ ↦ False, run1 L0 2 11 { J9 [0] with self := 11 }, by simp,
     run1_exec (.inl ⟨rfl, rfl⟩) (attackerProve (badRun (by decide))),
-    L0, _, 9, 5, J9 [0], shown1 (falseThm 1), vNode_run1,
+    L0, _, 11, 5, { J9 [0] with self := 11 }, shown1 (falseThm 1), vNode_run1,
     by simp only [J9]; verifier_checks,
     _, List.mem_singleton_self _, rfl⟩
 
@@ -409,6 +410,17 @@ def inpEnv8 : Input :=
 theorem formats_needed : Attack full V0 (· ≠ .formats) ProvesFalse :=
   oneRunFalse (J := out P inpEnv8) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpEnv8, inpEnv6]; verifier_checks)
+
+/-- **Two versions side by side.** Without `formats`, image `9`, listed by the honest
+signer for format version `2` only, is accepted by a verifier of version `1`. To version
+`1`, an image of another version is any image: A4 says nothing about it (`ListOK`), so the
+model treats it as the attacker's. -/
+theorem formatsImage_needed : Attack full V0 (· ≠ .formats) ProvesFalse :=
+  ⟨fun _ _ ↦ False, run1 L0 2 9 (J9 [0]), by simp,
+    run1_exec (.inl ⟨rfl, rfl⟩) (attackerProve (badRun (by decide))),
+    L0, _, 9, 5, J9 [0], shown1 (falseThm 1), vNode_run1,
+    by simp only [J9]; verifier_checks,
+    _, List.mem_singleton_self _, rfl⟩
 
 /-- **Without `allLeaves`**, the honest receipt `JH` is shown with a leaf it does not have. -/
 theorem allLeaves_needed : Attack full V0 (· ≠ .allLeaves) ProvesFalse :=

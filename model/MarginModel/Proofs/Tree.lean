@@ -125,6 +125,23 @@ theorem RunOK.pool_fresh {e : ℕ} {Ks : List ℕ} {inp : Input σ}
     · obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hx
       exact hfresh d hd
 
+/-- In a good tree, every declaration of a run was declared by some run of its tree: an
+opening comes from the interface of a run below, which is made of its declarations. -/
+theorem RunOK.pool_declared {e : ℕ} {Ks : List ℕ} {inp : Input σ}
+    (h : RunOK P i KP Ap e Ks inp) :
+    ∀ x ∈ inp.pool, ∃ r, InTree P inp r ∧ x ∈ r.user.map meaning := by
+  induction h with
+  | mk inp below _ _ _ _ _ _ hdeps _ _ _ _ _ hrun hopen ih =>
+    intro x hx
+    rcases List.mem_append.1 hx with hx | hx
+    · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hx
+      obtain ⟨hne, hsrc⟩ := hopen o ho
+      obtain ⟨s, hs⟩ := List.exists_mem_of_ne_nil _ hne
+      obtain ⟨hsd, hif⟩ := hsrc s hs
+      obtain ⟨r, hr, hx'⟩ := ih s.dep hsd _ ((hrun s.dep hsd).iface_pool hif)
+      exact ⟨r, .dep _ (hdeps s.dep hsd ▸ hsd) hr, hx'⟩
+    · exact ⟨inp, .self _, hx⟩
+
 /-- In a good tree, every declaration of a run has allowed axioms. -/
 theorem RunOK.pool_axioms {e : ℕ} {Ks : List ℕ} {inp : Input σ}
     (h : RunOK P i KP Ap e Ks inp) : ∀ x ∈ inp.pool, x.axioms ⊆ P.Ax := by

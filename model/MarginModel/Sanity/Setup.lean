@@ -513,11 +513,11 @@ theorem P_envs_correct : EnvsCorrect P toySem GoodEnv0 := by
 
 /-! ## Lists and verifiers -/
 
-/-- The honest lists: image `7` and environment `5` of format version `1`, and
-environment `8` of version `2` (correct for its own version, which A4 lets list signers
-sign; to version `1` it holds `badAxiom`). -/
+/-- The honest lists: image `7` and environment `5` of format version `1`, and image `9`
+and environment `8` of version `2` (correct for their own version, which A4 lets list
+signers sign; to version `1`, `9` is any image, and `8` holds `badAxiom`). -/
 def L0 : TrustLists :=
-  { sequence := 0, notAfter := 1, checkers := [⟨7, [0], 1, [], .accepted⟩],
+  { sequence := 0, notAfter := 1, checkers := [⟨7, [0], 1, [], .accepted⟩, ⟨9, [0], 2, [], .accepted⟩],
     envs := [⟨5, 1, [0], .accepted⟩, ⟨8, 2, [0], .accepted⟩] }
 
 /-- The verifier: format version `1`; trusts signer `2`, threshold 1, requires kernel `0`. -/

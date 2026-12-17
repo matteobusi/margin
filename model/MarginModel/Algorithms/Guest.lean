@@ -335,6 +335,19 @@ theorem system_true {P : Params σ} {K : Kernels P} {Good GoodEnv KP : ℕ → P
   Properties.published_true (execution_refines hE) V lists S meaning_local Sound sound_policy
     kernels_resolve kernels_sound envs_correct L _ i J shown received (verify_sound h)
 
+/-- **The journal does not depend on proofs.** Two inputs whose module declarations mean the
+same (`meaning` drops a theorem's proof) commit the same journal: the interface, its
+leaves and its root are made of entries. (What leaves a run: the journal, and openings
+of its leaves, which show entries and leaf salts.) -/
+theorem journal_proof_free (P : Params σ) (inp : Input σ) (user' : List (Decl σ))
+    (h : user'.map meaning = inp.user.map meaning) :
+    out P { inp with user := user' }.withCone = out P inp.withCone := by
+  have hp : ({ inp with user := user' } : Input σ).pool = inp.pool := by
+    simp only [Input.pool, h]
+  unfold Input.withCone
+  rw [hp]
+  rfl
+
 /-! ## Completeness -/
 
 /-- **Honest inputs are committed.** If an input passes layer 1's checks with the
