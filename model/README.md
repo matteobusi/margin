@@ -14,10 +14,11 @@ A symbolic model of Margin's protocol (`docs/protocol.md`) as a strand space, on
 
 Each layer reads on its own. A refinement theorem links a layer to the one above: layer 1
 proves layer 0 (`Properties.lean`); whatever a layer-2 function accepts, layer 1 accepts
-(`Algorithms.verify_sound`), so the properties hold for it (`verify_accepted`). The
+(`Algorithms.verify_sound`, `Algorithms.run_sound`), so the properties hold for it
+(`Algorithms.system_sound`: Margin's images run `run`, the verifier runs `verify`). The
 attacker is only in layer 1: lower layers make the honest roles concrete, which keeps
-the properties. Layer 2 has the verifier so far; the guest and the honest prover come
-next. Layer 3 is not yet linked to layer 2. The code (`margin-core`, through Aeneas) is
+the properties. In the other direction, `Algorithms.run_complete`: an honest input is
+committed (the guest computes the interface, so the prover need not). Layer 3 is not yet linked to layer 2. The code (`margin-core`, through Aeneas) is
 layer 4.
 
 ## How to audit
