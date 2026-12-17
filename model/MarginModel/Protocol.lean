@@ -234,8 +234,8 @@ def Tree.ofList (ls : List (Leaf σ)) : Tree σ := Tree.build ls.length ls
 /-- **Assumption A2.** The hash of interface trees, with domain separation (`HashLaws`,
 in `HashLaws.lean`): leaf hashes are injective (a public and a private entry never hash
 alike), node hashes are injective, and hashes of different kinds never coincide. The
-formats satisfy the same `HashLaws` for any SHA-256 with no collision
-(`Formats.hashLaws`): A2 is "nobody finds a SHA-256 collision". -/
+formats satisfy each law unless two of the inputs involved collide (`Formats.leaf_inj`
+and the rest): A2 is "nobody finds a collision among the inputs the protocol hashes". -/
 structure HashFn (σ : Syntax) extends HashLaws ℕ (Leaf σ) where
   /-- `s_k = H("ce1/leaf-salt" ‖ salt ‖ k)`: the salt of leaf `k` of a private interface
   whose run has salt `salt`. -/
@@ -576,9 +576,11 @@ def Check.holds (P : Params σ) (w : Msg) (inp : Input σ) : Check → Prop
   | .userKinds => ∀ d ∈ inp.user, d.isAxiom = false
   -- 5. Each chosen kernel accepts the module, after the context.
   | .kernelsAccept => ∀ k ∈ inp.kernels, P.Accepts k inp.context inp.user
-  -- 6. Each declaration records its `ax(d)`, which has only allowed axioms.
-  | .axiomsOK => ∀ d ∈ inp.user, let A := axiomsOf (resolve (inp.context ++ inp.user.map meaning)) d
-      A ⊆ d.axioms ∧ d.axioms ⊆ P.Ax ∧ d.axioms ⊆ A
+  -- 6. Each declaration records its `ax(d)`, which has only allowed axioms; a name it
+  -- mentions that resolves to nothing refuses the run (fail closed: `ax(d)` cannot skip it).
+  | .axiomsOK => ∀ d ∈ inp.user, let M := resolve (inp.context ++ inp.user.map meaning)
+      let A := axiomsOf M d
+      A ⊆ d.axioms ∧ d.axioms ⊆ P.Ax ∧ d.axioms ⊆ A ∧ ∀ n ∈ d.refs, (M n).isSome
   -- 7. The interface is the cone of the exports, which are the module's own names: it
   -- holds the exports, and only declarations of the run in their cone.
   | .exportsIn => ∀ n ∈ inp.exports, (∃ d ∈ inp.user, n ∈ d.names) ∧ ∃ x ∈ inp.iface, n ∈ x.names

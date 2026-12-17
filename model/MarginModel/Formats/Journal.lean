@@ -6,8 +6,8 @@ The journal is what a run commits: RISC Zero commits `CE(J)` as the receipt's jo
 of ML-DSA-87 public keys; an approval signs the purpose's domain and `journal_hash(J)`.
 
 Results: a journal reads back one way (`Codec Journal`); different purposes or different
-journals give different signed messages, unless SHA-256 collides (`approvalMsg_inj`); so
-do different owner keys (`owner_inj`).
+journals give different signed messages, unless the two journals' hash inputs collide
+(`approvalMsg_inj`); so do different owner keys (`owner_inj`).
 -/
 import MarginModel.Formats.Hash
 
@@ -90,13 +90,14 @@ def approvalMsg (p : Purpose) (J : Journal) : Bytes := enc p.domain ++ enc (jour
 variable {sha}
 
 theorem owner_inj {pk pk' : Fixed 2592} (h : ownerId sha pk = ownerId sha pk') :
-    pk = pk' ∨ Collision sha :=
+    pk = pk' ∨ CollisionIn sha
+      {hashIn "ce1/owner/ml-dsa-87" (enc pk), hashIn "ce1/owner/ml-dsa-87" (enc pk')} :=
   hashOf_enc_inj h
 
 /-- One signed message, one purpose and one journal (or a collision). -/
 theorem approvalMsg_inj {p p' : Purpose} {J J' : Journal}
     (h : approvalMsg sha p J = approvalMsg sha p' J') :
-    p = p' ∧ (J = J' ∨ Collision sha) := by
+    p = p' ∧ (J = J' ∨ CollisionIn sha {hashIn "ce1/journal" (enc J), hashIn "ce1/journal" (enc J')}) := by
   simp only [approvalMsg, enc_append_eq, enc_eq] at h
   obtain ⟨hp, hJ⟩ := h
   refine ⟨?_, hashOf_enc_inj hJ⟩

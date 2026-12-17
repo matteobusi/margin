@@ -9,10 +9,10 @@
 * `climbFrom_eq`: RFC 9162's algorithm is that climb (`climb`), with its runs of promoted
   levels taken at once;
 * `AuditPath.verifies_sound`: **an audit path that verifies proves the leaf at its
-  index**, unless SHA-256 collides;
+  index**, unless the inputs of the tree and of the check collide;
 * `absent_sound`: **an absence proof against a strictly sorted name tree proves that no
-  leaf has the name**, unless SHA-256 collides; `envRoot_inj`: `env_root` fixes the roots
-  and sizes the proof is checked against.
+  leaf has the name**, unless the inputs of the tree and of the proof collide;
+  `envRoot_inj`: `env_root` fixes the roots and sizes the proof is checked against.
 
 That an honest prover can always build a path is not proved (the vectors in
 `Vectors.lean` check examples); soundness does not need it.
@@ -80,6 +80,30 @@ theorem pairUp_last : ∀ (l : List Digest) (j : ℕ), l.length = 2 * j + 1 →
       show 2 * (j + 1) = 2 * j + 1 + 1 by omega]
     exact pairUp_last l j (by simp at h; omega)
 
+/-- The inputs of one level's nodes. -/
+def pairInputs : List Digest → Set Bytes
+  | a :: b :: l => insert (nodeIn a b) (pairInputs l)
+  | _ => ∅
+
+theorem pairInputs_mem : ∀ (l : List Digest) (j : ℕ) {a b : Digest}, l[2 * j]? = some a →
+    l[2 * j + 1]? = some b → nodeIn a b ∈ pairInputs l
+  | [], _, _, _, h, _ | [_], _, _, _, _, h => by simp at h
+  | x :: y :: l, 0, _, _, ha, hb => by simp_all [pairInputs]
+  | x :: y :: l, j + 1, _, _, ha, hb => by
+    simp only [show 2 * (j + 1) = 2 * j + 1 + 1 by omega, List.getElem?_cons_succ] at ha hb
+    exact Set.mem_insert_of_mem _ (pairInputs_mem l j ha hb)
+
+variable (sha) in
+/-- The inputs of the tree over `l`, built bottom-up, level by level. -/
+def levelInputs (l : List Digest) : Set Bytes :=
+  if _ : l.length ≤ 1 then ∅ else pairInputs l ∪ levelInputs (pairUp sha l)
+termination_by l.length
+decreasing_by rw [length_pairUp]; omega
+
+theorem levelInputs_up {l : List Digest} (h : 2 ≤ l.length) :
+    levelInputs sha l = pairInputs l ∪ levelInputs sha (pairUp sha l) := by
+  rw [levelInputs]; simp [show ¬ l.length ≤ 1 by omega]
+
 /-- **Pairing keeps the root:** RFC 9162's tree, defined by splitting at the largest power
 of two, is also built bottom-up, level by level. -/
 theorem root_pairUp : ∀ l : List Digest, 2 ≤ l.length → root sha (pairUp sha l) = root sha l
@@ -134,6 +158,23 @@ def climb (fn sn : ℕ) (r : Digest) (ps : List Digest) : Option Digest :=
 termination_by sn
 decreasing_by all_goals omega
 
+variable (sha) in
+/-- The inputs of the nodes a climb hashes. -/
+def climbInputs (fn sn : ℕ) (r : Digest) (ps : List Digest) : Set Bytes :=
+  if _ : sn = 0 then ∅
+  else if fn % 2 = 0 ∧ fn = sn then climbInputs (fn / 2) (sn / 2) r ps
+  else match ps with
+    | [] => ∅
+    | p :: ps =>
+      if fn % 2 = 1 then insert (nodeIn p r) (climbInputs (fn / 2) (sn / 2) (node sha p r) ps)
+      else insert (nodeIn r p) (climbInputs (fn / 2) (sn / 2) (node sha r p) ps)
+termination_by sn
+decreasing_by all_goals omega
+
+/-- The inputs an audit path's check hashes, for leaf hash `h` in a tree of `n` leaves. -/
+def AuditPath.inputs (sha : Bytes → Digest) (p : AuditPath) (n : ℕ) (h : Digest) : Set Bytes :=
+  climbInputs sha p.index (n - 1) h p.siblings
+
 theorem climb_nil (fn sn : ℕ) (r : Digest) :
     climb sha fn sn r [] = if sn = 0 then some r else none := by
   induction sn using Nat.strong_induction_on generalizing fn with
@@ -184,10 +225,11 @@ theorem climbFrom_eq : ∀ (ps : List Digest) (fn sn : ℕ) (r : Digest),
           exact climbFrom_eq ps _ _ _
 
 /-- The climb is sound: a path that takes leaf hash `h` at index `i` to the root of `l`
-(whose last index is `sn`) proves `l[i] = h`, unless SHA-256 collides. -/
+(whose last index is `sn`) proves `l[i] = h`, unless the inputs of `l`'s tree and of the
+climb collide. -/
 theorem climb_sound (sn : ℕ) : ∀ (l : List Digest), l.length = sn + 1 → ∀ (i : ℕ) (h : Digest)
     (ps : List Digest), i ≤ sn → climb sha i sn h ps = some (root sha l) →
-    l[i]? = some h ∨ Collision sha := by
+    l[i]? = some h ∨ CollisionIn sha (levelInputs sha l ∪ climbInputs sha i sn h ps) := by
   induction sn using Nat.strong_induction_on with
   | _ sn ih =>
     intro l hl i h ps hi hc
@@ -207,38 +249,46 @@ theorem climb_sound (sn : ℕ) : ∀ (l : List Digest), l.length = sn + 1 → �
       rw [← root_pairUp l hl2] at hc
       have hpl : (pairUp sha l).length = sn / 2 + 1 := by rw [length_pairUp]; omega
       have hb : ∀ k (hk : k < l.length), l[k]? = some l[k] := fun k hk ↦ List.getElem?_eq_getElem hk
-      split_ifs at hc with hp hodd
+      rw [levelInputs_up hl2, climbInputs.eq_def, dif_neg h0]
+      split_ifs at hc ⊢ with hp hodd
       · -- the last index, even: promoted
         rcases ih (sn / 2) (by omega) _ hpl (i / 2) h ps (by omega) hc with hx | hx
         · rw [pairUp_last l (i / 2) (by omega)] at hx
           left; rw [← hx]; congr 1; omega
-        · exact .inr hx
+        · exact .inr (hx.mono fun z hz ↦ by simp only [Set.mem_union] at hz ⊢; tauto)
       · -- odd: the sibling is on the left
         match ps, hc with
         | p :: ps, hc =>
+          simp only [hodd, ite_true]
           rcases ih (sn / 2) (by omega) _ hpl (i / 2) _ ps (by omega) hc with hx | hx
           · rw [pairUp_pair l (i / 2) (hb (2 * (i / 2)) (by omega))
               (hb (2 * (i / 2) + 1) (by omega))] at hx
             rcases node_inj (Option.some.inj hx) with ⟨-, he⟩ | hx
             · left; rw [show i = 2 * (i / 2) + 1 by omega, hb _ (by omega), he]
-            · exact .inr hx
-          · exact .inr hx
+            · exact .inr (hx.of_pair (.inl (.inl (pairInputs_mem l (i / 2)
+                (hb _ (by omega)) (hb _ (by omega))))) (.inr (.inl rfl)))
+          · exact .inr (hx.mono fun z hz ↦ by
+              simp only [Set.mem_union, Set.mem_insert_iff] at hz ⊢; tauto)
       · -- even, not last: the sibling is on the right
         match ps, hc with
         | p :: ps, hc =>
+          simp only [hodd, ite_false]
           rcases ih (sn / 2) (by omega) _ hpl (i / 2) _ ps (by omega) hc with hx | hx
           · rw [pairUp_pair l (i / 2) (hb (2 * (i / 2)) (by omega))
               (hb (2 * (i / 2) + 1) (by omega))] at hx
             rcases node_inj (Option.some.inj hx) with ⟨he, -⟩ | hx
             · left; rw [show i = 2 * (i / 2) by omega, hb _ (by omega), he]
-            · exact .inr hx
-          · exact .inr hx
+            · exact .inr (hx.of_pair (.inl (.inl (pairInputs_mem l (i / 2)
+                (hb _ (by omega)) (hb _ (by omega))))) (.inr (.inl rfl)))
+          · exact .inr (hx.mono fun z hz ↦ by
+              simp only [Set.mem_union, Set.mem_insert_iff] at hz ⊢; tauto)
 
 /-- **An audit path that verifies proves its leaf:** if path `p` takes leaf hash `h` to
-the root of `l`, with `l`'s size, then `h` is `l`'s leaf at `p`'s index, unless SHA-256
-collides. -/
+the root of `l`, with `l`'s size, then `h` is `l`'s leaf at `p`'s index, unless the
+inputs of `l`'s tree and of the path's check collide. -/
 theorem AuditPath.verifies_sound {l : List Digest} {p : AuditPath} {h : Digest}
-    (hv : p.verifies sha (root sha l) l.length h) : l[p.index]? = some h ∨ Collision sha := by
+    (hv : p.verifies sha (root sha l) l.length h) :
+    l[p.index]? = some h ∨ CollisionIn sha (levelInputs sha l ∪ p.inputs sha l.length h) := by
   obtain ⟨-, hi, hc⟩ := hv
   rw [climbFrom_eq] at hc
   exact climb_sound (l.length - 1) l (by omega) _ _ _ (by omega) hc
@@ -250,11 +300,25 @@ theorem Digest.lt_trans {a b c : Digest} (h : Digest.lt a b) (h' : Digest.lt b c
 
 theorem Digest.lt_irrefl (a : Digest) : ¬ Digest.lt a a := List.lt_irrefl (α := UInt8) a.1
 
+/-- The input of a name-tree leaf. -/
+def nameLeafIn (x : Digest × Digest) : Bytes := hashIn "ce1/leaf/env-name" (enc x.1 ++ enc x.2)
+
 theorem nameLeafHash_inj {x y : Digest × Digest} (h : nameLeafHash sha x = nameLeafHash sha y) :
-    x = y ∨ Collision sha := by
+    x = y ∨ CollisionIn sha {nameLeafIn x, nameLeafIn y} := by
   rcases hashOf_eq h with ⟨-, h⟩ | h
   · left; simp only [enc_append_eq, enc_eq] at h; exact Prod.ext h.1 h.2
   · exact .inr h
+
+variable (sha) in
+/-- The inputs of a name tree over `ls`: its leaves and its nodes. -/
+def nameTreeInputs (ls : List (Digest × Digest)) : Set Bytes :=
+  {x | ∃ y ∈ ls, x = nameLeafIn y} ∪ levelInputs sha (ls.map (nameLeafHash sha))
+
+variable (sha) in
+/-- The inputs an absence proof's check hashes, in a tree of `n` leaves. -/
+def absentInputs (n : ℕ) (lo hi : Option NameLeaf) : Set Bytes :=
+  {x | ∃ l, (lo = some l ∨ hi = some l) ∧ (x = nameLeafIn (l.nameHash, l.keyHash) ∨
+    x ∈ l.path.inputs sha n (nameLeafHash sha (l.nameHash, l.keyHash)))}
 
 /-- In a strictly sorted list, an element is below every later one. -/
 theorem sorted_lt {ks : List Digest} (hs : ks.Pairwise Digest.lt) {i j : ℕ} (hij : i < j)
@@ -265,25 +329,32 @@ theorem sorted_lt {ks : List Digest} (hs : ks.Pairwise Digest.lt) {i j : ℕ} (h
 
 /-- **Absence proofs are sound:** an absence proof of name hash `h`, checked against the
 root and size of a name tree whose name hashes are strictly sorted, proves that no leaf
-has name hash `h`, unless SHA-256 collides. (A4: the name tree of a listed environment is
-strictly sorted and lists exactly the names it defines.) -/
+has name hash `h`, unless the inputs of the tree and of the proof collide. (A4: the name
+tree of a listed environment is strictly sorted and lists exactly the names it defines.) -/
 theorem absent_sound {ls : List (Digest × Digest)} (hs : (ls.map Prod.fst).Pairwise Digest.lt)
     {h : Digest} {lo hi : Option NameLeaf}
     (ha : Absent sha (root sha (ls.map (nameLeafHash sha))) ls.length h lo hi) :
-    (∀ x ∈ ls, x.1 ≠ h) ∨ Collision sha := by
+    (∀ x ∈ ls, x.1 ≠ h) ∨
+      CollisionIn sha (nameTreeInputs sha ls ∪ absentInputs sha ls.length lo hi) := by
   -- A leaf of the proof is the tree's leaf at its index.
-  have at_index : ∀ l : NameLeaf, l.path.verifies sha (root sha (ls.map (nameLeafHash sha)))
+  have at_index : ∀ l : NameLeaf, (lo = some l ∨ hi = some l) →
+      l.path.verifies sha (root sha (ls.map (nameLeafHash sha)))
       ls.length (nameLeafHash sha (l.nameHash, l.keyHash)) →
-      (ls.map Prod.fst)[l.path.index]? = some l.nameHash ∨ Collision sha := by
-    intro l hv
+      (ls.map Prod.fst)[l.path.index]? = some l.nameHash ∨
+        CollisionIn sha (nameTreeInputs sha ls ∪ absentInputs sha ls.length lo hi) := by
+    intro l hl hv
     rcases AuditPath.verifies_sound (l := ls.map (nameLeafHash sha)) (by simpa using hv)
       with hx | hx
     · rw [List.getElem?_map] at hx
       obtain ⟨x, hx1, hx2⟩ := Option.map_eq_some_iff.mp hx
       rcases nameLeafHash_inj hx2 with rfl | hc
       · left; simp [hx1]
-      · exact .inr hc
-    · exact .inr hx
+      · exact .inr (hc.of_pair (.inl (.inl ⟨x, List.mem_of_getElem? hx1, rfl⟩))
+          (.inr ⟨l, hl, .inl rfl⟩))
+    · refine .inr (hx.mono fun z hz ↦ ?_)
+      rcases hz with hz | hz
+      · exact .inl (.inr (by simpa using hz))
+      · exact .inr ⟨l, hl, .inr (by simpa using hz)⟩
   -- Every name hash of the tree, at index `j`, is at some index of `ls.map fst`.
   have mem_index : ∀ x ∈ ls, ∃ j, (ls.map Prod.fst)[j]? = some x.1 ∧ j < ls.length := by
     intro x hx
@@ -304,8 +375,8 @@ theorem absent_sound {ls : List (Digest × Digest)} (hs : (ls.map Prod.fst).Pair
     · rw [ha] at hb; cases hb; exact (ne_of_lt hha).symm
   match lo, hi, ha with
   | some a, some b, ⟨oka, okb, hidx, hla, hlb⟩ =>
-    rcases at_index a oka with hA | hc
-    · rcases at_index b okb with hB | hc
+    rcases at_index a (.inl rfl) oka with hA | hc
+    · rcases at_index b (.inr rfl) okb with hB | hc
       · left; intro x hx
         obtain ⟨j, hj, -⟩ := mem_index x hx
         by_cases hji : j ≤ a.path.index
@@ -314,13 +385,13 @@ theorem absent_sound {ls : List (Digest × Digest)} (hs : (ls.map Prod.fst).Pair
       · exact .inr hc
     · exact .inr hc
   | none, some b, ⟨okb, hidx, hlb⟩ =>
-    rcases at_index b okb with hB | hc
+    rcases at_index b (.inr rfl) okb with hB | hc
     · left; intro x hx
       obtain ⟨j, hj, -⟩ := mem_index x hx
       exact above (by omega) hB hj hlb
     · exact .inr hc
   | some a, none, ⟨oka, hidx, hla⟩ =>
-    rcases at_index a oka with hA | hc
+    rcases at_index a (.inl rfl) oka with hA | hc
     · left; intro x hx
       obtain ⟨j, hj, hjl⟩ := mem_index x hx
       exact below (by omega) hA hj hla
@@ -328,12 +399,14 @@ theorem absent_sound {ls : List (Digest × Digest)} (hs : (ls.map Prod.fst).Pair
   | none, none, ⟨hn, _⟩ =>
     left; intro x hx; simp [List.length_eq_zero_iff.mp hn] at hx
 
-/-- `env_root` fixes both trees' roots and sizes, unless SHA-256 collides: so a run's
-`decl_root`, `name_root` and counts, checked against a listed `env_root`, are the
+/-- `env_root` fixes both trees' roots and sizes, unless the two inputs collide: so a
+run's `decl_root`, `name_root` and counts, checked against a listed `env_root`, are the
 environment's. -/
 theorem envRoot_inj {a b a' b' : Digest} {n m n' m' : ℕ}
     (h : envRoot sha a n b m = envRoot sha a' n' b' m') :
-    (a = a' ∧ n = n' ∧ b = b' ∧ m = m') ∨ Collision sha := by
+    (a = a' ∧ n = n' ∧ b = b' ∧ m = m') ∨ CollisionIn sha
+      {hashIn "ce1/env-root" (enc a ++ enc n ++ enc b ++ enc m),
+       hashIn "ce1/env-root" (enc a' ++ enc n' ++ enc b' ++ enc m')} := by
   rcases hashOf_eq h with ⟨-, h⟩ | h
   · left; simpa [List.append_assoc] using h
   · exact .inr h

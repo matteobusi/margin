@@ -13,15 +13,15 @@ The byte formats of `docs/protocol.md`, as Lean definitions: the specification t
   misses no name, `refs_complete`); every hash, with its domain; interface leaves, trees (RFC 9162
   shape), the environment root; audit paths (RFC 9162 verification), absence proofs, and
   the openings: environment openings give the kernels the environment's declaration or
-  its statement form (`envOpening_sound`). **A2 reduced**: for any SHA-256 with no
-  collision, these formats satisfy `HashLaws` (`hashLaws`), the structure the model's
-  `HashFn` extends; and a root over a fixed number of leaves determines them
-  (`root_inj`), which links the verifier's `allLeaves` to the model's.
+  its statement form (`envOpening_sound`). **A2 reduced**: each law of `HashLaws`, the
+  structure the model's `HashFn` extends, holds for these formats unless two named
+  inputs collide (`CollisionIn`); and a root over a fixed number of leaves determines
+  them (`root_inj`), which links the verifier's `allLeaves` to the model's.
 * `Formats/Paths.lean`: RFC 9162's verification algorithm climbs the tree `root` builds
   (`climbFrom_eq`, `root_pairUp`), so **an audit path that verifies proves the leaf at its
   index** (`AuditPath.verifies_sound`); **absence proofs are sound** against a strictly
   sorted name tree (`absent_sound`); `env_root` fixes the trees' roots and sizes
-  (`envRoot_inj`). Each unless SHA-256 collides.
+  (`envRoot_inj`). Each unless two of the inputs hashed collide.
 * `Formats/Journal.lean`: the journal, kernel IDs, owner IDs, the messages an approval
   signs (`approvalMsg_inj`: one message, one purpose and one journal).
 * `Formats/Input.lean`: the private input of a run, which the prover makes and the guest

@@ -119,8 +119,9 @@ theorem verifier_sound (hE : Execution (guest P Good) KP Ap B) (V : Policy)
 
 /-- **Every published leaf is attributed.** Each was declared by a run of the final run's
 tree whose owner is the journal's owner or an owner listed in `uses`, and so (with
-`Accepted.uses_approved`) one who approved its module being cited, if uncompromised. A
-leaf is never a declaration nobody in the tree made. -/
+`Accepted.uses_approved`) an owner who approved a module of theirs, in whose tree the
+run lies, being cited, if uncompromised. (Attribution is to owners: which of an owner's
+modules is not stated.) A leaf is never a declaration nobody in the tree made. -/
 theorem published_attributed (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg) (i : ℕ)
     (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)

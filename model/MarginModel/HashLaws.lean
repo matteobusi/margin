@@ -2,9 +2,9 @@
 # What the protocol assumes of hashing (A2)
 
 One definition, shared by the model and the formats: the model's `HashFn` is
-`HashLaws ℕ (Leaf σ)` (hashes as numbers, leaves of any syntax), and `Formats.hashLaws`
-builds `HashLaws Digest (Formats.Leaf N D)` for the real formats from any SHA-256 with no
-collision.
+`HashLaws ℕ (Leaf σ)` (hashes as numbers, leaves of any syntax). It is an idealization:
+no function from unbounded bytes to 32-byte digests meets it. The formats prove each law
+for SHA-256 unless two named inputs collide (`Formats.leaf_inj` and the rest).
 -/
 import Mathlib.Logic.Function.Basic
 

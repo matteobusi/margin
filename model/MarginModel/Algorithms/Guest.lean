@@ -92,8 +92,9 @@ def gcheck (P : Params σ) (K : Kernels P) (w : Msg) (inp : Input σ) : Check �
   | .kernelsAccept => inp.kernels.all fun k ↦ K.check k inp.context inp.user
   -- 6. Each declaration records exactly its axioms, all allowed.
   | .axiomsOK => inp.user.all fun d ↦
-      let A := axiomsOf (resolve (inp.context ++ inp.user.map meaning)) d
-      A ⊆ d.axioms ∧ d.axioms ⊆ P.Ax ∧ d.axioms ⊆ A
+      let M := resolve (inp.context ++ inp.user.map meaning)
+      let A := axiomsOf M d
+      A ⊆ d.axioms ∧ d.axioms ⊆ P.Ax ∧ d.axioms ⊆ A ∧ d.refs.all fun n ↦ (M n).isSome
   -- 7. The exports are the module's names; the interface mentions, outside the run, only
   -- environment names. (The interface is their cone: `ifaceCone` and `coneClosed` hold by
   -- construction, `cone_ok`.)

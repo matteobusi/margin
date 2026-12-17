@@ -68,9 +68,11 @@ theorem stmtOnly_link (d : D) (A : List N) :
     entryDecl ι (meaning (declOf ι d A)).stmtOnly = header d := by
   simp [entryDecl, Entry.stmtOnly, meaning, declOf]
 
-/-- **The names are `names(d)`**, when `key(d)` is the first of them. -/
-theorem names_link (d : D) (A : List N) (h : DeclForm.names d = key d :: (DeclForm.names d).tail) :
+/-- **The names are `names(d)`**, for a declaration that defines a name (one that
+defines none, a block with no types, is refused). -/
+theorem names_link (d : D) (A : List N) (hne : DeclForm.names d ≠ []) :
     (declOf ι d A).names = (DeclForm.names d).map ι := by
+  have h := (DeclForm.names_key d).resolve_left hne
   rw [h]; simp [Decl.names, declOf]
 
 /-- **The names an entry mentions are among `refs(d)`.** -/

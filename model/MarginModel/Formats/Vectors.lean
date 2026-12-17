@@ -57,8 +57,8 @@ variable (sha : Bytes → Digest)
 
 -- Interior node and empty tree: the domain, then the two digests.
 example : node sha (dg 1) (dg 2) = sha ([8] ++ ascii "ce1/node" ++ rep 32 1 ++ rep 32 2) := by
-  unfold node hashOf; congr 1; decide +kernel
-example : empty sha = sha ([9] ++ ascii "ce1/empty") := by unfold empty hashOf; congr 1; decide +kernel
+  unfold node hashOf hashIn; congr 1; decide +kernel
+example : empty sha = sha ([9] ++ ascii "ce1/empty") := by unfold empty hashOf hashIn; congr 1; decide +kernel
 
 -- RFC 9162 shapes: five leaves split 4 + 1, seven split 4 + 3 (and 3 split 2 + 1).
 example (a b c d e : Digest) : root sha [a, b, c, d, e] =
@@ -77,17 +77,17 @@ example (a b c d e f g : Digest) : root sha [a, b, c, d, e, f, g] =
 
 -- A leaf's salt: the run's salt, then the index as `u32`.
 example : leafSalt sha (dg 7) 2 = sha ([13] ++ ascii "ce1/leaf-salt" ++ rep 32 7 ++ [2, 0, 0, 0]) := by
-  unfold leafSalt hashOf; congr 1; decide +kernel
+  unfold leafSalt hashOf hashIn; congr 1; decide +kernel
 
 -- A name-tree leaf: the name's hash, then its declaration key's hash.
 example : nameLeafHash sha (dg 1, dg 2) =
     sha ([17] ++ ascii "ce1/leaf/env-name" ++ rep 32 1 ++ rep 32 2) := by
-  unfold nameLeafHash hashOf; congr 1; decide +kernel
+  unfold nameLeafHash hashOf hashIn; congr 1; decide +kernel
 
 -- `env_root`: the declaration root and count, then the name root and count (`uvar`).
 example : envRoot sha (dg 1) 3 (dg 2) 300 =
     sha ([12] ++ ascii "ce1/env-root" ++ rep 32 1 ++ [3] ++ rep 32 2 ++ [0xac, 0x02]) := by
-  unfold envRoot hashOf; congr 1; decide +kernel
+  unfold envRoot hashOf hashIn; congr 1; decide +kernel
 
 /-- A journal: one kernel, no dependencies, public, an empty note, two leaves. -/
 def J : Journal where
@@ -115,11 +115,30 @@ example : enc J = JBytes := by decide +kernel
 
 -- The journal's hash, and what an owner signs to approve it, for each purpose.
 example : journalHash sha J = sha ([11] ++ ascii "ce1/journal" ++ JBytes) := by
-  unfold journalHash hashOf; congr 1; decide +kernel
+  unfold journalHash hashOf hashIn; congr 1; decide +kernel
 example : approvalMsg sha .publish J = [14] ++ ascii "ce1/publish/v1" ++ (journalHash sha J).1 := by
   unfold approvalMsg; congr 1; decide +kernel
 example : approvalMsg sha .cite J = [11] ++ ascii "ce1/cite/v1" ++ (journalHash sha J).1 := by
   unfold approvalMsg; congr 1; decide +kernel
+
+-- An owner ID: the domain, then the 2592 bytes of the ML-DSA-87 public key.
+example : ownerId sha ⟨rep 2592 3, List.length_replicate⟩ =
+    sha ([19] ++ ascii "ce1/owner/ml-dsa-87" ++ rep 2592 3) := by
+  unfold ownerId hashOf hashIn; congr 1; decide +kernel
+
+-- A kernel's configuration: the domain, the configuration bytes (a `list` of bytes), then
+-- the built-in names (a `list` of `str`).
+example : configHash sha [0xaa, 0xbb] ["Nat.add"] =
+    sha ([17] ++ ascii "ce1/kernel-config" ++ [2, 0xaa, 0xbb] ++ [1, 7] ++ ascii "Nat.add") := by
+  unfold configHash hashOf hashIn; congr 1; decide +kernel
+
+-- Kernel patches: zeros if none; otherwise the domain, then the `(file, contents)` list.
+example : patchesHash sha [] = dg 0 := rfl
+example : patchesHash sha [("a.rs", [1])] =
+    sha ([18] ++ ascii "ce1/kernel-patches" ++ [1, 4] ++ ascii "a.rs" ++ [1, 1]) := by
+  have h : patchesHash sha [("a.rs", [1])] = hashOf sha "ce1/kernel-patches" (enc [("a.rs", ([1] : Bytes))]) :=
+    by simp [patchesHash]
+  rw [h]; unfold hashOf hashIn; congr 1; decide +kernel
 
 -- An audit path: index, size, siblings.
 example : enc ({ index := 2, size := 3, siblings := [dg 9] } : AuditPath) =
@@ -137,16 +156,22 @@ variable {N E D : Type} [Codec N] [Codec D] [DeclForm N E D]
 example (d : D) (A : List N) : envDeclLeaf sha d A = sha ([17] ++ ascii "ce1/leaf/env-decl" ++
     (nameHash sha (key d)).1 ++ (declHash sha (header d)).1 ++ (declHash sha d).1 ++
     (axiomsHash sha A).1 ++ (namesHash sha (DeclForm.names d)).1) := by
-  unfold envDeclLeaf hashOf; congr 1; rw [dom_enc "ce1/leaf/env-decl" 17]; simp [enc]
+  unfold envDeclLeaf hashOf hashIn; congr 1; rw [dom_enc "ce1/leaf/env-decl" 17]; simp [enc]
 example (l : PubLeaf N D) : leafHash sha (.pub l) = sha ([15] ++ ascii "ce1/leaf/public" ++
     (nameHash sha (key l.entry)).1 ++ (declHash sha l.entry).1 ++ (axiomsHash sha l.axioms).1) := by
-  unfold leafHash hashOf; rw [dom_enc "ce1/leaf/public" 15]; simp [enc]
+  unfold leafHash hashOf hashIn; rw [dom_enc "ce1/leaf/public" 15]; simp [enc]
 example (l : PrivLeaf N D) : leafHash sha (.priv l) = sha ([16] ++ ascii "ce1/leaf/private" ++
     l.salt.1 ++ (nameHash sha (key l.entry)).1 ++ (declHash sha l.entry).1 ++
     (axiomsHash sha l.axioms).1) := by
-  unfold leafHash hashOf; rw [dom_enc "ce1/leaf/private" 16]; simp [enc]
+  unfold leafHash hashOf hashIn; rw [dom_enc "ce1/leaf/private" 16]; simp [enc]
+example (n : N) : nameHash sha n = sha ([8] ++ ascii "ce1/name" ++ enc n) := by
+  unfold nameHash hashOf hashIn; congr 1; rw [dom_enc "ce1/name" 8]; simp
+example (d : D) : declHash sha d = sha ([8] ++ ascii "ce1/decl" ++ enc d) := by
+  unfold declHash hashOf hashIn; congr 1; rw [dom_enc "ce1/decl" 8]; simp
+example (A : List N) : axiomsHash sha A = sha ([10] ++ ascii "ce1/axioms" ++ enc A) := by
+  unfold axiomsHash hashOf hashIn; congr 1; rw [dom_enc "ce1/axioms" 10]; simp
 example (ns : List N) : namesHash sha ns = sha ([9] ++ ascii "ce1/names" ++ enc ns) := by
-  unfold namesHash hashOf; congr 1; rw [dom_enc "ce1/names" 9]; simp [enc]
+  unfold namesHash hashOf hashIn; congr 1; rw [dom_enc "ce1/names" 9]; simp [enc]
 
 end Leaves
 

@@ -53,6 +53,9 @@ default `badAxiom`). -/
 def falseThm (n : ℕ) (ax : List ℕ := []) (uses : ℕ := 102) : Decl :=
   thm n (.num 0) (.num 1) ax (.const uses)
 
+/-- A theorem of `False` whose proof mentions no name. -/
+def falseThm0 (n : ℕ) : Decl := thm n (.num 0) (.num 1) [] (.num 0)
+
 /-- A private journal claiming a module whose interface holds `badAxiom`, of image `i`. -/
 def fakeDep (i : ℕ) : Journal :=
   { self := i, kernels := [0], env := 5, owner := 1, uses := [], module := 2,
@@ -119,10 +122,10 @@ theorem oneRunFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J : Journ
 /-- **Without `kernelsAccept`**, a theorem of `False` that no kernel checked is published. -/
 def inpKA : Input :=
   { base with
-    user := [falseThm 1]
-    iface := [falseThm 1].map meaning }
+    user := [falseThm0 1]
+    iface := [falseThm0 1].map meaning }
 theorem kernelsAccept_needed : Attack (without .kernelsAccept) V0 (fun _ ↦ True) ProvesFalse :=
-  oneRunFalse (J := out P inpKA) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
+  oneRunFalse (J := out P inpKA) (d := falseThm0 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpKA]; verifier_checks)
 
 /-- **Without `axiomsOK`**, a theorem of `False` proved with `sorryAx` is published. -/
@@ -173,13 +176,13 @@ the `Real.pi` it mentions. The kernels trust their context, and accept `False`. 
 def inpEC : Input :=
   { base with
     envOpened := [sinDecl]
-    user := [falseThm 1]
-    iface := [falseThm 1].map meaning }
+    user := [falseThm 1 [] 101]
+    iface := [falseThm 1 [] 101].map meaning }
 theorem inpEC_unscoped : ¬ WellScoped inpEC.context := fun h ↦
   absurd (h.refs_prefix _ [] (List.append_nil _).symm (meaning sinDecl) (by decide +kernel) 100
     (by decide +kernel)) (by decide +kernel)
 theorem envClosed_needed : Attack (without .envClosed) V0 (fun _ ↦ True) ProvesFalse :=
-  oneRunFalse (J := out P inpEC) (d := falseThm 1) rfl
+  oneRunFalse (J := out P inpEC) (d := falseThm 1 [] 101) rfl
     (withApproval (goodRun (by trusting_kernels inpEC_unscoped)))
     (by simp only [inpEC]; verifier_checks)
 /-- Given as its statement only, `Real.sin` mentions nothing: the same context is
@@ -192,10 +195,10 @@ their context, and accept `False`. -/
 def inpNU : Input :=
   { base with
     envOpened := [piDecl, piDecl]
-    user := [falseThm 1]
-    iface := [falseThm 1].map meaning }
+    user := [falseThm 1 [] 100]
+    iface := [falseThm 1 [] 100].map meaning }
 theorem namesUnique_needed : Attack (without .namesUnique) V0 (fun _ ↦ True) ProvesFalse :=
-  oneRunFalse (J := out P inpNU) (d := falseThm 1) rfl
+  oneRunFalse (J := out P inpNU) (d := falseThm 1 [] 100) rfl
     (withApproval (goodRun (by
       trusting_kernels (fun h ↦ absurd h.nodup (by decide +kernel)))))
     (by simp only [inpNU]; verifier_checks)

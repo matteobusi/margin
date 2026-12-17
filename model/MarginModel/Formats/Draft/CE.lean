@@ -6,9 +6,10 @@ and `Codec`, in `Hash.lean`); the bytes of CE are fixed with `margin-core`, in t
 phase, shaped to the types the implementation has. This draft shows the requirements
 can be met, and is a starting point.
 
-**`Expr.refs` and `Decl.refs` are normative.** They are about Lean's syntax trees, not
+**`Expr.refs`, `Decl.refs` and `Decl.assumed` are normative.** They are about Lean's syntax trees, not
 bytes: whatever the bytes, a CE's `exprRefs` and `refs` return these names (a CE with
-`refs` always empty meets the `DeclForm` laws, and every closure check is then vacuous).
+`refs` always empty meets the `DeclForm` laws, and every closure check is then vacuous;
+one whose `assumed` leaves out axioms meets them too, and `ax(d)` then misses them).
 
 It encodes what Lean's kernel checks: names, universe levels, expressions and
 declarations, in the form a kernel receives them (`Lean.Declaration`), plus the statement
@@ -458,10 +459,15 @@ instance : DeclForm Name Expr Decl where
     | _ => simp_all [Decl.refs, Decl.type, Decl.body, Expr.refs]
   assumed_stmt d h := by cases d <;> simp_all [Decl.isStmt, Decl.assumed]
   assumed_kind d h := by cases d <;> simp_all [Decl.isStmt, Decl.assumed, Decl.kind]
+  names_key d := by
+    unfold Decl.key
+    cases h : Decl.names d with
+    | nil => exact .inl rfl
+    | cons a t => exact .inr rfl
 
 /-- The reduction of A2 applies to this CE. -/
 example (sha : Bytes → Digest) (l l' : Leaf Name Decl) (h : leafHash sha l = leafHash sha l') :
-    l = l' ∨ Collision sha := leaf_inj h
+    l = l' ∨ CollisionIn sha (l.inputs sha ∪ l'.inputs sha) := leaf_inj h
 
 /-! ## Test vectors -/
 

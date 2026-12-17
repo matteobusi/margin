@@ -19,13 +19,15 @@ proves layer 0 (`Properties.lean`); whatever a layer-2 function accepts, layer 1
 (`Algorithms.system_sound`: Margin's images run `run`, the verifier runs `verify`). The
 attacker is only in layer 1: lower layers make the honest roles concrete, which keeps
 the properties. In the other direction, `Algorithms.run_complete`: an honest input is
-committed (the guest computes the interface, so the prover need not). `Link/` reads
-layer 1's abstract parts off the bytes: its interface root is RFC 9162's root over the
-leaf digests (`Link.root_ofList_link`); a declaration has `entry(d)`, `header(d)`,
-`names(d)` and only `refs(d)` (`Link.entry_link` and the rest); and an environment
-opening or absence proof that verifies gives layer 1's `envOpened` and `fresh`
-(`Link.envOpening_link`, `Link.envDecl_link`, `Link.fresh_link`). The code
-(`margin-core`, through Aeneas) is layer 4.
+committed (the guest computes the interface, so the prover need not). `Link/` has
+component lemmas toward reading layer 1's abstract parts off the bytes: the bytes' root
+is layer 1's tree folded with SHA-256 (`Link.root_ofList_link`); a declaration read from
+CE has `entry(d)`, `header(d)`, `names(d)` and only `refs(d)` (`Link.entry_link` and the
+rest); an environment opening or absence proof that verifies against a declaration or
+name tree gives what layer 1's `envOpened` and `fresh` ask of `envDecl` read off that
+environment (`Link.envOpening_link`, `Link.envDecl_link`, `Link.fresh_link`). They are
+not yet composed into "the byte checks imply layer 1's" (see "What is not modelled").
+The code (`margin-core`, through Aeneas) is layer 4.
 
 ## How to audit
 
@@ -65,7 +67,7 @@ opening or absence proof that verifies gives layer 1's `envOpened` and `fresh`
 | `published_attributed` | every published leaf was declared by a run of the tree whose owner is the journal's or is listed in `uses` |
 | `lists_satisfiable`, `lists_unsatisfiable` | for every configuration `configOK` accepts, A4 can hold with honest signers; with a threshold of `0` it cannot (the properties would be vacuous) |
 | `Algorithms.openLeaf_ok`, `Algorithms.receipt_checks` | honest roles agree: an owner's opening passes the citer's `openedOnRoot`; a public journal of `run` passes the verifier's checks on the receipt (count, strict order and root of the leaves) |
-| `Algorithms.journal_proof_free`, `Formats.DeclForm.entry_proof_free` | the journal, and a theorem's entry (so its leaf), are the same whatever the proofs |
+| `Algorithms.journal_proof_free`, `Formats.DeclForm.entry_proof_free` | the journal, and a theorem's entry, are the same whatever the proofs, given the same axiom sets (a leaf commits `ax(d)`, which depends on the proof) |
 
 ## Assumptions: who guarantees them
 
@@ -78,6 +80,7 @@ the verifier could check would be a check instead (as `configOK` is).
 | `TrustedLists` (A4) | list signers and what they list | the signers; non-vacuous for every accepted configuration (`lists_satisfiable`) | only its configuration part: `configOK` |
 | `SoundPolicy` (A7) | which kernels are sound | the verifier's choice of policy | no: trust in kernels |
 | `KernelsResolve`, `KernelsSound` (A6, A7, A9) | kernels | kernel authors, reviews | no |
+| `Link/`: `ι` injective; no two declarations define a name (`hu`); the name tree lists every name (`hall`); a declaration defines a name | reading layer 1 off the bytes | CE (names are countable); A4; the guest refuses a block with no types | the guest checks the name tree's order (`absent_sound`), not its completeness |
 | `EnvsCorrect`, `EnvsClosed` (A4) | listed environments | Lean's kernel at export, list signers | no |
 | `Semantics.Local` (A8) | Lean's meaning | Lean | no |
 | `Received` | what the verifier got | itself | given |
@@ -100,7 +103,7 @@ name it has in `docs/protocol.md`.
 | `notReserved` | a module declares its own built-in name; the kernels compute on the built-in, a reader reads the module's | `notReserved_needed` |
 | `namesUnique` | `Real.pi` is given to the kernels twice; they trust their context | `namesUnique_needed` |
 | `kernelsAccept` | an unchecked `False` is published | `kernelsAccept_needed` |
-| `axiomsOK` | a `False` proved with `sorryAx` is published | `axiomsOK_needed` |
+| `axiomsOK` | a `False` proved with `sorryAx` is published; a name that resolves to nothing would add no axioms, so it refuses the run | `axiomsOK_needed` |
 | `ifaceCone` | the interface holds a `False` the run never declared | `ifaceCone_needed` |
 | `coneClosed` | a definition a statement mentions is not shown | `coneClosed_needed` |
 | `depApprovals` | a module of another owner is used without approval | `depApprovals_needed` |
@@ -161,16 +164,20 @@ Not needed (`…_needed_only`):
   entries listed for it. Entries of other versions may be in the lists, and `formats`
   refuses them. That every image of a version has the same `P` is A4 and A5.
 - **Formats.** In the protocol model, hashes are numbers, injective with disjoint
-  ranges (A2). `Formats/` defines the bytes and proves that, for any SHA-256 with no
-  collision, they satisfy `HashLaws`, the structure the model's `HashFn` extends
-  (`Formats.hashLaws`), and that a statement form is determined by the key, universe
-  parameters, type and kind and is the same whatever the proof, so no leaf commits to a
-  proof (`DeclForm.header_proof_free`). The
-  model's hashes are numbers; `Link/` relates them to digests through a map `φ` and
-  proves the trees agree (both are RFC 9162's), and reads layer 1's declarations and
-  `envDecl` off CE and an environment's bytes. Not linked yet: dependency openings
-  (whose soundness is `Formats.AuditPath.verifies_sound` and `Link.root_ofList_link`
-  together), the journal's bytes, and the verifier's inputs. That a salted leaf hides its entry from whoever lacks its salt is not
+  ranges (A2): an idealization no function from unbounded bytes to 32 bytes meets.
+  `Formats/` defines the bytes and proves each law of `HashLaws` for them unless two of
+  the inputs involved collide (`CollisionIn sha S`, `S` explicit and finite: a collision
+  one could exhibit, not the pigeonhole one that always exists), and that a statement
+  form is determined by the key, universe parameters, type and kind and is the same
+  whatever the proof, so no leaf commits to a proof (`DeclForm.header_proof_free`).
+  `Link/` shows the bytes' trees are layer 1's (both RFC 9162's) and reads layer 1's
+  declarations and `envDecl` off CE and an environment's bytes. Not linked yet: layer
+  1's `envDecl` is not instantiated with `Link.envDeclOf`; `env_root` is not composed
+  with the declaration and name roots (`Formats.envRoot_inj` is separate); no byte-level
+  guest maps a `Formats.Input` to a layer-1 input; dependency openings, leaf salts, the
+  journal's bytes and the verifier's inputs; and leaf order (layer 2 sorts by name, the
+  bytes by name hash: any strict order on names does for the proofs, and the link's
+  injective `ι` cannot follow hash order on all names). That a salted leaf hides its entry from whoever lacks its salt is not
   modelled, only who gets which salt. The trust lists' JSON is not in `Formats/`.
 - **The rest.** `note`; time, list expiry and rollback; revocation of
   owner keys; P3 as indistinguishability.
@@ -227,6 +234,14 @@ right-leaning lists while the bytes are RFC 9162's, so layer-1 roots were not th
 roots; and the environment leaf did not commit the names a declaration defines, so the
 guest's names for a nested block were the prover's word (the sixth review's finding).
 The leaf now commits `names_hash(d)`, and `nestedNames` is gone.
+
+The seventh review found that every theorem stated "unless SHA-256 has a collision" was
+vacuous: a function from unbounded bytes to 32 bytes always has one, by pigeonhole. Each
+now names the colliding inputs (`CollisionIn`), and the link of the trees, which assumed
+a hash homomorphism no hash has, now states that both roots fold the same tree. It also
+found the fail-closed `axiomsOK` only in the spec (now in layers 1 and 2), `assumed` and
+`names` underconstrained by the CE laws (`assumed` now normative, `names_key` a law),
+and over-claims in this README.
 
 ## Build
 

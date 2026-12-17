@@ -9,15 +9,16 @@ anything about it.
 declarations that read back one way, and `key`, `names`, `refs`, `header`, `entry`, with
 the laws of `DeclForm`. The bytes of CE are fixed with `margin-core`, as version `ce1` of
 the formats: CE bytes that change make a new version, with new domains (`ce2/…`), so that
-no hash of one version equals a hash of another unless SHA-256 collides.
+no hash of one version equals a hash of another unless their inputs collide.
 
 **A2, reduced.** The model assumes (A2) that interface hashes are injective and that
-hashes of different kinds never coincide. For these formats, each such equation either
-holds or gives two different byte strings with the same SHA-256 digest
-(`Collision sha`). So A2 is exactly "nobody finds a SHA-256 collision": the encodings add
-no assumption of their own. The theorems below carry the names of the fields of
-`HashLaws`, which the model's `HashFn` extends: `leaf_inj`, `node_inj`, `leaf_ne_node`,
-`empty_ne_node`, `empty_ne_leaf`; `hashLaws` puts them together.
+hashes of different kinds never coincide. No function from unbounded bytes to 32 bytes
+is injective, so the formats cannot meet A2 as stated; instead each law holds for them
+unless two of the inputs of the hashes involved collide (`CollisionIn sha S`, for an
+explicit, finite `S`): a SHA-256 collision one could exhibit. So A2 is "the inputs the
+protocol hashes do not collide": the encodings add no assumption of their own. The
+theorems carry the names of the fields of `HashLaws`, which the model's `HashFn`
+extends: `leaf_inj`, `node_inj`, `leaf_ne_node`, `empty_ne_node`, `empty_ne_leaf`.
 
 | Domain | Input after the domain | Spec name |
 |---|---|---|
@@ -56,7 +57,9 @@ declarations `D` that read back one way (`Codec N`, `Codec D`); `E` are expressi
 
 * `names(d)`: the names `d` adds to an environment, in the order Lean's kernel adds them
   (an inductive block: its types, their constructors, their recursors); `key(d)`, the
-  first;
+  first. The guest computes it for what it may get as a module declaration or a
+  dependency's entry; for a nested environment block (whose auxiliary recursors depend on
+  the kernel's analysis) it takes the list the declaration leaf commits (A4);
 * `refs(d)`: the names `d` mentions (`const` names, `proj` structure names, the types of
   literals), in its type, value and proof, without the names it defines;
 * `levels(d)`, `type(d)`: its universe parameters and type; `kind(d)`;
@@ -68,6 +71,8 @@ declarations `D` that read back one way (`Codec N`, `Codec D`); `E` are expressi
 * `isStmt d`: whether `d` is a statement form;
 * `assumed d`: whether a kernel takes `d` without checking it: an axiom or a statement
   form (the guest refuses these in modules, `userKinds`, and counts them in `ax(d)`).
+  Normative as the draft's `Decl.assumed` (the laws alone would let an axiom be
+  unassumed).
 
 The laws: `header` and `entry` keep the key, the names and the kind; **a statement form is
 determined by the key, universe parameters, type and kind** (`header_det`), has no body,
@@ -77,7 +82,8 @@ declaration; `header(d)` mentions no more than `d`; `refs(d)` misses no name its
 expressions mention (`refs_complete`). What `exprRefs` and `refs` return is fixed for
 every CE: `Expr.refs` and `Decl.refs` of `Draft/CE.lean` (every constant, the structure
 of every projection, the type of every literal), which are normative although the draft's
-bytes are not. The laws alone would allow `refs` always empty. `Draft/CE.lean` is one CE
+bytes are not. The laws alone would allow `refs` always empty. So is `assumed`, as the
+draft's `Decl.assumed`. `Draft/CE.lean` is one CE
 that satisfies all this. -/
 class DeclForm (N E : outParam Type) (D : Type) where
   key : D → N
@@ -111,6 +117,7 @@ class DeclForm (N E : outParam Type) (D : Type) where
   refs_complete : ∀ d, ∀ n ∈ (type d :: body d).flatMap exprRefs, n ∉ names d → n ∈ refs d
   assumed_stmt : ∀ d, isStmt d = true → assumed d = true
   assumed_kind : ∀ d, assumed d = true → kind d = .other ∨ isStmt d = true
+  names_key : ∀ d, names d = [] ∨ names d = key d :: (names d).tail
 
 /-- A theorem's statement form is the same whatever its proof: it holds none. -/
 theorem DeclForm.header_proof_free {N E D : Type} [DeclForm N E D] (d : D) (p : E)
@@ -130,29 +137,45 @@ theorem DeclForm.entry_proof_free {N E D : Type} [DeclForm N E D] {d d' : D}
   rw [entry_thm, entry_thm, if_pos h, if_pos (hk' ▸ h)]
   exact header_det d d' (by rw [h]; decide) hk hl ht hk'
 
-/-- Two different byte strings with the same digest. -/
-def Collision : Prop := ∃ x y : Bytes, x ≠ y ∧ sha x = sha y
+/-- The bytes hashed for domain `dom` and fields `body`. -/
+def hashIn (dom : String) (body : Bytes) : Bytes := enc dom ++ body
 
 /-- A hash with its domain. -/
-def hashOf (dom : String) (body : Bytes) : Digest := sha (enc dom ++ body)
+def hashOf (dom : String) (body : Bytes) : Digest := sha (hashIn dom body)
+
+/-- **A collision among the inputs `S`**: two different inputs in `S` with the same
+digest. Each theorem below that can fail by a collision names its `S`, the finitely many
+inputs its values were hashed from, so the failure is a SHA-256 collision one could
+exhibit. (Some collision always exists, by pigeonhole: no theorem concludes only that.)
+-/
+def CollisionIn (S : Set Bytes) : Prop := ∃ x ∈ S, ∃ y ∈ S, x ≠ y ∧ sha x = sha y
 
 variable {sha}
 
-/-- Equal hashes: same domain and same input, or a collision. -/
+theorem CollisionIn.mono {S T : Set Bytes} (h : S ⊆ T) : CollisionIn sha S → CollisionIn sha T
+  | ⟨x, hx, y, hy, hc⟩ => ⟨x, h hx, y, h hy, hc⟩
+
+/-- A collision between `x` and `y` is one among any inputs that hold both. -/
+theorem CollisionIn.of_pair {x y : Bytes} {T : Set Bytes} (hx : x ∈ T) (hy : y ∈ T)
+    (h : CollisionIn sha {x, y}) : CollisionIn sha T :=
+  h.mono (Set.insert_subset_iff.2 ⟨hx, Set.singleton_subset_iff.2 hy⟩)
+
+/-- Equal hashes: same domain and same input, or a collision between the two inputs. -/
 theorem hashOf_eq {d d' : String} {b b' : Bytes} (h : hashOf sha d b = hashOf sha d' b') :
-    (d = d' ∧ b = b') ∨ Collision sha := by
-  by_cases hx : enc d ++ b = enc d' ++ b'
+    (d = d' ∧ b = b') ∨ CollisionIn sha {hashIn d b, hashIn d' b'} := by
+  by_cases hx : hashIn d b = hashIn d' b'
   · exact .inl (enc_append_eq.mp hx)
-  · exact .inr ⟨_, _, hx, h⟩
+  · exact .inr ⟨_, .inl rfl, _, .inr rfl, hx, h⟩
 
 /-- Hashes of different domains are equal only by a collision. -/
 theorem hashOf_dom {d d' : String} {b b' : Bytes} (hd : d ≠ d')
-    (h : hashOf sha d b = hashOf sha d' b') : Collision sha :=
+    (h : hashOf sha d b = hashOf sha d' b') : CollisionIn sha {hashIn d b, hashIn d' b'} :=
   (hashOf_eq h).resolve_left fun h ↦ hd h.1
 
 /-- An injective encoding, hashed in a domain, is injective up to a collision. -/
 theorem hashOf_enc_inj {α} [Codec α] {d : String} {a a' : α}
-    (h : hashOf sha d (enc a) = hashOf sha d (enc a')) : a = a' ∨ Collision sha :=
+    (h : hashOf sha d (enc a) = hashOf sha d (enc a')) :
+    a = a' ∨ CollisionIn sha {hashIn d (enc a), hashIn d (enc a')} :=
   (hashOf_eq h).imp (fun h ↦ Codec.inj h.2) id
 
 variable (sha) {N E D : Type} [Codec N] [Codec D] [DeclForm N E D]
@@ -205,10 +228,23 @@ def leafHash : Leaf N D → Digest
   | .pub l => hashOf sha "ce1/leaf/public" (enc (nameHash sha (key l.entry)) ++
       enc (declHash sha l.entry) ++ enc (axiomsHash sha l.axioms))
 
+/-- The inputs of a declaration's name, declaration and axiom-set hashes. -/
+def declInputs (k : N) (d : D) (A : List N) : Set Bytes :=
+  {hashIn "ce1/name" (enc k), hashIn "ce1/decl" (enc d), hashIn "ce1/axioms" (enc A)}
+
+/-- The inputs a leaf's hash is computed from: its own, and those of its parts. -/
+def Leaf.inputs : Leaf N D → Set Bytes
+  | .priv l => insert (hashIn "ce1/leaf/private" (enc l.salt ++ enc (nameHash sha (key l.entry)) ++
+      enc (declHash sha l.entry) ++ enc (axiomsHash sha l.axioms))) (declInputs (key l.entry) l.entry l.axioms)
+  | .pub l => insert (hashIn "ce1/leaf/public" (enc (nameHash sha (key l.entry)) ++
+      enc (declHash sha l.entry) ++ enc (axiomsHash sha l.axioms))) (declInputs (key l.entry) l.entry l.axioms)
+
 /-! ## Trees -/
 
 def node (a b : Digest) : Digest := hashOf sha "ce1/node" (enc a ++ enc b)
 def empty : Digest := hashOf sha "ce1/empty" []
+/-- The input of `node a b`. -/
+def nodeIn (a b : Digest) : Bytes := hashIn "ce1/node" (enc a ++ enc b)
 
 /-- Where RFC 9162 splits `n ≥ 2` leaves: the largest power of two below `n`. -/
 def split (n : ℕ) : ℕ := 2 ^ Nat.log 2 (n - 1)
@@ -232,11 +268,32 @@ decreasing_by
     simp only [List.length_take, List.length_drop]
     omega
 
+/-- The inputs `root l` hashes: the empty tree's, or each node's. -/
+def treeInputs (l : List Digest) : Set Bytes :=
+  if _ : l.length ≤ 1 then (if l = [] then {hashIn "ce1/empty" []} else ∅)
+  else insert (nodeIn (root sha (l.take (split l.length))) (root sha (l.drop (split l.length))))
+    (treeInputs (l.take (split l.length)) ∪ treeInputs (l.drop (split l.length)))
+termination_by l.length
+decreasing_by
+  all_goals
+    have h1 := split_pos l.length
+    have h2 := split_lt (n := l.length) (by omega)
+    simp only [List.length_take, List.length_drop]
+    omega
+
 /-! ## Environment root -/
 
 def envDeclLeaf (d : D) (A : List N) : Digest :=
   hashOf sha "ce1/leaf/env-decl" (enc (nameHash sha (key d)) ++ enc (declHash sha (header d)) ++
     enc (declHash sha d) ++ enc (axiomsHash sha A) ++ enc (namesHash sha (DeclForm.names d)))
+
+/-- The inputs of `d`'s declaration-tree leaf, and of its parts. -/
+def envDeclInputs (d : D) (A : List N) : Set Bytes :=
+  {hashIn "ce1/leaf/env-decl" (enc (nameHash sha (key d)) ++ enc (declHash sha (header d)) ++
+    enc (declHash sha d) ++ enc (axiomsHash sha A) ++ enc (namesHash sha (DeclForm.names d))),
+   hashIn "ce1/name" (enc (key d)), hashIn "ce1/decl" (enc (header d)),
+   hashIn "ce1/decl" (enc d), hashIn "ce1/axioms" (enc A),
+   hashIn "ce1/names" (enc (DeclForm.names d))}
 
 /-- A name-tree leaf, from its name hash and the hash of its declaration's key. -/
 def nameLeafHash (x : Digest × Digest) : Digest :=
@@ -371,16 +428,38 @@ def EnvOpening.leaf : EnvOpening N D → Digest
   | .stmt h x A ns _ => hashOf sha "ce1/leaf/env-decl" (enc (nameHash sha (key h)) ++
       enc (declHash sha h) ++ enc x ++ enc (axiomsHash sha A) ++ enc (namesHash sha ns))
 
-/-! ## A2, reduced to collisions -/
+/-- The inputs the leaf an opening claims is computed from (for a statement-only one, not
+`decl_hash(d)`, which is given). -/
+def EnvOpening.inputs : EnvOpening N D → Set Bytes
+  | .full d A ns _ => {hashIn "ce1/leaf/env-decl" (enc (nameHash sha (key d)) ++
+      enc (declHash sha (header d)) ++ enc (declHash sha d) ++ enc (axiomsHash sha A) ++
+      enc (namesHash sha ns)), hashIn "ce1/name" (enc (key d)),
+      hashIn "ce1/decl" (enc (header d)), hashIn "ce1/decl" (enc d),
+      hashIn "ce1/axioms" (enc A), hashIn "ce1/names" (enc ns)}
+  | .stmt h x A ns _ => {hashIn "ce1/leaf/env-decl" (enc (nameHash sha (key h)) ++
+      enc (declHash sha h) ++ enc x ++ enc (axiomsHash sha A) ++ enc (namesHash sha ns)),
+      hashIn "ce1/name" (enc (key h)), hashIn "ce1/decl" (enc h),
+      hashIn "ce1/axioms" (enc A), hashIn "ce1/names" (enc ns)}
+
+/-! ## A2, reduced to collisions among named inputs
+
+The model's `HashLaws` (A2) asks for injectivity on all inputs, which no function from
+unbounded bytes to 32 bytes has. Instead, each law is proved for the formats up to a
+collision among the inputs of the hashes involved: A2 is "nobody finds a SHA-256
+collision", read as "the inputs the protocol hashes do not collide". -/
 
 variable {sha}
 
+/-- Membership in the input sets: the unfoldings `simp` needs. -/
+macro "inputs" : tactic => `(tactic| simp [Leaf.inputs, declInputs, EnvOpening.inputs,
+  envDeclInputs, nodeIn])
+
 theorem leaf_inj {l l' : Leaf N D} (h : leafHash sha l = leafHash sha l') :
-    l = l' ∨ Collision sha := by
+    l = l' ∨ CollisionIn sha (l.inputs sha ∪ l'.inputs sha) := by
   cases l with
   | priv a =>
     cases l' with
-    | pub b => exact .inr (hashOf_dom (by decide) h)
+    | pub b => exact .inr ((hashOf_dom (by decide) h).of_pair (by inputs) (by inputs))
     | priv b =>
       rcases hashOf_eq h with ⟨-, hb⟩ | hc
       · simp only [List.append_assoc, enc_append_eq, enc_eq] at hb
@@ -388,12 +467,12 @@ theorem leaf_inj {l l' : Leaf N D} (h : leafHash sha l = leafHash sha l') :
         rcases hashOf_enc_inj hd with hd | hc
         · rcases hashOf_enc_inj hA with hA | hc
           · cases a; cases b; simp_all
-          · exact .inr hc
-        · exact .inr hc
-      · exact .inr hc
+          · exact .inr (hc.of_pair (by inputs) (by inputs))
+        · exact .inr (hc.of_pair (by inputs) (by inputs))
+      · exact .inr (hc.of_pair (by inputs) (by inputs))
   | pub a =>
     cases l' with
-    | priv b => exact .inr (hashOf_dom (by decide) h)
+    | priv b => exact .inr ((hashOf_dom (by decide) h).of_pair (by inputs) (by inputs))
     | pub b =>
       rcases hashOf_eq h with ⟨-, hb⟩ | hc
       · simp only [List.append_assoc, enc_append_eq, enc_eq] at hb
@@ -401,44 +480,34 @@ theorem leaf_inj {l l' : Leaf N D} (h : leafHash sha l = leafHash sha l') :
         rcases hashOf_enc_inj hd with hd | hc
         · rcases hashOf_enc_inj hA with hA | hc
           · cases a; cases b; simp_all
-          · exact .inr hc
-        · exact .inr hc
-      · exact .inr hc
+          · exact .inr (hc.of_pair (by inputs) (by inputs))
+        · exact .inr (hc.of_pair (by inputs) (by inputs))
+      · exact .inr (hc.of_pair (by inputs) (by inputs))
 
 theorem node_inj {a b c d : Digest} (h : node sha a b = node sha c d) :
-    (a = c ∧ b = d) ∨ Collision sha :=
+    (a = c ∧ b = d) ∨ CollisionIn sha {nodeIn a b, nodeIn c d} :=
   (hashOf_eq h).imp (fun ⟨_, h⟩ ↦ by simpa using h) id
 
 theorem leaf_ne_node (l : Leaf N D) (a b : Digest) (h : leafHash sha l = node sha a b) :
-    Collision sha := by
-  cases l <;> exact hashOf_dom (by decide) h
+    CollisionIn sha (insert (nodeIn a b) (l.inputs sha)) := by
+  cases l <;> exact (hashOf_dom (by decide) h).of_pair (by inputs) (by inputs)
 
-theorem empty_ne_node (a b : Digest) (h : empty sha = node sha a b) : Collision sha :=
+theorem empty_ne_node (a b : Digest) (h : empty sha = node sha a b) :
+    CollisionIn sha {hashIn "ce1/empty" [], nodeIn a b} :=
   hashOf_dom (by decide) h
 
-theorem empty_ne_leaf (l : Leaf N D) (h : empty sha = leafHash sha l) : Collision sha := by
-  cases l <;> exact hashOf_dom (by decide) h
-
-/-- **The formats satisfy A2:** with a SHA-256 that has no collision, leaf, node and
-empty-tree hashes satisfy the model's `HashLaws`. -/
-def hashLaws (hnc : ¬ Collision sha) : HashLaws Digest (Leaf N D) where
-  leaf := leafHash sha
-  node := node sha
-  empty := empty sha
-  leaf_inj _ _ h := (leaf_inj h).resolve_right hnc
-  node_inj h := (node_inj h).resolve_right hnc
-  leaf_ne_node l a b h := hnc (leaf_ne_node l a b h)
-  empty_ne_node a b h := hnc (empty_ne_node a b h)
-  empty_ne_leaf l h := hnc (empty_ne_leaf l h)
+theorem empty_ne_leaf (l : Leaf N D) (h : empty sha = leafHash sha l) :
+    CollisionIn sha (insert (hashIn "ce1/empty" []) (l.inputs sha)) := by
+  cases l <;> exact (hashOf_dom (by decide) h).of_pair (by inputs) (by inputs)
 
 /-- **Environment openings are faithful:** an opening whose leaf is the environment's
-leaf for `d` gives the kernels `d` or `header(d)`, with `ax(d)` and `names(d)`, unless
-SHA-256 collides. (The path proves the leaf is the environment's:
+leaf for `d` gives the kernels `d` or `header(d)`, with `ax(d)` and `names(d)`, unless the
+inputs of the two leaves collide. (The path proves the leaf is the environment's:
 `AuditPath.verifies_sound`.) -/
 theorem envOpening_sound {o : EnvOpening N D} {d : D} {A : List N}
     (h : o.leaf sha = envDeclLeaf sha d A) :
     ((o.given = d ∨ o.given = header d) ∧ o.axioms = A ∧ o.names = DeclForm.names d) ∨
-      Collision sha := by
+      CollisionIn sha (o.inputs sha ∪ envDeclInputs sha d A) := by
   cases o with
   | full d' A' ns p =>
     rcases hashOf_eq h with ⟨-, hb⟩ | hc
@@ -448,10 +517,10 @@ theorem envOpening_sound {o : EnvOpening N D} {d : D} {A : List N}
       · rcases hashOf_enc_inj hA with rfl | hc
         · rcases hashOf_enc_inj hn with hn | hc
           · exact .inl ⟨.inl rfl, rfl, hn⟩
-          · exact .inr hc
-        · exact .inr hc
-      · exact .inr hc
-    · exact .inr hc
+          · exact .inr (hc.of_pair (by inputs) (by inputs))
+        · exact .inr (hc.of_pair (by inputs) (by inputs))
+      · exact .inr (hc.of_pair (by inputs) (by inputs))
+    · exact .inr (hc.of_pair (by inputs) (by inputs))
   | stmt h' x A' ns p =>
     rcases hashOf_eq h with ⟨-, hb⟩ | hc
     · simp only [List.append_assoc, enc_append_eq, enc_eq] at hb
@@ -460,17 +529,22 @@ theorem envOpening_sound {o : EnvOpening N D} {d : D} {A : List N}
       · rcases hashOf_enc_inj hA with rfl | hc
         · rcases hashOf_enc_inj hn with hn | hc
           · exact .inl ⟨.inr hd, rfl, hn⟩
-          · exact .inr hc
-        · exact .inr hc
-      · exact .inr hc
-    · exact .inr hc
+          · exact .inr (hc.of_pair (by inputs) (by inputs))
+        · exact .inr (hc.of_pair (by inputs) (by inputs))
+      · exact .inr (hc.of_pair (by inputs) (by inputs))
+    · exact .inr (hc.of_pair (by inputs) (by inputs))
+
+theorem treeInputs_node {l : List Digest} (h : ¬ l.length ≤ 1) : treeInputs sha l =
+    insert (nodeIn (root sha (l.take (split l.length))) (root sha (l.drop (split l.length))))
+      (treeInputs sha (l.take (split l.length)) ∪ treeInputs sha (l.drop (split l.length))) := by
+  rw [treeInputs]; simp [h]
 
 /-- **Roots are injective for a fixed count:** two lists of leaf hashes of the same length
-with the same root are equal, unless SHA-256 collides. (The verifier's `allLeaves`
-recomputes the root over `iface_size` leaves; this is what makes them the committed ones.)
--/
+with the same root are equal, unless the inputs of the two trees collide. (The verifier's
+`allLeaves` recomputes the root over `iface_size` leaves; this is what makes them the
+committed ones.) -/
 theorem root_inj : ∀ (l l' : List Digest), l.length = l'.length → root sha l = root sha l' →
-    l = l' ∨ Collision sha
+    l = l' ∨ CollisionIn sha (treeInputs sha l ∪ treeInputs sha l')
   | l, l', hlen, h => by
     by_cases h1 : l.length ≤ 1
     · have h1' : l'.length ≤ 1 := hlen ▸ h1
@@ -482,10 +556,12 @@ theorem root_inj : ∀ (l l' : List Digest), l.length = l'.length → root sha l
       | [], _ :: _, hl | _ :: _, [], hl => simp at hl
       | _ :: _ :: _, _, _ => simp at h1
     · have h1' : ¬ l'.length ≤ 1 := hlen ▸ h1
+      have eT := treeInputs_node (sha := sha) h1
+      have eT' := treeInputs_node (sha := sha) h1'
       rw [root.eq_1 sha l, root.eq_1 sha l'] at h
       simp only [h1, h1', ↓reduceDIte] at h
       rcases node_inj h with ⟨ha, hb⟩ | hc
-      · rw [hlen] at ha hb
+      · rw [hlen] at ha hb eT
         have hs := split_lt (n := l'.length) (by omega)
         rcases root_inj (l.take (split l'.length)) (l'.take (split l'.length))
           (by simp [hlen]) ha with ht | hc
@@ -493,9 +569,13 @@ theorem root_inj : ∀ (l l' : List Digest), l.length = l'.length → root sha l
             (by simp [hlen]) hb with hd | hc
           · exact .inl (by
               rw [← List.take_append_drop (split l'.length) l, ht, hd, List.take_append_drop])
-          · exact .inr hc
-        · exact .inr hc
-      · exact .inr hc
+          · refine .inr (hc.mono ?_)
+            rw [eT, eT']; intro z hz; simp only [Set.mem_union, Set.mem_insert_iff] at hz ⊢; tauto
+        · refine .inr (hc.mono ?_)
+          rw [eT, eT']; intro z hz; simp only [Set.mem_union, Set.mem_insert_iff] at hz ⊢; tauto
+      · refine .inr (hc.of_pair ?_ ?_)
+        · rw [eT]; exact .inl (.inl rfl)
+        · rw [eT']; exact .inr (.inl rfl)
 termination_by l => l.length
 decreasing_by
   all_goals

@@ -1,12 +1,10 @@
 /-
-# Link: layer 1's interface root is the bytes' root
+# Link: layer 1's interface tree is the bytes' tree
 
 Layer 1 hashes trees with any `HashFn`; the formats compute RFC 9162 roots over SHA-256
-digests (`Formats.root`). If layer 1's hash is the formats' hash, read through a map `φ`
-from digests to layer 1's hash values (a leaf hashes to `φ` of its digest, a node of two
-images to `φ` of the formats' node, the empty tree to `φ` of the formats' empty tree),
-then layer 1's root of a list of leaves is `φ` of the formats' root of their digests:
-the same split points, the same tree (`root_link`).
+digests (`Formats.root`). Both are folds of the same tree, layer 1's `Tree.ofList`: layer
+1's with its hashes (`HashFn.root_fold`), the formats' with SHA-256 (`root_ofList_link`).
+The split points are the same (`split_eq`).
 -/
 import MarginModel.Formats.Paths
 import MarginModel.Proofs.Merkle
@@ -33,33 +31,42 @@ theorem split_eq {n : ℕ} (h : 2 ≤ n) : Tree.split n = Formats.split n := by
     (by have := Nat.lt_two_pow_self (n := n); rw [pow_succ]; omega)
   exact (show Tree.split n = 2 ^ m from hm).trans (Formats.split_eq h1 h2).symm
 
-/-- **Layer 1's root is the bytes' root.** -/
-theorem root_link (H : HashFn σ) (sha : Formats.Bytes → Formats.Digest)
-    (φ : Formats.Digest → ℕ) (lh : Leaf σ → Formats.Digest)
-    (hleaf : ∀ l, H.leaf l = φ (lh l))
-    (hnode : ∀ a b, H.node (φ a) (φ b) = φ (Formats.node sha a b))
-    (hempty : H.empty = φ (Formats.empty sha)) :
+/-- A tree folded with a leaf function, a node function and a value for the empty tree.
+Layer 1's root is its fold with layer 1's hashes (`HashFn.root_fold`). -/
+def _root_.MarginModel.Tree.fold {α : Type} (lf : Leaf σ → α) (nd : α → α → α) (em : α) : Tree σ → α
+  | .empty => em
+  | .leaf l => lf l
+  | .node l r => nd (Tree.fold lf nd em l) (Tree.fold lf nd em r)
+
+theorem _root_.MarginModel.HashFn.root_fold (H : HashFn σ) (t : Tree σ) : H.root t = t.fold H.leaf H.node H.empty := by
+  induction t with
+  | empty => rfl
+  | leaf l => rfl
+  | node l r ihl ihr => simp only [HashFn.root, Tree.fold, ihl, ihr]
+
+theorem root_build (sha : Formats.Bytes → Formats.Digest) (lh : Leaf σ → Formats.Digest) :
     ∀ (f : ℕ) (ls : List (Leaf σ)), ls.length ≤ f + 1 →
-      H.root (Tree.build f ls) = φ (Formats.root sha (ls.map lh))
-  | f, [], _ => by cases f <;> simp [Tree.build, HashFn.root, hempty, Formats.root]
-  | f, [l], _ => by cases f <;> simp [Tree.build, HashFn.root, hleaf, Formats.root]
+      Formats.root sha (ls.map lh) = (Tree.build f ls).fold lh (Formats.node sha) (Formats.empty sha)
+  | f, [], _ => by cases f <;> simp [Tree.build, Tree.fold, Formats.root]
+  | f, [l], _ => by cases f <;> simp [Tree.build, Tree.fold, Formats.root]
   | 0, _ :: _ :: _, h => by simp at h
   | f + 1, a :: b :: r, h => by
     simp only [List.length_cons] at h
     have ⟨h1, h2⟩ := Tree.split_bounds (n := r.length + 2) (by omega)
     have hs := split_eq (n := r.length + 2) (by omega)
     rw [Formats.root]
-    simp only [List.length_map, List.length_cons, Tree.build, HashFn.root]
-    rw [root_link H sha φ lh hleaf hnode hempty f _ (by simp; omega),
-      root_link H sha φ lh hleaf hnode hempty f _ (by simp; omega), hnode,
-      dite_eq_right (by omega), ← List.map_take, ← List.map_drop, hs]
+    simp only [List.length_map, List.length_cons, Tree.build, Tree.fold]
+    rw [dite_eq_right (by omega), ← List.map_take, ← List.map_drop,
+      show Formats.split (r.length + 1 + 1) = Tree.split (r.length + 2) from hs.symm,
+      root_build sha lh f _ (by simp; omega), root_build sha lh f _ (by simp; omega)]
 
-theorem root_ofList_link (H : HashFn σ) (sha : Formats.Bytes → Formats.Digest)
-    (φ : Formats.Digest → ℕ) (lh : Leaf σ → Formats.Digest)
-    (hleaf : ∀ l, H.leaf l = φ (lh l))
-    (hnode : ∀ a b, H.node (φ a) (φ b) = φ (Formats.node sha a b))
-    (hempty : H.empty = φ (Formats.empty sha)) (ls : List (Leaf σ)) :
-    H.root (Tree.ofList ls) = φ (Formats.root sha (ls.map lh)) :=
-  root_link H sha φ lh hleaf hnode hempty _ ls (by omega)
+/-- **The bytes' root is layer 1's tree, hashed with the formats' hashes:** RFC 9162's
+root over the leaf digests is the fold of layer 1's `Tree.ofList` with the formats' leaf,
+node and empty-tree hashes; layer 1's root is its fold with layer 1's (`root_fold`). The
+two trees are the same; only the hash differs. -/
+theorem root_ofList_link (sha : Formats.Bytes → Formats.Digest) (lh : Leaf σ → Formats.Digest)
+    (ls : List (Leaf σ)) :
+    Formats.root sha (ls.map lh) = (Tree.ofList ls).fold lh (Formats.node sha) (Formats.empty sha) :=
+  root_build sha lh _ ls (by omega)
 
 end MarginModel.Link
