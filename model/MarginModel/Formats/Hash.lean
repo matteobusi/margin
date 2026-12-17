@@ -59,16 +59,21 @@ declarations `D` that read back one way (`Codec N`, `Codec D`); `E` are expressi
 * `refs(d)`: the names `d` mentions (`const` names, `proj` structure names, the types of
   literals), in its type, value and proof, without the names it defines;
 * `levels(d)`, `type(d)`: its universe parameters and type; `kind(d)`;
+* `body(d)`: its other expressions (a value or proof; a block's constructor types);
+  `exprRefs(e)`: the names expression `e` mentions;
 * `header(d)`: the statement form of a theorem, safe definition or safe opaque constant;
   anything else itself;
 * `entry(d)`: what a leaf shows, a theorem's header and anything else itself;
 * `isStmt d`: whether `d` is a statement form.
 
 The laws: `header` and `entry` keep the key, the names and the kind; **a statement form is
-determined by the key, universe parameters, type and kind** (`header_det`: so it holds no
-value and no proof); it is its own header and entry, and is never a full declaration;
-`header(d)` mentions no more than `d`. CE itself is fixed with `margin-core`;
-`Draft/CE.lean` is one that satisfies this. -/
+determined by the key, universe parameters, type and kind** (`header_det`), has no body,
+and a theorem's type does not depend on its proof (`thm_any_proof`): so no statement form
+holds a proof (`header_proof_free`); it is its own header and entry, and is never a full
+declaration; `header(d)` mentions no more than `d`; `refs(d)` misses no name its
+expressions mention (`refs_complete`). What `exprRefs` must return (every constant, the
+structure of every projection, the type of every literal) is CE's: `Draft/CE.lean` has
+it, and is one CE that satisfies all this. -/
 class DeclForm (N E : outParam Type) (D : Type) where
   key : D → N
   names : D → List N
@@ -76,6 +81,8 @@ class DeclForm (N E : outParam Type) (D : Type) where
   levels : D → List N
   type : D → E
   kind : D → Kind
+  body : D → List E
+  exprRefs : E → List N
   header : D → D
   entry : D → D
   isStmt : D → Bool
@@ -92,6 +99,16 @@ class DeclForm (N E : outParam Type) (D : Type) where
   stmt_fixed : ∀ d, isStmt d = true → header d = d ∧ entry d = d
   refs_header : ∀ d, refs (header d) ⊆ refs d
   entry_thm : ∀ d, entry d = if kind d = .thm then header d else d
+  body_stmt : ∀ d, isStmt d = true → body d = []
+  thm_any_proof : ∀ d (p : E), kind d = .thm → ∃ d', kind d' = .thm ∧ key d' = key d ∧
+    levels d' = levels d ∧ type d' = type d ∧ body d' = [p]
+  refs_complete : ∀ d, ∀ n ∈ (type d :: body d).flatMap exprRefs, n ∉ names d → n ∈ refs d
+
+/-- A theorem's statement form is the same whatever its proof: it holds none. -/
+theorem DeclForm.header_proof_free {N E D : Type} [DeclForm N E D] (d : D) (p : E)
+    (h : kind d = .thm) : ∃ d', body d' = [p] ∧ header d' = header d := by
+  obtain ⟨d', hk, hkey, hl, ht, hb⟩ := thm_any_proof d p h
+  exact ⟨d', hb, header_det d' d (by simp [hk]) hkey hl ht (hk.trans h.symm)⟩
 
 export DeclForm (key header entry)
 
@@ -153,6 +170,10 @@ instance {N D : Type} [Codec N] [Codec D] : Codec (PubLeaf N D) where
   enc l := enc l.entry ++ enc l.axioms
   unamb {a a' r r'} h := by
     cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl⟩ := h; simp
+
+/-- A canonical public leaf: `ax(d)` strictly sorted by `CE(n)`. -/
+def PubLeaf.Canonical {N D : Type} [Codec N] (l : PubLeaf N D) : Prop :=
+  StrictlySorted enc l.axioms
 
 /-- A leaf of an interface tree (the model's `Leaf`). -/
 inductive Leaf (N D : Type) where

@@ -50,6 +50,23 @@ export Codec (enc)
 theorem Codec.inj {α} [Codec α] {a a' : α} (h : enc a = enc a') : a = a' :=
   (Codec.unamb (r := []) (r' := []) (by simpa using h)).1
 
+/-! ## Canonical values
+
+Some fields are sets, encoded as lists in a fixed order. A parser accepts exactly the
+encodings of canonical values (`Parses`): anything else is refused, not normalized. -/
+
+/-- Byte strings in lexicographic order, a proper prefix first. -/
+def BytesLt (x y : Bytes) : Prop := List.Lex (· < ·) x y
+
+/-- Strictly increasing by `key` (so with no duplicates). -/
+def StrictlySorted {α} (key : α → Bytes) (l : List α) : Prop :=
+  l.Pairwise fun a b ↦ BytesLt (key a) (key b)
+
+/-- What a parser must do: read `b` as `a`, with `r` left, exactly when `a` is canonical and
+`b = enc a ++ r` (by `Codec.unamb`, `a` and `r` are then unique). -/
+def Parses {α} [Codec α] (canonical : α → Prop) (b : Bytes) (a : α) (r : Bytes) : Prop :=
+  canonical a ∧ b = enc a ++ r
+
 /-! ## Primitives -/
 
 instance : Codec UInt8 where

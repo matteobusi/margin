@@ -52,6 +52,7 @@ open MarginModel
 #print axioms Formats.owner_inj
 #print axioms Formats.root_inj
 #print axioms Formats.Draft.instDeclFormNameExprDecl
+#print axioms Formats.DeclForm.header_proof_free
 #print axioms Formats.instCodecJournal
 #print axioms Formats.hashLaws
 #print axioms Formats.climbFrom_eq

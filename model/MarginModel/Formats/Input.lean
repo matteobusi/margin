@@ -102,12 +102,51 @@ structure Input (N D : Type) where
 instance {N D : Type} [Codec N] [Codec D] : Codec (Input N D) where
   enc i := enc i.selfId ++ enc i.envRoot ++ enc i.declRoot ++ enc i.declCount ++
     enc i.nameRoot ++ enc i.nameCount ++ enc i.envOpened ++ enc i.absent ++ enc i.deps ++
-    enc i.opened ++ enc i.user ++ enc i.kernels ++ enc i.exports ++ enc i.isPublic ++ enc i.owner ++ enc i.module ++ enc i.note ++ enc i.salt ++
-    enc i.publish
+    enc i.opened ++ enc i.user ++ enc i.kernels ++ enc i.exports ++ enc i.isPublic ++
+    enc i.owner ++ enc i.module ++ enc i.note ++ enc i.salt ++ enc i.publish
   unamb {a a' r r'} h := by
     cases a; cases a'; peel
     obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
       rfl, rfl, rfl, rfl⟩ := h
     simp
+
+/-- A canonical input: `kernels` strictly sorted, axiom sets as committed, distinct
+dependencies, exports and sources. (That `cite` is present exactly when the owner differs
+is a check, `depApprovals`.) -/
+def Input.Canonical {N D : Type} [Codec N] (i : Input N D) : Prop :=
+  StrictlySorted enc i.kernels ∧ (i.deps.map (·.journal)).Nodup ∧ i.exports.Nodup ∧
+  (∀ o ∈ i.envOpened, StrictlySorted enc o.axioms) ∧
+  ∀ o ∈ i.opened, StrictlySorted enc o.axioms ∧ (o.sources.map (·.dep)).Nodup
+
+/-! ## What travels outside a run -/
+
+/-- What an owner gives a citer: the module's journal, its receipt (RISC Zero's bytes, as
+the image's release serializes them), the owner's `cite` approval, and the openings. -/
+structure Citation (N D : Type) where
+  journal : Journal
+  receipt : Bytes
+  cite : Approval
+  openings : List (DepOpening N D)
+
+instance {N D : Type} [Codec N] [Codec D] : Codec (Citation N D) where
+  enc c := enc c.journal ++ enc c.receipt ++ enc c.cite ++ enc c.openings
+  unamb {a a' r r'} h := by
+    cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h; simp
+
+/-- What the verifier gets, besides the receipt and `CE(list PubLeaf)`, to mark names: the
+environment's tree roots and sizes (checked against `env_root`) and the name tree's leaves,
+`(name_hash(n), name_hash(key(d)))`, in order (checked against `name_root`). -/
+structure EnvNames where
+  declRoot : Digest
+  declCount : ℕ
+  nameRoot : Digest
+  nameCount : ℕ
+  names : List (Digest × Digest)
+
+instance : Codec EnvNames where
+  enc e := enc e.declRoot ++ enc e.declCount ++ enc e.nameRoot ++ enc e.nameCount ++
+    enc e.names
+  unamb {a a' r r'} h := by
+    cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h; simp
 
 end MarginModel.Formats

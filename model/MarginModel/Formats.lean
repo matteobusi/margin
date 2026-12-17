@@ -6,9 +6,11 @@ The byte formats of `docs/protocol.md`, as Lean definitions: the specification t
 
 * `Formats/Codec.lean`: `Codec`, an encoding that reads back one way (what a parser of
   untrusted bytes needs, and what makes hashing injective); the primitives `u8`, `u32`,
-  `uvar`, `str`, `list`, fixed-size bytes.
+  `uvar`, `str`, `list`, fixed-size bytes; what a parser accepts (`Parses`: exactly the
+  encodings of canonical values).
 * `Formats/Hash.lean`: what CE must satisfy (`DeclForm`, with its laws, and encodings
-  that read back one way); every hash, with its domain; interface leaves, trees (RFC 9162
+  that read back one way: a statement form holds no proof, `header_proof_free`; `refs`
+  misses no name, `refs_complete`); every hash, with its domain; interface leaves, trees (RFC 9162
   shape), the environment root; audit paths (RFC 9162 verification), absence proofs, and
   the openings: environment openings give the kernels the environment's declaration or
   its statement form (`envOpening_sound`). **A2 reduced**: for any SHA-256 with no
@@ -23,7 +25,8 @@ The byte formats of `docs/protocol.md`, as Lean definitions: the specification t
 * `Formats/Journal.lean`: the journal, kernel IDs, owner IDs, the messages an approval
   signs (`approvalMsg_inj`: one message, one purpose and one journal).
 * `Formats/Input.lean`: the private input of a run, which the prover makes and the guest
-  parses.
+  parses; what an owner gives a citer (`Citation`); what the verifier gets to mark names
+  (`EnvNames`).
 * `Formats/Vectors.lean`: exact bytes for small values.
 * `Formats/Draft/CE.lean`, **not normative**: a CE for Lean's names, levels, expressions
   and declarations that satisfies the requirements. The real CE is fixed with

@@ -340,6 +340,12 @@ def Decl.refs : Decl → List Name
   | d@(.induct _ _ ts _) => (ts.flatMap fun t ↦ t.type.refs ++ t.ctors.flatMap (·.type.refs)).filter
       (· ∉ d.names)
 
+/-- `body(d)`: a value or proof; a block's types and constructor types. -/
+def Decl.body : Decl → List Expr
+  | .defn _ v _ _ _ | .thm _ v _ | .opaque _ v _ _ => [v]
+  | .induct _ _ ts _ => ts.flatMap fun t ↦ t.type :: t.ctors.map (·.type)
+  | _ => []
+
 /-- A statement form is the kind, key, universe parameters and type. -/
 theorem Decl.header_eq (d : Decl) (h : d.kind ≠ .other) :
     ∃ k : StmtKind, k.kind = d.kind ∧ d.header = .stmt k ⟨d.key, d.levels, d.type⟩ := by
@@ -361,6 +367,8 @@ instance : DeclForm Name Expr Decl where
   levels := Decl.levels
   type := Decl.type
   kind := Decl.kind
+  body := Decl.body
+  exprRefs := Expr.refs
   header := Decl.header
   entry := Decl.entry
   isStmt := Decl.isStmt
@@ -414,6 +422,30 @@ instance : DeclForm Name Expr Decl where
     | «opaque» c v u all => cases u <;> rfl
     | stmt k c => cases k <;> rfl
     | _ => rfl
+  body_stmt d h := by cases d <;> simp_all [Decl.isStmt, Decl.body]
+  thm_any_proof d p h := by
+    cases d with
+    | thm c v all => exact ⟨.thm c p all, rfl, rfl, rfl, rfl, rfl⟩
+    | stmt k c =>
+      cases k <;> simp only [Decl.kind, StmtKind.kind, reduceCtorEq] at h
+      exact ⟨.thm c p [], rfl, rfl, rfl, rfl, rfl⟩
+    | defn c v hs s all => cases s <;> simp [Decl.kind] at h
+    | «opaque» c v u all => cases u <;> simp [Decl.kind] at h
+    | _ => simp [Decl.kind] at h
+  refs_complete d n hn hnot := by
+    cases d with
+    | induct ls k ts u =>
+      simp only [Decl.refs, List.mem_filter, decide_not, Bool.not_eq_eq_eq_not, Bool.not_true,
+        decide_eq_false_iff_not]
+      refine ⟨?_, hnot⟩
+      simp only [Decl.type, Decl.body, List.flatMap_cons, Expr.refs, List.nil_append,
+        List.mem_flatMap, List.mem_cons, List.mem_map] at hn ⊢
+      obtain ⟨e, ⟨t, ht, he⟩, hne⟩ := hn
+      refine ⟨t, ht, ?_⟩
+      rcases he with rfl | ⟨c, hc, rfl⟩
+      · exact List.mem_append_left _ hne
+      · exact List.mem_append_right _ (List.mem_flatMap.2 ⟨c, hc, hne⟩)
+    | _ => simp_all [Decl.refs, Decl.type, Decl.body, Expr.refs]
 
 /-- The reduction of A2 applies to this CE. -/
 example (sha : Bytes → Digest) (l l' : Leaf Name Decl) (h : leafHash sha l = leafHash sha l') :

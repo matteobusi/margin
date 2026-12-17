@@ -73,12 +73,14 @@ Not needed (`…_needed_only`):
 - `depsPrivate`: a public interface's leaves have another format and cannot be opened;
 - `depsUsed`: about what `uses` claims, not soundness (a dependency nothing is opened
   from adds nothing to the run);
-- `userKinds`: for axioms, implied by `axiomsOK` and `fresh` (an axiom's own name is in
-  its `ax`, and A4 makes `Ax` environment names); what else it refuses (`unsafe`,
-  `partial`, `Quot`, nested blocks) is not in the model;
+- `userKinds`, in the model only: for assumed declarations (axioms, and statement forms,
+  which kernels take as axioms: `Decl.isAxiom`), implied by `axiomsOK` and `fresh` (an
+  assumed declaration's own name is in its `ax`, and A4 makes `Ax` environment names).
+  What else it refuses (`unsafe`, `partial`, `Quot`, nested blocks) is not in the model,
+  so the protocol needs it;
 - `exportsIn`: that exports are the module's own names, and published; with `ifaceCone`
-  it makes the interface exactly the cone of the module's exports (consent: a citer
-  publishes only what its own declarations need), not soundness;
+  it makes the interface exactly the cone of the exports, so the guest's computation is
+  determined. It is not consent: a citer's `def w := L` puts a cited `L` in its cone;
 - `coneEnv`: implied by A6;
 - `kernelsNonempty`: implied by a sound policy (A7); the guest fails early with it;
 - verifier `kernelsListed`: implied by `imageListed`, A4 and A5;
@@ -116,7 +118,8 @@ Not needed (`…_needed_only`):
   ranges (A2). `Formats/` defines the bytes and proves that, for any SHA-256 with no
   collision, they satisfy `HashLaws`, the structure the model's `HashFn` extends
   (`Formats.hashLaws`), and that a statement form is determined by the key, universe
-  parameters, type and kind, so no leaf commits to a proof (`DeclForm.header_det`). The
+  parameters, type and kind and is the same whatever the proof, so no leaf commits to a
+  proof (`DeclForm.header_proof_free`). The
   model is not instantiated with the formats: its hashes are
   numbers and its declarations a structure over any syntax, the formats' digests and
   CE's, whose bytes are not fixed; relating the two is the refinement of Phase 2. The
@@ -134,6 +137,37 @@ Not needed (`…_needed_only`):
 From StrandsLean (pinned in `lakefile.toml`), the definitions used in the statements:
 `Node`, `SignedTerm` (`⊕`, `⊖`), `Node.unsTerm`, `Bundle`, `IsBundle`, `BundleInSS` and
 `TermSig`. Their lemmas are used only in proofs.
+
+## What the model found
+
+The model found three protocol bugs: the guest did not close environment and dependency
+openings (a private `Real.pi` changed what the environment's `Real.sin` meant to the
+kernels); names could be captured across dependencies (`A`'s `L : d = 0` read with `B`'s
+`x`); and closure did not tell environment names from a dependency's own (`A`'s own
+`Real.pi`). Stating `openings_show_one_leaf` showed that a run's salt must be fresh.
+Four independent reviews found the rest:
+
+1. built-in names (K3), names defined by inductive blocks, diamonds, per-leaf salts, the
+   axiom rule, A6/A7 as kernels actually behave, statement-only openings (which needed
+   closed environments in A4);
+2. blocks modelled as separate names (a type opened from one dependency, its constructor
+   from another), a leaf `origin` nothing could check, statement forms without their
+   kind, private leaves committing a hash of each proof, A7 without K4, trust lists
+   without statuses or versions, and format gaps (unversioned CE, `env_root` without
+   sizes, paths and absence proofs without bytes or proofs);
+3. a statement-only environment opening bound only through its header (now the header
+   bytes are what is hashed and given); a citer publishing a dependency's theorems with
+   no declaration of its own; cones worded without constructor types and opaque values;
+   environments vouching for unsafe declarations; built-in names per kernel in the spec
+   but per image in the model; `ax(d)` that left out `d`;
+4. a statement form given as a user declaration, which a kernel takes as an axiom (now
+   `userKinds` refuses it and `ax(d)` counts it: the model's `isAxiom` covers it, which
+   is why the model could not see it); CE laws that degenerate instances met (a
+   statement form holding the proof, `refs` always empty: now `thm_any_proof` and
+   `refs_complete`); a consent claim a wrapper `def w := L` defeated (restated: a cite
+   approval lets the citer publish what it was given); a verifier display that notation
+   could fool (now normative); and gaps in the formats (canonical values, the trust
+   lists' signatures, the verifier's and the citer's inputs).
 
 ## Build
 

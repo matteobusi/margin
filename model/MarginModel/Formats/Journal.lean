@@ -52,16 +52,21 @@ instance : Codec Journal where
     simp only [magic] at h; peel
     obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h; simp
 
+/-- A canonical journal: `kernels` and `uses` strictly sorted by their encodings. -/
+def Journal.Canonical (J : Journal) : Prop :=
+  StrictlySorted enc J.kernels ∧ StrictlySorted enc J.uses
+
 variable (sha : Bytes → Digest)
 
 /-- `patches` of a kernel ID: Margin's patches to the upstream source, each `(file name,
-contents)`, sorted by name; zeros if there are none. -/
+contents)`, strictly sorted by the file name's UTF-8 bytes; zeros if there are none. -/
 def patchesHash (patches : List (String × Bytes)) : Digest :=
   if patches = [] then ⟨List.replicate 32 0, by simp⟩
   else hashOf sha "ce1/kernel-patches" (enc patches)
 
 /-- `config` of a kernel ID: the kernel's configuration in the image (its bytes, as
-compiled in) and its built-in names (K3), in Lean's text form, sorted. -/
+compiled in) and its built-in names (K3), in Lean's text form, strictly sorted by their
+UTF-8 bytes. -/
 def configHash (config : Bytes) (builtins : List String) : Digest :=
   hashOf sha "ce1/kernel-config" (enc config ++ enc builtins)
 

@@ -71,7 +71,8 @@ structure Decl (σ : Syntax) where
   stmt : σ.Stmt
   body : σ.Term
   isThm : Bool
-  /-- An axiom: its statement is assumed; its body is ignored. -/
+  /-- Assumed: its statement is taken without checking, its body ignored. In Lean, an axiom
+  or a statement form (a kernel takes both as axioms). -/
   isAxiom : Bool := false
   axioms : List ℕ
   deriving DecidableEq
@@ -548,8 +549,10 @@ def Check.holds (P : Params σ) (w : Msg) (inp : Input σ) : Check → Prop
   | .fresh => ∀ d ∈ inp.user, ∀ n ∈ d.names, P.envDecl inp.env n = none
   | .notReserved => ∀ d ∈ inp.user, ∀ n ∈ d.names, n ∉ P.builtinNames
   | .namesUnique => (inp.envNames ++ inp.names).Nodup
-  -- 4. No module declaration is an axiom (K4). (In the model, implied by `axiomsOK` and
-  -- `fresh`: an axiom's own name is in its `ax`, and `Ax` holds environment names.)
+  -- 4. No module declaration is assumed: no axiom, no statement form (K4). (In the model,
+  -- implied by `axiomsOK` and `fresh`: an assumed declaration's own name is in its `ax`,
+  -- and `Ax` holds environment names. In Lean it also refuses `unsafe`, `partial`, `Quot`
+  -- and nested blocks, which the model does not have: needed there.)
   | .userKinds => ∀ d ∈ inp.user, d.isAxiom = false
   -- 5. Each chosen kernel accepts the module, after the context.
   | .kernelsAccept => ∀ k ∈ inp.kernels, P.Accepts k inp.context inp.user
@@ -586,8 +589,9 @@ guest) runs every check. -/
 def guest (P : Params σ) (Good : ℕ → Prop) : Guest := guestWith P Good fun _ ↦ True
 
 /-- The checks the properties need. The others (`depsPrivate`, `depsUsed`, `userKinds`,
-`exportsIn`, `coneEnv`, `kernelsNonempty`) are not needed: `Properties.lean` proves the
-properties for an image that skips them. -/
+`exportsIn`, `coneEnv`, `kernelsNonempty`) are not needed in the model: `Properties.lean`
+proves the properties for an image that skips them. (`userKinds` is needed in the
+protocol, for what the model lacks.) -/
 abbrev Check.Needed (c : Check) : Prop :=
   c ∉ [Check.depsPrivate, .depsUsed, .userKinds, .exportsIn, .coneEnv, .kernelsNonempty]
 
