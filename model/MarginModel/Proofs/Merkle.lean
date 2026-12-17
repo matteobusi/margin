@@ -23,9 +23,32 @@ theorem mem_names {E : List (Entry σ)} {n : ℕ} : n ∈ names E ↔ ∃ x ∈ 
 theorem meaning_thm {d : Decl σ} (h : d.isThm = true) : (meaning d).body = none := by
   simp [meaning, h]
 
-@[simp] theorem Tree.leaves_ofList : ∀ l : List (Leaf σ), (Tree.ofList l).leaves = l
-  | [] => rfl
-  | e :: es => by simp [Tree.ofList, Tree.leaves, Tree.leaves_ofList es]
+theorem Tree.split_go {n : ℕ} : ∀ (f k : ℕ), 1 ≤ k → k < n →
+    1 ≤ Tree.split.go n f k ∧ Tree.split.go n f k < n
+  | 0, k, h1, h2 => ⟨h1, h2⟩
+  | f + 1, k, h1, h2 => by
+    simp only [Tree.split.go]
+    split
+    · exact Tree.split_go f (2 * k) (by omega) (by omega)
+    · exact ⟨h1, h2⟩
+
+theorem Tree.split_bounds {n : ℕ} (h : 2 ≤ n) : 1 ≤ Tree.split n ∧ Tree.split n < n :=
+  Tree.split_go n 1 le_rfl (by omega)
+
+theorem Tree.leaves_build : ∀ (f : ℕ) (l : List (Leaf σ)), l.length ≤ f + 1 →
+    (Tree.build f l).leaves = l
+  | f, [], _ => by cases f <;> rfl
+  | f, [_], _ => by cases f <;> rfl
+  | 0, _ :: _ :: _, h => by simp at h
+  | f + 1, a :: b :: r, h => by
+    have ⟨h1, h2⟩ := Tree.split_bounds (n := r.length + 2) (by omega)
+    simp only [List.length_cons] at h
+    simp only [Tree.build, Tree.leaves]
+    rw [Tree.leaves_build f _ (by simp; omega), Tree.leaves_build f _ (by simp; omega),
+      List.take_append_drop]
+
+@[simp] theorem Tree.leaves_ofList (l : List (Leaf σ)) : (Tree.ofList l).leaves = l :=
+  Tree.leaves_build _ l (by omega)
 
 namespace HashFn
 
@@ -50,15 +73,24 @@ theorem climb_sound (l : Leaf σ) : ∀ (p : Path) (t : Tree σ),
       · exact .inl (climb_sound l p l' (H.node_inj h).1)
       · exact .inr (climb_sound l p r (H.node_inj h).2)
 
-/-- **Roots are injective:** two lists of leaves with the same root are equal. -/
-theorem root_ofList_inj : ∀ a b : List (Leaf σ),
-    H.root (Tree.ofList a) = H.root (Tree.ofList b) → a = b
-  | [], [], _ => rfl
-  | [], _ :: _, h => absurd h (H.empty_ne_node _ _)
-  | _ :: _, [], h => absurd h.symm (H.empty_ne_node _ _)
-  | x :: a, y :: b, h => by
+/-- **Roots are injective** on trees. -/
+theorem root_inj : ∀ t t' : Tree σ, H.root t = H.root t' → t = t'
+  | .empty, .empty, _ => rfl
+  | .empty, .leaf _, h => absurd h (H.empty_ne_leaf _)
+  | .empty, .node _ _, h => absurd h (H.empty_ne_node _ _)
+  | .leaf _, .empty, h => absurd h.symm (H.empty_ne_leaf _)
+  | .leaf _, .leaf _, h => by rw [H.leaf_inj h]
+  | .leaf _, .node _ _, h => absurd h (H.leaf_ne_node _ _ _)
+  | .node _ _, .empty, h => absurd h.symm (H.empty_ne_node _ _)
+  | .node _ _, .leaf _, h => absurd h.symm (H.leaf_ne_node _ _ _)
+  | .node a b, .node c d, h => by
     obtain ⟨h1, h2⟩ := H.node_inj h
-    rw [H.leaf_inj h1, root_ofList_inj a b h2]
+    rw [root_inj a c h1, root_inj b d h2]
+
+/-- **Roots are injective:** two lists of leaves with the same root are equal. -/
+theorem root_ofList_inj (a b : List (Leaf σ))
+    (h : H.root (Tree.ofList a) = H.root (Tree.ofList b)) : a = b := by
+  simpa using congrArg Tree.leaves (root_inj H _ _ h)
 
 end HashFn
 

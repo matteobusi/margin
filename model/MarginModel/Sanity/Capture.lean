@@ -47,11 +47,8 @@ def openAt (dep : Journal) (d : Decl) (k : ℕ) (path : Path) : Opening :=
   { entry := meaning d, sources := [⟨dep, s0 k, path⟩] }
 
 /-- Audit paths in `A`'s interface `[x, d, L]`. -/
-def pathD : Path :=
-  [(true, hash.leaf (.priv (s0 0) (meaning xA))), (false, hash.root (Tree.ofList [.priv (s0 2) (meaning lA)]))]
-def pathL : Path :=
-  [(true, hash.leaf (.priv (s0 0) (meaning xA))), (true, hash.leaf (.priv (s0 1) (meaning dA))),
-    (false, hash.empty)]
+def pathD : Path := pathOf modA 1
+def pathL : Path := pathOf modA 2
 
 /-- The final run opens `B`'s `x`, then `A`'s `d` and `L`. Here `d` is `1`, so `L` states
 `1 = 0`, and the kernels accept `False`. -/
@@ -88,11 +85,8 @@ def modPi : Input :=
     exports := [302]
     iface := [piA, dPi, lPi].map meaning }
 
-def pathDPi : Path :=
-  [(true, hash.leaf (.priv (s0 0) (meaning piA))), (false, hash.root (Tree.ofList [.priv (s0 2) (meaning lPi)]))]
-def pathLPi : Path :=
-  [(true, hash.leaf (.priv (s0 0) (meaning piA))), (true, hash.leaf (.priv (s0 1) (meaning dPi))),
-    (false, hash.empty)]
+def pathDPi : Path := pathOf modPi 1
+def pathLPi : Path := pathOf modPi 2
 
 /-- The final run opens the environment's `Real.pi`, then `A'`'s `d` and `L`. Here `d` is
 `3`, so `L` states `3 = 0`, and the kernels accept `False`. -/

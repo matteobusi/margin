@@ -22,8 +22,8 @@ def modT : Input :=
     exports := [602]
     iface := [blockT, lT].map meaning }
 
-def pathT0 : Path := [(false, hash.root (Tree.ofList [.priv (s0 1) (meaning lT)]))]
-def pathT1 : Path := [(true, hash.leaf (.priv (s0 0) (meaning blockT))), (false, hash.empty)]
+def pathT0 : Path := pathOf modT 0
+def pathT1 : Path := pathOf modT 1
 
 def finalT : Input :=
   { base with

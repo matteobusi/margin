@@ -12,6 +12,7 @@ environment states nothing false (`P_envs_correct`), and the list signer `2` sig
 honest lists `L0`: the hypotheses of the properties hold.
 -/
 import MarginModel.Sanity.Honest
+import MarginModel.Algorithms.Honest
 
 namespace MarginModel.Sanity
 
@@ -64,8 +65,12 @@ def shown2 (a b : Entry) : List Entry := [a, b]
 def openIn (dep : Journal) (d : Decl) (path : Path) : Opening :=
   { entry := meaning d, sources := [⟨dep, 0, path⟩] }
 
-/-- The audit path of the one declaration of a private interface. -/
-def privPath : Path := [(false, hash.empty)]
+/-- The audit path of the one declaration of a private interface: a one-leaf tree is its
+leaf. -/
+def privPath : Path := []
+
+/-- The audit path of leaf `k` of run `inp`'s interface, as its owner computes it. -/
+def pathOf (inp : Input) (k : ℕ) : Path := (Algorithms.pathTo hash (ifaceTree hash inp) k).getD []
 
 /-- A module run of owner `1` (or `owner`) declaring `False` after opening it. -/
 def privRun (owner : ℕ := 1) : Input :=

@@ -210,11 +210,26 @@ def Tree.leaves : Tree σ → List (Leaf σ)
   | .leaf l => [l]
   | .node l r => l.leaves ++ r.leaves
 
-/-- A tree with the given leaves. (The real tree is balanced; only the leaves matter
-here.) -/
-def Tree.ofList : List (Leaf σ) → Tree σ
-  | [] => .empty
-  | l :: ls => .node (.leaf l) (Tree.ofList ls)
+/-- Where a tree of `n ≥ 2` leaves splits (RFC 9162): the largest power of two below
+`n`. -/
+def Tree.split (n : ℕ) : ℕ := go n 1
+where
+  go : ℕ → ℕ → ℕ
+    | 0, k => k
+    | f + 1, k => if 2 * k < n then go f (2 * k) else k
+
+/-- The tree of RFC 9162 over the given leaves, built with at most `f` levels. -/
+def Tree.build : ℕ → List (Leaf σ) → Tree σ
+  | _, [] => .empty
+  | _, [l] => .leaf l
+  | 0, _ :: _ :: _ => .empty
+  | f + 1, a :: b :: r =>
+    .node (Tree.build f ((a :: b :: r).take (Tree.split (r.length + 2))))
+      (Tree.build f ((a :: b :: r).drop (Tree.split (r.length + 2))))
+
+/-- The tree over the given leaves, shaped as in RFC 9162: no leaf, one leaf, or the tree
+of the first `split n` leaves and the tree of the rest. -/
+def Tree.ofList (ls : List (Leaf σ)) : Tree σ := Tree.build ls.length ls
 
 /-- **Assumption A2.** The hash of interface trees, with domain separation (`HashLaws`,
 in `HashLaws.lean`): leaf hashes are injective (a public and a private entry never hash

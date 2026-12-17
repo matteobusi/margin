@@ -26,12 +26,8 @@ def modBlk : Input :=
     exports := [302]
     iface := [piBlk, dPi, lPi].map meaning }
 
-def pathDBlk : Path :=
-  [(true, hash.leaf (.priv (s0 0) (meaning piBlk))),
-    (false, hash.root (Tree.ofList [.priv (s0 2) (meaning lPi)]))]
-def pathLBlk : Path :=
-  [(true, hash.leaf (.priv (s0 0) (meaning piBlk))),
-    (true, hash.leaf (.priv (s0 1) (meaning dPi))), (false, hash.empty)]
+def pathDBlk : Path := pathOf modBlk 1
+def pathLBlk : Path := pathOf modBlk 2
 
 /-- The final run opens the environment's `Real.pi`, then `A'`'s `d` and `L`: `L` states
 `3 = 0`. -/
@@ -85,13 +81,10 @@ def finalD : Input :=
   { base with
     deps := [out P modA2, out P modB2]
     opened := [
-      openAt (out P modB2) d1 0 [(false, hash.root (Tree.ofList [.priv (s0 1) (meaning eD)]))],
-      { entry := meaning eD, sources := [
-        ⟨out P modB2, s0 1, [(true, hash.leaf (.priv (s0 0) (meaning d1))), (false, hash.empty)]⟩,
-        ⟨out P modA2, s0 1, [(true, hash.leaf (.priv (s0 0) (meaning d0))),
-          (false, hash.root (Tree.ofList [.priv (s0 2) (meaning lE)]))]⟩] },
-      openAt (out P modA2) lE 2 [(true, hash.leaf (.priv (s0 0) (meaning d0))),
-        (true, hash.leaf (.priv (s0 1) (meaning eD))), (false, hash.empty)]]
+      openAt (out P modB2) d1 0 (pathOf modB2 0),
+      { entry := meaning eD, sources := [⟨out P modB2, s0 1, pathOf modB2 1⟩,
+        ⟨out P modA2, s0 1, pathOf modA2 1⟩] },
+      openAt (out P modA2) lE 2 (pathOf modA2 2)]
     user := [falseThm 2 [] 302]
     exports := [2]
     iface := [falseThm 2 [] 302].map meaning }
