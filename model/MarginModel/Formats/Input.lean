@@ -66,11 +66,8 @@ instance {N D : Type} [Codec N] [Codec D] : Codec (Opened N D) where
 * `selfId`: the image required of the dependencies (`self_id`);
 * the environment: `env_root`, then the roots and sizes of its two trees (checked against
   `env_root`), the environment openings, and one absence proof (`lo`, `hi`) for each name
-  the module's declarations define, in the order of `user` and of `names(d)`; and, for
-  each environment opening in order, the auxiliary recursors of a nested block that the
-  run needs (which the guest does not compute), each with its name-tree leaf, `[]`
-  otherwise. A leaf shows a name is the block's, not that the list is complete: the
-  guest refuses a declaration that mentions a name it cannot resolve (`axiomsOK`);
+  the module's declarations define, in the order of `user` and of `names(d)` (an
+  environment opening carries its declaration's `names(d)`, which its leaf commits);
 * `deps` (distinct journals; `cite` present exactly when the dependency's owner is not
   `owner`), then the dependency openings, in the order the kernels receive them (each
   source's `dep` an index into `deps`);
@@ -90,7 +87,6 @@ structure Input (N D : Type) where
   nameRoot : Digest
   nameCount : ℕ
   envOpened : List (EnvOpening N D)
-  nestedNames : List (List (N × NameLeaf))
   absent : List (Option NameLeaf × Option NameLeaf)
   deps : List Dep
   opened : List (Opened N D)
@@ -106,13 +102,13 @@ structure Input (N D : Type) where
 
 instance {N D : Type} [Codec N] [Codec D] : Codec (Input N D) where
   enc i := enc i.selfId ++ enc i.envRoot ++ enc i.declRoot ++ enc i.declCount ++
-    enc i.nameRoot ++ enc i.nameCount ++ enc i.envOpened ++ enc i.nestedNames ++ enc i.absent ++ enc i.deps ++
+    enc i.nameRoot ++ enc i.nameCount ++ enc i.envOpened ++ enc i.absent ++ enc i.deps ++
     enc i.opened ++ enc i.user ++ enc i.kernels ++ enc i.exports ++ enc i.isPublic ++
     enc i.owner ++ enc i.module ++ enc i.note ++ enc i.salt ++ enc i.publish
   unamb {a a' r r'} h := by
     cases a; cases a'; peel
     obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-      rfl, rfl, rfl, rfl, rfl⟩ := h
+      rfl, rfl, rfl, rfl⟩ := h
     simp
 
 /-- A canonical input: `kernels` strictly sorted, axiom sets as committed, distinct

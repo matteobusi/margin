@@ -11,6 +11,7 @@ A symbolic model of Margin's protocol (`docs/protocol.md`) as a strand space, on
 | 1, protocol | roles, messages, the attacker; each role's checks, stated | `Protocol.lean` |
 | 2, algorithms | each role as a function that runs, step by step | `Algorithms/` |
 | 3, bytes | digests, trees, encodings; CE as a parameter | `Formats/` |
+| links | layer 1's trees, declarations and environments, read off the bytes | `Link/` |
 
 Each layer reads on its own. A refinement theorem links a layer to the one above: layer 1
 proves layer 0 (`Properties.lean`); whatever a layer-2 function accepts, layer 1 accepts
@@ -18,8 +19,13 @@ proves layer 0 (`Properties.lean`); whatever a layer-2 function accepts, layer 1
 (`Algorithms.system_sound`: Margin's images run `run`, the verifier runs `verify`). The
 attacker is only in layer 1: lower layers make the honest roles concrete, which keeps
 the properties. In the other direction, `Algorithms.run_complete`: an honest input is
-committed (the guest computes the interface, so the prover need not). Layer 3 is not yet linked to layer 2. The code (`margin-core`, through Aeneas) is
-layer 4.
+committed (the guest computes the interface, so the prover need not). `Link/` reads
+layer 1's abstract parts off the bytes: its interface root is RFC 9162's root over the
+leaf digests (`Link.root_ofList_link`); a declaration has `entry(d)`, `header(d)`,
+`names(d)` and only `refs(d)` (`Link.entry_link` and the rest); and an environment
+opening or absence proof that verifies gives layer 1's `envOpened` and `fresh`
+(`Link.envOpening_link`, `Link.envDecl_link`, `Link.fresh_link`). The code
+(`margin-core`, through Aeneas) is layer 4.
 
 ## How to audit
 
@@ -35,7 +41,8 @@ layer 4.
    proofs are sound. CE's bytes are left to `margin-core`: only what CE must satisfy is
    fixed (a non-normative draft shows it can be met).
 5. **`MarginModel/Algorithms.lean`**: layer 2, the roles as algorithms, each with its
-   refinement theorem.
+   refinement theorem. **`MarginModel/Link.lean`**: layer 1's abstract parts, read off
+   the bytes.
 6. **`lake env lean Axioms.lean`**: everything depends only on `propext`,
    `Classical.choice` and `Quot.sound`. There is no `sorry`, `native_decide` or `axiom`.
 
@@ -159,16 +166,13 @@ Not needed (`…_needed_only`):
   (`Formats.hashLaws`), and that a statement form is determined by the key, universe
   parameters, type and kind and is the same whatever the proof, so no leaf commits to a
   proof (`DeclForm.header_proof_free`). The
-  model is not instantiated with the formats: its hashes are
-  numbers and its declarations a structure over any syntax, the formats' digests and
-  CE's, whose bytes are not fixed; relating the two is the refinement of Phase 2. The
-  model's trees are lists (`Tree.ofList`); the real ones are RFC 9162's, whose root over
-  a fixed count determines its leaves (`root_inj`), which is what the model's
-  `allLeaves` needs; audit paths and absence proofs are proved sound in `Formats/Paths`,
-  and the model takes absence proofs as their result (`fresh`, with A4 making `envDecl`
-  a function). That a salted leaf hides its entry from whoever lacks its salt is not
+  model's hashes are numbers; `Link/` relates them to digests through a map `φ` and
+  proves the trees agree (both are RFC 9162's), and reads layer 1's declarations and
+  `envDecl` off CE and an environment's bytes. Not linked yet: dependency openings
+  (whose soundness is `Formats.AuditPath.verifies_sound` and `Link.root_ofList_link`
+  together), the journal's bytes, and the verifier's inputs. That a salted leaf hides its entry from whoever lacks its salt is not
   modelled, only who gets which salt. The trust lists' JSON is not in `Formats/`.
-- **The rest.** `note`; `env_require`; time, list expiry and rollback; revocation of
+- **The rest.** `note`; time, list expiry and rollback; revocation of
   owner keys; P3 as indistinguishability.
 
 ## What else is trusted
@@ -184,7 +188,7 @@ openings (a private `Real.pi` changed what the environment's `Real.sin` meant to
 kernels); names could be captured across dependencies (`A`'s `L : d = 0` read with `B`'s
 `x`); and closure did not tell environment names from a dependency's own (`A`'s own
 `Real.pi`). Stating `openings_show_one_leaf` showed that a run's salt must be fresh.
-Five independent reviews found the rest:
+Six independent reviews found the rest:
 
 1. built-in names (K3), names defined by inductive blocks, diamonds, per-leaf salts, the
    axiom rule, A6/A7 as kernels actually behave, statement-only openings (which needed
@@ -217,6 +221,12 @@ Five independent reviews found the rest:
    the guest and the kernels the same names, so it cannot show this: the bytes are not
    linked to it yet); no `env_require` in layer 2; lists of two formats with no rule
    against falling back.
+
+Linking the bytes to layer 1 (`Link/`) found two more: layer 1's trees were
+right-leaning lists while the bytes are RFC 9162's, so layer-1 roots were not the bytes'
+roots; and the environment leaf did not commit the names a declaration defines, so the
+guest's names for a nested block were the prover's word (the sixth review's finding).
+The leaf now commits `names_hash(d)`, and `nestedNames` is gone.
 
 ## Build
 

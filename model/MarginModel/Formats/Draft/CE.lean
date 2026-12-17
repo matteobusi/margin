@@ -306,6 +306,11 @@ def Decl.isStmt : Decl → Bool
   | .stmt .. => true
   | _ => false
 
+/-- An axiom or a statement form: what a kernel takes without checking. -/
+def Decl.assumed : Decl → Bool
+  | .axiom .. | .stmt .. => true
+  | _ => false
+
 def quotName : Name := .str .anonymous "Quot"
 
 /-- `names(d)`. For a block: its types, their constructors, their recursors. (This draft
@@ -376,6 +381,7 @@ instance : DeclForm Name Expr Decl where
   header := Decl.header
   entry := Decl.entry
   isStmt := Decl.isStmt
+  assumed := Decl.assumed
   key_header d := by
     cases d with
     | defn c v h s all => cases s <;> rfl
@@ -450,6 +456,8 @@ instance : DeclForm Name Expr Decl where
       · exact List.mem_append_left _ hne
       · exact List.mem_append_right _ (List.mem_flatMap.2 ⟨c, hc, hne⟩)
     | _ => simp_all [Decl.refs, Decl.type, Decl.body, Expr.refs]
+  assumed_stmt d h := by cases d <;> simp_all [Decl.isStmt, Decl.assumed]
+  assumed_kind d h := by cases d <;> simp_all [Decl.isStmt, Decl.assumed, Decl.kind]
 
 /-- The reduction of A2 applies to this CE. -/
 example (sha : Bytes → Digest) (l l' : Leaf Name Decl) (h : leafHash sha l = leafHash sha l') :

@@ -27,7 +27,8 @@ no assumption of their own. The theorems below carry the names of the fields of
 | `ce1/leaf-salt` | salt (32) ‖ `u32 i` | `s_i` |
 | `ce1/leaf/private` | `s_i` ‖ `name_hash(key e)` ‖ `decl_hash(e)` ‖ `axioms_hash(ax d)`, `e = entry(d)` | private leaf |
 | `ce1/leaf/public` | `name_hash(key e)` ‖ `decl_hash(e)` ‖ `axioms_hash(ax d)`, `e = entry(d)` | public leaf |
-| `ce1/leaf/env-decl` | `name_hash(key d)` ‖ `decl_hash(header d)` ‖ `decl_hash(d)` ‖ `axioms_hash(ax d)` | declaration-tree leaf |
+| `ce1/names` | `CE(names(d))` | `names_hash(d)` |
+| `ce1/leaf/env-decl` | `name_hash(key d)` ‖ `decl_hash(header d)` ‖ `decl_hash(d)` ‖ `axioms_hash(ax d)` ‖ `names_hash(d)` | declaration-tree leaf |
 | `ce1/leaf/env-name` | `name_hash(n)` ‖ `name_hash(key d)` | name-tree leaf |
 | `ce1/node` | left (32) ‖ right (32) | interior node |
 | `ce1/empty` | nothing | root of no leaves |
@@ -64,7 +65,9 @@ declarations `D` that read back one way (`Codec N`, `Codec D`); `E` are expressi
 * `header(d)`: the statement form of a theorem, safe definition or safe opaque constant;
   anything else itself;
 * `entry(d)`: what a leaf shows, a theorem's header and anything else itself;
-* `isStmt d`: whether `d` is a statement form.
+* `isStmt d`: whether `d` is a statement form;
+* `assumed d`: whether a kernel takes `d` without checking it: an axiom or a statement
+  form (the guest refuses these in modules, `userKinds`, and counts them in `ax(d)`).
 
 The laws: `header` and `entry` keep the key, the names and the kind; **a statement form is
 determined by the key, universe parameters, type and kind** (`header_det`), has no body,
@@ -88,6 +91,7 @@ class DeclForm (N E : outParam Type) (D : Type) where
   header : D → D
   entry : D → D
   isStmt : D → Bool
+  assumed : D → Bool
   key_header : ∀ d, key (header d) = key d
   key_entry : ∀ d, key (entry d) = key d
   names_header : ∀ d, names (header d) = names d
@@ -105,6 +109,8 @@ class DeclForm (N E : outParam Type) (D : Type) where
   thm_any_proof : ∀ d (p : E), kind d = .thm → ∃ d', kind d' = .thm ∧ key d' = key d ∧
     levels d' = levels d ∧ type d' = type d ∧ body d' = [p]
   refs_complete : ∀ d, ∀ n ∈ (type d :: body d).flatMap exprRefs, n ∉ names d → n ∈ refs d
+  assumed_stmt : ∀ d, isStmt d = true → assumed d = true
+  assumed_kind : ∀ d, assumed d = true → kind d = .other ∨ isStmt d = true
 
 /-- A theorem's statement form is the same whatever its proof: it holds none. -/
 theorem DeclForm.header_proof_free {N E D : Type} [DeclForm N E D] (d : D) (p : E)
@@ -156,6 +162,9 @@ variable (sha) {N E D : Type} [Codec N] [Codec D] [DeclForm N E D]
 def nameHash (n : N) : Digest := hashOf sha "ce1/name" (enc n)
 def declHash (d : D) : Digest := hashOf sha "ce1/decl" (enc d)
 def axiomsHash (A : List N) : Digest := hashOf sha "ce1/axioms" (enc A)
+/-- The hash of the names a declaration defines, as Lean's kernel added them at export
+(for a nested block, with its auxiliary recursors, which the guest does not compute). -/
+def namesHash (ns : List N) : Digest := hashOf sha "ce1/names" (enc ns)
 
 /-! ## Interface leaves -/
 
@@ -227,7 +236,7 @@ decreasing_by
 
 def envDeclLeaf (d : D) (A : List N) : Digest :=
   hashOf sha "ce1/leaf/env-decl" (enc (nameHash sha (key d)) ++ enc (declHash sha (header d)) ++
-    enc (declHash sha d) ++ enc (axiomsHash sha A))
+    enc (declHash sha d) ++ enc (axiomsHash sha A) ++ enc (namesHash sha (DeclForm.names d)))
 
 /-- A name-tree leaf, from its name hash and the hash of its declaration's key. -/
 def nameLeafHash (x : Digest × Digest) : Digest :=
@@ -321,16 +330,18 @@ instance : Codec (DepOpening N D) where
   unamb {a a' r r'} h := by
     cases a; cases a'; peel; obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h; simp
 
-/-- An environment opening, with `ax(d)` and its audit path in the declaration tree: `d` in
-full, or (statement-only) the bytes `h` of `header(d)` with `decl_hash(d)`. The kernels
-are given `d`, or `h` (`given`), never anything else. -/
+/-- An environment opening, with `ax(d)`, `names(d)` and its audit path in the declaration
+tree: `d` in full, or (statement-only) the bytes `h` of `header(d)` with `decl_hash(d)`.
+The kernels are given `d`, or `h` (`given`), never anything else; the guest takes the
+names from the opening, which the leaf commits. -/
 inductive EnvOpening (N D : Type) where
-  | full (decl : D) (axioms : List N) (path : AuditPath)
-  | stmt (header : D) (declHash : Digest) (axioms : List N) (path : AuditPath)
+  | full (decl : D) (axioms : List N) (names : List N) (path : AuditPath)
+  | stmt (header : D) (declHash : Digest) (axioms : List N) (names : List N) (path : AuditPath)
 
 def EnvOpening.encode : EnvOpening N D → Bytes
-  | .full d A p => 0 :: (Codec.enc d ++ Codec.enc A ++ Codec.enc p)
-  | .stmt h x A p => 1 :: (Codec.enc h ++ Codec.enc x ++ Codec.enc A ++ Codec.enc p)
+  | .full d A ns p => 0 :: (Codec.enc d ++ Codec.enc A ++ Codec.enc ns ++ Codec.enc p)
+  | .stmt h x A ns p =>
+    1 :: (Codec.enc h ++ Codec.enc x ++ Codec.enc A ++ Codec.enc ns ++ Codec.enc p)
 
 instance : Codec (EnvOpening N D) where
   enc := EnvOpening.encode
@@ -339,17 +350,26 @@ instance : Codec (EnvOpening N D) where
 
 /-- What the kernels are given. -/
 def EnvOpening.given : EnvOpening N D → D
-  | .full d _ _ | .stmt d _ _ _ => d
+  | .full d _ _ _ | .stmt d _ _ _ _ => d
 
 def EnvOpening.axioms : EnvOpening N D → List N
-  | .full _ A _ | .stmt _ _ A _ => A
+  | .full _ A _ _ | .stmt _ _ A _ _ => A
+
+def EnvOpening.path : EnvOpening N D → AuditPath
+  | .full _ _ _ p | .stmt _ _ _ _ p => p
+
+/-- The names the opening claims the declaration defines. -/
+def EnvOpening.names : EnvOpening N D → List N
+  | .full _ _ ns _ | .stmt _ _ _ ns _ => ns
 
 /-- The declaration-tree leaf an opening claims: for a statement-only one, from `h`'s hash
 and the given `decl_hash(d)`. -/
 def EnvOpening.leaf : EnvOpening N D → Digest
-  | .full d A _ => envDeclLeaf sha d A
-  | .stmt h x A _ => hashOf sha "ce1/leaf/env-decl" (enc (nameHash sha (key h)) ++
-      enc (declHash sha h) ++ enc x ++ enc (axiomsHash sha A))
+  | .full d A ns _ => hashOf sha "ce1/leaf/env-decl" (enc (nameHash sha (key d)) ++
+      enc (declHash sha (header d)) ++ enc (declHash sha d) ++ enc (axiomsHash sha A) ++
+      enc (namesHash sha ns))
+  | .stmt h x A ns _ => hashOf sha "ce1/leaf/env-decl" (enc (nameHash sha (key h)) ++
+      enc (declHash sha h) ++ enc x ++ enc (axiomsHash sha A) ++ enc (namesHash sha ns))
 
 /-! ## A2, reduced to collisions -/
 
@@ -412,29 +432,35 @@ def hashLaws (hnc : ¬ Collision sha) : HashLaws Digest (Leaf N D) where
   empty_ne_leaf l h := hnc (empty_ne_leaf l h)
 
 /-- **Environment openings are faithful:** an opening whose leaf is the environment's
-leaf for `d` gives the kernels `d` or `header(d)`, with `ax(d)`, unless SHA-256 collides.
-(The path proves the leaf is the environment's: `AuditPath.verifies_sound`.) -/
+leaf for `d` gives the kernels `d` or `header(d)`, with `ax(d)` and `names(d)`, unless
+SHA-256 collides. (The path proves the leaf is the environment's:
+`AuditPath.verifies_sound`.) -/
 theorem envOpening_sound {o : EnvOpening N D} {d : D} {A : List N}
     (h : o.leaf sha = envDeclLeaf sha d A) :
-    ((o.given = d ∨ o.given = header d) ∧ o.axioms = A) ∨ Collision sha := by
+    ((o.given = d ∨ o.given = header d) ∧ o.axioms = A ∧ o.names = DeclForm.names d) ∨
+      Collision sha := by
   cases o with
-  | full d' A' p =>
+  | full d' A' ns p =>
     rcases hashOf_eq h with ⟨-, hb⟩ | hc
     · simp only [List.append_assoc, enc_append_eq, enc_eq] at hb
-      obtain ⟨-, -, hd, hA⟩ := hb
+      obtain ⟨-, -, hd, hA, hn⟩ := hb
       rcases hashOf_enc_inj hd with rfl | hc
       · rcases hashOf_enc_inj hA with rfl | hc
-        · exact .inl ⟨.inl rfl, rfl⟩
+        · rcases hashOf_enc_inj hn with hn | hc
+          · exact .inl ⟨.inl rfl, rfl, hn⟩
+          · exact .inr hc
         · exact .inr hc
       · exact .inr hc
     · exact .inr hc
-  | stmt h' x A' p =>
+  | stmt h' x A' ns p =>
     rcases hashOf_eq h with ⟨-, hb⟩ | hc
     · simp only [List.append_assoc, enc_append_eq, enc_eq] at hb
-      obtain ⟨-, hd, -, hA⟩ := hb
+      obtain ⟨-, hd, -, hA, hn⟩ := hb
       rcases hashOf_enc_inj hd with hd | hc
       · rcases hashOf_enc_inj hA with rfl | hc
-        · exact .inl ⟨.inr hd, rfl⟩
+        · rcases hashOf_enc_inj hn with hn | hc
+          · exact .inl ⟨.inr hd, rfl, hn⟩
+          · exact .inr hc
         · exact .inr hc
       · exact .inr hc
     · exact .inr hc

@@ -80,3 +80,9 @@ open MarginModel
 #print axioms Sanity.formatsImage_needed
 #print axioms Algorithms.openLeaf_ok
 #print axioms Algorithms.receipt_checks
+#print axioms Link.root_ofList_link
+#print axioms Link.entry_link
+#print axioms Link.refs_link
+#print axioms Link.envOpening_link
+#print axioms Link.envDecl_link
+#print axioms Link.fresh_link
