@@ -517,7 +517,7 @@ theorem P_envs_correct : EnvsCorrect P toySem GoodEnv0 := by
 environment `8` of version `2` (correct for its own version, which A4 lets list signers
 sign; to version `1` it holds `badAxiom`). -/
 def L0 : TrustLists :=
-  { sequence := 0, checkers := [⟨7, [0], 1, .accepted⟩],
+  { sequence := 0, notAfter := 0, checkers := [⟨7, [0], 1, [], .accepted⟩],
     envs := [⟨5, 1, .accepted⟩, ⟨8, 2, .accepted⟩] }
 
 /-- The verifier: format version `1`; trusts signer `2`, threshold 1, requires kernel `0`. -/

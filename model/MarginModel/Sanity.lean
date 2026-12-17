@@ -23,6 +23,8 @@ The properties are not vacuous, and each check is needed.
 * `Sanity/Capture.lean`: two executions in which a dependency's theorem is read with
   names it did not mean, and `False` is published: two dependencies declare `x`
   (`openedClosed`), and a dependency declares its own `Real.pi` (`fresh` in its run).
+* `Sanity/Granularity.lean`: `fresh` checked over keys only, and `openedClosed` checked
+  for one source of a diamond: each passes, and `False` is published.
 * `Sanity/Verify.lean`: the verifier algorithm (layer 2), run on the honest receipt
   (accepts) and on two bad ones (it names the failing check).
 * `Sanity/Run.lean`: the guest algorithm (layer 2), with the toy kernels as a program:
@@ -36,3 +38,4 @@ import MarginModel.Sanity.Meaning
 import MarginModel.Sanity.Owners
 import MarginModel.Sanity.Verify
 import MarginModel.Sanity.Run
+import MarginModel.Sanity.Granularity

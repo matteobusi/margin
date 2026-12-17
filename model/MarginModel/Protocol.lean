@@ -161,11 +161,12 @@ inductive Status where
   deriving DecidableEq, Repr
 
 /-- An image's entry in the trust lists: the kernels it contains, its format version (`ce1`:
-CE, the domains and `Ax`) and its status. -/
+CE, the domains and `Ax`), the allowed axioms it was built with, and its status. -/
 structure ImageEntry where
   image : ℕ
   kernels : List ℕ
   format : ℕ
+  axioms : List ℕ
   status : Status
   deriving DecidableEq, Repr
 
@@ -176,10 +177,11 @@ structure EnvEntry where
   status : Status
   deriving DecidableEq, Repr
 
-/-- Trust lists (`checkers.json` and `envs.json` together): a sequence number, the images
-and the environment roots. -/
+/-- Trust lists (`checkers.json` and `envs.json` together): a sequence number, the time
+after which they must not be used, the images and the environment roots. -/
 structure TrustLists where
   sequence : ℕ
+  notAfter : ℕ
   checkers : List ImageEntry
   envs : List EnvEntry
   deriving DecidableEq, Repr
@@ -453,7 +455,8 @@ structure Input (σ : Syntax) where
   user : List (Decl σ)
   kernels : List ℕ
   exports : List ℕ
-  /-- The interface: the exports and their cone, as entries. -/
+  /-- The interface: the exports and their cone, as entries. Here any list the checks
+  allow; the guest of layer 2 computes it (`Input.withCone`, in `Algorithms/Guest.lean`). -/
   iface : List (Entry σ)
   owner : ℕ
   module : ℕ

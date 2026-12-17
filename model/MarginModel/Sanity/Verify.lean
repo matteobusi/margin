@@ -11,13 +11,13 @@ namespace MarginModel.Sanity
 
 open MarginModel Algorithms
 
-example : verify P V0 L0 [.sig 2 (.lists L0)] 7 JH (shown1 thm1) = none := by
+example : verify P V0 0 L0 [.sig 2 (.lists L0)] 7 JH (shown1 thm1) = none := by
   decide +kernel
 
-example : verify P V0 L0 [] 7 JH (shown1 thm1) = some .signed := by
+example : verify P V0 0 L0 [] 7 JH (shown1 thm1) = some .signed := by
   decide +kernel
 
-example : verify P V0 { L0 with checkers := L0.checkers.map ({ · with status := .revoked }) }
+example : verify P V0 0 { L0 with checkers := L0.checkers.map ({ · with status := .revoked }) }
     [.sig 2 (.lists { L0 with checkers := L0.checkers.map ({ · with status := .revoked }) })]
     7 JH (shown1 thm1) = some .imageListed := by
   decide +kernel

@@ -44,14 +44,15 @@ of `C` mentions. -/
 def coneStep (E : List (Entry σ)) (roots : List ℕ) (C : List (Entry σ)) : List (Entry σ) :=
   E.filter fun x ↦ x.names.any fun n ↦ n ∈ roots ∨ C.any (n ∈ ·.refs)
 
-/-- The cone of `roots` in `E`, in `E`'s order: `coneStep` from nothing, until it stops
-growing (after at most `E.length` steps). -/
+/-- The cone of `roots` in `E`: `coneStep` from nothing, until it stops growing (after at
+most `E.length` steps). -/
 def cone (E : List (Entry σ)) (roots : List ℕ) : List (Entry σ) :=
   (coneStep E roots)^[E.length] []
 
-/-- The input with the interface the guest computes. -/
+/-- The input with the interface the guest computes: the cone of the exports, sorted by
+name (in the formats: by name hash), as the verifier requires. -/
 def _root_.MarginModel.Input.withCone (inp : Input σ) : Input σ :=
-  { inp with iface := cone inp.pool inp.exports }
+  { inp with iface := (cone inp.pool inp.exports).mergeSort fun a b ↦ a.name ≤ b.name }
 
 /-! ## The guest -/
 
@@ -218,6 +219,7 @@ theorem cone_ok {P : Params σ} {w : Msg} {inp : Input σ}
     (hex : ∀ n ∈ inp.exports, ∃ d ∈ inp.user, n ∈ d.names) :
     Check.exportsIn.holds P w inp.withCone ∧ Check.ifaceCone.holds P w inp.withCone ∧
       Check.coneClosed.holds P w inp.withCone := by
+  simp only [Check.holds, Input.withCone, List.mem_mergeSort]
   refine ⟨fun n hn ↦ ?_, fun x hx ↦ cone_inCone _ x hx, fun x hx n hn hin ↦ ?_⟩
   · obtain ⟨d, hd, hnd⟩ := hex n hn
     refine ⟨⟨d, hd, hnd⟩, meaning d, mem_cone ?_ ⟨n, hnd, .inl hn⟩, hnd⟩
@@ -312,11 +314,11 @@ theorem execution_refines {P : Params σ} {K : Kernels P} {Good KP : ℕ → Pro
 accepts, every property of `Properties.verifier_sound` holds. -/
 theorem system_sound {P : Params σ} {K : Kernels P} {Good GoodEnv KP : ℕ → Prop}
     {Ap : ℕ → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K Good) KP Ap B)
-    (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists)
+    (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (now : ℕ) (L : TrustLists)
     (sigs : List Msg) (i : ℕ) (J : Journal) (shown : List (Entry σ))
-    (received : Received B (sigsMsg sigs) i J) (h : verify P V L sigs i J shown = none) :
+    (received : Received B (sigsMsg sigs) i J) (h : verify P V now L sigs i J shown = none) :
     Accepted P Good GoodEnv KP Ap V i J shown :=
-  verify_accepted (execution_refines hE) V lists L sigs i J shown received h
+  verify_accepted (execution_refines hE) V lists now L sigs i J shown received h
 
 /-! ## Completeness -/
 
