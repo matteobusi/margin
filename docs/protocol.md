@@ -101,7 +101,7 @@ it: a journal is `CE(J)` with no trailing bytes, `public` is `0` or `1`, `uvar` 
 shortest form, and sorted lists are strictly sorted (so with no duplicates). For these formats every hash
 assumption of the model (A2) holds unless SHA-256 has a collision (`Formats/Hash.lean`),
 and audit paths and absence proofs are sound (`Formats/Paths.lean`).
-`Formats/Vectors.lean` has exact bytes for small values.
+`Formats/Vectors.lean` has conformance vectors, checked by Lean's kernel: exact bytes for small values, the bytes hashed for the tree, leaf, environment-root, journal and approval domains (for given input digests: SHA-256 itself is the library's), RFC 9162 tree shapes, a journal and its approval messages. An implementation must reproduce them.
 
 ### Declarations and names
 
