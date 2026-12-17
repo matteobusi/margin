@@ -17,8 +17,9 @@ What differs from layer 1:
 
 Results:
 * `run_sound`: whatever `run` commits, layer 1's guest may commit;
-* `execution_refines`: so every execution of the algorithm is one of layer 1, and
-  `system_sound`: with `verify`, every property of `Properties.verifier_sound` holds;
+* `execution_refines`: so every execution of the algorithm is one of layer 1, and, with
+  `verify`, the properties hold: `system_sound` (`Properties.verifier_sound`) and
+  `system_true` (`Properties.published_true`);
 * `run_complete`: an honest input, one that passes layer 1's checks with its kernels
   accepting, is committed (the cone needs no check from the prover).
 -/
@@ -319,6 +320,20 @@ theorem system_sound {P : Params σ} {K : Kernels P} {Good GoodEnv KP : ℕ → 
     (received : Received B (sigsMsg sigs) i J) (h : verify P V now L sigs i J shown = none) :
     Accepted P Good GoodEnv KP Ap V i J shown :=
   verify_accepted (execution_refines hE) V lists now L sigs i J shown received h
+
+/-- **Published theorems are true** when Margin's images run `run` and the verifier runs
+`verify`, under the hypotheses of `Properties.published_true`. -/
+theorem system_true {P : Params σ} {K : Kernels P} {Good GoodEnv KP : ℕ → Prop}
+    {Ap : ℕ → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K Good) KP Ap B)
+    (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics σ)
+    (meaning_local : S.Local) (Sound : ℕ → Prop) (sound_policy : SoundPolicy V Sound)
+    (kernels_resolve : KernelsResolve P Sound) (kernels_sound : KernelsSound P S Sound)
+    (envs_correct : EnvsCorrect P S GoodEnv) (now : ℕ) (L : TrustLists) (sigs : List Msg)
+    (i : ℕ) (J : Journal) (shown : List (Entry σ)) (received : Received B (sigsMsg sigs) i J)
+    (h : verify P V now L sigs i J shown = none) :
+    ∀ e ∈ shown, S.Holds (readerMeaning P J.env shown) e :=
+  Properties.published_true (execution_refines hE) V lists S meaning_local Sound sound_policy
+    kernels_resolve kernels_sound envs_correct L _ i J shown received (verify_sound h)
 
 /-! ## Completeness -/
 

@@ -71,9 +71,11 @@ determined by the key, universe parameters, type and kind** (`header_det`), has 
 and a theorem's type does not depend on its proof (`thm_any_proof`): so no statement form
 holds a proof (`header_proof_free`); it is its own header and entry, and is never a full
 declaration; `header(d)` mentions no more than `d`; `refs(d)` misses no name its
-expressions mention (`refs_complete`). What `exprRefs` must return (every constant, the
-structure of every projection, the type of every literal) is CE's: `Draft/CE.lean` has
-it, and is one CE that satisfies all this. -/
+expressions mention (`refs_complete`). What `exprRefs` and `refs` return is fixed for
+every CE: `Expr.refs` and `Decl.refs` of `Draft/CE.lean` (every constant, the structure
+of every projection, the type of every literal), which are normative although the draft's
+bytes are not. The laws alone would allow `refs` always empty. `Draft/CE.lean` is one CE
+that satisfies all this. -/
 class DeclForm (N E : outParam Type) (D : Type) where
   key : D → N
   names : D → List N

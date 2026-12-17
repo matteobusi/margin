@@ -165,7 +165,7 @@ openings (a private `Real.pi` changed what the environment's `Real.sin` meant to
 kernels); names could be captured across dependencies (`A`'s `L : d = 0` read with `B`'s
 `x`); and closure did not tell environment names from a dependency's own (`A`'s own
 `Real.pi`). Stating `openings_show_one_leaf` showed that a run's salt must be fresh.
-Four independent reviews found the rest:
+Five independent reviews found the rest:
 
 1. built-in names (K3), names defined by inductive blocks, diamonds, per-leaf salts, the
    axiom rule, A6/A7 as kernels actually behave, statement-only openings (which needed
@@ -183,11 +183,17 @@ Four independent reviews found the rest:
 4. a statement form given as a user declaration, which a kernel takes as an axiom (now
    `userKinds` refuses it and `ax(d)` counts it: the model's `isAxiom` covers it, which
    is why the model could not see it); CE laws that degenerate instances met (a
-   statement form holding the proof, `refs` always empty: now `thm_any_proof` and
-   `refs_complete`); a consent claim a wrapper `def w := L` defeated (restated: a cite
+   statement form holding the proof, `refs` always empty: now `thm_any_proof`, and
+   `refs` fixed as the draft's `Decl.refs`, normative); a consent claim a wrapper `def w := L` defeated (restated: a cite
    approval lets the citer publish what it was given); a verifier display that notation
    could fool (now normative); and gaps in the formats (canonical values, the trust
    lists' signatures, the verifier's and the citer's inputs).
+
+5. a verifier configuration and lists that A4 rules out but the algorithm accepted (a
+   threshold of `0`, an empty policy, an image listed twice: now `configOK` and
+   `listsOK`); lists used at their `not_after`; `refs` still free in the CE laws (fifth
+   review: now fixed as the draft's, normative); rules not versioned with `ce1`; nested
+   environment blocks without the names the guest cannot compute.
 
 ## Build
 

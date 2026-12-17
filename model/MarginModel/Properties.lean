@@ -139,7 +139,7 @@ theorem published_true (hE : Execution (guest P Good) KP Ap B) (V : Policy)
 
 Both properties hold for an image that skips the checks `depsPrivate`, `depsUsed`,
 `userKinds`, `exportsIn`, `coneEnv` and `kernelsNonempty`, and a verifier that skips
-`recent` and `kernelsListed`. (`userKinds` is only redundant for what the model has: it
+`configOK`, `listsOK`, `recent` and `kernelsListed`. (`userKinds` is only redundant for what the model has: it
 also refuses `unsafe`, `partial`, `Quot` and nested blocks, which the model lacks.)
 `Sanity/` breaks a property without each of the other checks. -/
 

@@ -42,9 +42,12 @@ def validSigners (V : Policy) (L : TrustLists) (sigs : List Msg) : List ℕ :=
 /-- One step: whether check `c` passes. -/
 def vcheck (P : Params σ) (V : Policy) (now : ℕ) (L : TrustLists) (sigs : List Msg) (i : ℕ)
     (J : Journal) (shown : List (Entry σ)) : VCheck → Bool
+  -- The configuration is usable; the lists name each image and environment once.
+  | .configOK => V.signers ≠ [] ∧ 0 < V.threshold ∧ V.require ≠ [] ∧ V.require.all (· ≠ [])
+  | .listsOK => (L.checkers.map (·.image)).Nodup ∧ (L.envs.map (·.root)).Nodup
   -- The lists: signed by `threshold` trusted signers, recent enough, not expired.
   | .signed => V.threshold ≤ (validSigners V L sigs).length
-  | .recent => V.minSeq ≤ L.sequence ∧ now ≤ L.notAfter
+  | .recent => V.minSeq ≤ L.sequence ∧ now < L.notAfter
   -- The image: listed and not revoked; the journal is its own and public.
   | .imageListed => L.checkers.any fun c ↦ c.image = i ∧ c.status ≠ .revoked
   | .isPublic => J.isPublic
@@ -65,7 +68,7 @@ def vcheck (P : Params σ) (V : Policy) (now : ℕ) (L : TrustLists) (sigs : Lis
 
 /-- The checks, in order. -/
 def vchecks : List VCheck :=
-  [.signed, .recent, .imageListed, .isPublic, .selfId, .kernelsListed, .policy, .envListed,
+  [.configOK, .listsOK, .signed, .recent, .imageListed, .isPublic, .selfId, .kernelsListed, .policy, .envListed,
     .formats, .allLeaves]
 
 /-- **The verifier**: the first check that fails, or `none` (accept). -/

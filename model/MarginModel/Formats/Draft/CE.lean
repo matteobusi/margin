@@ -1,10 +1,14 @@
 /-
 # Formats, draft: CE for Lean declarations
 
-**Not normative.** The protocol fixes only what CE must satisfy (`DeclForm` and
-`Codec`, in `Hash.lean`); the bytes of CE are fixed with `margin-core`, in the Aeneas
+**The bytes are not normative.** The protocol fixes only what CE must satisfy (`DeclForm`
+and `Codec`, in `Hash.lean`); the bytes of CE are fixed with `margin-core`, in the Aeneas
 phase, shaped to the types the implementation has. This draft shows the requirements
 can be met, and is a starting point.
+
+**`Expr.refs` and `Decl.refs` are normative.** They are about Lean's syntax trees, not
+bytes: whatever the bytes, a CE's `exprRefs` and `refs` return these names (a CE with
+`refs` always empty meets the `DeclForm` laws, and every closure check is then vacuous).
 
 It encodes what Lean's kernel checks: names, universe levels, expressions and
 declarations, in the form a kernel receives them (`Lean.Declaration`), plus the statement

@@ -55,6 +55,7 @@ open MarginModel
 #print axioms Algorithms.verify_accepted
 #print axioms Algorithms.run_sound
 #print axioms Algorithms.system_sound
+#print axioms Algorithms.system_true
 #print axioms Algorithms.run_complete
 #print axioms Sanity.freshKey_needed
 #print axioms Sanity.closedOneSource_needed

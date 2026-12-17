@@ -614,7 +614,7 @@ structure Policy where
 
 /-- The checks of the verifier, in the order of `docs/protocol.md`, "Verification". -/
 inductive VCheck where
-  | signed | recent | imageListed | isPublic | selfId | kernelsListed | policy | envListed
+  | configOK | listsOK | signed | recent | imageListed | isPublic | selfId | kernelsListed | policy | envListed
   | formats | allLeaves
   deriving DecidableEq
 
@@ -622,6 +622,10 @@ inductive VCheck where
 `zk i (jr J)`, and the published leaves `shown`. -/
 def VCheck.holds (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : ℕ)
     (J : Journal) (shown : List (Entry σ)) : VCheck → Prop
+  -- The configuration is usable: signers, a positive threshold, a policy without empty
+  -- clauses. The lists name each image and environment once.
+  | .configOK => V.signers ≠ [] ∧ 0 < V.threshold ∧ V.require ≠ [] ∧ ∀ c ∈ V.require, c ≠ []
+  | .listsOK => (L.checkers.map (·.image)).Nodup ∧ (L.envs.map (·.root)).Nodup
   -- At least `threshold` distinct trusted signers signed `L`; `L` is recent enough.
   | .signed => ∃ S : List ℕ, S.Nodup ∧ V.threshold ≤ S.length ∧ S ⊆ V.signers ∧
       ∀ s ∈ S, Msg.sig s (.lists L) ⊏ sigs
@@ -649,9 +653,12 @@ def VAccepts (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : ℕ
     (shown : List (Entry σ)) : Prop :=
   ∀ c : VCheck, c.holds P V L sigs i J shown
 
-/-- The verifier checks the properties need. The others (`recent`, `kernelsListed`) are
-not needed: `Properties.lean` proves the properties for a verifier that skips them. -/
-abbrev VCheck.Needed (c : VCheck) : Prop := c ∉ [VCheck.recent, .kernelsListed]
+/-- The verifier checks the properties need. The others (`configOK`, `listsOK`, `recent`,
+`kernelsListed`) are not needed: `Properties.lean` proves the properties for a verifier
+that skips them. (`configOK` and `listsOK` guard what A4 assumes: a threshold of `0` makes
+`TrustedLists` false; a duplicate entry is not a correct list.) -/
+abbrev VCheck.Needed (c : VCheck) : Prop :=
+  c ∉ [VCheck.configOK, .listsOK, .recent, .kernelsListed]
 
 /-- **Assumption A4 (correct lists),** as a verifier of format version `f` relies on it:
 every image listed for `f` and not revoked is a build of Margin's guest, and every
