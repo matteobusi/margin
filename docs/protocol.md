@@ -52,11 +52,12 @@ guest accepts, or for images of its own.
 
 The formats are defined in Lean, in `model/MarginModel/Formats/` (branch
 `model/strands`); this section describes them, and where the two differ the Lean is the
-specification. `margin-core`'s encoders and parsers must refine it.
+specification (the `refs` of `Formats/Draft/CE.lean` included), with one rule beyond it:
+the bound on `uvar`. `margin-core`'s encoders and parsers must refine it.
 
 - `H` is SHA-256; `‖` is concatenation.
 - `u8` is a byte; `u32` is 4 bytes, little-endian; `uvar` is unsigned LEB128, shortest
-  form, at most `2^64 − 1` (a parser rule beyond the Lean, whose `uvar` is unbounded); `str` is the UTF-8 byte length (`uvar`), then the bytes,
+  form, at most `2^64 − 1` (the Lean's `uvar` is unbounded); `str` is the UTF-8 byte length (`uvar`), then the bytes,
   which must be valid UTF-8; `list` is the count (`uvar`), then the elements; a 32-byte
   digest is its bytes. Byte strings are ordered lexicographically, a proper prefix first.
 - `CE` is the canonical encoding of Lean's names and declarations. Its bytes are fixed
@@ -82,8 +83,8 @@ specification. `margin-core`'s encoders and parsers must refine it.
   valid in another. `Ax` is part of the version too, and so are owner IDs and approvals:
   a new version gives every owner a new ID, on purpose. So are the rules: the checks of
   "Run" and "Verification", the kernel contract and what A4 asks of an image. A change
-  to them that changes what an accepted receipt means is a new version, even with the
-  same bytes. The one exception is the trust lists' domain, `margin/lists/v2`: lists
+  to them that changes what an accepted receipt means is a new version, with new domains,
+  even if no encoding changes. The one exception is the trust lists' domain, `margin/lists/v2`: lists
   hold entries of several versions. **Protocol v1** is `ce1` with the lists of
   `margin/lists/v2`.
 - **Every hash has a domain**: every hash that the guest or the verifier computes or
@@ -109,9 +110,12 @@ and audit paths and absence proofs are sound (`Formats/Paths.lean`).
   `Quot.ind`; for an inductive block, its types, then the constructors of each type, then
   the recursor `T.rec` of each type. (Nested blocks, whose auxiliary recursors depend on
   the kernel's analysis, are refused in modules in `ce1`: `userKinds`. For a nested
-  environment block, the guest does not reproduce that naming: its other names are those
-  the name tree maps to `key(d)`, each given with its name-tree leaf, in the input's
-  `nestedNames`.) `key(d)` is the
+  environment block, the guest computes the names above and does not reproduce the
+  auxiliary recursors `T.rec_1`, …: the prover gives those it needs in the input's
+  `nestedNames`, each with its name-tree leaf, which maps it to `key(d)`. A leaf proves
+  that a name belongs to the block, not that the list is complete: an omitted name is
+  one the guest cannot resolve, and `axiomsOK` refuses a declaration that mentions a
+  name it cannot resolve.) `key(d)` is the
   first of them. Every rule about names below is about
   every name in `names(d)`; `key(d)` only orders and identifies leaves. A declaration
   *defines* `n` if `n ∈ names(d)`. A block is one declaration: it is opened, published
@@ -335,8 +339,9 @@ of `Check` in the model.
      `ax` of the declarations it mentions: the committed `ax` of an environment or
      dependency declaration (a dependency's theorem, opened as a statement form, adds its
      committed `ax`, not its own name), the computed `ax` of an earlier user declaration,
-     and `d` itself if it is an axiom or a statement form (which `userKinds` refuses). It
-     records it,
+     and `d` itself if it is an axiom or a statement form (which `userKinds` refuses). A
+     name `d` mentions that resolves to no declaration of the context or the module
+     refuses the run (so an incomplete `nestedNames` cannot hide axioms). It records it,
      and requires `ax(d) ⊆ Ax`, the version's allowed axioms (`propext`, `Quot.sound`,
      `Classical.choice`). `sorryAx`,
      `Lean.ofReduceBool`, `Lean.ofReduceNat` and `Lean.trustCompiler` are axioms outside
@@ -424,7 +429,8 @@ as the release in the image's entry (`risc0.version`) serializes it; `leaves` is
 journal, receipt, `cite` approval and openings.
 
 1. `configOK`: the verifier's configuration has at least one list signer, a threshold
-   `k > 0`, and a kernel policy with at least one clause, none empty.
+   `k > 0`, a kernel policy and an `env_require` policy, each with at least one clause,
+   none empty.
 2. `listsOK`: the lists name each image and each environment root at most once.
 3. `signed`: the trust lists' manifest is signed by at least `k` of the verifier's `n`
    list signers, counted once per distinct key.
@@ -442,8 +448,8 @@ journal, receipt, `cite` approval and openings.
    is in `J.kernels`.
 11. `envListed`: `J.env_root` is in `L.envs` with status `accepted` or `superseded`, and
    its `checked_by` satisfies the `env_require` policy.
-12. `formats`: the entries of `I` and of `J.env_root` are of the verifier's format
-    version, and `I`'s `axioms` are that version's `Ax`. A4 vouches for an entry only
+12. `formats`: the entries of `I` and of `J.env_root` are of one format version the
+    verifier implements (`V.format` in the model: one verification, one version), and `I`'s `axioms` are that version's `Ax`. A4 vouches for an entry only
     for its own version: an environment correct for `ce2` is read by a `ce1` image with
     `ce1`'s CE and `Ax`.
 13. `allLeaves`: `leaves` are `J.iface_size` public leaves, sorted by name hash, strictly
@@ -639,7 +645,7 @@ A strand space in Lean, on top of
 | `userKinds` | only assumed declarations (`isAxiom`: axioms and statement forms), which `axiomsOK` and `fresh` already refuse; the rest (`unsafe`, `partial`, `Quot`, nested blocks) is not in the model, so the check is needed though the model does not show it |
 | `kernelsAccept`'s kernel contract | `WellScoped` (K1), `BuiltinsStd` (K3), no assumed module declarations (K4), `axiomsOK` (K5), hypotheses of A6 and A7 |
 | `notReserved` | over one list of built-in names for all images (`Params.builtins`): exact for one image, or for images whose kernels have the same built-ins. No attack: a tree has one image (`depsSameImage`); per-image lists in the model do not change the protocol |
-| `configOK`, `listsOK` | in `VCheck`, not needed by the properties: `TrustedLists` (A4) already rules out what they refuse |
+| `configOK`, `listsOK` | in `VCheck`, not needed by the properties: a configuration `configOK` refuses makes `TrustedLists` (A4) false; `listsOK` makes a revocation mean the same to every verifier |
 | statement-only environment openings | `Input.stmtOnly`; A9 is `Completes` in A7; each run is read in full (`fullMeaning`); that the bytes give the kernels `d` or `header(d)` is `Formats.envOpening_sound` |
 | the interface, computed by the guest | layer 1: an input that `exportsIn`, `ifaceCone` and `coneClosed` make the cone of the exports; layer 2: computed (`Algorithms.cone`, sorted by name), the two cone checks then proved |
 | `recent`'s `not_after`; `formats`' `axioms`; `allLeaves`' count and order | layer 2 (`Algorithms.verify`); the properties do not need them |
@@ -674,7 +680,11 @@ layer 1's guest may commit, and whatever `verify` accepts, layer 1's verifier ac
 the properties hold for the algorithms (`Algorithms.system_sound`); an honest input is
 committed (`Algorithms.run_complete`). The attacker exists only in layer 1. The formats
 (`Formats/`) are layer 3; the code is layer 4: A5 is Phase 2, in which the Aeneas output
-of `margin-core` must refine layer 2.
+of `margin-core` must refine layer 2. Two things are below layer 2 and `margin-core`
+implements them besides: `receiptOK` (layer 2 has A1's symbolic receipts), and the order
+of lists, which layer 2 treats as sets: the encoder writes `kernels` and `uses` strictly
+sorted by encoding, and the parser refuses an input whose `kernels` are not
+(`Input.Canonical`).
 
 ## Decisions
 

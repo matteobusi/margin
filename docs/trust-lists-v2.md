@@ -176,8 +176,11 @@ no change included, increases `sequence`.
 **New list formats.** The list format is the manifest's domain (`margin/lists/v2`). A
 new format, even one that only adds a field, is a new domain, published next to the old
 one for as long as deployed verifiers read it, each with its own `sequence`; a verifier
-uses the newest format it implements. (An unknown field refuses a list, so adding one in
-place would stop every deployed verifier.) Three rules stop an attacker from serving an
+reads only the newest format it implements, and never falls back to an older one it is
+given. A release's `min_sequence` is per format it implements. (An unknown field refuses
+a list, so adding one in place would stop every deployed verifier.)
+
+Three rules stop an attacker from serving an
 older signed list from before a revocation:
 
 - **Expiry.** Every list has `not_after`, a date covered by the signatures. The verifier
@@ -189,7 +192,8 @@ older signed list from before a revocation:
   highest it has seen.
 
 Lists built into a binary follow the same rules: they expire too.
-`--allow-expired-lists` accepts an expired list explicitly, and the result says so. The
+`--allow-expired-lists` uses an expired list explicitly; the result is not an
+acceptance (`docs/protocol.md`, "Verification": every check must hold) and says so. The
 first two rules need only a clock; the third needs state, so it is outside the stateless
 protocol model.
 
@@ -230,11 +234,11 @@ one kernel in `J.kernels` is in the clause.
 | An old signed list could be replayed after a revocation | `not_after` (90 days), the release's `min_sequence`, and the verifier's memory |
 | A current list of one kind could be combined with an old list of the other | one signed manifest covers both files |
 | The same key could sign lists and approvals | distinct signing domains (`margin/lists/v2`, `ce1/publish/v1`, `ce1/cite/v1`); list keys are not owner keys |
-| An external list without signatures is used as given | **Refused by default.** An external list needs `--signers` (k of n); `--unsigned-lists` accepts it explicitly, and the result says so |
+| An external list without signatures is used as given | **Refused by default.** An external list needs `--signers` (k of n); `--unsigned-lists` uses it explicitly; the result is not an acceptance, and says so |
 | RISC Zero's verifier checks the recursion control root that its library version ships with | The verifier checks the receipt's control root against the image entry's `risc0.control_root` |
 | The browser verifier runs WebAssembly, JavaScript and lists served by the website | Documented (`docs/security.md`); the page also shows the lists' `sequence` and `SHA-256`, to compare with the CLI |
 | `prove.sh` checks the `margin` binary against checksums in the script, from the website; it checks the ML-DSA signature only if OpenSSL supports it | Documented; affects the prover's machine, not soundness |
 | The axiom policy is fixed in the guest | Shown in the entry (`axioms`) |
 | Unknown statuses, formats or fields | Refused |
 | The default `signers.json` (the release key) comes from the website | Trust on first use, documented; publish the key in more places |
-| The release key signed raw `SHA256SUMS` bytes, without a domain (legacy) | A list-signer key signs only messages that start with a domain; release checksums are signed under `margin/release/v1` |
+| The release key signed raw `SHA256SUMS` bytes, without a domain (legacy) | A list-signer key signs only messages that start with a domain; release checksums are signed as `str("margin/release/v1") ‖ SHA-256(SHA256SUMS)`; the legacy `prove.sh`, which checks the raw-bytes signature, must change with it |
