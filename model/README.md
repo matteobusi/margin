@@ -3,6 +3,23 @@
 A symbolic model of Margin's protocol (`docs/protocol.md`) as a strand space, on top of
 [StrandsLean](https://github.com/matteobusi/strandslean), with machine-checked proofs.
 
+## Layers
+
+| Layer | What it says | Files |
+|---|---|---|
+| 0, properties | what an accepted receipt means | `Properties.lean` |
+| 1, protocol | roles, messages, the attacker; each role's checks, stated | `Protocol.lean` |
+| 2, algorithms | each role as a function that runs, step by step | `Algorithms/` |
+| 3, bytes | digests, trees, encodings; CE as a parameter | `Formats/` |
+
+Each layer reads on its own. A refinement theorem links a layer to the one above: layer 1
+proves layer 0 (`Properties.lean`); whatever a layer-2 function accepts, layer 1 accepts
+(`Algorithms.verify_sound`), so the properties hold for it (`verify_accepted`). The
+attacker is only in layer 1: lower layers make the honest roles concrete, which keeps
+the properties. Layer 2 has the verifier so far; the guest and the honest prover come
+next. Layer 3 is not yet linked to layer 2. The code (`margin-core`, through Aeneas) is
+layer 4.
+
 ## How to audit
 
 1. **`MarginModel/Protocol.lean`**: every definition, no proofs. Its header explains how
@@ -16,7 +33,9 @@ A symbolic model of Margin's protocol (`docs/protocol.md`) as a strand space, on
    a collision (they satisfy the model's `HashLaws`), and that audit paths and absence
    proofs are sound. CE's bytes are left to `margin-core`: only what CE must satisfy is
    fixed (a non-normative draft shows it can be met).
-5. **`lake env lean Axioms.lean`**: everything depends only on `propext`,
+5. **`MarginModel/Algorithms.lean`**: layer 2, the roles as algorithms, each with its
+   refinement theorem.
+6. **`lake env lean Axioms.lean`**: everything depends only on `propext`,
    `Classical.choice` and `Quot.sound`. There is no `sorry`, `native_decide` or `axiom`.
 
 `MarginModel/Proofs/` needs no reading: Lean checks it.

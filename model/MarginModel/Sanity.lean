@@ -23,9 +23,12 @@ The properties are not vacuous, and each check is needed.
 * `Sanity/Capture.lean`: two executions in which a dependency's theorem is read with
   names it did not mean, and `False` is published: two dependencies declare `x`
   (`openedClosed`), and a dependency declares its own `Real.pi` (`fresh` in its run).
+* `Sanity/Verify.lean`: the verifier algorithm (layer 2), run on the honest receipt
+  (accepts) and on two bad ones (it names the failing check).
 * `Sanity/Owners.lean`: two honest runs of two owners, every check passing: owner `3`'s
   module declares a block (one declaration, two names), owner `1` cites it with `3`'s
   approval, and lists it in `uses`.
 -/
 import MarginModel.Sanity.Meaning
 import MarginModel.Sanity.Owners
+import MarginModel.Sanity.Verify

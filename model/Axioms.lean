@@ -51,6 +51,8 @@ open MarginModel
 #print axioms Formats.approvalMsg_inj
 #print axioms Formats.owner_inj
 #print axioms Formats.root_inj
+#print axioms Algorithms.verify_sound
+#print axioms Algorithms.verify_accepted
 #print axioms Formats.Draft.instDeclFormNameExprDecl
 #print axioms Formats.DeclForm.header_proof_free
 #print axioms Formats.instCodecJournal
