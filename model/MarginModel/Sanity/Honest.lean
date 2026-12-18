@@ -2,8 +2,8 @@
 # Sanity checks: an honest execution
 
 Owner `1` proves a public module with one theorem `thm1 : Real.pi = 3` (`Real.pi` is
-`100`), over environment `5`, with image `7` and kernel `0`. Signer `2` signs
-`L0`; the verifier `V0` accepts. Every hypothesis of `verifier_sound` and
+`100`), over environment `5`, with image `7` and kernel `0`. Margin's list key `2`
+signs `L0`; the verifier `V0` accepts. Every hypothesis of `verifier_sound` and
 `published_true` holds, so their conclusions are not vacuous.
 -/
 module
@@ -109,6 +109,14 @@ theorem acceptsH : VAccepts P V0 L0 (.sig 2 (.lists L0)) 7 JH (shown1 thm1) := b
 theorem honest_accepted : Accepted P Good0 GoodEnv0 KP0 (Ap apH) V0 7 JH (shown1 thm1) :=
   Properties.verifier_sound execH V0
     (lists_trusted V0 rfl rfl rfl rfl (by simp [apH])) L0 _ 7 JH _ ⟨_, vNode_run1⟩ acceptsH
+
+/-- **`verifier_sound` is not vacuous with `--recheck`**: the verifier `VR` uses no
+manifest, and trusts its pinned entries only. -/
+theorem honest_accepted_recheck : Accepted P Good0 GoodEnv0 KP0 (Ap apH) VR 7 JH (shown1 thm1) :=
+  Properties.verifier_sound execH VR lists_trusted_recheck L0 _ 7 JH _ ⟨_, vNode_run1⟩ (by
+    intro c
+    cases c <;> simp [VCheck.holds, VR, V0, L0, JH, out, inpH, base, shown1,
+      ifaceTree, Tree.ofList, P, Policy.images, Policy.envs])
 
 /-- **`published_true` is not vacuous.** -/
 theorem honest_true :

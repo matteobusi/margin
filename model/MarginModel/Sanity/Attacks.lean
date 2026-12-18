@@ -455,8 +455,8 @@ theorem formats_needed : Attack full V0 (· ≠ .formats) ProvesFalse :=
   oneRunFalse (J := out P inpEnv8) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpEnv8, inpEnv6]; verifier_checks)
 
-/-- **Two versions side by side.** Without `formats`, image `9`, listed by the honest
-signer for format version `2` only, is accepted by a verifier of version `1`. To version
+/-- **Two versions side by side.** Without `formats`, image `9`, listed by Margin's
+list key for format version `2` only, is accepted by a verifier of version `1`. To version
 `1`, an image of another version is any image: A4 says nothing about it (`ListOK`), so the
 model treats it as the attacker's. -/
 theorem formatsImage_needed : Attack full V0 (· ≠ .formats) ProvesFalse :=

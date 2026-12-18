@@ -32,14 +32,14 @@ theorem trusted_ok (hB : IsBundle B) (hS : BundleInSS B (Space (guestWith P Good
     rcases hc with hc | hc
     · exact hpin.1 c hc hst hf
     · split at hc
-      · exact (hL ‹_›).1 c hc hst hf
+      · exact (hL ‹_›).1 c (List.mem_filter.1 hc).1 hst hf
       · simp at hc
   · intro e he hst hf
     simp only [Policy.envs, List.mem_append] at he
     rcases he with he | he
     · exact hpin.2 e he hst hf
     · split at he
-      · exact (hL ‹_›).2 e he hst hf
+      · exact (hL ‹_›).2 e (List.mem_filter.1 he).1 hst hf
       · simp at he
 
 /-- **End-to-end soundness**, for an image that runs at least the needed checks and a
@@ -54,9 +54,9 @@ theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
     Accepted P Good GoodEnv KP Ap V i J shown := by
   have hok := trusted_ok hB hS lists hv (hacc .signed (by decide))
   have hfmt := hacc .formats (by decide)
-  obtain ⟨c, hck, hci, hst⟩ := hacc .imageListed (by decide)
+  obtain ⟨⟨c, hck, hci, hst⟩, -⟩ := hacc .imageListed (by decide)
   have hG : Good i := hci ▸ hok.1 _ hck hst (hfmt.1 _ hck hci)
-  obtain ⟨e, hel, he, hest, -⟩ := hacc .envListed (by decide)
+  obtain ⟨⟨e, hel, he, hest, -⟩, -⟩ := hacc .envListed (by decide)
   have hGE : GoodEnv J.env := he ▸ hok.2 _ hel hest (hfmt.2 _ hel he)
   have hval := receipt_valid hB hS i _ hv (.jr J) (sub_refl _)
   have hself : J.self = i := hacc .selfId (by decide)

@@ -538,6 +538,16 @@ def L0 : TrustLists :=
 pins nothing; requires kernel `0`. -/
 def V0 : Policy := { listKey := 2, minSeq := 0, require := [[0]], envRequire := [[0]], format := 1 }
 
+/-- A verifier with `--recheck`: no manifest; its operator computed image `7` and
+environment `5` again and pinned them. -/
+def VR : Policy :=
+  { V0 with useManifest := false, pinnedImages := [⟨7, [0], 1, [], .accepted⟩],
+            pinnedEnvs := [⟨5, 1, [0], .accepted⟩] }
+
+/-- A4 holds for `VR` whatever anyone signs: it trusts only its pinned entries. -/
+theorem lists_trusted_recheck {Ap : ℕ → Msg → Prop} : TrustedLists KP0 Ap Good0 GoodEnv0 VR :=
+  ⟨by simp [ListOK, VR, V0, Good0, GoodEnv0], fun h ↦ by simp [VR] at h⟩
+
 /-- What honest principals sign in the sanity checks: the list key `2` signs `L0`, and
 `extra`. -/
 def Ap (extra : ℕ → Msg → Prop) (a : ℕ) (m : Msg) : Prop :=

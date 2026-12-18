@@ -384,7 +384,7 @@ inductive Pen (G : Guest) (KP : ℕ → Prop) : Strand → Prop
   | prove (img : ℕ) (w j : Msg) (i : ℕ) : G.Run img w j → Pen G KP (i, [⊖ w, ⊕ .zk img j])
 
 /-- The honest roles. `Ap a m`: principal `a` decides to sign `m` (an owner approves a
-journal; a list signer signs trust lists).
+journal; Margin's list key signs trust lists).
 
 * `approve`: a signer signs only what it decides to.
 * `prover`: the witness is `pair r x`. `r` (the dependency receipts and approvals it was
@@ -645,15 +645,17 @@ structure Policy where
   envRequire : List (List ℕ)
   format : ℕ
 
-/-- The image entries the verifier trusts: its pinned ones, then the manifest's if it
-uses the manifest. -/
+/-- The image entries the verifier trusts: its pinned ones, then, if it uses the
+manifest, the manifest's for the images it did not pin (a pinned entry replaces the
+manifest's, so one image has one trusted entry). -/
 def Policy.images (V : Policy) (L : TrustLists) : List ImageEntry :=
-  V.pinnedImages ++ if V.useManifest then L.checkers else []
+  V.pinnedImages ++
+    if V.useManifest then L.checkers.filter (·.image ∉ V.pinnedImages.map (·.image)) else []
 
-/-- The environment entries the verifier trusts: its pinned ones, then the manifest's if
-it uses the manifest. -/
+/-- The environment entries the verifier trusts, as `Policy.images`. -/
 def Policy.envs (V : Policy) (L : TrustLists) : List EnvEntry :=
-  V.pinnedEnvs ++ if V.useManifest then L.envs else []
+  V.pinnedEnvs ++
+    if V.useManifest then L.envs.filter (·.root ∉ V.pinnedEnvs.map (·.root)) else []
 
 /-- The checks of the verifier, in the order of `docs/protocol.md`, "Verification". -/
 inductive VCheck where
@@ -665,18 +667,22 @@ inductive VCheck where
 `zk i (jr J)`, and the published leaves `shown`. -/
 def VCheck.holds (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : ℕ)
     (J : Journal) (shown : List (Entry σ)) : VCheck → Prop
-  -- 1. The configuration is usable: a policy without empty clauses. 2. The manifest and
-  -- the pinned entries each name each image and environment once.
+  -- 1. The configuration is usable: a policy without empty clauses. 2. The manifest (if
+  -- used) and the pinned entries each name each image and environment once.
   | .configOK => V.require ≠ [] ∧ (∀ c ∈ V.require, c ≠ []) ∧
       V.envRequire ≠ [] ∧ ∀ c ∈ V.envRequire, c ≠ []
-  | .listsOK => (L.checkers.map (·.image)).Nodup ∧ (L.envs.map (·.root)).Nodup ∧
+  | .listsOK => (V.useManifest = true →
+        (L.checkers.map (·.image)).Nodup ∧ (L.envs.map (·.root)).Nodup) ∧
       (V.pinnedImages.map (·.image)).Nodup ∧ (V.pinnedEnvs.map (·.root)).Nodup
   -- 3. If the verifier uses the manifest, Margin's list key signed it, and 4. it is
   -- recent enough. (5. `receiptOK` is A1: the receipt is the term `zk i (jr J)`.)
   | .signed => V.useManifest = true → Msg.sig V.listKey (.lists L) ⊏ sigs
   | .recent => V.useManifest = true → V.minSeq ≤ L.sequence
-  -- 6. A trusted entry has image `i`, not revoked. 7. `J` is public. 8. `J.self_id` is `i`.
-  | .imageListed => ∃ c ∈ V.images L, c.image = i ∧ c.status ≠ .revoked
+  -- 6. A trusted entry has image `i`, not revoked; no entry of `L` or pinned entry revokes
+  -- `i` (`L` counts even unsigned: a revocation can only refuse). 7. `J` is public.
+  -- 8. `J.self_id` is `i`.
+  | .imageListed => (∃ c ∈ V.images L, c.image = i ∧ c.status ≠ .revoked) ∧
+      ∀ c ∈ V.pinnedImages ++ L.checkers, c.image = i → c.status ≠ .revoked
   | .isPublic => J.isPublic = true
   | .selfId => J.self = i
   -- 9. A trusted entry lists every kernel of `J` for `i`. 10. The kernel policy.
@@ -684,9 +690,10 @@ def VCheck.holds (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i :
       k ∈ c.kernels
   | .policy => ∀ c ∈ V.require, ∃ k ∈ c, k ∈ J.kernels
   -- 11. A trusted entry has the environment, not revoked, checked by checkers that meet
-  -- `env_require`.
-  | .envListed => ∃ e ∈ V.envs L, e.root = J.env ∧ e.status ≠ .revoked ∧
-      ∀ c ∈ V.envRequire, ∃ k ∈ c, k ∈ e.checkedBy
+  -- `env_require`; no entry revokes it (as in 6).
+  | .envListed => (∃ e ∈ V.envs L, e.root = J.env ∧ e.status ≠ .revoked ∧
+      ∀ c ∈ V.envRequire, ∃ k ∈ c, k ∈ e.checkedBy) ∧
+      ∀ e ∈ V.pinnedEnvs ++ L.envs, e.root = J.env → e.status ≠ .revoked
   -- 12. The trusted entries of the image and of the environment are of the verifier's
   -- version.
   | .formats => (∀ c ∈ V.images L, c.image = i → c.format = V.format) ∧

@@ -5,7 +5,7 @@
 receipt with a revoked image, without the signature, with expired lists, with an empty
 kernel policy, or with an image listed twice, it names the failing check. With
 `--recheck` (no manifest), it accepts if the image and the environment are pinned, and
-refuses otherwise.
+refuses otherwise; a revocation in any list wins over a pinned entry.
 -/
 module
 
@@ -35,16 +35,24 @@ example : verify P V0 1 L0 [.sig 2 (.lists L0)] 7 JH (shown1 thm1) = some .recen
 example : verify P { V0 with require := [] } 0 L0 [] 7 JH (shown1 thm1) = some .configOK := by
   decide +kernel
 
-/-- `--recheck`: no manifest, no signature; the image and the environment the operator
-recomputed are pinned. -/
-def VR : Policy :=
-  { V0 with useManifest := false, pinnedImages := [⟨7, [0], 1, [], .accepted⟩],
-            pinnedEnvs := [⟨5, 1, [0], .accepted⟩] }
-
+/-- `--recheck` (`VR`): no manifest, no signature; the image and the environment the
+operator computed again are pinned. -/
 example : verify P VR 0 L0 [] 7 JH (shown1 thm1) = none := by
   decide +kernel
 
 example : verify P { VR with pinnedEnvs := [] } 0 L0 [] 7 JH (shown1 thm1) = some .envListed := by
+  decide +kernel
+
+/-- A revocation wins over a pin: Margin's signed lists revoke image `7`, which the
+verifier pinned as accepted. -/
+def L7r : TrustLists := { L0 with checkers := L0.checkers.map ({ · with status := .revoked }) }
+
+example : verify P { V0 with pinnedImages := VR.pinnedImages } 0 L7r [.sig 2 (.lists L7r)] 7 JH
+    (shown1 thm1) = some .imageListed := by
+  decide +kernel
+
+/-- And with `--recheck`, an unsigned list that revokes the image also refuses it. -/
+example : verify P VR 0 L7r [] 7 JH (shown1 thm1) = some .imageListed := by
   decide +kernel
 
 example : verify P V0 0 { L0 with checkers := L0.checkers ++ L0.checkers }

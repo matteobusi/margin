@@ -219,7 +219,7 @@ Independent reviews found the rest:
    could fool (now normative); and gaps in the formats (canonical values, the trust
    lists' signatures, the verifier's and the citer's inputs);
 5. a verifier configuration and lists that A4 rules out but the algorithm accepted (a
-   threshold of `0`, an empty policy, an image listed twice: now `configOK` and
+   threshold of `0` (the threshold has gone since), an empty policy, an image listed twice: now `configOK` and
    `listsOK`); lists used at their `not_after`; `refs` still free in the CE laws (fifth
    review: now fixed as the draft's, normative); rules not versioned with `ce1`; nested
    environment blocks without the names the guest cannot compute;
@@ -249,6 +249,13 @@ hold, safe or not (stronger than the spec's). Now `Decl.safe`, A4 and A7 are for
 declarations only, and each safety check has an attack (`envSafe_needed`,
 `userSafe_needed`). It also found `openedOnRoot` worded in the spec so that an opening
 from no dependency passed (the model always required one).
+
+Replacing `k`-of-`n` list signers with one Margin list key, pinned entries and
+`--recheck`, its review found that a pinned `accepted` entry beat Margin's `revoked`
+(now a revocation in any list, signed or not, refuses), and that an image could have
+two trusted entries (now a pinned entry replaces the manifest's). It also found holes
+the model cannot see, now in the spec: `--recheck` rebuilt from sources the receipt's
+author chose, and took its kernel policy from unsigned lists.
 
 ## Build
 

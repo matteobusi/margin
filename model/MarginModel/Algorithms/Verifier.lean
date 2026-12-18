@@ -47,13 +47,15 @@ def vcheck (P : Params σ) (V : Policy) (now : ℕ) (L : TrustLists) (sigs : Lis
   -- image and environment once.
   | .configOK => V.require ≠ [] ∧ V.require.all (· ≠ []) ∧
       V.envRequire ≠ [] ∧ V.envRequire.all (· ≠ [])
-  | .listsOK => (L.checkers.map (·.image)).Nodup ∧ (L.envs.map (·.root)).Nodup ∧
+  | .listsOK => (V.useManifest → (L.checkers.map (·.image)).Nodup ∧ (L.envs.map (·.root)).Nodup) ∧
       (V.pinnedImages.map (·.image)).Nodup ∧ (V.pinnedEnvs.map (·.root)).Nodup
   -- The manifest, if used: signed by Margin's list key, recent enough, not expired.
   | .signed => V.useManifest → Msg.sig V.listKey (.lists L) ∈ sigs
   | .recent => V.useManifest → V.minSeq ≤ L.sequence ∧ now < L.notAfter
-  -- The image: trusted and not revoked; the journal is its own and public.
-  | .imageListed => (V.images L).any fun c ↦ c.image = i ∧ c.status ≠ .revoked
+  -- The image: trusted and not revoked, and revoked nowhere; the journal is its own and
+  -- public.
+  | .imageListed => ((V.images L).any fun c ↦ c.image = i ∧ c.status ≠ .revoked) ∧
+      (V.pinnedImages ++ L.checkers).all fun c ↦ c.image = i → c.status ≠ .revoked
   | .isPublic => J.isPublic
   | .selfId => J.self = i
   -- The kernels: each listed for the image; the policy's clauses each met.
@@ -62,8 +64,9 @@ def vcheck (P : Params σ) (V : Policy) (now : ℕ) (L : TrustLists) (sigs : Lis
   | .policy => V.require.all fun c ↦ c.any (· ∈ J.kernels)
   -- The environment: listed and not revoked. Image and environment of the verifier's
   -- version; the image built with the version's axioms.
-  | .envListed => (V.envs L).any fun e ↦ e.root = J.env ∧ e.status ≠ .revoked ∧
-      V.envRequire.all fun c ↦ c.any (· ∈ e.checkedBy)
+  | .envListed => ((V.envs L).any fun e ↦ e.root = J.env ∧ e.status ≠ .revoked ∧
+      V.envRequire.all fun c ↦ c.any (· ∈ e.checkedBy)) ∧
+      (V.pinnedEnvs ++ L.envs).all fun e ↦ e.root = J.env → e.status ≠ .revoked
   | .formats => ((V.images L).all fun c ↦ c.image = i → c.format = V.format ∧ c.axioms = P.Ax) ∧
       (V.envs L).all fun e ↦ e.root = J.env → e.format = V.format
   -- The leaves: as many as the journal says, in strictly increasing name order; their
@@ -95,6 +98,15 @@ theorem vcheck_sound {P : Params σ} {V now L sigs i J shown} {c : VCheck}
   cases c <;> simp_all [vcheck, VCheck.holds]
   case signed => exact fun hu ↦ subterm_sigsMsg ((h.resolve_left (by simp [hu])))
   case recent => exact fun hu ↦ (h.resolve_left (by simp [hu])).1
+  case listsOK => exact fun hu ↦ h.1.resolve_left (by simp [hu])
+  case imageListed =>
+    rintro c (hc | hc) rfl
+    · exact (h.2.1 c hc).resolve_left (by simp)
+    · exact (h.2.2 c hc).resolve_left (by simp)
+  case envListed =>
+    rintro e (he | he) hr
+    · exact (h.2.1 e he).resolve_left (not_not.2 hr)
+    · exact (h.2.2 e he).resolve_left (not_not.2 hr)
   case formats =>
     exact ⟨fun c hc hi ↦ ((h.1 c hc).resolve_left (not_not.2 hi)).1,
       fun e he hr ↦ (h.2 e he).resolve_left (not_not.2 hr)⟩
