@@ -52,7 +52,7 @@ trusted lists are reproduced by a second party (`--recheck`).
    - CI asserts the release image is built with `disable-dev-mode` and without
      `unsound-skip-typecheck` (the image ID already pins this; add the explicit check).
 3. **Independent rebuilds.** Anyone can rebuild the guest image ID and each `env_root`
-   from the hints of a list entry and pin the result; `margin verify --recheck` does it
+   from the sources that the verifier release names, and pin the result; `margin verify --recheck` does it
    for one receipt (`docs/trust-lists-v2.md`, "Pinning and recheck"). The lists are
    signed by one Margin key; there are no other signers. Margin defines the format and
    `crates/verify` checks it; the lists themselves live elsewhere.

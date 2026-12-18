@@ -252,7 +252,8 @@ implements:
 - the guest recipes: `{ "margin": {release, commit}, "toolchain", "guest_lock",
   "risc0": {version, control_root} }`, one for each accepted guest (earlier ones
   included);
-- the exporter, checker and envbuild commits, for each accepted Lean release;
+- the exporter, checker (the program that runs Lean's kernel on an export) and
+  envbuild commits, for each accepted Lean release;
 - the default `require` and `env_require`. `env_require` names the accepted Lean
   releases (`lean4@<githash>`); it can differ from the signed `default_policy`, which
   applies when the verifier uses the lists, and refuses nothing by itself;
@@ -268,16 +269,19 @@ then responsible for them (A4).
   come from the same build; `risc0` comes from the recipe.
 - **Environment.** The root is a Lake project with no code of its own: a lakefile that
   requires exactly the `packages`, at their accepted `url` and `rev`, and the
-  `lake-manifest.json` that this resolves to (its hash is `lake_manifest`). In a
-  sandbox (no network after fetching; only the build directory writable), build Lean at
-  an accepted `lean.githash` and the packages. Then, outside the sandbox and with tools
-  from outside the build directory that run no package code: export every module of the
-  packages with the accepted exporter; check every exported declaration again with
+  `lake-manifest.json` that this resolves to (its hash is `lake_manifest`). Every
+  package in that manifest, transitive ones included, must be an accepted package
+  revision. Fetching, Lake resolution (which runs package lakefiles) and the build run
+  in a sandbox (network only for fetching from the accepted URLs; only the build
+  directory writable), with Lean at an accepted `lean.githash`. Then, outside the
+  sandbox and with tools from outside the build directory that run no package code:
+  export every module of Lean core and of the packages with the accepted exporter; check every exported declaration again with
   Lean's kernel, in a new process, from the export; run the accepted envbuild on the
   export; compare `env_root`. `checked_by` lists only the checkers the operator ran (at
   least `lean4@<githash>`).
 - **Pairs.** Run the nested-block test for each pair with a pinned entry to be
-  accepted, and add it to `pairs`.
+  accepted, and add it to `pairs`. A pinned image has no pair with an environment that
+  the lists add later: the verifier refuses that pair until the operator tests it.
 
 **Recheck.** `margin verify --recheck` verifies a receipt without the signed lists:
 
@@ -292,7 +296,10 @@ then responsible for them (A4).
 4. It runs the nested-block test for the pair, and pins both entries, with
    `checked_by = ["lean4@<githash>"]`.
 5. It verifies with these two pinned entries alone (not the pins saved before), and with
-   the policies of the command line or the release defaults.
+   the policies of the command line or the release defaults. Its `env_require` also
+   decides the accepted Lean releases. A pinned environment has only
+   `lean4@<githash>` in `checked_by`, so a policy that needs another checker refuses
+   under recheck.
 
 Wrong build data gives a different ID, and the verifier refuses. A `revoked` in the
 unsigned lists still refuses, but it protects only if the lists are genuine: by default,
@@ -316,7 +323,7 @@ What recheck still trusts, and the stolen-key caveat, are in `docs/protocol.md`
 | A current list of one kind could be combined with an old list of the other | one signed manifest covers both files |
 | The same key could sign lists and approvals | distinct signing domains (`margin/lists/v2`, `ce1/publish/v1`, `ce1/cite/v1`); list keys are not owner keys |
 | An external list without signatures is used as given | **Refused by default.** An external list needs a signature of the configured list key; `--unsigned-lists` uses it explicitly; the result is not an acceptance, and says so. To trust nobody's signature, recompute and pin (`--recheck`) |
-| One list key: whoever has it can list any image or environment, and sign a release | The key is kept offline. A verifier that does not trust it uses `--recheck`, or pins entries it computed, with a release from before any theft or built from source |
+| One list key: whoever has it can list any image or environment, and sign a release | The key is kept offline. A verifier that does not trust it uses `--recheck`, or pins entries it computed, with a release from before any theft or built from source at a commit the operator examined |
 | Rebuilding an environment runs the packages' build code | The build runs in a sandbox; the export is checked again by Lean's kernel in a new process |
 | RISC Zero's verifier checks the recursion control root that its library version ships with | The verifier checks the receipt's control root against the image entry's `risc0.control_root` |
 | The browser verifier runs WebAssembly, JavaScript and lists served by the website | Documented (`docs/security.md`); the page also shows the lists' `sequence` and `SHA-256`, to compare with the CLI |

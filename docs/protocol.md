@@ -872,8 +872,8 @@ The checks are:
 11. `envListed`: a trusted entry has `J.env_root`, with status `accepted` or
     `superseded`. Its `checked_by` satisfies the `env_require` policy. Also, no pinned
     entry and no entry of `L` revokes `J.env_root` (as in 6). If the entry of `I` or of
-    `J.env_root` is pinned, the operator tested this pair for nested blocks (A4, rule
-    4).
+    `J.env_root` is pinned, the pair (`I`, `J.env_root`) is in the `pairs` of the
+    configuration: the operator tested it for nested blocks (A4, rule 4).
 12. `formats`: the trusted entries of `I` and of `J.env_root` have one format version, and the
     verifier implements that version (`V.format` in the model: one verification, one
     version). The `axioms` of `I` are the `Ax` of that version. A4 vouches for an entry
@@ -905,19 +905,21 @@ A pinned entry does not expire. Its status is the status that the operator gives
 entries of the receipt from `L` without a check of the signature. It uses them only as
 build data. It computes the two entries again, pins them, and verifies the receipt with
 these two pinned entries only. If the build data is wrong, the image ID or `env_root` is
-different, and the verifier refuses. The procedure is in `docs/trust-lists-v2.md`,
-"Pinning and recheck".
+different, and the verifier refuses. The verifier shows the Lean release, and the
+packages with their revisions and repository URLs. The procedure is in
+`docs/trust-lists-v2.md`, "Pinning and recheck".
 
 With `--recheck`, the verifier still trusts:
 
-- the verifier release: the guests, Lean releases, packages and policies that it names;
+- the verifier release: the guests, Lean releases, packages and policies that it
+  names, and its exporter, checker and envbuild;
 - the build tools, the sandbox, and Lean's kernel;
-- the guest (A5), and the kernels of its policy and their built-in names (A4 rule 3,
-  A6, A7).
+- the guest (A5), and the kernels of the kernel policy and their built-in names (A4
+  rule 3, A6, A7).
 
-The verifier release is signed with the list key. Thus, if the list key is stolen,
-`--recheck` gives protection only with a verifier release from before the theft, or
-with a verifier built from source.
+The list key signs the verifier release. Thus, if the list key is stolen, `--recheck`
+gives protection only with a verifier release from before the theft, or with a
+verifier built from source at a commit that the operator examined.
 
 **How the verifier shows names.** A verifier reads a name as the declaration that
 defines it. This is a declaration of the environment, or the published leaf whose
@@ -1003,8 +1005,8 @@ these parties for this:
 - the operator of the verifier: the operator computed each pinned entry again, from
   sources that the verifier release names, or from other sources that the operator
   examined. The operator tested each pair that has a pinned entry;
-- the verifier release: its guest recipes, Lean releases, packages and default
-  policies;
+- the verifier release: its guest recipes, Lean releases, packages, exporter, checker,
+  envbuild and default policies;
 - if the verifier uses the lists: Margin. Its list key is not compromised, and it signs
   only correct lists.
 
