@@ -29,22 +29,30 @@ Read these terms first. The other sections use them without explanation.
 - **Lean** is a proof assistant. A Lean development is a set of **modules** (files).
 - A **declaration** adds one or more **names** to Lean. The kinds of declaration are:
   definition, theorem, opaque constant, axiom, inductive block and `Quot`.
-- An **inductive block** is a declaration that defines one or more types. It also
-  defines their constructors and recursors.
-- A **statement** is the type of a theorem. A **proof** is the value of a theorem.
+- An **inductive block** is a declaration that defines types, with their constructors
+  and recursors. (A block with no types can exist. The guest refuses it in modules.)
+- A **statement** is the type of a declaration. A **proof** is the value of a theorem.
+- A declaration **mentions** the names in its type and value. It **reaches** the names
+  that it mentions, and, transitively, the names that their declarations mention.
+- The **context** of a declaration is the set of declarations that a kernel has before
+  it.
 - An **axiom** is a declaration that Lean accepts without a check.
 - An **environment** is a fixed set of declarations: a release of Lean and its packages
   (for example, Mathlib). A user module builds on one environment.
-- A **kernel** is a program that checks declarations. The image holds the kernels
-  nanoda and con-ron. The default policy uses only nanoda. Lean's C++ kernel checks
+- A **kernel** is a program that checks declarations. Margin's image (see below) holds
+  the kernels nanoda and con-ron. The default policy uses only nanoda. Lean's C++ kernel checks
   environments when they are exported.
-- A **statement form** of a declaration is its name, universe parameters, type and kind,
-  without its value. A kernel uses a statement form as an axiom: it does not check it.
+- The **statement form** of a theorem, a safe definition or a safe opaque constant is
+  its name, universe parameters, type and kind, without its value. A kernel uses a
+  statement form as an axiom: it does not check it. ("Safe": see "Declarations and
+  names".)
+- `Ax` is the set of allowed axioms: `propext`, `Quot.sound` and `Classical.choice`.
 - **CE** is the canonical encoding of Lean's names and declarations (see "Formats").
 
 **Proofs of computation**
 
-- The **zkVM** is RISC Zero. It runs a program and makes a **receipt**.
+- The **zkVM** is RISC Zero. It runs a program and makes a **receipt**. A **succinct**
+  receipt has a fixed size, whatever the length of the run.
 - An **image** is one build of a program for the zkVM. Its **image ID** identifies it.
 - A **run** is one execution of an image on one input.
 - The **journal** `J` is the public output of a run.
@@ -64,7 +72,9 @@ Read these terms first. The other sections use them without explanation.
   to use it as a dependency. The **citer** is the owner of the run that cites it.
 - The **prover** makes the input of a run and starts the run.
 - The **cone** of a set of declarations is these declarations and, transitively, the
-  declarations that their statements and definition values mention (see "Interface").
+  declarations that they mention through their entries: types, the values of
+  definitions and opaque constants, and constructor types. Never proofs (see
+  "Interface").
 - The **entry** of a declaration is what its leaf commits: the statement of a theorem,
   or all of a different declaration (see "Declarations and names").
 - An **opening** shows the content of one leaf and proves that the leaf is in a tree.
@@ -159,7 +169,10 @@ These rules are not in the Lean. They are normative too:
 - the limit of fewer than `2^32` interface leaves;
 - the sort order of `patches` and of the built-in names in a kernel ID, and the text
   form of a kernel ID;
-- the plain SHA-256 hashes of files ("Domains").
+- the plain SHA-256 hashes of files ("Domains");
+- the ML-DSA-87 parameters of approvals: FIPS 204, pure, empty context ("Approvals");
+- the JSON format of the trust lists (`docs/trust-lists-v2.md`);
+- the serialization of the RISC Zero `Receipt` ("Verification").
 
 The encoders and parsers of `margin-core` must refine the Lean formats.
 
@@ -317,8 +330,8 @@ An implementation must make the same bytes.
   constructor types.
 
   For an inductive block, `refs(d)` does not hold the names that the block defines. For
-  `Quot`, `refs(d)` is `Eq`. `refs(d)` never holds `all` (the mutual siblings of a
-  definition, which `d` defines or which come later). (Lean's kernel refuses a
+  `Quot`, `refs(d)` is `Eq`. `refs(d)` never holds the names in the field `all` of a
+  definition (its mutual siblings, which `d` defines or which come later). (Lean's kernel refuses a
   declaration that is not a block and mentions its own name.)
 - **Safe.** A definition is safe if its safety is `safe` (not `unsafe` and not
   `partial`). A declaration of a different kind is safe if it does not have the mark
@@ -408,12 +421,15 @@ The guest does these steps:
 Thus the kernels get `d` or `header(d)`, with `ax(d)` and `names(d)` (`envOpening_sound`).
 
 **Dependency opening** (`DepOpening`). A dependency opening is a leaf of the interface
-of a dependency. It gives:
+of a dependency. The owner gives it to a citer. It gives:
 
 - `entry(d)`: the statement of a theorem, or all of a different declaration;
 - `ax(d)`;
-- for each dependency that the declaration is opened from (see "Diamonds"): the salt of
-  the leaf and its audit path.
+- the salt of the leaf and its audit path.
+
+In the input of a run, an opening (`Opened`) holds `entry(d)` and `ax(d)` one time. It
+has one `Source` for each dependency that it is opened from (see "Diamonds"). A `Source`
+holds the index of the dependency in `deps`, the salt of the leaf and its audit path.
 
 Leaves commit entries. Thus:
 
@@ -630,8 +646,8 @@ constructor of `Check` in the model, with the exceptions in the table of "Model"
      - for an earlier user declaration: its computed `ax`;
      - `d` itself, if `d` is an axiom or a statement form (`userKinds` refuses these).
 
-     If `d` mentions a name that no declaration of the context or of the module
-     defines, the guest refuses the run. The guest records `ax(d)`. It requires
+     If `d` mentions a name that the context, an earlier user declaration or `d`
+     itself does not define, the guest refuses the run. The guest records `ax(d)`. It requires
      `ax(d) ⊆ Ax`. `Ax` is the set of allowed axioms of the version: `propext`,
      `Quot.sound` and `Classical.choice`. `sorryAx`, `Lean.ofReduceBool`,
      `Lean.ofReduceNat` and `Lean.trustCompiler` are axioms that are not in `Ax`. Thus a
@@ -824,7 +840,7 @@ The guest guarantees these properties of the three parts:
 
 - **K1 Scope.** Each declaration mentions only names that earlier declarations define,
   or that it defines itself. No name has two definitions. (`envClosed`,
-  `openedClosed`, `namesUnique`. For U, the kernel checks it: A6.)
+  `openedClosed`, `namesUnique`. For U, the kernels of the clause of A7 check it: A6.)
 - **K2 Faithful openings.**
   - Each declaration of E is the committed declaration or its statement form
     (`envOpened`; the bytes that the guest hashed: `envOpening_sound`).
@@ -850,17 +866,74 @@ The guest guarantees these properties of the three parts:
 
 ## Assumptions
 
-| # | Assumption |
-|---|---|
-| A1 | RISC Zero succinct receipts are perfect. A receipt for `(I, J)` exists only if a run of `I` produced `J` (knowledge soundness). The receipt shows nothing except `J` (zero knowledge). |
-| A2 | Nobody finds a SHA-256 collision among the inputs that the protocol hashes. Nobody inverts SHA-256. (The model makes this ideal: hashes are injective, and hashes of different kinds have disjoint ranges. No real hash is like this. The formats prove each such law unless two named inputs collide: `Formats/Hash.lean`. In the formats, that hashes of different domains are different is proved, not assumed, unless the two inputs collide.) |
-| A3 | ML-DSA-87 is unforgeable. Only the holder of `sk` can make a signature that verifies with `pk`. |
-| A4 | Fewer than `k` of the list signers of the verifier are compromised. Honest signers sign only correct lists. A correct list obeys these rules: (a) Each image that is not `revoked` is the reproducible build of the published guest of its format version, with the kernels that it lists. (b) Each environment that is not `revoked` is a release of Lean (and its packages), exported faithfully. Its declaration keys are unique. Each declaration leaf commits the `names(d)` that Lean added. Its name tree is strictly sorted and lists exactly those names, with the committed counts. It is closed: its declarations mention only its names. It defines the names in `Ax` and the names that kernels expand literals into. Each safe declaration with `ax(d) ⊆ Ax` holds. (The guest never opens the other declarations, and no safe declaration mentions them.) (c) Each built-in name of a listed kernel means what that kernel assumes. (d) For each nested block of a listed environment of its version, each kernel of a listed image adds exactly the names that Lean adds. This is tested at listing. (e) The default policy satisfies the clause condition of A7. |
-| A5 | The guest is correct (a lemma of Phase 2). If a run of `I` produces `J`, each check of "Run" is true for its input. Each kernel adapter gives its kernel exactly the context and the module. |
-| A6 | The kernels of one clause of the policy (the clause of A7) resolve names. Given a context that satisfies K1, a kernel accepts a module only if: each of its declarations mentions only names defined before it, or by itself; and it defines no name two times. The names that a kernel adds for `d` are exactly `names(d)`. |
-| A7 | Each accepted journal has a sound kernel: one or more clauses of the policy of the verifier contain only sound kernels. A sound kernel refuses a theorem whose type is not a proposition. Given a context that satisfies K1–K5 (thus a module without axioms or statement forms), a sound kernel accepts declaration `d` with `ax(d) ⊆ Ax` only if this is true: `d` holds when the context declarations with `ax ⊆ Ax` hold. Names are read as the kernel reads them. |
-| A8 | Meaning is local. If a declaration holds or not depends only on the declarations of the names that it reaches. |
-| A9 | Statement-only openings are weaker. What a kernel proves from the statement of a declaration holds for each value that satisfies the context, with standard built-in names. In particular, it holds for the value of the declaration. (In the model, A7 holds over each completion of what the kernel reads.) |
+**A1 Receipts.** RISC Zero succinct receipts are perfect:
+
+- A receipt for `(I, J)` exists only if a run of `I` produced `J` (knowledge soundness).
+- The receipt shows nothing except `J` (zero knowledge).
+
+**A2 Hashes.** Nobody finds a SHA-256 collision among the inputs that the protocol
+hashes. Nobody inverts SHA-256.
+
+- The model makes this ideal: hashes are injective, and hashes of different kinds have
+  disjoint ranges. No real hash is like this.
+- The formats prove each such law unless two named inputs collide (`Formats/Hash.lean`).
+- In the formats, that hashes of different domains are different is proved, not
+  assumed, unless the two inputs collide.
+
+**A3 Signatures.** ML-DSA-87 is unforgeable. Only the holder of `sk` can make a
+signature that verifies with `pk`.
+
+**A4 Trust lists.** Fewer than `k` of the list signers of the verifier are compromised.
+Honest signers sign only correct lists. A correct list obeys these rules:
+
+1. **Images.** Each image that is not `revoked` is the reproducible build of the
+   published guest of its format version, with the kernels that it lists.
+2. **Environments.** Each environment that is not `revoked` is a release of Lean (and
+   its packages), exported faithfully:
+   - its declaration keys are unique;
+   - each declaration leaf commits the `names(d)` that Lean added;
+   - its name tree is strictly sorted and lists exactly those names, with the committed
+     counts;
+   - it is closed: its declarations mention only its names;
+   - it defines the names in `Ax`, and the names that kernels expand literals into;
+   - each safe declaration with `ax(d) ⊆ Ax` holds. (The guest never opens the other
+     declarations, and no safe declaration mentions them.)
+3. **Built-in names.** Each built-in name of a listed kernel means what that kernel
+   assumes.
+4. **Nested blocks.** For each nested block of a listed environment of its version,
+   each kernel of a listed image adds exactly the names that Lean adds. This is tested
+   at listing.
+5. **Default policy.** The default policy satisfies the clause condition of A7.
+
+**A5 Guest.** The guest is correct (a lemma of Phase 2):
+
+- If a run of `I` produces `J`, each check of "Run" is true for its input.
+- Each kernel adapter gives its kernel exactly the context and the module.
+
+**A6 Names.** The kernels of one clause of the policy (the clause of A7) resolve names:
+
+- Given a context that satisfies K1, such a kernel accepts a module only if each of its
+  declarations mentions only names defined before it, or by itself.
+- It accepts a module only if the module defines no name two times.
+- The names that it adds for `d` are exactly `names(d)`.
+
+**A7 Sound kernels.** Each accepted journal has a sound kernel: one or more clauses of
+the policy of the verifier contain only sound kernels. A sound kernel obeys these rules:
+
+- It refuses a theorem whose type is not a proposition.
+- Let its context satisfy K1–K5 (thus the module has no axioms or statement forms).
+  Then it accepts a declaration `d` with `ax(d) ⊆ Ax` only if this is true: if the
+  context declarations with `ax ⊆ Ax` hold, then `d` holds. Names are read as the
+  kernel reads them.
+
+**A8 Local meaning.** Meaning is local. If a declaration holds or not depends only on
+the declarations of the names that it reaches.
+
+**A9 Statements are weaker.** Let a kernel prove a result from the statement of a
+declaration (a statement-only opening). Then the result is true for each value of that
+declaration that satisfies the context, with standard built-in names. In particular, it
+is true for the real value of the declaration. (In the
+model, A7 holds over each completion of what the kernel reads.)
 
 A1–A5 are the assumptions of the protocol. A6 and A7 are the assumptions about kernels.
 A8 and A9 are about Lean, and so is the word "holds" in A4.
@@ -1004,7 +1077,7 @@ the exceptions:
 | `kernelsInImage` | none: `Params.Accepts` gives each kernel ID to each image of the version |
 | `envOpened`: safety, and the kinds of statement-only openings | not in the model: the model has no "safe". Instead, the model's A4 (`EnvsCorrect`) is stronger: each environment declaration with `ax(d) ⊆ Ax` holds, safe or not. Thus the model does not show that this part of the check is necessary |
 | `envClosed` for a statement-only opening | the model checks only the names in its header. The value is closed by A4 (`EnvsClosed`) |
-| `axiomsOK` | the model resolves names over the whole module, not only over earlier declarations. This is equivalent, because the kernels refuse a name that is defined later (A6, `kernelsAccept`) |
+| `axiomsOK` | the model resolves names over the whole module, not only over the earlier declarations and `d`. Thus the model's check is weaker. For an accepted journal the two are equivalent: the kernels of the clause of A7 refuse a name that is defined later (A6, `kernelsAccept`) |
 | the limit of `2^32` interface leaves | not in the model: a format limit (the leaf index is a `u32`) |
 | `note` | not in layer 1: the model's `Journal` has no `note`. Thus P2 in the model says nothing about `note`. Only the formats put `note` in the approved `journal_hash` |
 | the names that a kernel adds (A6, and A4 for nested blocks) | by construction: the guest and the kernels use the same `names`. The model cannot show an attack on this |
@@ -1064,7 +1137,7 @@ are the trees of RFC 9162. Thus the model checks the logic of the protocol.
 model and the independent reviews found.
 
 **Layers.** The model has four layers (0–3), and `Link/` between layers 1 and 3. A
-refinement theorem links each of layers 0–2 to the layer above it:
+refinement theorem links layer 2 to layer 1, and layer 1 to layer 0:
 
 - Layer 0: the properties (`Properties.lean`).
 - Layer 1: the strand space with its checks (`Protocol.lean`).
