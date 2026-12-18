@@ -11,7 +11,7 @@ relaxedAutoImplicit = false
 [[require]]
 name = "strandslean"
 git = "https://github.com/matteobusi/strandslean"
-rev = "84931636b34d0498f0a51d3f2b70751e34508968"
+rev = "191422666e9c8f406c0aea665657be20405c18d7"
 
 [[lean_lib]]
 name = "MarginModel"
