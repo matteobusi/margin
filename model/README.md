@@ -9,13 +9,17 @@ the copy on this branch is an older draft) as a strand space, on top of
 | Layer | What it says | Files |
 |---|---|---|
 | 0, properties | what an accepted receipt means | `Properties.lean` |
-| 1, protocol | roles, messages, the attacker; each role's checks, stated | `Protocol.lean` |
+| 1a, abstract protocol | roles, messages, the attacker, over abstract journals and trust lists; the guest's contract | `Protocol/Abstract.lean` |
+| 1b, refinements | the data; Margin's guest and the invariant it keeps; the verifier; meaning | `Protocol/{Data,Guest,Verifier,Meaning}.lean` |
 | 2, algorithms | each role as a function that runs, step by step | `Algorithms/` |
 | 3, bytes | digests, trees, encodings; CE as a parameter | `Formats/` |
 | links | layer 1's trees, declarations and environments, read off the bytes | `Link/` |
 
-Each layer reads on its own. A refinement theorem links a layer to the one above: layer 1
-proves layer 0 (`Properties.lean`); whatever a layer-2 function accepts, layer 1 accepts
+Each layer reads on its own. A refinement theorem links a layer to the one above. Layer
+1a proves its properties for any guest; in particular a journal a verifier receives from
+a good image keeps the guest's invariant (`accepted_inv`). Layer 1b discharges that
+contract for Margin's image (`guest_preserves`), the verifier's trust (`trusted_ok`) and
+the meaning (`runOK_holds`, `final_meaning`), and `Properties.lean` composes them; whatever a layer-2 function accepts, layer 1 accepts
 (`Algorithms.verify_sound`, `Algorithms.run_sound`), so the properties hold for it
 (`Algorithms.system_sound`: Margin's images run `run`, the verifier runs `verify`). The
 attacker is only in layer 1: lower layers make the honest roles concrete, which keeps
@@ -32,8 +36,9 @@ The code (`margin-core`, through Aeneas) is layer 4.
 
 ## How to audit
 
-1. **`MarginModel/Protocol.lean`**: every definition, no proofs. Its header explains how
-   the parts connect; assumptions A1–A9 are marked where they enter.
+1. **`MarginModel/Protocol.lean`**: the reading order of `Protocol/`, every definition,
+   no proofs. Start with `Protocol/Abstract.lean`, the protocol in one page. The header
+   explains how the refinements connect; assumptions A1–A9 are marked where they enter.
 2. **`MarginModel/Properties.lean`**: every property, with its complete statement. If a
    statement differed from what is proved, the file would not build.
 3. **`MarginModel/Sanity.lean`** and the files it lists: an honest execution that
@@ -57,6 +62,8 @@ The code (`margin-core`, through Aeneas) is layer 4.
 |---|---|
 | `keys_secret` | the key of an uncompromised principal is never seen |
 | `signatures_authentic` | a seen signature of an uncompromised principal was approved by it |
+| `received_inv` | abstract: for any guest whose good images keep an invariant, a journal a verifier receives from a good image keeps it |
+| `guest_keeps_goodTree` | Margin's image keeps `GoodTree` (a good tree of runs, approvals): the abstract guest contract |
 | `receipts_valid` (the basis of P4) | every seen receipt is valid, for any image: a run made it, its approvals are genuine, its dependency receipts are valid. P1 and P2 for an accepted receipt are `verifier_sound` |
 | `proofs_not_transmitted` | the proofs a prover keeps are never sent (by construction of the roles; weaker than P3, indistinguishability, which is not proved) |
 | `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened; with a fresh salt per run, unopened leaves on an audit path confirm no guess (by construction of the roles) |

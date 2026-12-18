@@ -58,14 +58,15 @@ theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
   have hG : Good i := hci ▸ hok.1 _ hck hst (hfmt.1 _ hck hci)
   obtain ⟨⟨e, hel, he, hest, -⟩, -⟩ := hacc .envListed (by decide)
   have hGE : GoodEnv J.env := he ▸ hok.2 _ hel hest (hfmt.2 _ hel he)
-  have hval := receipt_valid hB hS i _ hv (.jr J) (sub_refl _)
   have hself : J.self = i := hacc .selfId (by decide)
   have hpub : J.isPublic = true := hacc .isPublic (by decide)
-  obtain ⟨inp, w, rfl, hc, hrunok, huses⟩ :=
-    tree_ok hG hrun hval _ rfl hself _ (fun _ h ↦ h)
+  -- the abstract property, with the guest's invariant
+  obtain ⟨hfinal, htree⟩ :=
+    accepted_inv ⟨hB, hS⟩ (guest_preserves hrun) hG ⟨n0, hv⟩ J rfl hself
+  obtain ⟨inp, w, rfl, hc, hrunok, huses⟩ := htree _ (fun _ h ↦ h)
   have hc' : ∀ c : Check, c.Needed → c.holds P w inp := fun c h ↦ hc c (hrun c h)
   have hroot := hacc .allLeaves (by decide)
-  refine ⟨hG, hGE, final_approved hG hrun hval hpub, huses,
+  refine ⟨hG, hGE, hfinal hpub, huses,
     fun x hx ↦ hrunok.pool_axioms x (hrunok.iface_pool (shown_exact hpub hroot ▸ hx)),
     hacc .policy (by decide), inp, rfl, hrunok, fun _ h ↦ owners_listed h,
     shown_exact hpub hroot, ?_⟩

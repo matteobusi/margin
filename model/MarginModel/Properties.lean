@@ -2,14 +2,25 @@
 # Margin's protocol: the properties
 
 Every property of the model, with its complete statement, checked against its proof in
-`Proofs/`. The definitions are in `Protocol.lean`. The assumptions are:
+`Proofs/`. The definitions are in `Protocol/` (reading order: `Protocol.lean`).
+
+The properties come in two levels:
+
+* **the abstract protocol** (sections "Signatures and keys" to "The guest's invariant"),
+  for any journals, trust lists and guest;
+* **Margin** (sections "Openings" and after): the refinements discharge the abstract
+  guest contract (`guest_preserves`) and the verifier's trust (`trusted_ok`), and give
+  the meaning of what is accepted.
+
+The assumptions are:
 
 * A1 (zero knowledge, knowledge soundness): `Subterm` (a receipt shows only its journal)
-  and `Pen.prove` (a receipt is made only from a witness), in `Protocol.lean`;
+  and `Pen.prove` (a receipt is made only from a witness), in `Protocol/Abstract.lean`;
 * A2 (hash): `HashFn`, whose laws are `HashLaws` (which the formats satisfy without collisions);
 * A3 (signatures): `Pen.key` and `Pen.sign`;
 * A4 (trust lists): `TrustedLists`, for the verifier's format version;
-* A5 (the guest is correct): `guest`, which runs every check for images in `Good`;
+* A5 (the guest is correct): abstractly, a good image keeps an invariant (`Preserves`);
+  for Margin, `guest`, which runs every check for images in `Good`;
 * A6 (kernels resolve names) and A7 (kernels are sound), for the kernels in `Sound`:
   `KernelsResolve` and `KernelsSound`, under the kernel contract the guest guarantees
   (K1: `WellScoped`; K3: `BuiltinsStd`; K4: no module axioms, from `axiomsOK`, `fresh`
@@ -60,6 +71,22 @@ theorem receipts_valid (G : Guest) (hE : Execution G KP Ap B) (i : ℕ) (j : Msg
     (hs : Seen B (.zk i j)) : Valid G KP Ap i j :=
   let ⟨n, hn, h⟩ := hs; receipt_valid hE.1 hE.2 i n hn j h
 
+/-! ## The guest's invariant (the abstract property) -/
+
+/-- **What a verifier receives from a good image keeps the guest's invariant.** For any
+guest whose good images keep `Inv` (`Preserves`): a journal that a verifier in an
+execution received from a good image keeps `Inv`. -/
+theorem received_inv (G : Guest) (hE : Execution G KP Ap B) {Good : ℕ → Prop}
+    {Inv : ℕ → Msg → Prop} (guest_contract : Preserves G Good KP Ap Inv) (sigs : Msg) (i : ℕ)
+    (J : Journal) (good : Good i) (received : Received B sigs i J) : Inv i (.jr J) :=
+  accepted_inv hE guest_contract good received
+
+/-- **Margin's image keeps its invariant** (A5 gives the abstract guest contract): a run
+of a good image commits a good tree of runs (`GoodTree`), if the runs below did. -/
+theorem guest_keeps_goodTree :
+    Preserves (guest P Good) Good KP Ap (GoodTree P (fun _ ↦ True) KP Ap) :=
+  guest_preserves fun _ _ ↦ trivial
+
 /-! ## P3: privacy -/
 
 /-- **Proofs are never transmitted.** A secret that only an honest prover's private
@@ -97,7 +124,7 @@ theorem entries_proof_free (d : Decl σ) (hthm : d.isThm = true) :
     (meaning d).body = none :=
   meaning_thm hthm
 
-/-! ## Openings -/
+/-! ## Margin: openings -/
 
 /-- An audit path that takes the hash of leaf `l` to the root of tree `t` proves that `l`
 is in `t`. -/
@@ -105,7 +132,11 @@ theorem openings_sound (H : HashFn σ) (l : Leaf σ) (p : Path) (t : Tree σ)
     (h : H.climb p (H.leaf l) = H.root t) : l ∈ t.leaves :=
   H.climb_sound l p t h
 
-/-! ## End to end -/
+/-! ## Margin: end to end
+
+`verifier_sound` composes the levels: the verifier's checks and A4 give a good image and
+environment (`trusted_ok`); the abstract property gives `GoodTree` for the received journal
+(`received_inv`, with `guest_keeps_goodTree`); the meaning refinement gives the rest. -/
 
 /-- **End-to-end soundness.** Under A4, if a verifier in an execution received the
 receipt `zk i (jr J)` and accepted it, with lists `L` and published leaves `shown`, then

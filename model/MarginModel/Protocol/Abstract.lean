@@ -1,0 +1,235 @@
+/-
+# Margin's protocol, abstractly
+
+The protocol as a strand space, with journals and trust lists left abstract (types `J`
+and `L`). Read this file first: it is the whole protocol at the level of who sends what.
+The other files of `Protocol/` refine it:
+
+* `Data.lean`: what journals, trust lists and statements are;
+* `Guest.lean`: what Margin's image checks (the guest's contract, `Preserves`, holds);
+* `Verifier.lean`: what the verifier checks (it trusts only good images);
+* `Meaning.lean`: what the checked statements mean, and what an accepted receipt gives.
+
+**The protocol.**
+
+* An *owner* has a signing key. It approves a journal by signing it (`approval`).
+* A *prover* runs an image `i` on a witness `pair r x` and publishes the receipt
+  `zk i j` of the journal `j`. `r` (receipts and approvals of the dependencies) comes from
+  the network; `x` (its proofs) stays private.
+* Margin signs *trust lists* with its list key.
+* A *verifier* receives signatures and a receipt.
+* An owner *opens* a leaf of its run to someone: it sends the leaf's salt.
+* The *attacker* controls the network, and has the keys of the compromised principals.
+
+**The assumptions at this level.**
+
+* A1 (zero knowledge, knowledge soundness): a receipt shows only its journal (`Subterm`),
+  and is made only by running an image on a witness (`Pen.prove`, `Honest.prover`).
+* A3 (signatures): only the holder of a key signs with it (`Pen.key`, `Pen.sign`).
+* A5, abstractly: a good image keeps an invariant (`Preserves`). `Guest.lean` gives
+  Margin's image and its invariant.
+
+**The properties at this level** (`Proofs/Strands.lean`, stated in `Properties.lean`):
+keys stay secret; signatures of honest principals were approved; every receipt is valid
+(`Valid`: a run made it, from approved signatures and valid receipts); so a journal that a
+verifier receives from a good image keeps the invariant (`accepted_inv`); proofs and run
+salts are never sent; a leaf's salt is sent only by an opening of that leaf.
+-/
+module
+
+public import StrandsLean.Common.EmbeddedTraceStrands
+public import StrandsLean.Common.Bundles
+
+@[expose] public section
+
+namespace MarginModel.Abstract
+
+open StrandsLean
+
+variable {J L : Type}
+
+/-! ## Messages -/
+
+/-- Messages, over journals `J` and trust lists `L`. -/
+inductive Msg (J L : Type) where
+  /-- The void term (StrandsLean needs one; never in a trace). -/
+  | τ : Msg J L
+  /-- Public data: hash values, names, image IDs. -/
+  | data : ℕ → Msg J L
+  /-- A journal (bytes). -/
+  | jr : J → Msg J L
+  /-- Trust lists (bytes). -/
+  | lists : L → Msg J L
+  /-- A secret atom: a proof that a prover keeps. -/
+  | sec : ℕ → Msg J L
+  /-- The salt of a module run (32 random bytes), which its owner keeps. -/
+  | salt : ℕ → Msg J L
+  /-- `leafSalt m k`: the salt `s_k` of leaf `k` of the run with salt `m`. A hash: it
+  shows neither `m` nor `k`'s other leaves. -/
+  | leafSalt : ℕ → ℕ → Msg J L
+  /-- The signing key of principal `a`. -/
+  | priv : ℕ → Msg J L
+  /-- The signature of principal `a` on `m` (ML-DSA-87). It does not hide `m`. -/
+  | sig : ℕ → Msg J L → Msg J L
+  /-- Pairing. -/
+  | pair : Msg J L → Msg J L → Msg J L
+  /-- A receipt: image `i` ran on some witness and committed journal `j`. -/
+  | zk : ℕ → Msg J L → Msg J L
+  deriving DecidableEq
+
+/-- Subterms: what is visible inside a message.
+
+**Assumption A1 (zero knowledge).** The subterms of `zk i j` are itself and the subterms
+of `j`. The witness is not a subterm: a receipt shows its journal and nothing else.
+(Knowledge soundness, the other half of A1, is the `prove` rule of the attacker: a
+receipt is made only from a witness.) -/
+def Subterm (a : Msg J L) : Msg J L → Prop
+  | .sig k m => a = .sig k m ∨ Subterm a m
+  | .pair g h => a = .pair g h ∨ Subterm a g ∨ Subterm a h
+  | .zk i j => a = .zk i j ∨ Subterm a j
+  | b => a = b
+
+instance instDecidableSubterm [DecidableEq J] [DecidableEq L] (a : Msg J L) :
+    (b : Msg J L) → Decidable (Subterm a b)
+  | .τ | .data _ | .jr _ | .lists _ | .sec _ | .salt _ | .leafSalt _ _ | .priv _ =>
+    inferInstanceAs (Decidable (a = _))
+  | .sig _ m =>
+    have := instDecidableSubterm a m
+    inferInstanceAs (Decidable (_ ∨ _))
+  | .pair g h =>
+    have := instDecidableSubterm a g
+    have := instDecidableSubterm a h
+    inferInstanceAs (Decidable (_ ∨ _ ∨ _))
+  | .zk _ j =>
+    have := instDecidableSubterm a j
+    inferInstanceAs (Decidable (_ ∨ _))
+
+variable [DecidableEq J] [DecidableEq L]
+
+/-- Messages are StrandsLean terms; `a ⊏ b` is `Subterm a b`. -/
+instance : TermSig (Msg J L) where
+  subterm := Subterm
+  τ := .τ
+
+/-- A strand: an identifier and a trace of sent (`⊕`) and received (`⊖`) messages. -/
+abbrev Strand (J L : Type) : Type := EmbeddedTraceStrand (Msg J L)
+
+/-- Plain data: what journals and trust lists are made of (bytes). -/
+def Plain : Msg J L → Prop
+  | .data _ | .jr _ | .lists _ => True
+  | .pair g h => Plain g ∧ Plain h
+  | _ => False
+
+/-- The two purposes of an owner's approval, each its own signing domain
+(`ce1/publish/v1`, `ce1/cite/v1`): publishing a final journal, and letting another owner
+build on a module journal. -/
+inductive Purpose where
+  | publish | cite
+  deriving DecidableEq
+
+/-- What an owner signs to approve journal `j` for purpose `p`: the domain, then the
+journal. -/
+def approval (p : Purpose) (j : J) : Msg J L :=
+  .pair (.data (match p with | .publish => 0 | .cite => 1)) (.jr j)
+
+/-! ## Guests
+
+A guest is a relation `Run i w j`: "image `i`, run on witness `w`, commits `j`". Any image
+may be run, the attacker's own included; the only fact about all images is that a
+journal is bytes. -/
+
+structure Guest (J L : Type) where
+  Run : ℕ → Msg J L → Msg J L → Prop
+  run_plain : ∀ {i w j}, Run i w j → Plain j
+
+/-! ## Roles -/
+
+/-- The attacker (penetrator strands). `KP a`: the key of `a` is compromised.
+
+**Assumption A3 (unforgeable signatures).** The only way to make `sig a m` is `sign`,
+which needs `priv a`; only `key` emits `priv a`, and only when `a` is compromised. -/
+inductive Pen (G : Guest J L) (KP : ℕ → Prop) : Strand J L → Prop
+  /-- Say any data, journal or trust list. -/
+  | data (d i : ℕ) : Pen G KP (i, [⊕ .data d])
+  | jr (j : J) (i : ℕ) : Pen G KP (i, [⊕ .jr j])
+  | lists (l : L) (i : ℕ) : Pen G KP (i, [⊕ .lists l])
+  /-- Drop, copy, pair and split messages. -/
+  | flush (g : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ g])
+  | tee (g : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ g, ⊕ g, ⊕ g])
+  | cat (g h : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ g, ⊖ h, ⊕ .pair g h])
+  | sep (g h : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .pair g h, ⊕ g, ⊕ h])
+  /-- Use the key of a compromised principal; sign with any key it has. -/
+  | key (a i : ℕ) : KP a → Pen G KP (i, [⊕ .priv a])
+  | sign (a : ℕ) (m : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .priv a, ⊖ m, ⊕ .sig a m])
+  /-- Compute the salt of any leaf from a run's salt. -/
+  | leafSalt (m k i : ℕ) : Pen G KP (i, [⊖ .salt m, ⊕ .leafSalt m k])
+  /-- Read the message of a signature, the journal of a receipt. -/
+  | unsign (a : ℕ) (m : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .sig a m, ⊕ m])
+  | journal (img : ℕ) (j : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .zk img j, ⊕ j])
+  /-- Prove: run any image on a witness it has, and make the receipt. -/
+  | prove (img : ℕ) (w j : Msg J L) (i : ℕ) : G.Run img w j → Pen G KP (i, [⊖ w, ⊕ .zk img j])
+
+/-- The honest roles. `Ap a m`: principal `a` decides to sign `m` (an owner approves a
+journal; Margin's list key signs trust lists).
+
+* `approve`: a signer signs only what it decides to.
+* `prover`: the witness is `pair r x`. `r` (the dependency receipts and approvals it was
+  sent) comes from the network; `x` (its proofs, and approvals given to it directly) stays
+  private. It holds only genuine approvals, and no receipts, in `x`.
+* `verifier`: receives signatures (on trust lists) and a receipt. What it checks is
+  `VAccepts` (`Verifier.lean`).
+* `opening`: an owner opens leaf `k` of its run with salt `m` to someone: the
+  leaf's entry and its audit path (bytes, which the attacker may have anyway) and the
+  leaf's salt. It may be sent to anyone, compromised principals included. -/
+inductive Honest (G : Guest J L) (Ap : ℕ → Msg J L → Prop) : Strand J L → Prop
+  | approve (a : ℕ) (m : Msg J L) (i : ℕ) : Ap a m → Honest G Ap (i, [⊖ m, ⊕ .sig a m])
+  | prover (img : ℕ) (r x j : Msg J L) (i : ℕ) :
+      G.Run img (.pair r x) j →
+      (∀ a m, Msg.sig a m ⊏ x → Ap a m) →
+      (∀ i' d, ¬ Msg.zk i' d ⊏ x) →
+      Honest G Ap (i, [⊖ r, ⊕ .zk img j])
+  | verifier (sigs : Msg J L) (img : ℕ) (j : Msg J L) (i : ℕ) :
+      Honest G Ap (i, [⊖ sigs, ⊖ .zk img j])
+  | opening (m k : ℕ) (i : ℕ) : Honest G Ap (i, [⊕ .leafSalt m k])
+
+/-- The strand space: every strand of an execution (a bundle) is the attacker's or an
+honest role. -/
+def Space (G : Guest J L) (KP : ℕ → Prop) (Ap : ℕ → Msg J L → Prop) (s : Strand J L) : Prop :=
+  Pen G KP s ∨ Honest G Ap s
+
+/-- An execution: a bundle (a finite, causally well-formed set of strand nodes in which
+every message received was sent) whose strands are all attacker or honest strands. -/
+def Execution (G : Guest J L) (KP : ℕ → Prop) (Ap : ℕ → Msg J L → Prop)
+    (B : Bundle (Strand J L)) : Prop :=
+  IsBundle B ∧ BundleInSS B (Space G KP Ap)
+
+/-- Message `t` is seen in execution `B`: it occurs inside a message sent or received. -/
+def Seen (B : Bundle (Strand J L)) (t : Msg J L) : Prop :=
+  ∃ n ∈ B, t ⊏ Node.unsTerm n
+
+/-- A verifier strand of execution `B` received signatures `sigs` and the receipt
+`zk i (jr j)`. -/
+def Received (B : Bundle (Strand J L)) (sigs : Msg J L) (i : ℕ) (j : J) : Prop :=
+  ∃ n0, (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr j)]), 1⟩ : Node (Strand J L)) ∈ B
+
+/-! ## What receipts give -/
+
+/-- A message `j` is valid for image `i`: some witness `w` makes `i` commit it; every
+signature in `w` by an uncompromised principal was approved by that principal; and every
+receipt of image `i` in `w` is valid too. -/
+inductive Valid (G : Guest J L) (KP : ℕ → Prop) (Ap : ℕ → Msg J L → Prop) (i : ℕ) :
+    Msg J L → Prop
+  | mk (w j : Msg J L) : G.Run i w j → (∀ a m, Msg.sig a m ⊏ w → ¬ KP a → Ap a m) →
+      (∀ d, Msg.zk i d ⊏ w → Valid G KP Ap i d) → Valid G KP Ap i j
+
+/-- **The guest's contract (A5, abstractly).** The images in `Good` keep the invariant
+`Inv`: a run of a good image `i` commits a message with `Inv i` if every signature in its
+witness by an uncompromised principal was approved, and every receipt of `i` in its
+witness has `Inv i`. `Guest.lean` gives Margin's image and the invariant it keeps
+(`guest_preserves`). -/
+def Preserves (G : Guest J L) (Good : ℕ → Prop) (KP : ℕ → Prop) (Ap : ℕ → Msg J L → Prop)
+    (Inv : ℕ → Msg J L → Prop) : Prop :=
+  ∀ i w j, Good i → G.Run i w j → (∀ a m, Msg.sig a m ⊏ w → ¬ KP a → Ap a m) →
+    (∀ d, Msg.zk i d ⊏ w → Inv i d) → Inv i j
+
+end MarginModel.Abstract

@@ -4,6 +4,8 @@ open MarginModel
 #print axioms Properties.keys_secret
 #print axioms Properties.signatures_authentic
 #print axioms Properties.receipts_valid
+#print axioms Properties.received_inv
+#print axioms Properties.guest_keeps_goodTree
 #print axioms Properties.proofs_not_transmitted
 #print axioms Properties.openings_show_one_leaf
 #print axioms Properties.entries_proof_free

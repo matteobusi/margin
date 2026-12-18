@@ -1,40 +1,43 @@
-/- Proofs: the strand-space arguments (minimal elements). -/
+/- Proofs: the strand-space arguments (minimal elements), for the abstract protocol: they
+hold for any journals, trust lists and guest. -/
 module
 
 public import StrandsLean.Common.MinimalMPT
 public import StrandsLean.Common.StrandsTactics
-public import MarginModel.Protocol
+public import MarginModel.Protocol.Abstract
 
 @[expose] public section
 
 set_option linter.unusedTactic false
 set_option linter.unreachableTactic false
 
-namespace MarginModel
+namespace MarginModel.Abstract
 
 open StrandsLean Node Bundle
 
+variable {J L : Type} [DecidableEq J] [DecidableEq L]
+
 section SubtermLemmas
-variable {a g h m j : Msg} {d x k i : ℕ} {J : Journal} {L : TrustLists}
-@[simp, term_simps] theorem sub_τ : a ⊏ Msg.τ ↔ a = .τ := Iff.rfl
-@[simp, term_simps] theorem sub_data : a ⊏ Msg.data d ↔ a = .data d := Iff.rfl
-@[simp, term_simps] theorem sub_jr : a ⊏ Msg.jr J ↔ a = .jr J := Iff.rfl
-@[simp, term_simps] theorem sub_lists : a ⊏ Msg.lists L ↔ a = .lists L := Iff.rfl
-@[simp, term_simps] theorem sub_sec : a ⊏ Msg.sec x ↔ a = .sec x := Iff.rfl
-@[simp, term_simps] theorem sub_salt : a ⊏ Msg.salt x ↔ a = .salt x := Iff.rfl
-@[simp, term_simps] theorem sub_leafSalt : a ⊏ Msg.leafSalt x k ↔ a = .leafSalt x k := Iff.rfl
-@[simp, term_simps] theorem sub_priv : a ⊏ Msg.priv k ↔ a = .priv k := Iff.rfl
+variable {a g h m j : Msg J L} {d x k i : ℕ} {jj : J} {l : L}
+@[simp, term_simps] theorem sub_τ : a ⊏ (Msg.τ : Msg J L) ↔ a = .τ := Iff.rfl
+@[simp, term_simps] theorem sub_data : a ⊏ Msg.data (J := J) (L := L) d ↔ a = .data d := Iff.rfl
+@[simp, term_simps] theorem sub_jr : a ⊏ Msg.jr (L := L) jj ↔ a = .jr jj := Iff.rfl
+@[simp, term_simps] theorem sub_lists : a ⊏ Msg.lists (J := J) l ↔ a = .lists l := Iff.rfl
+@[simp, term_simps] theorem sub_sec : a ⊏ Msg.sec (J := J) (L := L) x ↔ a = .sec x := Iff.rfl
+@[simp, term_simps] theorem sub_salt : a ⊏ Msg.salt (J := J) (L := L) x ↔ a = .salt x := Iff.rfl
+@[simp, term_simps] theorem sub_leafSalt : a ⊏ Msg.leafSalt (J := J) (L := L) x k ↔ a = .leafSalt x k := Iff.rfl
+@[simp, term_simps] theorem sub_priv : a ⊏ Msg.priv (J := J) (L := L) k ↔ a = .priv k := Iff.rfl
 @[simp, term_simps] theorem sub_sig : a ⊏ Msg.sig k m ↔ a = .sig k m ∨ a ⊏ m := Iff.rfl
 @[simp, term_simps] theorem sub_pair : a ⊏ Msg.pair g h ↔ a = .pair g h ∨ a ⊏ g ∨ a ⊏ h :=
   Iff.rfl
 @[simp, term_simps] theorem sub_zk : a ⊏ Msg.zk i j ↔ a = .zk i j ∨ a ⊏ j := Iff.rfl
-@[simp, term_simps] theorem τ_eq : (TermSig.τ : Msg) = Msg.τ := rfl
+@[simp, term_simps] theorem τ_eq : (TermSig.τ : Msg J L) = Msg.τ := rfl
 end SubtermLemmas
 
-theorem sub_refl (a : Msg) : a ⊏ a := by cases a <;> simp
+theorem sub_refl (a : Msg J L) : a ⊏ a := by cases a <;> simp
 
 /-- Only plain data occurs in plain data. -/
-theorem Plain.sub {j a : Msg} (hj : Plain j) (ha : a ⊏ j) : Plain a := by
+theorem Plain.sub {j a : Msg J L} (hj : Plain j) (ha : a ⊏ j) : Plain a := by
   induction j with
   | data | jr | lists => simp_all [Plain]
   | pair g h ihg ihh =>
@@ -45,17 +48,17 @@ theorem Plain.sub {j a : Msg} (hj : Plain j) (ha : a ⊏ j) : Plain a := by
     · exact ihh hj.2 ha
   | _ => simp [Plain] at hj
 
-@[simp] theorem Plain.not_zk {j : Msg} {i : ℕ} {r : Msg} (hj : Plain j) : ¬ Msg.zk i r ⊏ j :=
+@[simp] theorem Plain.not_zk {j : Msg J L} {i : ℕ} {r : Msg J L} (hj : Plain j) : ¬ Msg.zk i r ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
-@[simp] theorem Plain.not_sig {j : Msg} {k : ℕ} {m : Msg} (hj : Plain j) : ¬ Msg.sig k m ⊏ j :=
+@[simp] theorem Plain.not_sig {j : Msg J L} {k : ℕ} {m : Msg J L} (hj : Plain j) : ¬ Msg.sig k m ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
-@[simp] theorem Plain.not_priv {j : Msg} {k : ℕ} (hj : Plain j) : ¬ Msg.priv k ⊏ j :=
+@[simp] theorem Plain.not_priv {j : Msg J L} {k : ℕ} (hj : Plain j) : ¬ Msg.priv k ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
-@[simp] theorem Plain.not_sec {j : Msg} {x : ℕ} (hj : Plain j) : ¬ Msg.sec x ⊏ j :=
+@[simp] theorem Plain.not_sec {j : Msg J L} {x : ℕ} (hj : Plain j) : ¬ Msg.sec x ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
-@[simp] theorem Plain.not_salt {j : Msg} {x : ℕ} (hj : Plain j) : ¬ Msg.salt x ⊏ j :=
+@[simp] theorem Plain.not_salt {j : Msg J L} {x : ℕ} (hj : Plain j) : ¬ Msg.salt x ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
-@[simp] theorem Plain.not_leafSalt {j : Msg} {x k : ℕ} (hj : Plain j) :
+@[simp] theorem Plain.not_leafSalt {j : Msg J L} {x k : ℕ} (hj : Plain j) :
     ¬ Msg.leafSalt x k ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
 
@@ -64,18 +67,18 @@ theorem Plain.sub {j a : Msg} (hj : Plain j) (ha : a ⊏ j) : Plain a := by
 open Classical in
 /-- If some node of a bundle satisfies `p`, some node of the bundle is the first positive
 node of its strand that satisfies `p`. -/
-theorem exists_mpt {B : Bundle Strand} (hB : IsBundle B) (p : Msg → Prop) {n : Node Strand}
+theorem exists_mpt {B : Bundle (Strand J L)} (hB : IsBundle B) (p : Msg J L → Prop) {n : Node (Strand J L)}
     (hn : n ∈ B) (hp : p (unsTerm n)) :
     ∃ m ∈ B, Mpt m (tr m.strand).length (tr m.strand) p := by
   have hne : nodesWith p B ≠ [] := List.ne_nil_of_mem (N_iff_inC_p.mpr ⟨hn, hp⟩)
   obtain ⟨m, hin, hmin⟩ := exists_minimal_bundle hB hne
   exact ⟨m, (N_iff_inC_p.mp hin).1, minimal_N_then_mpt hB rfl hin hmin⟩
 
-variable {G : Guest} {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {B : Bundle Strand}
+variable {G : Guest J L} {KP : ℕ → Prop} {Ap : ℕ → Msg J L → Prop} {B : Bundle (Strand J L)}
 
 /-- The first node of a strand is in the bundle with any later node. -/
-theorem first_mem (hB : IsBundle B) {s : Strand} {k : ℕ} (hm : (⟨s, k⟩ : Node Strand) ∈ B)
-    (hk : 0 < k) : (⟨s, 0⟩ : Node Strand) ∈ B :=
+theorem first_mem (hB : IsBundle B) {s : Strand J L} {k : ℕ} (hm : (⟨s, k⟩ : Node (Strand J L)) ∈ B)
+    (hk : 0 < k) : (⟨s, 0⟩ : Node (Strand J L)) ∈ B :=
   mem_of_mem_of_index_lt hB hm hk
 
 /-! ### Keys and signatures -/
@@ -98,8 +101,8 @@ theorem key_secret (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : �
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
 
 /-- A signature of an uncompromised principal that occurs in a bundle was approved. -/
-theorem sig_approved (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : ℕ} {m : Msg}
-    (ha : ¬ KP a) {n : Node Strand} (hn : n ∈ B) (hs : Msg.sig a m ⊏ unsTerm n) : Ap a m := by
+theorem sig_approved (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : ℕ} {m : Msg J L}
+    (ha : ¬ KP a) {n : Node (Strand J L)} (hn : n ∈ B) (hs : Msg.sig a m ⊏ unsTerm n) : Ap a m := by
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.sig a m ⊏ ·) hn hs
   rcases hS _ hm with hpen | hhon
   · cases hpen with
@@ -132,7 +135,7 @@ theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (i :
     ∀ n ∈ B, ∀ j, Msg.zk i j ⊏ unsTerm n → Valid G KP Ap i j := by
   intro n hn j hj
   by_contra hv
-  let p : Msg → Prop := fun t ↦ ∃ j, Msg.zk i j ⊏ t ∧ ¬ Valid G KP Ap i j
+  let p : Msg J L → Prop := fun t ↦ ∃ j, Msg.zk i j ⊏ t ∧ ¬ Valid G KP Ap i j
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB p hn ⟨j, hj, hv⟩
   -- a run whose signatures are approved and that is not valid has an invalid receipt in
   -- its witness
@@ -214,8 +217,8 @@ theorem salt_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (m :
 
 /-- A leaf's salt that occurs in a bundle was sent by an opening of that leaf. -/
 theorem leafSalt_opened (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {m k : ℕ}
-    {n : Node Strand} (hn : n ∈ B) (hy : Msg.leafSalt m k ⊏ unsTerm n) :
-    ∃ i, (⟨(i, [⊕ .leafSalt m k]), 0⟩ : Node Strand) ∈ B := by
+    {n : Node (Strand J L)} (hn : n ∈ B) (hy : Msg.leafSalt m k ⊏ unsTerm n) :
+    ∃ i, (⟨(i, [⊕ .leafSalt m k]), 0⟩ : Node (Strand J L)) ∈ B := by
   obtain ⟨⟨s, j⟩, hm, hmpt⟩ := exists_mpt hB (Msg.leafSalt m k ⊏ ·) hn hy
   rcases hS _ hm with hpen | hhon
   · cases hpen with
@@ -237,5 +240,29 @@ theorem leafSalt_opened (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {m
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hmpt
       exact ⟨i', hm⟩
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
+
+/-! ### What a verifier receives from a good image -/
+
+/-- A valid message of a good image keeps the invariant that good images keep. -/
+theorem Valid.inv {Good : ℕ → Prop} {Inv : ℕ → Msg J L → Prop} {i : ℕ} {j : Msg J L}
+    (hP : Preserves G Good KP Ap Inv) (hG : Good i) (hv : Valid G KP Ap i j) : Inv i j := by
+  induction hv with
+  | mk w j hr hsig _ ih => exact hP i w j hG hr hsig ih
+
+/-- **The abstract property.** A journal that a verifier receives from a good image keeps
+the invariant that good images keep. -/
+theorem accepted_inv {Good : ℕ → Prop} {Inv : ℕ → Msg J L → Prop} {sigs : Msg J L} {i : ℕ}
+    {j : J} (hE : Execution G KP Ap B) (hP : Preserves G Good KP Ap Inv) (hG : Good i)
+    (h : Received B sigs i j) : Inv i (.jr j) :=
+  let ⟨_, hn⟩ := h
+  (receipt_valid hE.1 hE.2 i _ hn (.jr j) (sub_refl _)).inv hP hG
+
+end MarginModel.Abstract
+
+namespace MarginModel
+
+export Abstract (sub_τ sub_data sub_jr sub_lists sub_sec sub_salt sub_leafSalt sub_priv sub_sig
+  sub_pair sub_zk τ_eq sub_refl exists_mpt first_mem key_secret sig_approved receipt_valid
+  proofs_not_sent salt_not_sent leafSalt_opened accepted_inv)
 
 end MarginModel

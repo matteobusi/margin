@@ -1,4 +1,4 @@
-/- Margin protocol model. Read `MarginModel/Protocol.lean`, then `MarginModel/Properties.lean`; see `README.md`. -/
+/- Margin protocol model. Read `MarginModel/Protocol.lean` (the abstract protocol, then its refinements), then `MarginModel/Properties.lean`; see `README.md`. -/
 module
 
 public import MarginModel.Protocol
