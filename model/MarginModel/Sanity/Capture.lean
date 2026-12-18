@@ -11,7 +11,11 @@ In the first, two dependencies declare `x`: `openedClosed` stops it. In the seco
 dependency declares its own `Real.pi`, and the final run reads it as the environment's:
 the final run passes `openedClosed`, and only `fresh`, in the dependency's run, stops it.
 -/
-import MarginModel.Sanity.Meaning
+module
+
+public import MarginModel.Sanity.Meaning
+
+@[expose] public section
 
 namespace MarginModel.Sanity
 

@@ -11,8 +11,12 @@ In every attack nobody is compromised, kernels are sound (`P_sound`), the correc
 environment states nothing false (`P_envs_correct`), and the list signer `2` signs only the
 honest lists `L0`: the hypotheses of the properties hold.
 -/
-import MarginModel.Sanity.Honest
-import MarginModel.Algorithms.Honest
+module
+
+public import MarginModel.Sanity.Honest
+public import MarginModel.Algorithms.Honest
+
+@[expose] public section
 
 namespace MarginModel.Sanity
 

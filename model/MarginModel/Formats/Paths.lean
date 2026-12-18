@@ -17,7 +17,11 @@
 That an honest prover can always build a path is not proved (the vectors in
 `Vectors.lean` check examples); soundness does not need it.
 -/
-import MarginModel.Formats.Hash
+module
+
+public import MarginModel.Formats.Hash
+
+@[expose] public section
 
 namespace MarginModel.Formats
 

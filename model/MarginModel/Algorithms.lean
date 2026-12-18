@@ -13,6 +13,8 @@ refinement theorem: whatever the function accepts, layer 1 accepts, so the prope
   citer's `openedOnRoot` (`openLeaf_ok`); the guest's public journals pass the verifier's
   checks on the receipt (`receipt_checks`).
 -/
-import MarginModel.Algorithms.Verifier
-import MarginModel.Algorithms.Guest
-import MarginModel.Algorithms.Honest
+module
+
+public import MarginModel.Algorithms.Verifier
+public import MarginModel.Algorithms.Guest
+public import MarginModel.Algorithms.Honest

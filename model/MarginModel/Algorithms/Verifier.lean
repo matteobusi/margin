@@ -22,7 +22,11 @@ Results:
   signature file, as one message, `sigsMsg sigs`);
 * `verify_accepted`: so every property of `Properties.verifier_sound` holds for it.
 -/
-import MarginModel.Properties
+module
+
+public import MarginModel.Properties
+
+@[expose] public section
 
 namespace MarginModel.Algorithms
 

@@ -13,10 +13,14 @@ K4), and resolves names (A6).
 * List signer `2` signs the lists `L0`: image `7` with kernel `0`, environment `5`.
 * Nobody is compromised.
 -/
-import MarginModel.Properties
-import Mathlib.Logic.Encodable.Basic
-import Mathlib.Logic.Equiv.List
-import Mathlib.Data.Nat.Pairing
+module
+
+public import MarginModel.Properties
+public import Mathlib.Logic.Encodable.Basic
+public import Mathlib.Logic.Equiv.List
+public import Mathlib.Data.Nat.Pairing
+
+@[expose] public section
 
 namespace MarginModel.Sanity
 

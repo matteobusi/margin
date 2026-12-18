@@ -23,7 +23,11 @@ Results:
 * `run_complete`: an honest input, one that passes layer 1's checks with its kernels
   accepting, is committed (the cone needs no check from the prover).
 -/
-import MarginModel.Algorithms.Verifier
+module
+
+public import MarginModel.Algorithms.Verifier
+
+@[expose] public section
 
 namespace MarginModel.Algorithms
 

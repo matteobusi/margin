@@ -24,7 +24,11 @@ Every property of the model, with its complete statement, checked against its pr
 Other hypotheses are named in each statement: `KP` (compromised principals), `Ap` (what
 each honest signer decides to sign), `Good`, `GoodEnv`.
 -/
-import MarginModel.Proofs.Verifier
+module
+
+public import MarginModel.Proofs.Verifier
+
+@[expose] public section
 
 namespace MarginModel.Properties
 

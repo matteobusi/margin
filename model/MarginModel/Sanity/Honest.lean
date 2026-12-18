@@ -6,7 +6,11 @@ Owner `1` proves a public module with one theorem `thm1 : Real.pi = 3` (`Real.pi
 `L0`; the verifier `V0` accepts. Every hypothesis of `verifier_sound` and
 `published_true` holds, so their conclusions are not vacuous.
 -/
-import MarginModel.Sanity.Shapes
+module
+
+public import MarginModel.Sanity.Shapes
+
+@[expose] public section
 
 namespace MarginModel.Sanity
 

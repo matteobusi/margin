@@ -6,8 +6,12 @@ digests (`Formats.root`). Both are folds of the same tree, layer 1's `Tree.ofLis
 1's with its hashes (`HashFn.root_fold`), the formats' with SHA-256 (`root_ofList_link`).
 The split points are the same (`split_eq`).
 -/
-import MarginModel.Formats.Paths
-import MarginModel.Proofs.Merkle
+module
+
+public import MarginModel.Formats.Paths
+public import MarginModel.Proofs.Merkle
+
+@[expose] public section
 
 namespace MarginModel.Link
 

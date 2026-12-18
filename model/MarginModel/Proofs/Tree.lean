@@ -1,7 +1,11 @@
 /- Proofs: the tree theorem. -/
-import MarginModel.Proofs.Strands
-import MarginModel.Proofs.Scope
-import Mathlib.Data.List.Dedup
+module
+
+public import MarginModel.Proofs.Strands
+public import MarginModel.Proofs.Scope
+public import Mathlib.Data.List.Dedup
+
+@[expose] public section
 
 namespace MarginModel
 

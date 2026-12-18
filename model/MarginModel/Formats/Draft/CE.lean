@@ -31,7 +31,11 @@ encoded: kernels generate them from an `induct` declaration.
 | 7 | | | `lit` | |
 | 8 | | | `proj` | |
 -/
-import MarginModel.Formats.Hash
+module
+
+public import MarginModel.Formats.Hash
+
+@[expose] public section
 
 namespace MarginModel.Formats.Draft
 

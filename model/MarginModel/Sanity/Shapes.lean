@@ -7,8 +7,12 @@ signer `a` signs them, and a verifier receives the signature and the top receipt
 by a prover strand that received the receipt below it (the lowest receives `data 0`).
 Whether each prover strand is an honest prover or the attacker's `prove` is a hypothesis.
 -/
-import MarginModel.Sanity.Setup
-import StrandsLean.Common.SanityTactics
+module
+
+public import MarginModel.Sanity.Setup
+public import StrandsLean.Common.SanityTactics
+
+@[expose] public section
 
 namespace MarginModel.Sanity
 

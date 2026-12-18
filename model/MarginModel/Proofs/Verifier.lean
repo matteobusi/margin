@@ -1,5 +1,9 @@
 /- Proofs: end-to-end soundness of the verifier. -/
-import MarginModel.Proofs.Truth
+module
+
+public import MarginModel.Proofs.Truth
+
+@[expose] public section
 
 namespace MarginModel
 

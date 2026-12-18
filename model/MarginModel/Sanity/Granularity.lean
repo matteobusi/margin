@@ -7,8 +7,12 @@ only one. Each attack below passes the narrower check, every other check passes,
 `False` is published. (Like `Capture.lean`: kernels resolve names and are sound, the
 environment is correct.)
 -/
-import MarginModel.Sanity.Capture
-import MarginModel.Algorithms.Guest
+module
+
+public import MarginModel.Sanity.Capture
+public import MarginModel.Algorithms.Guest
+
+@[expose] public section
 
 namespace MarginModel.Sanity
 

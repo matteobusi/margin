@@ -16,6 +16,8 @@ composed into "the byte checks imply layer 1's" (README, "What is not modelled")
   proof shows `envDecl = none` (`fresh_link`, what layer 1's `fresh` asks); each unless
   two named inputs collide.
 -/
-import MarginModel.Link.Tree
-import MarginModel.Link.Decl
-import MarginModel.Link.Env
+module
+
+public import MarginModel.Link.Tree
+public import MarginModel.Link.Decl
+public import MarginModel.Link.Env

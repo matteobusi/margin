@@ -1,5 +1,9 @@
 /- Proofs: what statements say, and why every declaration of a good tree holds. -/
-import MarginModel.Proofs.Meaning
+module
+
+public import MarginModel.Proofs.Meaning
+
+@[expose] public section
 
 namespace MarginModel
 

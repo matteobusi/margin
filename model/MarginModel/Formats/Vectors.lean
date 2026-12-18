@@ -7,8 +7,12 @@ exact bytes hashed (domain first), for given input digests; computing SHA-256 it
 the library's job. Expected bytes are written with `rep n b` (`n` bytes `b`) and `ascii`
 (the bytes of an ASCII text), never with the encoder.
 -/
-import MarginModel.Formats.Journal
-import MarginModel.Formats.Input
+module
+
+public import MarginModel.Formats.Journal
+public import MarginModel.Formats.Input
+
+@[expose] public section
 
 namespace MarginModel.Formats
 

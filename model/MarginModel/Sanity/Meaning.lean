@@ -12,7 +12,11 @@ inputs can commit the same journal), and the meaning conclusion of `verifier_sou
 about the run; the run is wholly the prover's choice, so an attack on it is an attack on
 the protocol.
 -/
-import MarginModel.Sanity.Attacks
+module
+
+public import MarginModel.Sanity.Attacks
+
+@[expose] public section
 
 namespace MarginModel.Sanity
 

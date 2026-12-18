@@ -1,5 +1,9 @@
 /- Proofs: meanings, interface trees and Merkle openings. -/
-import MarginModel.Protocol
+module
+
+public import MarginModel.Protocol
+
+@[expose] public section
 
 namespace MarginModel
 

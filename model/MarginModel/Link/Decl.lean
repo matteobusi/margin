@@ -12,8 +12,12 @@ through an injection `ι`, and `declOf d A` is CE declaration `d` with axiom set
 * `names_link`: the names it defines are `names(d)`;
 * `refs_link`: the names it mentions are among `refs(d)`.
 -/
-import MarginModel.Formats.Hash
-import MarginModel.Protocol
+module
+
+public import MarginModel.Formats.Hash
+public import MarginModel.Protocol
+
+@[expose] public section
 
 namespace MarginModel.Link
 

@@ -1,7 +1,11 @@
 /- Proofs: well-scoped lists, and why a good run's context is well scoped. -/
-import MarginModel.Proofs.Merkle
-import Mathlib.Data.List.Dedup
-import Mathlib.Data.List.Induction
+module
+
+public import MarginModel.Proofs.Merkle
+public import Mathlib.Data.List.Dedup
+public import Mathlib.Data.List.Induction
+
+@[expose] public section
 
 namespace MarginModel
 

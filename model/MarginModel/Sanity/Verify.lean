@@ -5,8 +5,12 @@
 receipt with a revoked image, without the signature, with expired lists, with a
 threshold of `0`, or with an image listed twice, it names the failing check.
 -/
-import MarginModel.Sanity.Honest
-import MarginModel.Algorithms.Verifier
+module
+
+public import MarginModel.Sanity.Honest
+public import MarginModel.Algorithms.Verifier
+
+@[expose] public section
 
 namespace MarginModel.Sanity
 

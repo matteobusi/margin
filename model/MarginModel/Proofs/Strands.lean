@@ -1,7 +1,11 @@
 /- Proofs: the strand-space arguments (minimal elements). -/
-import StrandsLean.Common.MinimalMPT
-import StrandsLean.Common.StrandsTactics
-import MarginModel.Protocol
+module
+
+public import StrandsLean.Common.MinimalMPT
+public import StrandsLean.Common.StrandsTactics
+public import MarginModel.Protocol
+
+@[expose] public section
 
 set_option linter.unusedTactic false
 set_option linter.unreachableTactic false

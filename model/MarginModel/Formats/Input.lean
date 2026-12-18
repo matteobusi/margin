@@ -10,7 +10,11 @@ for the guest's parser (which must accept exactly these encodings: `Codec Input`
 Dependencies are given by their journals: the prover adds each dependency's receipt to
 the run as an assumption, and the guest checks it with `env::verify(self_id, CE(J_dep))`.
 -/
-import MarginModel.Formats.Journal
+module
+
+public import MarginModel.Formats.Journal
+
+@[expose] public section
 
 namespace MarginModel.Formats
 

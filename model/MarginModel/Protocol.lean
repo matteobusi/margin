@@ -28,9 +28,13 @@ properties about what it received. Sections 8–9 name what the properties concl
 
 Where `docs/protocol.md` and this file differ, this file is what is proved.
 -/
-import StrandsLean.Common.EmbeddedTraceStrands
-import StrandsLean.Common.Bundles
-import MarginModel.HashLaws
+module
+
+public import StrandsLean.Common.EmbeddedTraceStrands
+public import StrandsLean.Common.Bundles
+public import MarginModel.HashLaws
+
+@[expose] public section
 
 namespace MarginModel
 

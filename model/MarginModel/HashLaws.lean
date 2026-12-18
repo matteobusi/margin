@@ -6,7 +6,11 @@ One definition, shared by the model and the formats: the model's `HashFn` is
 no function from unbounded bytes to 32-byte digests meets it. The formats prove each law
 for SHA-256 unless two named inputs collide (`Formats.leaf_inj` and the rest).
 -/
-import Mathlib.Logic.Function.Basic
+module
+
+public import Mathlib.Logic.Function.Basic
+
+@[expose] public section
 
 namespace MarginModel
 

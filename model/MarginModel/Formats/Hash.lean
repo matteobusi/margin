@@ -39,9 +39,13 @@ extends: `leaf_inj`, `node_inj`, `leaf_ne_node`, `empty_ne_node`, `empty_ne_leaf
 | `ce1/kernel-config` | `list u8` configuration ‖ `list str` built-in names | kernel ID `config` (`Journal.lean`) |
 | `ce1/owner/ml-dsa-87` | public key (2592) | `owner` (`Journal.lean`) |
 -/
-import MarginModel.Formats.Codec
-import MarginModel.HashLaws
-import Mathlib.Data.Nat.Log
+module
+
+public import MarginModel.Formats.Codec
+public import MarginModel.HashLaws
+public import Mathlib.Data.Nat.Log
+
+@[expose] public section
 
 namespace MarginModel.Formats
 

@@ -11,7 +11,11 @@ Completeness where two roles must agree on bytes they compute separately:
   many as it says, in strictly increasing name order, with its root (`receipt_checks`).
   The other checks are about the lists and the configuration.
 -/
-import MarginModel.Algorithms.Guest
+module
+
+public import MarginModel.Algorithms.Guest
+
+@[expose] public section
 
 namespace MarginModel.Algorithms
 

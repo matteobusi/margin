@@ -20,8 +20,12 @@ Primitives:
 | `α × β` | `α`, then `β` |
 | `Option α` | `0x00`, or `0x01` then `α` |
 -/
-import Mathlib.Data.List.Basic
-import Mathlib.Tactic.NormNum
+module
+
+public import Mathlib.Data.List.Basic
+public import Mathlib.Tactic.NormNum
+
+@[expose] public section
 
 namespace MarginModel.Formats
 

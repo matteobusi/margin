@@ -1,6 +1,10 @@
 /- Proofs: the published leaves of a final run, and what they mean. -/
-import MarginModel.Proofs.Tree
-import Mathlib.Data.Finset.Card
+module
+
+public import MarginModel.Proofs.Tree
+public import Mathlib.Data.Finset.Card
+
+@[expose] public section
 
 namespace MarginModel
 

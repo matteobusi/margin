@@ -7,7 +7,11 @@ with `3`'s approval: it opens the block and `L` (`L` mentions `601`, which the b
 defines: closure is per name) and declares its own theorem. Every check of both runs
 holds, and the final journal lists owner `3`'s module in `uses`.
 -/
-import MarginModel.Sanity.Capture
+module
+
+public import MarginModel.Sanity.Capture
+
+@[expose] public section
 
 namespace MarginModel.Sanity
 

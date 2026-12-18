@@ -13,8 +13,12 @@ set, committed by the declaration tree (`envDeclLeaf`), and its name tree, the p
 * `fresh_link`: an absence proof against the name tree shows `envDecl = none`, layer 1's
   `fresh`, unless the inputs of the tree and the proof collide.
 -/
-import MarginModel.Formats.Paths
-import MarginModel.Link.Decl
+module
+
+public import MarginModel.Formats.Paths
+public import MarginModel.Link.Decl
+
+@[expose] public section
 
 namespace MarginModel.Link
 

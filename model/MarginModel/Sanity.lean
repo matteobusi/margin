@@ -34,8 +34,10 @@ The properties are not vacuous, and each check is needed.
   module declares a block (one declaration, two names), owner `1` cites it with `3`'s
   approval, and lists it in `uses`.
 -/
-import MarginModel.Sanity.Meaning
-import MarginModel.Sanity.Owners
-import MarginModel.Sanity.Verify
-import MarginModel.Sanity.Run
-import MarginModel.Sanity.Granularity
+module
+
+public import MarginModel.Sanity.Meaning
+public import MarginModel.Sanity.Owners
+public import MarginModel.Sanity.Verify
+public import MarginModel.Sanity.Run
+public import MarginModel.Sanity.Granularity

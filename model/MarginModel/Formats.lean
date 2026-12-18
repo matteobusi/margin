@@ -34,7 +34,9 @@ The byte formats of `docs/protocol.md`, as Lean definitions: the specification t
 
 Not here: trust lists (a JSON profile, signed as bytes; see `docs/trust-lists-v2.md`).
 -/
-import MarginModel.Formats.Vectors
-import MarginModel.Formats.Paths
-import MarginModel.Formats.Input
-import MarginModel.Formats.Draft.CE
+module
+
+public import MarginModel.Formats.Vectors
+public import MarginModel.Formats.Paths
+public import MarginModel.Formats.Input
+public import MarginModel.Formats.Draft.CE

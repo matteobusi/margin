@@ -9,7 +9,11 @@ Results: a journal reads back one way (`Codec Journal`); different purposes or d
 journals give different signed messages, unless the two journals' hash inputs collide
 (`approvalMsg_inj`); so do different owner keys (`owner_inj`).
 -/
-import MarginModel.Formats.Hash
+module
+
+public import MarginModel.Formats.Hash
+
+@[expose] public section
 
 namespace MarginModel.Formats
 
