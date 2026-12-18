@@ -1,8 +1,6 @@
 name = "margin-model"
 version = "0.1.0"
 defaultTargets = ["MarginModel"]
-# Mathlib asks importers to use the module system; this model does not (yet).
-allowNonModules = true
 
 [leanOptions]
 autoImplicit = false
