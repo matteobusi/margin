@@ -82,7 +82,7 @@ the verifier could check would be a check instead (as `configOK` is).
 | `SoundPolicy` (A7) | which kernels are sound | the verifier's choice of policy | no: trust in kernels |
 | `KernelsResolve`, `KernelsSound` (A6, A7, A9) | kernels | kernel authors, reviews | no |
 | `Link/`: `ι` injective; no two declarations define a name (`hu`); the name tree lists every name (`hall`) and is strictly sorted (`hs`); a declaration defines a name | reading layer 1 off the bytes | CE (names are countable); A4 (for environment declarations, including a block with no types); the guest refuses a user block with no types | no: the guest checks only that an absence proof's neighbours are adjacent and bracket the name, not the tree's order or completeness |
-| `EnvsCorrect`, `EnvsClosed` (A4) | listed environments | Lean's kernel at export, Margin or whoever recomputed the environment | no |
+| `EnvsCorrect`, `EnvsClosed` (A4) | trusted environments | Lean's kernel on the export, Margin or the operator who computed the environment again | no |
 | `Semantics.Local` (A8) | Lean's meaning | Lean | no |
 | `Received` | what the verifier got | itself | given |
 
@@ -255,7 +255,10 @@ Replacing `k`-of-`n` list signers with one Margin list key, pinned entries and
 (now a revocation in any list, signed or not, refuses), and that an image could have
 two trusted entries (now a pinned entry replaces the manifest's). It also found holes
 the model cannot see, now in the spec: `--recheck` rebuilt from sources the receipt's
-author chose, and took its kernel policy from unsigned lists.
+author chose (commits, toolchain, any package revision), took its kernel policy from
+unsigned lists, and trusted a package build that can skip Lean's kernel (now the
+verifier release names the sources, and Lean's kernel checks the export again); and
+pairs of a pinned and another entry that nobody tested for nested blocks.
 
 ## Build
 
