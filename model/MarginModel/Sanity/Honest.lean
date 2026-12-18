@@ -99,7 +99,7 @@ theorem execH : Execution (guest P Good0) KP0 (Ap apH) (run1 L0 2 7 JH) :=
 theorem acceptsH : VAccepts P V0 L0 (.sig 2 (.lists L0)) 7 JH (shown1 thm1) := by
   intro c
   cases c <;> simp [VCheck.holds, V0, L0, JH, out, inpH, base, shown1,
-    ifaceTree, HashFn.root, Tree.ofList, P]
+    ifaceTree, Tree.ofList, P]
   exact ⟨[2], by simp⟩
 
 /-- **`verifier_sound` is not vacuous.** -/

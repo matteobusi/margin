@@ -135,7 +135,7 @@ key, universe parameters and type have the same entry, whatever their proofs. -/
 theorem DeclForm.entry_proof_free {N E D : Type} [DeclForm N E D] {d d' : D}
     (h : kind d = .thm) (hk : key d = key d') (hl : levels d = levels d')
     (ht : type d = type d') (hk' : kind d = kind d') : entry d = entry d' := by
-  rw [entry_thm, entry_thm, if_pos h, if_pos (hk' ▸ h)]
+  rw [entry_thm, entry_thm, ite_eq_left h, ite_eq_left (hk' ▸ h)]
   exact header_det d d' (by rw [h]; decide) hk hl ht hk'
 
 /-- The bytes hashed for domain `dom` and fields `body`. -/

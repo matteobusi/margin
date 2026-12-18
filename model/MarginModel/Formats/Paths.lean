@@ -249,7 +249,7 @@ theorem climb_sound (sn : ℕ) : ∀ (l : List Digest), l.length = sn + 1 → �
       rw [← root_pairUp l hl2] at hc
       have hpl : (pairUp sha l).length = sn / 2 + 1 := by rw [length_pairUp]; omega
       have hb : ∀ k (hk : k < l.length), l[k]? = some l[k] := fun k hk ↦ List.getElem?_eq_getElem hk
-      rw [levelInputs_up hl2, climbInputs.eq_def, dif_neg h0]
+      rw [levelInputs_up hl2, climbInputs.eq_def, dite_eq_right h0]
       split_ifs at hc ⊢ with hp hodd
       · -- the last index, even: promoted
         rcases ih (sn / 2) (by omega) _ hpl (i / 2) h ps (by omega) hc with hx | hx
@@ -259,7 +259,6 @@ theorem climb_sound (sn : ℕ) : ∀ (l : List Digest), l.length = sn + 1 → �
       · -- odd: the sibling is on the left
         match ps, hc with
         | p :: ps, hc =>
-          simp only [hodd, ite_true]
           rcases ih (sn / 2) (by omega) _ hpl (i / 2) _ ps (by omega) hc with hx | hx
           · rw [pairUp_pair l (i / 2) (hb (2 * (i / 2)) (by omega))
               (hb (2 * (i / 2) + 1) (by omega))] at hx
@@ -272,7 +271,6 @@ theorem climb_sound (sn : ℕ) : ∀ (l : List Digest), l.length = sn + 1 → �
       · -- even, not last: the sibling is on the right
         match ps, hc with
         | p :: ps, hc =>
-          simp only [hodd, ite_false]
           rcases ih (sn / 2) (by omega) _ hpl (i / 2) _ ps (by omega) hc with hx | hx
           · rw [pairUp_pair l (i / 2) (hb (2 * (i / 2)) (by omega))
               (hb (2 * (i / 2) + 1) (by omega))] at hx
