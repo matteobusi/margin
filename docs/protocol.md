@@ -20,6 +20,63 @@ it.
 Each check of the guest and each check of the verifier has a name. For each check, the
 model has a constructor with the same name. The table in "Model" gives the exceptions.
 
+## Summary
+
+Alice has a private Lean development. It proves a theorem `T` over Mathlib. Alice wants
+to publish `T` as proved, but not her proofs. Bob has a private module that Alice uses.
+Carol reads `T` and wants to know if she can trust it.
+
+**What Alice and Bob do**
+
+1. Alice chooses an environment: a release of Lean and Mathlib. Signed trust lists
+   tell Carol that this environment is correct.
+2. Bob checks his module. A program (the guest) runs in a zkVM, a machine that proves
+   what it computed. The guest gets the parts of Mathlib that the module uses, and
+   Bob's declarations with their proofs. It does these steps:
+   - it checks that each part of Mathlib is really in the environment;
+   - it checks that the module does not redefine a Mathlib name;
+   - it gives everything to one or more kernels (Lean checkers), and each kernel must
+     accept the module;
+   - it computes the axioms that each declaration uses, and refuses axioms that are
+     not allowed (for example `sorryAx`);
+   - it makes the interface of the module: the statements that Bob exports, and all
+     that they mention. Proofs are never part of it.
+
+   The zkVM gives Bob a receipt. The receipt shows a summary (the journal): a hash of
+   the interface, the kernels, the environment and the owner. It does not show the
+   proofs.
+3. Bob lets Alice use his module. He signs a "cite" approval of his journal, and gives
+   Alice the statements that she needs, with proof that they are in his interface.
+4. Alice checks her module in the same way. The guest also checks Bob's receipt, Bob's
+   approval, and that the statements from Bob are in Bob's interface. It trusts these
+   statements, as Lean trusts imported files. Alice's journal names Bob's module.
+5. Alice's last run is the final run. Its interface is public: it holds `T`. Alice
+   signs a "publish" approval of her journal.
+
+**What Carol does**
+
+6. Carol runs the verifier on Alice's receipt and the published statements. The
+   verifier checks the receipt, the trust lists (the guest, the environment, the
+   kernels), Carol's kernel policy, and that the published statements are exactly the
+   interface. It shows Carol each statement, its axioms, and each name in it that does
+   not come from Mathlib.
+
+**The guarantees that Margin gives**
+
+- **Soundness.** If the verifier accepts, each published statement was checked by the
+  kernels, over the environment, with only allowed axioms. If one kernel of Carol's
+  policy is sound, each statement is true, with its names read as Carol reads them.
+- **Approval.** Alice approved the publication. Bob approved the use of his module, and
+  the journal names him.
+- **Privacy.** Carol learns the published statements, the definitions that they use,
+  their axioms, and a short list of facts (the kernels, the environment, the owners).
+  She learns nothing about the proofs. Alice sees Bob's statements and definitions,
+  never his proofs.
+- **Composition.** These guarantees stay true over any number of modules and owners.
+
+The sections after "Terms" give the details. "Properties" states the guarantees
+exactly.
+
 ## Terms
 
 Read these terms first. The other sections use them without explanation.
@@ -40,7 +97,7 @@ Read these terms first. The other sections use them without explanation.
 - An **environment** is a fixed set of declarations: a release of Lean and its packages
   (for example, Mathlib). A user module builds on one environment.
 - A **kernel** is a program that checks declarations. Margin's image (see below) holds
-  the kernels nanoda and con-ron. The default policy uses only nanoda. Lean's C++ kernel checks
+  the kernels nanoda and con-ron. The default kernel policy uses only nanoda. Lean's C++ kernel checks
   environments when they are exported.
 - The **statement form** of a theorem, a safe definition or a safe opaque constant is
   its name, universe parameters, type and kind, without its value. A kernel uses a
@@ -54,7 +111,7 @@ Read these terms first. The other sections use them without explanation.
 - The **zkVM** is RISC Zero. It runs a program and makes a **receipt**. A **succinct**
   receipt has a fixed size, whatever the length of the run.
 - An **image** is one build of a program for the zkVM. Its **image ID** identifies it.
-- A **run** is one execution of an image on one input.
+- A **run** is one execution of an image on one input. 
 - The **journal** `J` is the public output of a run.
 - A **receipt** for image `I` and journal `J` shows that a run of `I` produced `J`. It
   shows nothing else about the input of the run. (This is assumption A1.)
@@ -67,7 +124,7 @@ Read these terms first. The other sections use them without explanation.
 - A **module run** has a **private** interface. Each leaf has a **salt**: random bytes
   that hide the content of the leaf. To see a leaf, a person needs an opening of it. The
   owner gives openings. A person who gets openings can give them to other persons.
-- A **final run** has a **public** interface. Its leaves are published.
+- A **final run** has a **public** interface. Its leaves are published. 
 - A **dependency** of a run is a module run that it builds on. To **cite** a module is
   to use it as a dependency. The **citer** is the owner of the run that cites it.
 - The **prover** makes the input of a run and starts the run.
@@ -82,7 +139,7 @@ Read these terms first. The other sections use them without explanation.
 - An **approval** is a signature of the owner on a journal.
 - The **verifier** is the program that a reader uses to check a final receipt.
 - The **trust lists** are signed lists of images and environments, each with a status
-  (for example `accepted` or `revoked`). They also hold the default policy. The
+  (for example `accepted` or `revoked`). They also hold the default kernel policy. The
   verifier reads them.
 - The **kernel policy** tells the verifier which kernels it trusts. The `env_require`
   policy tells the verifier which kernels must have checked the environment.
@@ -140,7 +197,7 @@ Margin's guarantee has three layers. Each layer has its own assumptions:
 | Party | Has | We trust it for |
 |---|---|---|
 | Owner | an ML-DSA-87 key pair `(sk, pk)`; `owner = H_{ce1/owner/ml-dsa-87}(pk)` | nothing (it can be malicious) |
-| Prover | a development `D` (private); the receipts of the modules that it uses | nothing for soundness. The secrecy of `D` is the prover's own problem |
+| Prover | a development `D` (private); the receipts of the modules that it uses | nothing for soundness. The prover has `D` in clear: Margin does not protect `D` from the prover or from the machines that it uses (see "Scope"). Margin keeps the proofs of `D` secret from readers and citers (P3) |
 | Guest `I` | nothing; it runs on any input | the correctness of its code (A5; Phase 2 of the roadmap) |
 | Verifier | trust lists `L` (signed); a kernel policy | its own code |
 | Attacker | all public receipts, interfaces and journals; its own keys and images | — |
@@ -669,7 +726,7 @@ constructor of `Check` in the model, with the exceptions in the table of "Model"
 8. Journal. The guest makes `J` as "Journal" specifies, with
    `J.kernels = kernels ∩ ⋂ J_dep.kernels`.
    - `kernelsNonempty`: `J.kernels` is not empty. (The run stops early, because no
-     policy can accept the receipt.)
+     kernel policy can accept the receipt.)
 9. Approvals, where the owner changes.
    - `depApprovals`: for each dependency `D` with `D.owner ≠ owner`, there is an
      approval of `J_D` by `D.owner`, in the `cite` domain.
@@ -807,7 +864,7 @@ The checks are:
     determines its leaves: `Formats.root_inj`.)
 
 The verifier chooses the kernel policy. The policy is an allow-list of exact kernel IDs,
-in clauses. All clauses must be true (`docs/trust-lists-v2.md`). The default policy is
+in clauses. All clauses must be true (`docs/trust-lists-v2.md`). The default kernel policy is
 part of the signed lists.
 
 **How the verifier shows names.** A verifier reads a name as the declaration that
@@ -876,11 +933,14 @@ The guest guarantees these properties of the three parts:
 **A2 Hashes.** Nobody finds a SHA-256 collision among the inputs that the protocol
 hashes. Nobody inverts SHA-256.
 
-- The model makes this ideal: hashes are injective, and hashes of different domains
-  have disjoint ranges. No real hash is like this.
-- The formats prove each such law unless two named inputs collide (`Formats/Hash.lean`).
-- In the formats, that hashes of different domains are different is proved, not
-  assumed, unless the two inputs collide.
+- The model uses the usual symbolic assumption: hashes are injective, and hashes of
+  different domains have disjoint ranges.
+- For the real byte formats, each of these laws is a theorem (`Formats/Hash.lean`). The
+  theorem says: if the law fails for two values, then two of the inputs that the
+  protocol hashes collide, and the theorem names them. A2 says that nobody finds such a
+  collision. Thus, with A2, each law is true for the inputs that the protocol hashes.
+  This includes the disjoint ranges of different domains: they are proved, not
+  assumed.
 
 **A3 Signatures.** ML-DSA-87 is unforgeable. Only the holder of `sk` can make a
 signature that verifies with `pk`.
@@ -906,14 +966,14 @@ Honest signers sign only correct lists. A correct list obeys these rules:
    listed image of the same format version adds exactly the names that Lean adds. This
    is tested at listing.
 
-Also, the default policy satisfies the clause condition of A7.
+Also, the default kernel policy satisfies the clause condition of A7.
 
 **A5 Guest.** The guest is correct (a lemma of Phase 2):
 
 - If a run of `I` produces `J`, each check of "Run" is true for its input.
 - Each kernel adapter gives its kernel exactly the context and the module.
 
-**A6 Names.** One clause of the policy contains only kernels that are sound (A7) and
+**A6 Names.** One clause of the kernel policy contains only kernels that are sound (A7) and
 that resolve names. A kernel that resolves names obeys these rules:
 
 - Let its context satisfy K1. Then it accepts a module only if these are true:
@@ -922,7 +982,8 @@ that resolve names. A kernel that resolves names obeys these rules:
 - The names that it adds for `d` are exactly `names(d)`.
 
 **A7 Sound kernels.** Each accepted journal has a sound kernel: one or more clauses of
-the policy of the verifier contain only sound kernels (for A6, the same clause). A sound kernel obeys these rules:
+the kernel policy of the verifier contain only sound kernels (for A6, the same clause). A
+sound kernel obeys these rules:
 
 - It refuses a theorem whose type is not a proposition.
 - Let its context satisfy K1–K5. (K4 says that the module has no axioms or statement
@@ -943,9 +1004,6 @@ model, A7 holds over each completion of what the kernel reads.)
 A1–A5 are the assumptions of the protocol. A6 and A7 are the assumptions about kernels.
 A8 and A9 are about Lean, and so is the word "holds" in A4.
 
-The model has no probability. The real limits (approximately 98 bits for RISC Zero, and
-the security of SHA-256 and ML-DSA-87) are outside the model.
-
 ## Properties
 
 **P1 Soundness.** If `V(L, receipt, leaves)` accepts `J`, then there is a tree of runs
@@ -954,7 +1012,7 @@ of image `J.self_id` over `J.env_root`, with `J` at the root, and these are true
 - Each kernel in `J.kernels` accepted the declarations of each run, over the
   environment and the openings of the dependencies of that run.
 - The leaves are exactly the final interface.
-- Under A6 (for the kernels of one clause of the policy, as in A7) and closed listed
+- Under A6 (for the kernels of one clause of the kernel policy, as in A7) and closed listed
   environments (A4): each name that a leaf mentions is a leaf or an environment
   declaration. No leaf defines an environment name. Each leaf, and each name that it
   reaches, means to a reader what it meant to the kernels.
@@ -1049,7 +1107,7 @@ dependencies must have the same image (`depsSameImage`).
 
 ## What a receipt guarantees today
 
-The design permits more than one kernel. Today, the default policy has one kernel. With
+The design permits more than one kernel. Today, the default kernel policy has one kernel. With
 this policy, an accepted receipt means:
 
 - **nanoda** (not formally verified) accepted the declarations of the user. con-ron is
@@ -1217,7 +1275,7 @@ Two parts are below layer 2. `margin-core` also implements them:
 | Dependencies have the same image and the same `env_root` | simple; examine again for environment receipts |
 | Two approval domains, `publish` and `cite` | the purpose is part of what the owner signs, not only a field of the journal; an approval for one purpose is never valid for the other |
 | Kernel IDs with version, source commit, patch hash and configuration hash | to trust or distrust exact kernel versions over time |
-| `kernels` in the journal, as an intersection over the tree. The policy of the verifier decides | to distrust a kernel needs no revocation |
+| `kernels` in the journal, as an intersection over the tree. The kernel policy of the verifier decides | to distrust a kernel needs no revocation |
 | The trust lists are signed as one manifest | an old environment list cannot be combined with a new checker list |
 | Verifiers list non-environment names, and never hide a subterm that mentions one | published definitions and instances change what a statement means, also through notation |
 | Symbolic model on StrandsLean. Receipts are `zk i j`, without the witness as a subterm | one framework now, and for the parts with state later |
