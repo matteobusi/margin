@@ -15,8 +15,10 @@ say what that means (`L` in `docs/protocol.md`, assumption A4):
 
 Neither list depends on a user's development. `checkers.json` changes with Margin
 releases; `envs.json` with the Lean and Mathlib versions supported (proposal: every
-tagged Mathlib release, plus commits on request). The maintainer signs them today
-(`n = 1`); independent rebuilders join later (k of n, as in format 1).
+tagged Mathlib release, plus commits on request). Margin signs them with one list key.
+A verifier that does not trust that key computes the entries it needs again and pins
+them ("Pinning and recheck"): every entry can be computed again, so there are no other
+signers (`docs/protocol.md`, "Decisions").
 
 ## Rule
 
@@ -61,19 +63,20 @@ current list of one kind with an old one of the other (for example a current
 }
 ```
 
-Signers sign `str("margin/lists/v2") ‖ SHA-256(manifest bytes)` (`str` as in
+Margin's list key signs `str("margin/lists/v2") ‖ SHA-256(manifest bytes)` (`str` as in
 `docs/protocol.md`, "Formats") with ML-DSA-87 (FIPS 204, pure, empty context). The domain
 has no format version: the lists hold entries of several. The list files carry no
-sequence, expiry or signature of their own. The signatures are in `manifest.sig.json`,
+sequence, expiry or signature of their own. The signature is in `manifest.sig.json`,
 in the same JSON profile:
 
 ```jsonc
-{ "format": 2, "signatures": [{ "pk": "<2592 bytes, hex>", "sig": "<4627 bytes, hex>" }] }
+{ "format": 2, "pk": "<2592 bytes, hex>", "sig": "<4627 bytes, hex>" }
 ```
 
-A verifier is configured with its signers' public keys and `k` (`signers.json`:
-`{ "format": 2, "k": 1, "signers": ["<pk, hex>"] }`). It counts a signature if its `pk`
-is one of them and it verifies; each `pk` counts once; it needs `k`.
+A verifier is configured with Margin's list public key (`list-key.json`:
+`{ "format": 2, "pk": "<pk, hex>" }`; a release compiles in a default). It accepts the
+manifest if `pk` is that key and `sig` verifies. A key change is a new
+`list-key.json`, shipped with a release.
 
 ## `checkers.json`
 
@@ -155,7 +158,7 @@ is one of them and it verifies; each `pk` counts once; it needs `k`.
   other kernels on the full export, off-chain (for example nanoda natively). The
   verifier's `env_require` policy applies to it, with the same clause rules as
   `require`.
-- **Nested blocks (A4).** Before signing a list, its signers check, for every pair of a
+- **Nested blocks (A4).** Before signing a list, Margin checks, for every pair of a
   listed image and a listed environment of the same format version, that each kernel of
   the image adds, for every nested inductive block of the environment, exactly the
   `names(d)` its declaration leaf commits. Listing a new image re-checks it against
@@ -190,7 +193,7 @@ Three rules stop an attacker from serving an
 older signed list from before a revocation:
 
 - **Expiry.** Every list has `not_after`, a date covered by the signatures. The verifier
-  refuses a list after that date. Lists are valid for 90 days; the signers re-sign them
+  refuses a list after that date. Lists are valid for 90 days; Margin re-signs them
   before they expire, even when nothing changed.
 - **Release floor.** Every Margin release has a `min_sequence`, compiled in.
   The verifier refuses lists below it.
@@ -225,11 +228,36 @@ one kernel in `J.kernels` is in the clause.
   valid if that kernel satisfies the clause.
 - There are no wildcards and no deny-list: a kernel version is accepted only once it is
   named.
-- The default policy is part of the signed list, and the list signers vouch for it (A4).
+- The default policy is part of the signed list, and Margin vouches for it (A4).
   A verifier's own policy (command line) replaces it, with the same format.
-- A policy with no clause, or with an empty clause, is refused; so is a verifier
-  configuration with no signer or a threshold `k = 0`. Signatures count once per
-  distinct signer key.
+- A policy with no clause, or with an empty clause, is refused.
+
+## Pinning and recheck
+
+A **pinned entry** is a full entry of `checkers.json` or `envs.json` in the verifier's
+configuration (`pinned.json`: `{ "format": 2, "checkers": [...], "envs": [...] }`, same
+fields). The verifier trusts it without a signature, together with the entries of the
+signed lists, if it uses them. An operator pins only an entry that it computed again:
+
+- **Image.** Check out `margin.commit`, build the guest with `toolchain` (the Docker
+  image by digest) and `guest_lock`, and compare the image ID. `kernels`, `axioms` and
+  `risc0.control_root` come from the same build.
+- **Environment.** Build Lean at `lean.githash` and the `packages` at their `rev` (with
+  the `lake-manifest.json` of hash `lake_manifest`); Lean's kernel checks them. Export
+  with `exporter.commit`, run envbuild at `envbuild.commit`, and compare `env_root`.
+  `checked_by` lists only the checkers the operator ran (at least `lean4@<githash>`).
+  Then do the nested-block test ("`envs.json`") against every pinned image.
+
+`margin verify --recheck` verifies a receipt without the signed lists. It reads the
+entries of the receipt's image and environment from the lists, as hints only (their
+signature is not checked), does the two procedures above, and pins the results. It then
+verifies with the pinned entries alone. Wrong hints give a different ID, and the
+verifier refuses. A pinned entry does not expire, and `status` is what the operator
+sets: to follow revocations, the operator reads the signed lists, or removes the entry.
+
+Recheck still trusts the build tools, Lean's kernel, the exporter, envbuild, the guest
+(A5) and the kernels of the policy (A6, A7): the code of the guest and of envbuild is
+Margin's, and pinning does not check it. Phase 2 proofs (`verification`) reduce this.
 
 ## Implicit trust and fixes
 
@@ -240,11 +268,12 @@ one kernel in `J.kernels` is in the clause.
 | An old signed list could be replayed after a revocation | `not_after` (90 days), the release's `min_sequence`, and the verifier's memory |
 | A current list of one kind could be combined with an old list of the other | one signed manifest covers both files |
 | The same key could sign lists and approvals | distinct signing domains (`margin/lists/v2`, `ce1/publish/v1`, `ce1/cite/v1`); list keys are not owner keys |
-| An external list without signatures is used as given | **Refused by default.** An external list needs `--signers` (k of n); `--unsigned-lists` uses it explicitly; the result is not an acceptance, and says so |
+| An external list without signatures is used as given | **Refused by default.** An external list needs a signature of the configured list key; `--unsigned-lists` uses it explicitly; the result is not an acceptance, and says so. To trust nobody's signature, recompute and pin (`--recheck`) |
+| One list key: whoever has it can list any image or environment | The key is kept offline. A verifier that does not trust it uses `--recheck`, or pins entries it computed |
 | RISC Zero's verifier checks the recursion control root that its library version ships with | The verifier checks the receipt's control root against the image entry's `risc0.control_root` |
 | The browser verifier runs WebAssembly, JavaScript and lists served by the website | Documented (`docs/security.md`); the page also shows the lists' `sequence` and `SHA-256`, to compare with the CLI |
 | `prove.sh` checks the `margin` binary against checksums in the script, from the website; it checks the ML-DSA signature only if OpenSSL supports it | Documented; affects the prover's machine, not soundness |
 | The axiom policy is fixed in the guest | Shown in the entry (`axioms`) |
 | Unknown statuses, formats or fields | Refused |
-| The default `signers.json` (the release key) comes from the website | Trust on first use, documented; publish the key in more places |
-| The release key signed raw `SHA256SUMS` bytes, without a domain (legacy) | A list-signer key signs only messages that start with a domain; release checksums are signed as `str("margin/release/v1") ‖ SHA-256(SHA256SUMS)`; the legacy `prove.sh`, which checks the raw-bytes signature, must change with it |
+| The default `list-key.json` (the release key) comes from the website | Trust on first use, documented; publish the key in more places |
+| The release key signed raw `SHA256SUMS` bytes, without a domain (legacy) | The list key signs only messages that start with a domain; release checksums are signed as `str("margin/release/v1") ‖ SHA-256(SHA256SUMS)`; the legacy `prove.sh`, which checks the raw-bytes signature, must change with it |

@@ -50,11 +50,11 @@ covered by adversarial tests; trusted lists are reproduced by a second party.
      (`cargo vet` or `cargo crev`); CI fails on any lockfile change without review.
    - CI asserts the release image is built with `disable-dev-mode` and without
      `unsound-skip-typecheck` (the image ID already pins this; add the explicit check).
-3. **Independent rebuilds.** Rebuilders rebuild the guest image ID and each `env_root`
-   from a tag and sign the results; verifiers accept only entries with k-of-n
-   signatures. Start with n = 1 (the maintainer) and raise it as independent rebuilders
-   join; the format and the verifier support k-of-n from the start. Margin defines the
-   format and `crates/verify` checks it; the lists themselves live elsewhere.
+3. **Independent rebuilds.** Anyone can rebuild the guest image ID and each `env_root`
+   from the hints of a list entry and pin the result; `margin verify --recheck` does it
+   for one receipt (`docs/trust-lists-v2.md`, "Pinning and recheck"). The lists are
+   signed by one Margin key; there are no other signers. Margin defines the format and
+   `crates/verify` checks it; the lists themselves live elsewhere.
 4. **Adversarial tests for T1.** A negative suite, each case expected to be rejected:
    - claim whose statement differs from the checked declaration;
    - shadowed and duplicate names, between user, dependency and environment declarations;
@@ -205,7 +205,7 @@ implement the spec.
 | Our guest code, unverified | proved against a Lean spec |
 | One kernel, unverified | k-of-n independent kernels; later lean4lean |
 | Patched allocator | stock upstream |
-| Trust lists from one maintainer | k-of-n independent rebuilds and signatures |
+| Trust lists from one maintainer | the same, plus reproducible rebuilds that anyone can pin (`--recheck`) |
 | RISC Zero, conjectured soundness | same, plus audits and upstream verification |
 | Reading the statement | `margin match`, or importing the journal on the Lean side |
 
