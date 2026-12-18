@@ -889,40 +889,83 @@ key. The image ID and `env_root` of an entry can be computed again:
 
 - **Image.** Build the guest again, and compare the image ID. The build is
   reproducible.
-- **Environment.** Build the Lean release and its packages. Lean's kernel checks them.
-  Export them, compute `env_root` with envbuild, and compare.
+- **Environment.** Build the Lean release and its packages in a sandbox. Export them.
+  Lean's kernel checks each exported declaration again, in a new process. Compute
+  `env_root` with envbuild, and compare.
 
 The operator of a verifier can pin an entry after it computed the entry again. A copy
 of a line of the signed lists is not a correct pinned entry before this. A pinned entry
-does not expire. Its status is the status that the operator gives it.
+does not expire. Its status is the status that the operator gives it. A pinned image
+and a listed environment (or the opposite) are a **mixed pair**. The verifier accepts a
+mixed pair only if the operator did the test of A4 for nested blocks on that pair.
+
+Each verifier release contains these values, for each format version that it
+implements:
+
+- one or more **guest recipes**: the Margin commit of the guest, the toolchain (a
+  Docker image digest), the hash of `Cargo.lock`, and the RISC Zero version and its
+  control root;
+- the exporter and envbuild commits;
+- the default kernel policy and `env_require` policy. The `env_require` policy names
+  the Lean releases (`lean4@<githash>`) that the verifier accepts;
+- the accepted packages: a name and a repository URL for each.
 
 `--recheck` verifies one receipt without the signed lists:
 
 1. The verifier reads the entries of the image and of the environment of the receipt
    from `L`. It does not check the signature of `L`. It uses these entries only as
-   build data: versions, commits and package revisions.
-2. It builds the guest from the guest commit of the verifier release, for the format
-   version of the entry. It does not use the commit of the entry.
-3. It builds the environment from the Lean release of the entry (a release tag of the
-   Lean repository), and from the packages of the entry. It exports it with the exporter
-   of the verifier release, and computes `env_root` with the envbuild of the verifier
-   release.
+   build data: the format version, the Lean release, the packages and their
+   revisions. `L` can come from any source.
+2. It builds each guest recipe of the release for that format version, until one gives
+   the image ID of the receipt. It never uses the commit, the toolchain, `Cargo.lock`
+   or the control root of the entry.
+3. It builds the environment from the Lean release and the packages of the entry. The
+   Lean release must be in the `env_require` policy. Each package must be an accepted
+   package, from its repository URL. It exports the environment with the exporter of
+   the release. Lean's kernel checks each exported declaration again. It computes
+   `env_root` with the envbuild of the release.
 4. It does the test of A4 for nested blocks, for this image and this environment.
-5. It pins the two entries, and verifies the receipt with the pinned entries only.
+5. It pins the two entries, and verifies the receipt with the pinned entries only. The
+   `checked_by` of the pinned environment is the Lean release only. The verifier keeps
+   the pins only if the operator tells it to.
 
 If the build data is wrong, the image ID or `env_root` is different, and the verifier
-refuses. The packages of the environment can be any packages: Lean's kernel checked
-them, and `ax(d)` counts their axioms. But the names of a statement mean what the
-packages define. Thus the verifier shows the Lean release and the packages with their
-revisions.
+refuses. The verifier shows the Lean release, and the packages with their revisions and
+repository URLs: the names of a statement mean what the packages define. A revocation
+in `L` refuses, but it protects only if `L` is genuine.
 
 `--recheck` does not remove all trust. The verifier still trusts:
 
-- its own release: the guest commit, the exporter, envbuild, and the default policies;
-- the build tools, and Lean's kernel at the export;
+- its own release: the guest recipes, the exporter, envbuild, the default policies and
+  the accepted packages;
+- the build tools, the sandbox, and Lean's kernel;
 - the guest (A5) and the kernels of its policy (A6, A7);
 - the built-in names of the kernels (A4, rule 3): this is a property of the kernel
   code in the guest, not of a build.
+
+The list key also signs the releases. Thus `--recheck` protects against a stolen key
+only with a verifier release from before the theft, or built from source at a commit
+that the operator examined.
+
+**How the verifier shows names.** A verifier reads a name as the declaration that
+defines it. This is a declaration of the environment, or the published leaf whose
+`names(d)` holds the name.
+
+A name is an environment name if the name tree of the environment has it. The text of
+the name does not decide this. A published definition or instance changes what a
+statement means, also under a name that looks like a different name.
+
+For each published leaf, the verifier must:
+
+1. show its axiom set;
+2. list, separately from the statement, each non-environment name that its statement
+   reaches through published definitions, values included;
+3. show each subterm that mentions such a name, explicitly;
+4. show notation, coercions, implicit arguments and instance arguments in these
+   subterms. (`instance : OfNat Nat 2 := ⟨3⟩` makes `2 = 3` read as true.);
+5. show `note`, `module` and names as text from the owner, not as claims of Margin;
+6. escape control characters and bidirectional characters in this text. (A U+202E in a
+   `«»` name changes the order of the text after it.)
 
 ## Kernel contract
 
@@ -982,13 +1025,15 @@ hashes. Nobody inverts SHA-256.
 **A3 Signatures.** ML-DSA-87 is unforgeable. Only the holder of `sk` can make a
 signature that verifies with `pk`.
 
-**A4 Trust lists.** The trusted entries are correct. This is true if these two
-conditions are true:
+**A4 Trust lists.** The trusted entries obey the rules below. The verifier trusts
+these parties for this:
 
-- The operator of the verifier computed each pinned entry again, from the published
-  guest and from a release of Lean.
-- If the verifier uses the lists: Margin's list key is not compromised, and Margin
-  signs only correct lists.
+- the operator of the verifier: it computed each pinned entry again, from a guest
+  recipe and a Lean release of the verifier release, and it tested each mixed pair;
+- the verifier release: its guest recipes, Lean releases, packages and default
+  policies;
+- if the verifier uses the lists: Margin. Its list key is not compromised, and it signs
+  only correct lists.
 
 The trusted entries obey these rules:
 
@@ -1004,12 +1049,11 @@ The trusted entries obey these rules:
    - it defines the names in `Ax`, and the names that kernels expand literals into;
    - each safe declaration with `ax(d) ⊆ Ax` holds. (Declarations that are not safe
      are never opened, and no safe declaration mentions them.)
-3. **Built-in names.** Each built-in name of a listed kernel means what that kernel
+3. **Built-in names.** Each built-in name of a kernel of a trusted image means what that kernel
    assumes.
 4. **Nested blocks.** For each nested block of a trusted environment, each kernel of a
    trusted image of the same format version adds exactly the names that Lean adds. This
-   is tested for each pair: at listing, at pinning (against each trusted entry), and
-   by `--recheck`.
+   is tested for each pair: at listing, for each mixed pair, and by `--recheck`.
 
 Also, the default kernel policy (of the lists, or of the verifier release) satisfies
 the clause condition of A7.
@@ -1197,7 +1241,7 @@ the exceptions:
 | the kernel contract of `kernelsAccept` | `WellScoped` (K1), `BuiltinsStd` (K3), no assumed module declarations (K4), `axiomsOK` (K5), hypotheses of A6 and A7 |
 | `notReserved` | over one list of built-in names for all images (`Params.builtins`). This is exact for one image, or for images whose kernels have the same built-in names. There is no attack: a tree has one image (`depsSameImage`). Lists for each image in the model would not change the protocol |
 | `configOK`, `listsOK` | in `VCheck`, but the properties do not need them. `configOK` makes the policies meaningful. A4 can be true for each configuration with correct pinned entries (`lists_satisfiable`). `listsOK` makes a revocation mean the same to each verifier that uses the lists |
-| pinned entries; `--recheck` | `Policy.pinnedImages`, `Policy.pinnedEnvs`, `Policy.useManifest`; A4 assumes the pinned entries correct. How the operator computes them (the build, the build data, the sources of `--recheck`) is not in the model. `honest_accepted_recheck`: the properties are not vacuous without the lists |
+| pinned entries; `--recheck` | `Policy.pinnedImages`, `Policy.pinnedEnvs`, `Policy.useManifest`; A4 assumes the pinned entries correct. How the operator computes them (the build, the build data, the release's recipes and allow-lists, the sandbox) and the mixed-pair test are not in the model (it has no nested blocks). `honest_accepted_recheck`: the properties are not vacuous without the lists |
 | revocation in a list without a signature (6, 11) | in the model. The properties do not need it: it can only cause a refusal |
 | statement-only environment openings | `Input.stmtOnly`. A9 is `Completes` in A7. The model reads each run in full (`fullMeaning`). That the bytes give the kernels `d` or `header(d)` is `Formats.envOpening_sound` |
 | the interface, computed by the guest | layer 1: an input that `exportsIn`, `ifaceCone` and `coneClosed` make the cone of the exports. Layer 2: computed (`Algorithms.cone`, sorted by name); the two cone checks are then proved |
@@ -1325,7 +1369,7 @@ Two parts are below layer 2. `margin-core` also implements them:
 | Kernel IDs with version, source commit, patch hash and configuration hash | to trust or distrust exact kernel versions over time |
 | `kernels` in the journal, as an intersection over the tree. The kernel policy of the verifier decides | to distrust a kernel needs no revocation |
 | The trust lists are signed as one manifest | an old environment list cannot be combined with a new checker list |
-| One list key (Margin's), and pinned entries instead of `k` of `n` signers | the image ID and `env_root` of each entry can be computed again. A verifier that does not trust the list key, or thinks that it is stolen, computes the entries (`--recheck`), and needs no other signers. It still trusts the code of Margin (A5), but not the key |
+| One list key (Margin's), and pinned entries instead of `k` of `n` signers | the image ID and `env_root` of each entry can be computed again. A verifier that does not trust the list key, or thinks that it is stolen, computes the entries (`--recheck`), and needs no other signers. It still trusts the code of Margin (A5) and its verifier release, but not the key |
 | Verifiers list non-environment names, and never hide a subterm that mentions one | published definitions and instances change what a statement means, also through notation |
 | Symbolic model on StrandsLean. Receipts are `zk i j`, without the witness as a subterm | one framework now, and for the parts with state later |
 
