@@ -16,9 +16,8 @@ say what that means (`L` in `docs/protocol.md`, assumption A4):
 Neither list depends on a user's development. `checkers.json` changes with Margin
 releases; `envs.json` with the Lean and Mathlib versions supported (proposal: every
 tagged Mathlib release, plus commits on request). Margin signs them with one list key.
-A verifier that does not trust that key computes the entries it needs again and pins
-them ("Pinning and recheck"): every entry can be computed again, so there are no other
-signers (`docs/protocol.md`, "Decisions").
+A verifier that does not trust that key computes the image IDs and environment roots it
+needs again and pins them ("Pinning and recheck"), so there are no other signers (`docs/protocol.md`, "Decisions").
 
 ## Rule
 
@@ -75,8 +74,8 @@ in the same JSON profile:
 
 A verifier is configured with Margin's list public key (`list-key.json`:
 `{ "format": 2, "pk": "<pk, hex>" }`; a release compiles in a default). It accepts the
-manifest if `pk` is that key and `sig` verifies. A key change is a new
-`list-key.json`, shipped with a release.
+manifest if `pk` is that key and `sig` verifies. The list key is the release key. A key change is a new `list-key.json`,
+shipped with a release.
 
 ## `checkers.json`
 
@@ -192,7 +191,7 @@ a list, so adding one in place would stop every deployed verifier.)
 Three rules stop an attacker from serving an
 older signed list from before a revocation:
 
-- **Expiry.** Every list has `not_after`, a date covered by the signatures. The verifier
+- **Expiry.** Every list has `not_after`, a date covered by the signature. The verifier
   refuses a list after that date. Lists are valid for 90 days; Margin re-signs them
   before they expire, even when nothing changed.
 - **Release floor.** Every Margin release has a `min_sequence`, compiled in.
@@ -229,6 +228,7 @@ one kernel in `J.kernels` is in the clause.
 - There are no wildcards and no deny-list: a kernel version is accepted only once it is
   named.
 - The default policy is part of the signed list, and Margin vouches for it (A4).
+  Without the signed list, the release's compiled-in default applies (A4 too).
   A verifier's own policy (command line) replaces it, with the same format.
 - A policy with no clause, or with an empty clause, is refused.
 
@@ -237,27 +237,47 @@ one kernel in `J.kernels` is in the clause.
 A **pinned entry** is a full entry of `checkers.json` or `envs.json` in the verifier's
 configuration (`pinned.json`: `{ "format": 2, "checkers": [...], "envs": [...] }`, same
 fields). The verifier trusts it without a signature, together with the entries of the
-signed lists, if it uses them. An operator pins only an entry that it computed again:
+signed lists, if it uses them. A pinned entry replaces the listed entry with the same
+`image_id` or `env_root`; a `revoked` in either one refuses (`docs/protocol.md`,
+"Verification", checks 6 and 11). An operator pins only an entry that it computed
+again:
 
-- **Image.** Check out `margin.commit`, build the guest with `toolchain` (the Docker
-  image by digest) and `guest_lock`, and compare the image ID. `kernels`, `axioms` and
-  `risc0.control_root` come from the same build.
-- **Environment.** Build Lean at `lean.githash` and the `packages` at their `rev` (with
-  the `lake-manifest.json` of hash `lake_manifest`); Lean's kernel checks them. Export
-  with `exporter.commit`, run envbuild at `envbuild.commit`, and compare `env_root`.
-  `checked_by` lists only the checkers the operator ran (at least `lean4@<githash>`).
-  Then do the nested-block test ("`envs.json`") against every pinned image.
+- **Image.** Build the guest of the accepted Margin commit for the format version with
+  `toolchain` (the Docker image by digest) and `guest_lock`, and compare the image ID.
+  `kernels`, `axioms`, `risc0.version` and `risc0.control_root` come from the same
+  build. Then do the nested-block test ("`envs.json`") against every trusted
+  environment.
+- **Environment.** Build Lean at a release tag of the Lean repository (`lean.githash`)
+  and the `packages` at their `rev` (with the `lake-manifest.json` of hash
+  `lake_manifest`); Lean's kernel checks them. Export with the accepted exporter, run
+  the accepted envbuild, and compare `env_root`. `checked_by` lists only the checkers
+  the operator ran (at least `lean4@<githash>`). Then do the nested-block test against
+  every trusted image.
+
+"Accepted" means named by the verifier release: each release compiles in, for each
+format version it implements, the Margin commit of the guest, the exporter commit, the
+envbuild commit, and the default `require` and `env_require`. An operator who wants
+others edits the configuration, and is responsible for them.
 
 `margin verify --recheck` verifies a receipt without the signed lists. It reads the
-entries of the receipt's image and environment from the lists, as hints only (their
-signature is not checked), does the two procedures above, and pins the results. It then
-verifies with the pinned entries alone. Wrong hints give a different ID, and the
-verifier refuses. A pinned entry does not expire, and `status` is what the operator
-sets: to follow revocations, the operator reads the signed lists, or removes the entry.
+entries of the receipt's image and environment from the lists, as build data only
+(their signature is not checked): the format version, the Lean release, the packages,
+`lake_manifest`. It does the two procedures above with the accepted commits (never the
+entry's `margin.commit`, `exporter` or `envbuild`), runs the nested-block test for the
+receipt's pair, and pins the results, with `checked_by = ["lean4@<githash>"]`. It then
+verifies with the pinned entries alone, with the policies of the command line or the
+release defaults (never the list's `default_policy`). Wrong build data gives a different
+ID, and the verifier refuses. A `revoked` in the unsigned lists still refuses.
+`--recheck` keeps the pins in `pinned.json` only with `--save-pins`.
 
-Recheck still trusts the build tools, Lean's kernel, the exporter, envbuild, the guest
-(A5) and the kernels of the policy (A6, A7): the code of the guest and of envbuild is
-Margin's, and pinning does not check it. Phase 2 proofs (`verification`) reduce this.
+A pinned entry does not expire, and its `status` is what the operator sets: to follow
+revocations, the operator reads the signed lists (a revocation there refuses even a
+pinned entry, if the verifier uses them), or removes the entry.
+
+Recheck still trusts the verifier release (the accepted commits, the default
+policies), the build tools, Lean's kernel at export, the guest (A5), the kernels of the
+policy (A6, A7) and their built-in names (A4, rule 3: a property of the kernel code,
+not of a build). Phase 2 proofs (`verification`) reduce this.
 
 ## Implicit trust and fixes
 

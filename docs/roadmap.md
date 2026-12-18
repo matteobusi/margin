@@ -38,7 +38,8 @@ small, and the most practical to verify formally.
 ## Phase 0 — Shrink and harden (weeks)
 
 Exit criterion: every trusted component is either byte-identical to upstream or ours and
-covered by adversarial tests; trusted lists are reproduced by a second party.
+covered by adversarial tests; the image IDs and environment roots of the
+trusted lists are reproduced by a second party (`--recheck`).
 
 1. **Stock allocator.** Drop `third_party/risc0-zkvm-platform` and the `[patch.crates-io]`
    entry; use upstream TLSF. Costs about 18% of guest cycles. Same principle as nanoda:
