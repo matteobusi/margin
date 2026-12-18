@@ -1191,10 +1191,20 @@ The model is a strand space in Lean, on top of
 [StrandsLean](https://github.com/matteobusi/strandslean). It is on branch
 `model/strands`, in `model/`. Read these files in this order:
 
-1. `model/MarginModel/Protocol.lean`: all definitions.
-2. `model/MarginModel/Properties.lean`: all properties. Lean checks each against its
+1. `model/MarginModel/Protocol/Abstract.lean`: the protocol as a strand space, on one
+   page. Journals and trust lists are abstract. A good image keeps an invariant: this
+   is the contract of the guest (`Preserves`).
+2. The refinements, in `model/MarginModel/Protocol/`:
+   - `Data.lean`: statements, names, declarations, journals, trust lists, trees;
+   - `Guest.lean`: the checks of the guest (`Check`), and the invariant that Margin's
+     image keeps (`GoodTree`);
+   - `Verifier.lean`: the checks of the verifier (`VCheck`), and the trust lists (A4);
+   - `Meaning.lean`: kernels, what statements mean, and `Accepted`.
+
+   `model/MarginModel/Protocol.lean` gives this order.
+3. `model/MarginModel/Properties.lean`: all properties. Lean checks each against its
    proof.
-3. `model/README.md`: it explains the other parts.
+4. `model/README.md`: it explains the other parts.
 
 **Correspondence.** Each check of "Run" is a constructor of `Check`. Each check of
 "Verification" is a constructor of `VCheck`. Each has the same name. This table gives
@@ -1219,7 +1229,7 @@ the exceptions:
 | pinned entries; `--recheck` | `Policy.pinnedImages`, `Policy.pinnedEnvs`, `Policy.useManifest`; A4 assumes the pinned entries correct. How the operator computes them (the build, the build data, the release's recipes and allow-lists, the sandbox) is not in the model. The test of pairs with a pinned entry, and its part of check 11, are not in the model (it has no nested blocks). `honest_accepted_recheck`: the properties are not vacuous without the lists |
 | revocation in a list without a signature (6, 11) | in the model. The properties do not need it: it can only cause a refusal |
 | statement-only environment openings | `Input.stmtOnly`. A9 is `Completes` in A7. The model reads each run in full (`fullMeaning`). That the bytes give the kernels `d` or `header(d)` is `Formats.envOpening_sound` |
-| the interface, computed by the guest | layer 1: an input that `exportsIn`, `ifaceCone` and `coneClosed` make the cone of the exports. Layer 2: computed (`Algorithms.cone`, sorted by name); the two cone checks are then proved |
+| the interface, computed by the guest | layer 1: an input that `exportsIn`, `ifaceCone` and `coneClosed` make the cone of the exports. Layer 2: computed (`Algorithms.cone`, sorted by name hash); the two cone checks are then proved |
 | the `not_after` of `recent`; the `axioms` of `formats`; the count and order of `allLeaves` | layer 2 (`Algorithms.verify`). The properties do not need them |
 | `receiptOK` | A1: a receipt is a symbolic term that only a run makes |
 | the `env_require` of `envListed` | in `VCheck.envListed` and in layer 2. The properties do not use it: A4 makes listed environments correct |
@@ -1228,7 +1238,9 @@ the exceptions:
 | absence proofs | their result, `envDecl e n = none` (A4 makes `envDecl` a function) |
 | `axiomsOK` refuses a name that resolves to nothing | layers 1 and 2 (`Check.axiomsOK`) |
 
-In the model, hashes are numbers. They are injective, with disjoint ranges (A2). Trees
+In the model, hashes are numbers. They are injective, with disjoint ranges (A2). Names
+are a part of the syntax (`Syntax.Name`). Layer 1 uses only their equality. Layer 2 sorts
+leaves by the hash of the name (`nameHash`). Trees
 are the trees of RFC 9162. Thus the model checks the logic of the protocol.
 
 `Formats/` checks the bytes:
@@ -1243,6 +1255,10 @@ are the trees of RFC 9162. Thus the model checks the logic of the protocol.
 
 **Results.**
 
+- `received_inv`: for each guest, a journal that a verifier receives from a good image
+  keeps the invariant of the guest. This is the property of the abstract protocol.
+- `guest_keeps_goodTree`: Margin's image keeps `GoodTree` (`guest_preserves`): a good
+  tree of runs, with the approvals. `verifier_sound` uses the two results together.
 - `receipts_valid`: each receipt comes from a run, with genuine approvals, and its
   dependency receipts are valid too (the basis of P4).
 - `verifier_sound`: P1 and P2 for an accepted receipt.
@@ -1270,7 +1286,10 @@ model and the independent reviews found.
 refinement theorem links layer 2 to layer 1, and layer 1 to layer 0:
 
 - Layer 0: the properties (`Properties.lean`).
-- Layer 1: the strand space with its checks (`Protocol.lean`).
+- Layer 1: the strand space (`Protocol/`). First the abstract protocol
+  (`Abstract.lean`), then the refinements that give the data, the checks of the guest
+  and of the verifier, and the meaning. `guest_preserves` and `trusted_ok` connect each
+  refinement to the abstract protocol.
 - Layer 2: the roles as algorithms that run (`Algorithms/`): the guest `run` and the
   verifier `verify`.
 
@@ -1295,7 +1314,8 @@ These parts are not composed yet:
 - `env_root` with the two tree roots;
 - a guest at the level of bytes;
 - dependency openings, leaf salts, the journal and the inputs of the verifier;
-- the order of leaves (the model sorts by name, the bytes by name hash);
+- the order of leaves: layer 2 sorts by `nameHash`, but `nameHash` is not linked to
+  the name hash of the bytes;
 - layer 1's leaves and `Formats.leafHash`: `Link.root_ofList_link` takes any leaf hash.
   Thus what `allLeaves` needs is not composed;
 - the sizes of the hashed input sets: a tree with more than `2^256` leaves has a
