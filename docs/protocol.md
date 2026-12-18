@@ -157,7 +157,7 @@ images of the attacker.
 Lean definitions in `model/MarginModel/Formats/` (branch `model/strands`) define the
 formats. This section describes them. If this section and the Lean are different, the
 Lean is the specification. This includes the normative parts of
-`Formats/Draft/CE.lean`: `Expr.refs`, `Decl.refs`, `Decl.assumed` and `Decl.names` (see
+`Formats/Draft/CE.lean`: `Expr.refs`, `Decl.refs`, `Decl.assumed`, `Decl.safe` and `Decl.names` (see
 "CE" below).
 
 These rules are not in the Lean. They are normative too:
@@ -218,13 +218,15 @@ The protocol fixes only the requirements for CE. These are `DeclForm` in
   - `refs(d)` must be exactly `Decl.refs`, with `Expr.refs` for each term;
   - the set of assumed declarations (axioms and statement forms) must be exactly
     `Decl.assumed`;
+  - the set of safe declarations must be exactly `Decl.safe`;
   - `names(d)` of a declaration that is not a nested block must be exactly
     `Decl.names`.
 
   These functions are normative because they are about Lean's syntax trees, not about
   bytes. Without them, the laws would permit a `refs` that is always empty. With that
   `refs`, each closure check would always be true, and thus it would check nothing. The
-  laws would also permit an axiom that `ax` does not count.
+  laws would also permit an axiom that `ax` does not count, or an unsafe declaration
+  that the guest takes as safe.
 
 `Formats/Draft/CE.lean` is an example of a CE that obeys these requirements. Its bytes
 are not normative.
@@ -874,8 +876,8 @@ The guest guarantees these properties of the three parts:
 **A2 Hashes.** Nobody finds a SHA-256 collision among the inputs that the protocol
 hashes. Nobody inverts SHA-256.
 
-- The model makes this ideal: hashes are injective, and hashes of different kinds have
-  disjoint ranges. No real hash is like this.
+- The model makes this ideal: hashes are injective, and hashes of different domains
+  have disjoint ranges. No real hash is like this.
 - The formats prove each such law unless two named inputs collide (`Formats/Hash.lean`).
 - In the formats, that hashes of different domains are different is proved, not
   assumed, unless the two inputs collide.
@@ -896,32 +898,35 @@ Honest signers sign only correct lists. A correct list obeys these rules:
      counts;
    - it is closed: its declarations mention only its names;
    - it defines the names in `Ax`, and the names that kernels expand literals into;
-   - each safe declaration with `ax(d) ⊆ Ax` holds. (The guest never opens the other
-     declarations, and no safe declaration mentions them.)
+   - each safe declaration with `ax(d) ⊆ Ax` holds. (Declarations that are not safe
+     are never opened, and no safe declaration mentions them.)
 3. **Built-in names.** Each built-in name of a listed kernel means what that kernel
    assumes.
-4. **Nested blocks.** For each nested block of a listed environment of its version,
-   each kernel of a listed image adds exactly the names that Lean adds. This is tested
-   at listing.
-5. **Default policy.** The default policy satisfies the clause condition of A7.
+4. **Nested blocks.** For each nested block of a listed environment, each kernel of a
+   listed image of the same format version adds exactly the names that Lean adds. This
+   is tested at listing.
+
+Also, the default policy satisfies the clause condition of A7.
 
 **A5 Guest.** The guest is correct (a lemma of Phase 2):
 
 - If a run of `I` produces `J`, each check of "Run" is true for its input.
 - Each kernel adapter gives its kernel exactly the context and the module.
 
-**A6 Names.** The kernels of one clause of the policy (the clause of A7) resolve names:
+**A6 Names.** One clause of the policy contains only kernels that are sound (A7) and
+that resolve names. A kernel that resolves names obeys these rules:
 
-- Given a context that satisfies K1, such a kernel accepts a module only if each of its
-  declarations mentions only names defined before it, or by itself.
-- It accepts a module only if the module defines no name two times.
+- Let its context satisfy K1. Then it accepts a module only if these are true:
+  - each declaration of the module mentions only names defined before it, or by itself;
+  - no name is defined two times in the context and the module together.
 - The names that it adds for `d` are exactly `names(d)`.
 
 **A7 Sound kernels.** Each accepted journal has a sound kernel: one or more clauses of
-the policy of the verifier contain only sound kernels. A sound kernel obeys these rules:
+the policy of the verifier contain only sound kernels (for A6, the same clause). A sound kernel obeys these rules:
 
 - It refuses a theorem whose type is not a proposition.
-- Let its context satisfy K1–K5 (thus the module has no axioms or statement forms).
+- Let its context satisfy K1–K5. (K4 says that the module has no axioms or statement
+  forms.)
   Then it accepts a declaration `d` with `ax(d) ⊆ Ax` only if this is true: if the
   context declarations with `ax ⊆ Ax` hold, then `d` holds. Names are read as the
   kernel reads them.
@@ -1075,7 +1080,7 @@ the exceptions:
 | Check | In the model |
 |---|---|
 | `kernelsInImage` | none: `Params.Accepts` gives each kernel ID to each image of the version |
-| `envOpened`: safety, and the kinds of statement-only openings | not in the model: the model has no "safe". Instead, the model's A4 (`EnvsCorrect`) is stronger: each environment declaration with `ax(d) ⊆ Ax` holds, safe or not. Thus the model does not show that this part of the check is necessary |
+| `envOpened`: the kinds of statement-only openings | not in the model: `Input.stmtOnly` can name any environment declaration. (The model has safety: `Decl.safe`. `envSafe_needed` shows that the safety part of `envOpened` is necessary.) |
 | `envClosed` for a statement-only opening | the model checks only the names in its header. The value is closed by A4 (`EnvsClosed`) |
 | `axiomsOK` | the model resolves names over the whole module, not only over the earlier declarations and `d`. Thus the model's check is weaker. For an accepted journal the two are equivalent: the kernels of the clause of A7 refuse a name that is defined later (A6, `kernelsAccept`) |
 | the limit of `2^32` interface leaves | not in the model: a format limit (the leaf index is a `u32`) |
@@ -1084,7 +1089,7 @@ the exceptions:
 | A7: a sound kernel refuses a theorem whose type is not a proposition | not in the model: the model has no types, and a theorem means its statement |
 | A4: the environment defines the names that kernels expand literals into | not in the model: the model has no literals |
 | how the verifier shows names; `EnvNames` | normative, but not in the model. The model fixes only how a reader resolves names (`readerMeaning`) |
-| `userKinds` | only assumed declarations (`isAxiom`: axioms and statement forms). `axiomsOK` and `fresh` already refuse them. The other parts (`unsafe`, `partial`, `Quot`, nested blocks) are not in the model. Thus the check is necessary, but the model does not show it |
+| `userKinds` | assumed declarations (`isAxiom`: axioms and statement forms) and safety (`Decl.safe`: `unsafe` and `partial`). `axiomsOK` and `fresh` already refuse assumed declarations. `userSafe_needed` shows that the safety part is necessary. `Quot` and nested blocks are not in the model |
 | the kernel contract of `kernelsAccept` | `WellScoped` (K1), `BuiltinsStd` (K3), no assumed module declarations (K4), `axiomsOK` (K5), hypotheses of A6 and A7 |
 | `notReserved` | over one list of built-in names for all images (`Params.builtins`). This is exact for one image, or for images whose kernels have the same built-in names. There is no attack: a tree has one image (`depsSameImage`). Lists for each image in the model would not change the protocol |
 | `configOK`, `listsOK` | in `VCheck`, but the properties do not need them. With a threshold of `0`, `TrustedLists` (A4) is false (`lists_unsatisfiable`). For each configuration that `configOK` accepts, A4 can be true (`lists_satisfiable`). `listsOK` makes a revocation mean the same to each verifier |
