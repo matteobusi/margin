@@ -153,10 +153,10 @@ shipped with a release.
   commit (Mathlib, Batteries, Aesop, …); empty for Lean core alone. `lake_manifest`: the
   `SHA-256` of `lake-manifest.json`, `null` when `packages` is empty.
 - `checked_by`: the exact IDs of the kernels that checked every declaration of the
-  environment: Lean's C++ kernel (`lean4@<githash>`), which checks every exported
-  declaration again in a new process (as `lean4checker --fresh` does: a package can
-  skip the kernel at build time, with `debug.skipKernelTC` or by writing `.olean`
-  files), and, where run,
+  environment: Lean's C++ kernel (`lean4@<githash>`), which checks every declaration
+  of the export again, in a new process, from the exported bytes that envbuild hashes
+  (not from the build: a package can skip the kernel at build time, with
+  `debug.skipKernelTC` or by writing `.olean` files), and, where run,
   other kernels on the full export, off-chain (for example nanoda natively). The
   verifier's `env_require` policy applies to it, with the same clause rules as
   `require`.
@@ -212,7 +212,7 @@ protocol model.
 
 `require` is a list of clauses; each clause is a list of exact kernel IDs
 (`name@version/source/patches/config`). `env_require` has the same clause rules over
-checker IDs: kernel IDs, or `lean4@<githash>` for Lean's own kernel at export; it applies
+checker IDs: kernel IDs, or `lean4@<githash>` for Lean's own kernel on the export; it applies
 to the `checked_by` of the environment entry. A checker ID is a kernel ID or
 `lean4@` followed by a 40-character commit; no kernel is named `lean4`. A journal satisfies the policy if, for every clause, at least
 one kernel in `J.kernels` is in the clause.
@@ -243,9 +243,8 @@ configuration (`pinned.json`: `{ "format": 2, "checkers": [...], "envs": [...],
 signature, together with the entries of the signed lists, if it uses them. A pinned
 entry replaces the listed entry with the same `image_id` or `env_root` as a whole; a
 `revoked` in either one refuses (`docs/protocol.md`, "Verification", checks 6 and 11).
-A receipt whose image is pinned and environment listed, or the opposite (a mixed pair),
-is accepted only if `pairs` has the pair: the operator ran the nested-block test
-("`envs.json`") on it.
+A receipt whose image entry or environment entry is pinned is accepted only if `pairs`
+has its pair: the operator ran the nested-block test ("`envs.json`") on it (check 11).
 
 **What a release names.** Each verifier release compiles in, for each format version it
 implements:
@@ -253,57 +252,66 @@ implements:
 - the guest recipes: `{ "margin": {release, commit}, "toolchain", "guest_lock",
   "risc0": {version, control_root} }`, one for each accepted guest (earlier ones
   included);
-- the exporter and envbuild commits;
+- the exporter, checker and envbuild commits, for each accepted Lean release;
 - the default `require` and `env_require`. `env_require` names the accepted Lean
   releases (`lean4@<githash>`); it can differ from the signed `default_policy`, which
-  applies when the verifier uses the lists;
-- the accepted packages: `{ "name", "url" }`.
+  applies when the verifier uses the lists, and refuses nothing by itself;
+- the accepted package revisions: `{ "name", "url", "rev" }` (for Mathlib, its release
+  tags).
 
-An operator who wants others edits the configuration, and is responsible for them.
+An operator can add other sources to its configuration, after it examined them; it is
+then responsible for them (A4).
 
 **Pinning.** An operator pins only an entry that it computed again:
 
 - **Image.** Build a guest recipe, and compare the image ID. `kernels` and `axioms`
   come from the same build; `risc0` comes from the recipe.
-- **Environment.** In a sandbox (no network after fetching; only the build directory
-  writable), build Lean at an accepted `lean.githash` and the `packages` at their `rev`,
-  each from its accepted URL, with the `lake-manifest.json` of hash `lake_manifest`.
-  Export with the accepted exporter; check every exported declaration again with Lean's
-  kernel in a new process; run the accepted envbuild; compare `env_root`. `checked_by`
-  lists only the checkers the operator ran (at least `lean4@<githash>`).
-- **Mixed pairs.** Run the nested-block test for each pair to be accepted, and add it
-  to `pairs`.
+- **Environment.** The root is a Lake project with no code of its own: a lakefile that
+  requires exactly the `packages`, at their accepted `url` and `rev`, and the
+  `lake-manifest.json` that this resolves to (its hash is `lake_manifest`). In a
+  sandbox (no network after fetching; only the build directory writable), build Lean at
+  an accepted `lean.githash` and the packages. Then, outside the sandbox and with tools
+  from outside the build directory that run no package code: export every module of the
+  packages with the accepted exporter; check every exported declaration again with
+  Lean's kernel, in a new process, from the export; run the accepted envbuild on the
+  export; compare `env_root`. `checked_by` lists only the checkers the operator ran (at
+  least `lean4@<githash>`).
+- **Pairs.** Run the nested-block test for each pair with a pinned entry to be
+  accepted, and add it to `pairs`.
 
-**Recheck.** `margin verify --recheck` verifies a receipt without the signed lists. It
-reads the entries of the receipt's image and environment from lists of any source (by
-default the lists built into the binary), as build data only, without checking their
-signature: the format version, `lean.githash`, `packages`, `lake_manifest`. It builds the
-release's guest recipes for that format version until one gives the receipt's image ID
-(never the entry's `margin`, `toolchain`, `guest_lock` or `risc0`), builds the
-environment as in "Pinning" (never the entry's `exporter` or `envbuild`), runs the
-nested-block test for the pair, and pins both, with `checked_by = ["lean4@<githash>"]`.
-It then verifies with the pinned entries alone, with the policies of the command line or
-the release defaults. Wrong build data gives a different ID, and the verifier refuses.
-A `revoked` in the unsigned lists still refuses; it protects only if the lists are
-genuine. `--save-pins` keeps the pins and the pair in `pinned.json`.
+**Recheck.** `margin verify --recheck` verifies a receipt without the signed lists:
+
+1. It reads the entries of the receipt's image and environment from lists of any source
+   (by default the lists built into the binary), without checking their signature, as
+   build data only: the format version, `lean.githash`, `packages`, `lake_manifest`.
+2. It builds the release's guest recipes for that format version until one gives the
+   receipt's image ID. It never uses the entry's `margin`, `toolchain`, `guest_lock` or
+   `risc0`.
+3. It computes the environment as in "Pinning", with accepted sources only. It never
+   uses the entry's `exporter` or `envbuild`.
+4. It runs the nested-block test for the pair, and pins both entries, with
+   `checked_by = ["lean4@<githash>"]`.
+5. It verifies with these two pinned entries alone (not the pins saved before), and with
+   the policies of the command line or the release defaults.
+
+Wrong build data gives a different ID, and the verifier refuses. A `revoked` in the
+unsigned lists still refuses, but it protects only if the lists are genuine: by default,
+only the revocations known when the binary was built. `--save-pins` keeps the pins and
+the pair in `pinned.json`.
 
 A pinned entry does not expire, and its `status` is what the operator sets: to follow
 revocations, the operator reads the signed lists (a revocation there refuses even a
 pinned entry, if the verifier uses them), or removes the entry.
 
-Recheck still trusts the verifier release (what it names, above), the build tools, the
-sandbox, Lean's kernel, the guest (A5), the kernels of the policy (A6, A7) and their
-built-in names (A4, rule 3: a property of the kernel code, not of a build). The list
-key is the release key: against a stolen key, recheck helps only with a release from
-before the theft, or one built from source at a reviewed commit. Phase 2 proofs
-(`verification`) reduce the trust in the release.
+What recheck still trusts, and the stolen-key caveat, are in `docs/protocol.md`
+("Verification"). Phase 2 proofs (`verification`) reduce the trust in the release.
 
 ## Implicit trust and fixes
 
 | Implicit trust | Fix |
 |---|---|
 | The lists built into the binary are used when no list is given | Keep, but every result prints the lists used: their `sequence` and `SHA-256`; they expire like any list (`not_after`) |
-| The environment's own check (Lean's C++ kernel at export) was implicit | `checked_by` in each environment entry, and the `env_require` policy |
+| The environment's own check (Lean's C++ kernel) was implicit | `checked_by` in each environment entry, and the `env_require` policy |
 | An old signed list could be replayed after a revocation | `not_after` (90 days), the release's `min_sequence`, and the verifier's memory |
 | A current list of one kind could be combined with an old list of the other | one signed manifest covers both files |
 | The same key could sign lists and approvals | distinct signing domains (`margin/lists/v2`, `ce1/publish/v1`, `ce1/cite/v1`); list keys are not owner keys |
