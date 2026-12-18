@@ -647,30 +647,31 @@ inductive VCheck where
 `zk i (jr J)`, and the published leaves `shown`. -/
 def VCheck.holds (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : ℕ)
     (J : Journal) (shown : List (Entry σ)) : VCheck → Prop
-  -- The configuration is usable: signers, a positive threshold, a policy without empty
-  -- clauses. The lists name each image and environment once.
+  -- 1. The configuration is usable: signers, a positive threshold, a policy without empty
+  -- clauses. 2. The lists name each image and environment once.
   | .configOK => V.signers ≠ [] ∧ 0 < V.threshold ∧ V.require ≠ [] ∧ (∀ c ∈ V.require, c ≠ []) ∧
       V.envRequire ≠ [] ∧ ∀ c ∈ V.envRequire, c ≠ []
   | .listsOK => (L.checkers.map (·.image)).Nodup ∧ (L.envs.map (·.root)).Nodup
-  -- At least `threshold` distinct trusted signers signed `L`; `L` is recent enough.
+  -- 3. At least `threshold` distinct trusted signers signed `L`. 4. `L` is recent enough.
+  -- (5. `receiptOK` is A1: the receipt is the term `zk i (jr J)`.)
   | .signed => ∃ S : List ℕ, S.Nodup ∧ V.threshold ≤ S.length ∧ S ⊆ V.signers ∧
       ∀ s ∈ S, Msg.sig s (.lists L) ⊏ sigs
   | .recent => V.minSeq ≤ L.sequence
-  -- 1. `L` lists image `i`, not revoked. 2. `J` is public. 3. `J.self_id` is `i`.
+  -- 6. `L` lists image `i`, not revoked. 7. `J` is public. 8. `J.self_id` is `i`.
   | .imageListed => ∃ c ∈ L.checkers, c.image = i ∧ c.status ≠ .revoked
   | .isPublic => J.isPublic = true
   | .selfId => J.self = i
-  -- 4. `L` lists every kernel of `J` for `i`. 5. The kernel policy.
+  -- 9. `L` lists every kernel of `J` for `i`. 10. The kernel policy.
   | .kernelsListed => ∀ k ∈ J.kernels, ∃ c ∈ L.checkers, c.image = i ∧ c.status ≠ .revoked ∧
       k ∈ c.kernels
   | .policy => ∀ c ∈ V.require, ∃ k ∈ c, k ∈ J.kernels
-  -- 6. `L` lists the environment, not revoked, checked by checkers that meet `env_require`.
+  -- 11. `L` lists the environment, not revoked, checked by checkers that meet `env_require`.
   | .envListed => ∃ e ∈ L.envs, e.root = J.env ∧ e.status ≠ .revoked ∧
       ∀ c ∈ V.envRequire, ∃ k ∈ c, k ∈ e.checkedBy
-  -- 7. The entries of the image and of the environment are of the verifier's version.
+  -- 12. The entries of the image and of the environment are of the verifier's version.
   | .formats => (∀ c ∈ L.checkers, c.image = i → c.format = V.format) ∧
       ∀ e ∈ L.envs, e.root = J.env → e.format = V.format
-  -- 8. These are all the leaves: the tree of the leaves, in order, has root `J.iface`.
+  -- 13. These are all the leaves: the tree of the leaves, in order, has root `J.iface`.
   -- (The real tree is RFC 9162's over `J.iface_size` leaves sorted by name hash; its root
   -- is injective for a fixed count, `Formats.root_inj`.)
   | .allLeaves => P.H.root (Tree.ofList (shown.map .pub)) = J.iface

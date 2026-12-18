@@ -56,7 +56,7 @@ The code (`margin-core`, through Aeneas) is layer 4.
 |---|---|
 | `keys_secret` | the key of an uncompromised principal is never seen |
 | `signatures_authentic` | a seen signature of an uncompromised principal was approved by it |
-| `receipts_valid` (P1, P2, P4) | every seen receipt is valid: a run made it, its approvals are genuine, its dependency receipts are valid |
+| `receipts_valid` (the basis of P4) | every seen receipt is valid, for any image: a run made it, its approvals are genuine, its dependency receipts are valid. P1 and P2 for an accepted receipt are `verifier_sound` |
 | `proofs_not_transmitted` | the proofs a prover keeps are never sent (by construction of the roles; weaker than P3, indistinguishability, which is not proved) |
 | `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened; with a fresh salt per run, unopened leaves on an audit path confirm no guess (by construction of the roles) |
 | `entries_proof_free` | entries, which leaves commit and openings show, carry no proof |
