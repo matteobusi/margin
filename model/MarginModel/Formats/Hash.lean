@@ -65,7 +65,8 @@ declarations `D` that read back one way (`Codec N`, `Codec D`); `E` are expressi
   dependency's entry; for a nested environment block (whose auxiliary recursors depend on
   the kernel's analysis) it takes the list the declaration leaf commits (A4);
 * `refs(d)`: the names `d` mentions (`const` names, `proj` structure names, the types of
-  literals), in its type, value and proof, without the names it defines;
+  literals), in its type, value and proof; for an inductive block, without the names it
+  defines (normative: `Draft.Decl.refs`);
 * `levels(d)`, `type(d)`: its universe parameters and type; `kind(d)`;
 * `body(d)`: its other expressions (a value or proof; a block's constructor types);
   `exprRefs(e)`: the names expression `e` mentions;

@@ -1,6 +1,7 @@
 # Margin protocol model
 
-A symbolic model of Margin's protocol (`docs/protocol.md`) as a strand space, on top of
+A symbolic model of Margin's protocol (`docs/protocol.md` on branch `design/protocol`;
+the copy on this branch is an older draft) as a strand space, on top of
 [StrandsLean](https://github.com/matteobusi/strandslean), with machine-checked proofs.
 
 ## Layers

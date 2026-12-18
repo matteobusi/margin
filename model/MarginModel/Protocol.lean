@@ -515,7 +515,7 @@ uses, except the modules of `owner`. -/
 def usesOf (owner : ℕ) (d : Journal) : List (ℕ × ℕ × ℕ) :=
   ((d.iface, d.module, d.owner) :: d.uses).filter (·.2.2 != owner)
 
-/-- The journal a run commits (steps 6 and 8). `kernels` is the chosen kernels intersected
+/-- The journal a run commits (steps 7 and 8). `kernels` is the chosen kernels intersected
 with those of every dependency; `uses` has no duplicates. -/
 def out (P : Params σ) (inp : Input σ) : Journal where
   self := inp.self

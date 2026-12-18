@@ -53,7 +53,7 @@ theorem signatures_authentic (G : Guest) (hE : Execution G KP Ap B) (a : ℕ) (m
 
 /-! ## Receipts are valid (the basis of P4) -/
 
-/-- **P1 + P2 + P4.** Every receipt seen in an execution, for any image, is valid: a run
+/-- **Receipts are valid** (the basis of P4). Every receipt seen in an execution, for any image, is valid: a run
 of that image made it; every signature in its witness by an uncompromised principal was
 approved; and every receipt of the same image in its witness is valid, recursively. -/
 theorem receipts_valid (G : Guest) (hE : Execution G KP Ap B) (i : ℕ) (j : Msg)
