@@ -20,7 +20,7 @@ variable {σ : Syntax}
     names (e :: E) = e.names ++ names E := rfl
 @[simp] theorem names_append (E F : List (Entry σ)) : names (E ++ F) = names E ++ names F := by
   simp [names]
-theorem mem_names {E : List (Entry σ)} {n : ℕ} : n ∈ names E ↔ ∃ x ∈ E, n ∈ x.names := by
+theorem mem_names {E : List (Entry σ)} {n : σ.Name} : n ∈ names E ↔ ∃ x ∈ E, n ∈ x.names := by
   simp [names]
 
 /-- Theorems carry no proof in their meaning. -/

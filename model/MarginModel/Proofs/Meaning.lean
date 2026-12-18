@@ -17,7 +17,7 @@ variable {P : Params σ}
 /-- In a list in which no name is defined twice, two entries that define the same name
 are the same entry. -/
 theorem eq_of_names {S : List (Entry σ)} (hS : (names S).Nodup) {x y : Entry σ} (hx : x ∈ S)
-    (hy : y ∈ S) {n : ℕ} (hnx : n ∈ x.names) (hny : n ∈ y.names) : x = y := by
+    (hy : y ∈ S) {n : σ.Name} (hnx : n ∈ x.names) (hny : n ∈ y.names) : x = y := by
   induction S with
   | nil => simp at hx
   | cons z S ih =>
@@ -33,7 +33,7 @@ theorem eq_of_names {S : List (Entry σ)} (hS : (names S).Nodup) {x y : Entry σ
 
 /-- Reading a name in a part `T` of a list `S` in which no name is defined twice. -/
 theorem resolve_of_sub {S T : List (Entry σ)} (hS : (names S).Nodup) (hT : T ⊆ S) {x : Entry σ}
-    (hx : x ∈ T) {n : ℕ} (hn : n ∈ x.names) : resolve T n = some x := by
+    (hx : x ∈ T) {n : σ.Name} (hn : n ∈ x.names) : resolve T n = some x := by
   unfold resolve
   cases h : T.find? (fun e ↦ decide (n ∈ e.names)) with
   | none => exact absurd (List.find?_eq_none.1 h x hx) (by simpa using hn)
@@ -43,10 +43,10 @@ theorem resolve_of_sub {S T : List (Entry σ)} (hS : (names S).Nodup) (hT : T �
     rw [eq_of_names hS (hT hy) (hT hx) hny hn]
 
 theorem resolve_of_mem {S : List (Entry σ)} (hS : (names S).Nodup) {x : Entry σ} (hx : x ∈ S)
-    {n : ℕ} (hn : n ∈ x.names) : resolve S n = some x :=
+    {n : σ.Name} (hn : n ∈ x.names) : resolve S n = some x :=
   resolve_of_sub hS (fun _ h ↦ h) hx hn
 
-theorem resolve_mem {S : List (Entry σ)} {n : ℕ} {y : Entry σ} (h : resolve S n = some y) :
+theorem resolve_mem {S : List (Entry σ)} {n : σ.Name} {y : Entry σ} (h : resolve S n = some y) :
     y ∈ S ∧ n ∈ y.names :=
   ⟨List.mem_of_find?_eq_some h, by simpa using List.find?_some h⟩
 
@@ -62,12 +62,12 @@ theorem names_envMeanings (inp : Input σ) :
   simp [names, Input.envNames, List.flatMap_map]
 
 /-- A reader reads an environment name as the environment's declaration. -/
-theorem readerMeaning_env {e n : ℕ} {d : Decl σ} (E : List (Entry σ)) (h : P.envDecl e n = some d) :
+theorem readerMeaning_env {e : ℕ} {n : σ.Name} {d : Decl σ} (E : List (Entry σ)) (h : P.envDecl e n = some d) :
     readerMeaning P e E n = some (meaning d) := by
   simp only [readerMeaning, h]
 
 /-- A reader reads another name as the entries `E` do. -/
-theorem readerMeaning_other {e n : ℕ} (E : List (Entry σ)) (h : P.envDecl e n = none) :
+theorem readerMeaning_other {e : ℕ} {n : σ.Name} (E : List (Entry σ)) (h : P.envDecl e n = none) :
     readerMeaning P e E n = resolve E n := by
   simp only [readerMeaning, h]
 
@@ -82,7 +82,7 @@ theorem scope_nodup {inp : Input σ} (h : WellScoped (inp.context ++ inp.user.ma
 environment declarations are the environment's and none of its own is. -/
 theorem fullMeaning_env {inp : Input σ}
     (hfr : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
-    (henvd : ∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl inp.env n = some d) {n : ℕ}
+    (henvd : ∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl inp.env n = some d) {n : σ.Name}
     {d : Decl σ} (h : P.envDecl inp.env n = some d) : inp.fullMeaning P n = some (meaning d) := by
   unfold Input.fullMeaning
   split
@@ -100,7 +100,7 @@ theorem fullMeaning_env {inp : Input σ}
 /-- A declaration of the run reads, in full, as itself. -/
 theorem fullMeaning_pool {inp : Input σ}
     (hnd : (names (inp.envOpened.map meaning ++ inp.pool)).Nodup) {x : Entry σ}
-    (hp : x ∈ inp.pool) {n : ℕ} (hn : n ∈ x.names) : inp.fullMeaning P n = some x := by
+    (hp : x ∈ inp.pool) {n : σ.Name} (hn : n ∈ x.names) : inp.fullMeaning P n = some x := by
   have := resolve_of_mem hnd (List.mem_append_right _ hp) hn
   simp only [Input.fullMeaning, this]
 
@@ -136,7 +136,7 @@ theorem final_meaning {GoodEnv : ℕ → Prop} {inp : Input σ} {w : Msg}
   have hFenv : ∀ {n d}, P.envDecl inp.env n = some d → inp.fullMeaning P n = some (meaning d) :=
     fullMeaning_env hfresh henvd
   -- names the statements reach: interface names and environment names
-  let Reach (n : ℕ) : Prop := (∃ x ∈ inp.iface, n ∈ x.names) ∨ P.envDecl inp.env n ≠ none
+  let Reach (n : σ.Name) : Prop := (∃ x ∈ inp.iface, n ∈ x.names) ∨ P.envDecl inp.env n ≠ none
   have hread : ∀ n, Reach n → readerMeaning P inp.env inp.iface n = inp.fullMeaning P n := by
     rintro n (⟨x, hx, hn⟩ | hn)
     · rw [readerMeaning_other _ (hfresh x (hpool hx) n hn), hFiface x hx n hn]

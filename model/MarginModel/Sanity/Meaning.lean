@@ -56,7 +56,7 @@ theorem fresh_needed : MeaningAttack P (· ≠ .fresh) (fun _ ↦ True) := by
     by simp only [inpSh]; leaf_checks, ?_⟩
   intro h
   have := h.read (meaning thmS) (by simp [shown2]) 100
-    (.inr (.ref 100 (by simp [meaning, thm, Entry.refs, Stmt.consts, Term.consts, thmS])))
+    (.inr (.ref (σ := Toy) 100 (by simp [meaning, thm, Entry.refs, Stmt.consts, Term.consts, thmS])))
   exact absurd this (by decide +kernel)
 
 /-- **Without `coneClosed`**, a definition the statement mentions is left out; a reader
@@ -70,7 +70,7 @@ theorem coneClosed_needed : MeaningAttack P (· ≠ .coneClosed) (fun _ ↦ True
     by run_checks, rfl, by simp only [inpCC]; leaf_checks, ?_⟩
   intro h
   have := h.read (meaning thmC) (by simp [shown1]) 200
-    (.inr (.ref 200 (by simp [meaning, thm, Entry.refs, Stmt.consts, Term.consts, thmC])))
+    (.inr (.ref (σ := Toy) 200 (by simp [meaning, thm, Entry.refs, Stmt.consts, Term.consts, thmC])))
   exact absurd this (by decide +kernel)
 
 end MarginModel.Sanity

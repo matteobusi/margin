@@ -38,13 +38,13 @@ fixed by the protocol version (`ce1`), and a verifier accepts an image and an
 environment only of its version (A4). -/
 structure Params (σ : Syntax) where
   Accepts : ℕ → List (Entry σ) → List (Decl σ) → Prop
-  Ax : List ℕ
+  Ax : List σ.Name
   builtins : List (Decl σ)
-  envDecl : ℕ → ℕ → Option (Decl σ)
+  envDecl : ℕ → σ.Name → Option (Decl σ)
   H : HashFn σ
 
 /-- The names kernels compute on without reading their declarations. -/
-def Params.builtinNames (P : Params σ) : List ℕ := P.builtins.flatMap (·.names)
+def Params.builtinNames (P : Params σ) : List σ.Name := P.builtins.flatMap (·.names)
 
 /-- Where an opened declaration comes from: a dependency's journal, the leaf's salt, and
 the audit path in the dependency's interface. -/
@@ -70,13 +70,13 @@ structure Input (σ : Syntax) where
   envOpened : List (Decl σ)
   /-- The names of those given as statements only: the kernels do not see their values
   (most of Mathlib is opened so; A9). -/
-  stmtOnly : List ℕ := []
+  stmtOnly : List σ.Name := []
   deps : List Journal
   opened : List (Opening σ)
   /-- The module's own declarations, in order. -/
   user : List (Decl σ)
   kernels : List ℕ
-  exports : List ℕ
+  exports : List σ.Name
   /-- The interface: the exports and their cone, as entries. Here any list the checks
   allow; the guest of layer 2 computes it (`Input.withCone`, in `Algorithms/Guest.lean`). -/
   iface : List (Entry σ)
@@ -90,10 +90,10 @@ def Input.pool (inp : Input σ) : List (Entry σ) :=
   inp.opened.map (·.entry) ++ inp.user.map meaning
 
 /-- The names the run's declarations define. -/
-def Input.names (inp : Input σ) : List ℕ := MarginModel.names inp.pool
+def Input.names (inp : Input σ) : List σ.Name := MarginModel.names inp.pool
 
 /-- The names the run's environment declarations define. -/
-def Input.envNames (inp : Input σ) : List ℕ := inp.envOpened.flatMap (·.names)
+def Input.envNames (inp : Input σ) : List σ.Name := inp.envOpened.flatMap (·.names)
 
 /-- What the kernels are given of environment declaration `d`: its meaning, or its
 statement only. -/

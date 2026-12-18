@@ -46,18 +46,18 @@ where
 
 /-- One step of the cone: the entries of `E` that define a root, or a name that an entry
 of `C` mentions. -/
-def coneStep (E : List (Entry σ)) (roots : List ℕ) (C : List (Entry σ)) : List (Entry σ) :=
+def coneStep (E : List (Entry σ)) (roots : List σ.Name) (C : List (Entry σ)) : List (Entry σ) :=
   E.filter fun x ↦ x.names.any fun n ↦ n ∈ roots ∨ C.any (n ∈ ·.refs)
 
 /-- The cone of `roots` in `E`: `coneStep` from nothing, until it stops growing (after at
 most `E.length` steps). -/
-def cone (E : List (Entry σ)) (roots : List ℕ) : List (Entry σ) :=
+def cone (E : List (Entry σ)) (roots : List σ.Name) : List (Entry σ) :=
   (coneStep E roots)^[E.length] []
 
 /-- The input with the interface the guest computes: the cone of the exports, sorted by
-name (in the formats: by name hash), as the verifier requires. -/
+name hash, as the verifier requires. -/
 def _root_.MarginModel.Input.withCone (inp : Input σ) : Input σ :=
-  { inp with iface := (cone inp.pool inp.exports).mergeSort fun a b ↦ a.name ≤ b.name }
+  { inp with iface := (cone inp.pool inp.exports).mergeSort fun a b ↦ σ.nameHash a.name ≤ σ.nameHash b.name }
 
 /-! ## The guest -/
 
@@ -155,7 +155,7 @@ theorem allPrefix_iff {α} {f : List α → α → Bool} {E : List α} :
     allPrefix f E = true ↔ ∀ A e B, E = A ++ e :: B → f A e = true := by
   simp [allPrefix, allPrefix_go]
 
-theorem coneStep_mono {E : List (Entry σ)} {roots : List ℕ} {C C' : List (Entry σ)}
+theorem coneStep_mono {E : List (Entry σ)} {roots : List σ.Name} {C C' : List (Entry σ)}
     (h : C ⊆ C') : (coneStep E roots C).Sublist (coneStep E roots C') := by
   apply List.monotone_filter_right
   intro x hx
@@ -199,12 +199,12 @@ theorem iterate_stable {α} (f : List α → List α) (N : ℕ)
     omega
 
 /-- The cone is a fixed point of `coneStep`. -/
-theorem cone_fix (E : List (Entry σ)) (roots : List ℕ) :
+theorem cone_fix (E : List (Entry σ)) (roots : List σ.Name) :
     coneStep E roots (cone E roots) = cone E roots :=
   iterate_stable _ _ (fun _ _ h ↦ coneStep_mono h) (fun _ ↦ List.length_filter_le _ _)
 
 /-- Every entry of the cone is in the cone. -/
-theorem cone_inCone {E : List (Entry σ)} {roots : List ℕ} :
+theorem cone_inCone {E : List (Entry σ)} {roots : List σ.Name} :
     ∀ k, ∀ x ∈ (coneStep E roots)^[k] [], InCone E roots x
   | 0, _, h => by cases h
   | k + 1, x, h => by
@@ -216,7 +216,7 @@ theorem cone_inCone {E : List (Entry σ)} {roots : List ℕ} :
 
 /-- An entry of `E` that defines a root, or a name that a cone entry mentions, is in the
 cone. -/
-theorem mem_cone {E : List (Entry σ)} {roots : List ℕ} {x : Entry σ} (hx : x ∈ E)
+theorem mem_cone {E : List (Entry σ)} {roots : List σ.Name} {x : Entry σ} (hx : x ∈ E)
     (h : ∃ n ∈ x.names, n ∈ roots ∨ ∃ y ∈ cone E roots, n ∈ y.refs) : x ∈ cone E roots := by
   rw [← cone_fix]
   simp only [coneStep, List.mem_filter, List.any_eq_true, decide_eq_true_eq]

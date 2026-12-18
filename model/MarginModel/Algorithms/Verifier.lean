@@ -15,7 +15,7 @@ What it receives:
 `verify` runs the checks in the order of `docs/protocol.md`, "Verification", and returns
 the first that fails, or `none`. It checks more than layer 1 needs, as the spec does: that
 the lists have not expired, that the image entry's axioms are the version's `Ax`, and that
-the leaves are as many as the journal says, in strictly increasing name order (in the
+the leaves are as many as the journal says, in strictly increasing name-hash order (in the
 formats: name hash).
 
 Results:
@@ -67,11 +67,11 @@ def vcheck (P : Params σ) (V : Policy) (now : ℕ) (L : TrustLists) (sigs : Lis
   | .envListed => ((V.envs L).any fun e ↦ e.root = J.env ∧ e.status ≠ .revoked ∧
       V.envRequire.all fun c ↦ c.any (· ∈ e.checkedBy)) ∧
       (V.pinnedEnvs ++ L.envs).all fun e ↦ e.root = J.env → e.status ≠ .revoked
-  | .formats => ((V.images L).all fun c ↦ c.image = i → c.format = V.format ∧ c.axioms = P.Ax) ∧
+  | .formats => ((V.images L).all fun c ↦ c.image = i → c.format = V.format ∧ c.axioms = P.Ax.map σ.nameHash) ∧
       (V.envs L).all fun e ↦ e.root = J.env → e.format = V.format
-  -- The leaves: as many as the journal says, in strictly increasing name order; their
+  -- The leaves: as many as the journal says, in strictly increasing name-hash order; their
   -- tree's root is the journal's.
-  | .allLeaves => shown.length = J.size ∧ shown.Pairwise (·.name < ·.name) ∧
+  | .allLeaves => shown.length = J.size ∧ shown.Pairwise (σ.nameHash ·.name < σ.nameHash ·.name) ∧
       P.H.root (Tree.ofList (shown.map .pub)) = J.iface
 
 /-- The checks, in order. -/

@@ -24,15 +24,15 @@ kernels; the properties that need them take them as hypotheses. -/
 
 /-- The meaning of `x` depends on name `n`, when names mean `M n`: `x` mentions `n`, or
 mentions a name whose meaning depends on `n`. -/
-inductive DependsOn (M : ℕ → Option (Entry σ)) (x : Entry σ) : ℕ → Prop
-  | ref (n : ℕ) : n ∈ x.refs → DependsOn M x n
-  | step (m n : ℕ) (y : Entry σ) : DependsOn M x m → M m = some y → n ∈ y.refs →
+inductive DependsOn (M : σ.Name → Option (Entry σ)) (x : Entry σ) : σ.Name → Prop
+  | ref (n : σ.Name) : n ∈ x.refs → DependsOn M x n
+  | step (m n : σ.Name) (y : Entry σ) : DependsOn M x m → M m = some y → n ∈ y.refs →
       DependsOn M x n
 
 /-- What statements mean: whether entry `e` holds when names mean `M`. Any proposition:
 the model does not fix a logic. -/
 structure Semantics (σ : Syntax) where
-  Holds : (ℕ → Option (Entry σ)) → Entry σ → Prop
+  Holds : (σ.Name → Option (Entry σ)) → Entry σ → Prop
 
 /-- **Assumption A8 (meaning is local).** Whether an entry holds depends only on what the
 names it reaches mean. (In Lean, a constant means what its declaration says, and the
@@ -41,7 +41,7 @@ def Semantics.Local (S : Semantics σ) : Prop :=
   ∀ M M' e, (∀ n, DependsOn M e n → M n = M' n) → S.Holds M e → S.Holds M' e
 
 /-- How environment `e` reads names: as its declarations. -/
-def envMeaning (P : Params σ) (e n : ℕ) : Option (Entry σ) := (P.envDecl e n).map meaning
+def envMeaning (P : Params σ) (e : ℕ) (n : σ.Name) : Option (Entry σ) := (P.envDecl e n).map meaning
 
 /-- **Assumption A6 (kernels resolve names),** for the kernels in `Sound`. Given a
 well-scoped context (K1, which the guest guarantees: kernels trust their context), a
@@ -52,12 +52,12 @@ def KernelsResolve (P : Params σ) (Sound : ℕ → Prop) : Prop :=
     WellScoped (ctx ++ user.map meaning)
 
 /-- K3: reading `M` gives every built-in name it defines its standard declaration. -/
-def BuiltinsStd (P : Params σ) (M : ℕ → Option (Entry σ)) : Prop :=
+def BuiltinsStd (P : Params σ) (M : σ.Name → Option (Entry σ)) : Prop :=
   ∀ n y, M n = some y → n ∈ P.builtinNames → ∃ b ∈ P.builtins, y = meaning b
 
 /-- Reading `M` completes reading `K`: it reads every name `K` reads, as `K` does or with
 the body `K` does not see (a statement-only opening, completed by its declaration). -/
-def Completes (K M : ℕ → Option (Entry σ)) : Prop :=
+def Completes (K M : σ.Name → Option (Entry σ)) : Prop :=
   ∀ n y, K n = some y → M n = some y ∨ ∃ y', M n = some y' ∧ y = y'.stmtOnly
 
 /-- **Assumption A7 (kernels are sound),** for the kernels in `Sound`. A kernel reads
@@ -108,13 +108,13 @@ structure EnvsCorrect (P : Params σ) (S : Semantics σ) (GoodEnv : ℕ → Prop
 /-! ## The conclusions -/
 
 /-- How the kernels of run `inp` resolve a name: in the context, then in the module. -/
-def Input.kernelMeaning (inp : Input σ) : ℕ → Option (Entry σ) :=
+def Input.kernelMeaning (inp : Input σ) : σ.Name → Option (Entry σ) :=
   resolve (inp.context ++ inp.user.map meaning)
 
 /-- How a reader resolves a name in a statement: as the environment's declaration if the
 environment has one (a reader trusts the names of the library), otherwise as a published
 leaf. -/
-def readerMeaning (P : Params σ) (e : ℕ) (E : List (Entry σ)) (n : ℕ) : Option (Entry σ) :=
+def readerMeaning (P : Params σ) (e : ℕ) (E : List (Entry σ)) (n : σ.Name) : Option (Entry σ) :=
   match P.envDecl e n with
   | some d => some (meaning d)
   | none => resolve E n
@@ -122,7 +122,7 @@ def readerMeaning (P : Params σ) (e : ℕ) (E : List (Entry σ)) (n : ℕ) : Op
 /-- How run `inp` reads names in full: as the kernels do, but with the environment
 declarations in full (the kernels may have seen only their statements); and names the
 kernels do not see (those mentioned by bodies they did not see) as the environment's. -/
-def Input.fullMeaning (P : Params σ) (inp : Input σ) (n : ℕ) : Option (Entry σ) :=
+def Input.fullMeaning (P : Params σ) (inp : Input σ) (n : σ.Name) : Option (Entry σ) :=
   match resolve (inp.envOpened.map meaning ++ inp.pool) n with
   | some y => some y
   | none => envMeaning P inp.env n

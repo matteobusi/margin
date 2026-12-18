@@ -40,7 +40,7 @@ theorem WellScoped.refs_prefix {E : List (Entry σ)} (h : WellScoped E) :
       exact ih A B' this.1 y hy n hn
 
 /-- A cone entry is an entry of the list. -/
-theorem InCone.mem {E : List (Entry σ)} {roots : List ℕ} {x : Entry σ} (h : InCone E roots x) :
+theorem InCone.mem {E : List (Entry σ)} {roots : List σ.Name} {x : Entry σ} (h : InCone E roots x) :
     x ∈ E := by
   cases h with
   | root hx _ => exact hx

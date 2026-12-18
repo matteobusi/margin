@@ -56,6 +56,8 @@ def Stmt.consts : Stmt → List ℕ
 
 /-- The toy syntax. -/
 abbrev Toy : Syntax where
+  Name := ℕ
+  nameHash := id
   Stmt := Stmt
   Term := Term
   stmtConsts := Stmt.consts
@@ -433,7 +435,7 @@ def AllSound : ℕ → Prop := fun _ ↦ True
 theorem P_resolves : KernelsResolve P AllSound := fun _ _ _ _ h hws ↦ (h hws).1
 
 /-- Completing a reading keeps the values it gives. -/
-theorem value_mono {K M : ℕ → Option Entry} (hc : Completes K M) {t : Term} {v : ℕ}
+theorem value_mono {K M : ℕ → Option Entry} (hc : Completes (σ := Toy) K M) {t : Term} {v : ℕ}
     (h : Value K t v) : Value M t v := by
   induction h with
   | num k => exact .num k
@@ -445,7 +447,7 @@ theorem value_mono {K M : ℕ → Option Entry} (hc : Completes K M) {t : Term} 
 
 /-- **A9 holds for evaluated statements:** what holds of a reading holds of any
 completion of it. -/
-theorem holds_mono {K M : ℕ → Option Entry} (hc : Completes K M) {e : Entry}
+theorem holds_mono {K M : ℕ → Option Entry} (hc : Completes (σ := Toy) K M) {e : Entry}
     (h : toyHolds K e) : toyHolds M e := by
   unfold toyHolds at h ⊢
   split at h
@@ -453,7 +455,7 @@ theorem holds_mono {K M : ℕ → Option Entry} (hc : Completes K M) {e : Entry}
   · obtain ⟨v, ha, hb⟩ := h
     exact ⟨v, value_mono hc ha, value_mono hc hb⟩
 
-theorem falseB_mono {K M : ℕ → Option Entry} (hc : Completes K M) {e : Entry}
+theorem falseB_mono {K M : ℕ → Option Entry} (hc : Completes (σ := Toy) K M) {e : Entry}
     (h : falseB K e = true) : ¬ toyHolds M e := by
   unfold falseB at h; unfold toyHolds
   split at h
@@ -469,8 +471,8 @@ theorem falseB_mono {K M : ℕ → Option Entry} (hc : Completes K M) {e : Entry
     · cases h
 
 /-- A completion with built-in names standard completes the toy kernels' reading. -/
-theorem kview_completes {K M : ℕ → Option Entry} (hc : Completes K M) (hstd : BuiltinsStd P M) :
-    Completes (kview K) M := by
+theorem kview_completes {K M : ℕ → Option Entry} (hc : Completes (σ := Toy) K M) (hstd : BuiltinsStd P M) :
+    Completes (σ := Toy) (kview K) M := by
   intro n y hy
   unfold kview at hy
   split at hy

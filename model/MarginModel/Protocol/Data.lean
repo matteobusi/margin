@@ -18,8 +18,8 @@ open StrandsLean
 
 /-! ## Data
 
-Principals, images, kernels, names and hash values are natural numbers. Statements are
-syntax of any kind (`Syntax`), read by the protocol only for the names they mention;
+Principals, images, kernels and hash values are natural numbers. Names and statements
+are syntax of any kind (`Syntax`), read by the protocol only for the names they mention;
 `Meaning.lean` says what they mean. -/
 
 /-- The syntax of statements (`Stmt`) and of bodies (`Term`: values and proofs). The
@@ -27,15 +27,22 @@ protocol reads them only for the names they mention, so the syntax is a paramete
 properties hold for any. Lean's expressions are one instance; `Sanity/Setup.lean` has a
 toy one (numbers, names and sums). -/
 structure Syntax where
+  /-- Names of declarations (in Lean, `Name`; in the bytes, name hashes). -/
+  Name : Type
   Stmt : Type
   Term : Type
+  /-- The hash of a name: the bytes order leaves by it, and trust lists list axioms by
+  it. -/
+  nameHash : Name → ℕ
   /-- The names a statement mentions. -/
-  stmtConsts : Stmt → List ℕ
+  stmtConsts : Stmt → List Name
   /-- The names a body mentions. -/
-  consts : Term → List ℕ
+  consts : Term → List Name
+  [decName : DecidableEq Name]
   [decStmt : DecidableEq Stmt]
   [decTerm : DecidableEq Term]
 
+instance (σ : Syntax) : DecidableEq σ.Name := σ.decName
 instance (σ : Syntax) : DecidableEq σ.Stmt := σ.decStmt
 instance (σ : Syntax) : DecidableEq σ.Term := σ.decTerm
 
@@ -46,11 +53,9 @@ defines its types, constructors and recursors: `names(d)`), its statement (type)
 body (value, or proof of a theorem), whether it is a theorem or an axiom, and its
 recorded axioms. -/
 
--- (Claude: `Name` reverted to ℕ for the restructure commit; made abstract in the next one.)
--- !!! M: I think an abstract treatment of Names/Axioms/etc could work and be more understandable. Names can be part of the syntax, I did it below. axioms and aux are just list of names too? also in Entry, is it the same? do you agree? !!!
 structure Decl (σ : Syntax) where
-  name : ℕ
-  aux : List ℕ := []
+  name : σ.Name
+  aux : List σ.Name := []
   stmt : σ.Stmt
   body : σ.Term
   isThm : Bool
@@ -61,26 +66,26 @@ structure Decl (σ : Syntax) where
   declaration mention one that is not, and checks less of those that are not (an `unsafe`
   definition may be recursive, so `unsafe def bad : False := bad` is accepted). -/
   safe : Bool := true
-  axioms : List ℕ -- !!! M: are these lists of names? !!!
+  axioms : List σ.Name
   deriving DecidableEq
 
 /-- What a declaration means, as an interface leaf and an opening show it (`entry(d)`): a
 declaration without its proof. `isThm` is its kind: a theorem's entry is its statement,
 anything else's the declaration in full. -/
 structure Entry (σ : Syntax) where
-  name : ℕ
-  aux : List ℕ := []
+  name : σ.Name
+  aux : List σ.Name := []
   stmt : σ.Stmt
   body : Option σ.Term
   isThm : Bool
-  axioms : List ℕ
+  axioms : List σ.Name
   deriving DecidableEq
 
 /-- The names a declaration defines, `key(d)` first. -/
-def Decl.names (d : Decl σ) : List ℕ := d.name :: d.aux
+def Decl.names (d : Decl σ) : List σ.Name := d.name :: d.aux
 
 /-- The names an entry defines. -/
-def Entry.names (e : Entry σ) : List ℕ := e.name :: e.aux
+def Entry.names (e : Entry σ) : List σ.Name := e.name :: e.aux
 
 /-- The meaning of `d`. A theorem means its statement: any proof will do. An axiom means
 its statement. A definition means its statement and its body. -/
@@ -96,29 +101,29 @@ def meaning (d : Decl σ) : Entry σ :=
 def Entry.stmtOnly (e : Entry σ) : Entry σ := { e with body := none }
 
 /-- The names an entry mentions. -/
-def Entry.refs (e : Entry σ) : List ℕ :=
+def Entry.refs (e : Entry σ) : List σ.Name :=
   σ.stmtConsts e.stmt ++ match e.body with
     | some b => σ.consts b
     | none => []
 
 /-- Every name a declaration mentions: in its statement, its body, and its proof. -/
-def Decl.refs (d : Decl σ) : List ℕ := σ.stmtConsts d.stmt ++ σ.consts d.body
+def Decl.refs (d : Decl σ) : List σ.Name := σ.stmtConsts d.stmt ++ σ.consts d.body
 
 /-- The names a list of entries defines. -/
-def names (E : List (Entry σ)) : List ℕ := E.flatMap (·.names)
+def names (E : List (Entry σ)) : List σ.Name := E.flatMap (·.names)
 
 /-- How a list of entries reads names: a name means the first entry that defines it. -/
-def resolve (E : List (Entry σ)) (n : ℕ) : Option (Entry σ) := E.find? (n ∈ ·.names)
+def resolve (E : List (Entry σ)) (n : σ.Name) : Option (Entry σ) := E.find? (n ∈ ·.names)
 
 /-- `ax(d)`, with names read as `M`: `d` itself if it is an axiom, and the axioms of the
 declarations it mentions. -/
-def axiomsOf (M : ℕ → Option (Entry σ)) (d : Decl σ) : List ℕ :=
+def axiomsOf (M : σ.Name → Option (Entry σ)) (d : Decl σ) : List σ.Name :=
   (if d.isAxiom then [d.name] else []) ++ d.refs.flatMap fun n ↦ ((M n).map (·.axioms)).getD []
 
 /-- The cone of the names `roots` in entries `E`: the entries that define a root, and,
 transitively, those that define a name a cone entry mentions. Cones follow statements
 and definition values (`refs` of entries), never proofs. -/
-inductive InCone (E : List (Entry σ)) (roots : List ℕ) : Entry σ → Prop
+inductive InCone (E : List (Entry σ)) (roots : List σ.Name) : Entry σ → Prop
   | root {x} : x ∈ E → (∃ n ∈ x.names, n ∈ roots) → InCone E roots x
   | step {x y} : InCone E roots y → x ∈ E → (∃ n ∈ x.names, n ∈ y.refs) → InCone E roots x
 

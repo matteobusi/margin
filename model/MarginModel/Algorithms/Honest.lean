@@ -8,7 +8,7 @@ Completeness where two roles must agree on bytes they compute separately:
   `openedOnRoot` accepts it (`openLeaf_ok`);
 * **guest and verifier**: a public journal that `run` commits passes every check of
   `verify` about the receipt: it is public, it is the image's, and its leaves are as
-  many as it says, in strictly increasing name order, with its root (`receipt_checks`).
+  many as it says, in strictly increasing name-hash order, with its root (`receipt_checks`).
   The other checks are about the lists and the configuration.
 -/
 module
@@ -69,7 +69,7 @@ theorem openLeaf_ok (P : Params σ) (inp : Input σ) (hpriv : inp.isPublic = fal
 
 /-! ## Guest and verifier -/
 
-theorem cone_sublist (E : List (Entry σ)) (roots : List ℕ) : (cone E roots).Sublist E := by
+theorem cone_sublist (E : List (Entry σ)) (roots : List σ.Name) : (cone E roots).Sublist E := by
   unfold cone
   cases h : E.length with
   | zero => exact List.nil_sublist _
@@ -90,19 +90,23 @@ theorem iface_names_nodup {inp : Input σ} (h : (names inp.pool).Nodup) :
   exact ((h1.sublist ((cone_sublist _ _).map _)).perm
     ((List.mergeSort_perm _ _).map _).symm)
 
-/-- The computed interface is in strictly increasing name order. -/
-theorem iface_sorted {inp : Input σ} (h : (names inp.pool).Nodup) :
-    inp.withCone.iface.Pairwise (·.name < ·.name) := by
-  have hs : inp.withCone.iface.Pairwise fun a b ↦ decide (a.name ≤ b.name) = true :=
+/-- The computed interface is in strictly increasing name-hash order, if the run's names
+are distinct and no two names hash alike (A2). -/
+theorem iface_sorted (hH : Function.Injective σ.nameHash) {inp : Input σ}
+    (h : (names inp.pool).Nodup) :
+    inp.withCone.iface.Pairwise (σ.nameHash ·.name < σ.nameHash ·.name) := by
+  have hs : inp.withCone.iface.Pairwise
+      fun a b ↦ decide (σ.nameHash a.name ≤ σ.nameHash b.name) = true :=
     List.pairwise_mergeSort (fun _ _ _ h1 h2 ↦ by simp_all; omega)
       (fun a b ↦ by simp; omega) _
   have hn := List.pairwise_map.1 (iface_names_nodup h)
-  exact (hs.and hn).imp fun ⟨h1, h2⟩ ↦ lt_of_le_of_ne (by simpa using h1) h2
+  exact (hs.and hn).imp fun ⟨h1, h2⟩ ↦ lt_of_le_of_ne (by simpa using h1) (hH.ne h2)
 
 /-- **The verifier accepts what the guest commits, as far as the receipt goes.** A public
 journal that `run` commits, shown with its computed interface, passes `isPublic`,
 `selfId` and `allLeaves` for its image. -/
-theorem receipt_checks {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input σ} {J : Journal}
+theorem receipt_checks (hH : Function.Injective σ.nameHash) {P : Params σ} {K : Kernels P}
+    {w : Msg} {inp : Input σ} {J : Journal}
     (hrun : run P K w inp = .ok J) (hpub : inp.isPublic = true) (V : Policy) (now : ℕ)
     (L : TrustLists) (sigs : List Msg) :
     ∀ c ∈ [VCheck.isPublic, .selfId, .allLeaves],
@@ -110,7 +114,7 @@ theorem receipt_checks {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input σ
   obtain ⟨rfl, hc⟩ := run_sound hrun
   have hnu : (names inp.withCone.pool).Nodup :=
     (List.nodup_append.1 (hc .namesUnique)).2.1
-  have hsort := iface_sorted (inp := inp) hnu
+  have hsort := iface_sorted hH (inp := inp) hnu
   intro c hc'
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hc'
   rcases hc' with rfl | rfl | rfl

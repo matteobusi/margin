@@ -144,7 +144,9 @@ Not needed (`…_needed_only`):
 - **Lean.** The syntax of statements and bodies is a parameter (`Syntax`): the protocol
   reads them only for the names they mention, so the properties hold for any syntax,
   Lean's included. What statements mean is a parameter too (any `Prop`-valued
-  semantics), constrained by A7 and A8. Names are numbers (only their equality matters).
+  semantics), constrained by A7 and A8. Names are part of the syntax
+  (`Syntax.Name`): layer 1 uses only their equality; layer 2 orders leaves and lists
+  axioms by their hash (`nameHash`), which honest runs need injective on their names (A2).
   Declarations are definitions, theorems and axioms (refused in modules); a theorem means
   its statement. `Sanity/`
   uses a toy syntax (numbers, names and sums) and evaluates equations (`toySem`, local

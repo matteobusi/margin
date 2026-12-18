@@ -13,7 +13,7 @@ variable {P : Params σ} {S : Semantics σ}
 
 /-- Two readings agree on what `x` depends on if they agree on a set of names `G` that
 holds `x`'s names and is closed under the first reading. -/
-theorem cone_agree {M M' : ℕ → Option (Entry σ)} {x : Entry σ} (G : ℕ → Prop)
+theorem cone_agree {M M' : σ.Name → Option (Entry σ)} {x : Entry σ} (G : σ.Name → Prop)
     (hbase : ∀ n ∈ x.refs, G n) (hstep : ∀ m y n, G m → M m = some y → n ∈ y.refs → G n)
     (hag : ∀ n, G n → M n = M' n) : ∀ n, DependsOn M x n → M n = M' n := by
   intro n hn
@@ -64,7 +64,7 @@ local and the environment is correct. -/
 theorem env_holds {GoodEnv : ℕ → Prop} (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv)
     {inp : Input σ} (hfr : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
     (henvd : ∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl inp.env n = some d)
-    (hge : GoodEnv inp.env) {n : ℕ} {d : Decl σ} (hd : P.envDecl inp.env n = some d)
+    (hge : GoodEnv inp.env) {n : σ.Name} {d : Decl σ} (hd : P.envDecl inp.env n = some d)
     (hsafe : d.safe = true) (hax : d.axioms ⊆ P.Ax) : S.Holds (inp.fullMeaning P) (meaning d) := by
   refine hloc _ _ _ ?_ (henv.holds _ n d hge hd hsafe hax)
   refine cone_agree (fun m ↦ P.envDecl inp.env m ≠ none) (henv.closed _ _ _ hge hd) ?_ ?_
@@ -125,7 +125,7 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
         rw [hs'D] at this
         exact hifacea this
       -- the names reached: environment names, or names this run opens from `D`
-      let G (n : ℕ) : Prop := P.envDecl inp.env n ≠ none ∨
+      let G (n : σ.Name) : Prop := P.envDecl inp.env n ≠ none ∨
         ∃ o' ∈ inp.opened, D ∈ o'.sources.map (·.dep) ∧ n ∈ o'.entry.names
       have hrefs : ∀ o' ∈ inp.opened, D ∈ o'.sources.map (·.dep) →
           ∀ n ∈ o'.entry.refs, G n := by

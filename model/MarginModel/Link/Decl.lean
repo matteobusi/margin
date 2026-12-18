@@ -28,6 +28,8 @@ variable {N E D : Type} [DeclForm N E D] [DecidableEq D]
 /-- Layer 1's syntax for CE: a statement is a statement form, a body a full declaration;
 each is read for the names it mentions, `refs`, through `ι`. -/
 abbrev ceSyntax (D : Type) [DeclForm N E D] [DecidableEq D] (ι : N → ℕ) : Syntax where
+  Name := ℕ
+  nameHash := id
   Stmt := D
   Term := D
   stmtConsts s := (DeclForm.refs s).map ι
