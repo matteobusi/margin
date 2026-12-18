@@ -93,7 +93,7 @@ name it has in `docs/protocol.md`.
 
 | Check | Without it | Attack |
 |---|---|---|
-| `envOpened` | the kernels get a declaration the environment does not have | `envOpened_needed` |
+| `envOpened` | the kernels get a declaration the environment does not have; or the environment's `unsafe def bad : 0 = 1 := bad`, which A4 does not vouch for | `envOpened_needed`, `envSafe_needed` |
 | `envClosed` | the environment's `Real.sin` is given without its `Real.pi`; the kernels trust their context | `envClosed_needed` |
 | `depReceipts` | a made-up dependency is used | `depReceipts_needed` |
 | `depsSameImage` | a dependency of the attacker's image is used, one level down | `depsSameImage_needed` |
@@ -102,6 +102,7 @@ name it has in `docs/protocol.md`.
 | `openedClosed` | a dependency's theorem is read with another dependency's `x` | `openedClosed_needed` |
 | `fresh` | a module's own `Real.pi` reads as the environment's (final run), or a dependency's own `Real.pi` is read as the environment's (module run) | `fresh_needed`, `freshDep_needed` |
 | `notReserved` | a module declares its own built-in name; the kernels compute on the built-in, a reader reads the module's | `notReserved_needed` |
+| `userKinds` | a module's `unsafe def bad : 0 = 1 := bad` is accepted and published (that no declaration is assumed is implied by `axiomsOK` and `fresh`) | `userSafe_needed` |
 | `namesUnique` | `Real.pi` is given to the kernels twice; they trust their context | `namesUnique_needed` |
 | `kernelsAccept` | an unchecked `False` is published | `kernelsAccept_needed` |
 | `axiomsOK` | a `False` proved with `sorryAx` is published; a name that resolves to nothing would add no axioms, so it refuses the run | `axiomsOK_needed` |
@@ -123,11 +124,6 @@ Not needed (`…_needed_only`):
 - `depsPrivate`: a public interface's leaves have another format and cannot be opened;
 - `depsUsed`: about what `uses` claims, not soundness (a dependency nothing is opened
   from adds nothing to the run);
-- `userKinds`, in the model only: for assumed declarations (axioms, and statement forms,
-  which kernels take as axioms: `Decl.isAxiom`), implied by `axiomsOK` and `fresh` (an
-  assumed declaration's own name is in its `ax`, and A4 makes `Ax` environment names).
-  What else it refuses (`unsafe`, `partial`, `Quot`, nested blocks) is not in the model,
-  so the protocol needs it;
 - `exportsIn`: that exports are the module's own names, and published; with `ifaceCone`
   it makes the interface exactly the cone of the exports, so the guest's computation is
   determined. It is not consent: a citer's `def w := L` puts a cited `L` in its cone;
@@ -221,7 +217,12 @@ Independent reviews found the rest:
    `refs` fixed as the draft's `Decl.refs`, normative); a consent claim a wrapper `def w := L` defeated (restated: a cite
    approval lets the citer publish what it was given); a verifier display that notation
    could fool (now normative); and gaps in the formats (canonical values, the trust
-   lists' signatures, the verifier's and the citer's inputs).
+   lists' signatures, the verifier's and the citer's inputs);
+5. no notion of safety: `envOpened` and `userKinds` refused unsafe and partial
+   declarations in the spec only, and the model's A4 made every environment declaration
+   with allowed axioms hold, safe or not (stronger than the spec's). Now `Decl.safe`, A4
+   and A7 for safe declarations only, and an attack for each check
+   (`envSafe_needed`, `userSafe_needed`).
 
 5. a verifier configuration and lists that A4 rules out but the algorithm accepted (a
    threshold of `0`, an empty policy, an image listed twice: now `configOK` and

@@ -185,9 +185,8 @@ theorem lists_unsatisfiable (V : Policy) (h : V.threshold = 0) (KP : ℕ → Pro
 /-! ## Checks the properties do not need
 
 Both properties hold for an image that skips the checks `depsPrivate`, `depsUsed`,
-`userKinds`, `exportsIn`, `coneEnv` and `kernelsNonempty`, and a verifier that skips
-`configOK`, `listsOK`, `recent` and `kernelsListed`. (`userKinds` is only redundant for what the model has: it
-also refuses `unsafe`, `partial`, `Quot` and nested blocks, which the model lacks.)
+`exportsIn`, `coneEnv` and `kernelsNonempty`, and a verifier that skips `configOK`,
+`listsOK`, `recent` and `kernelsListed`.
 `Sanity/` breaks a property without each of the other checks. -/
 
 theorem verifier_sound_needed_only (hE : Execution (guestWith P Good Check.Needed) KP Ap B)

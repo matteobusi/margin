@@ -161,6 +161,38 @@ theorem envOpened_needed : Attack (without .envOpened) V0 (fun _ ↦ True) Prove
   oneRunFalse (J := out P inpEO) (d := falseThm 1) rfl (withApproval (goodRun (by run_checks)))
     (by simp only [inpEO]; verifier_checks)
 
+/-- **`envOpened` must refuse what is not safe.** The correct environment `5` has
+`unsafe def bad : 0 = 1 := bad` (A4 vouches only for safe declarations). Opened, it is on
+`env_root`, so the rest of `envOpened` passes; the kernels trust it, and accept `False`
+proved from it. -/
+def inpES : Input :=
+  { base with
+    envOpened := [unsafeBad]
+    user := [falseThm 1 [] 103]
+    iface := [falseThm 1 [] 103].map meaning }
+theorem envSafe_needed :
+    Attack (without .envOpened) V0 (fun _ ↦ True) ProvesFalse ∧
+    ∀ d ∈ inpES.envOpened, ∀ n ∈ d.names, P.envDecl inpES.env n = some d :=
+  ⟨oneRunFalse (J := out P inpES) (d := falseThm 1 [] 103) rfl
+    (withApproval (goodRun (by run_checks))) (by simp only [inpES]; verifier_checks),
+   by decide +kernel⟩
+
+/-- **`userKinds` must refuse what is not safe.** The module is
+`unsafe def bad : 0 = 1 := bad`: no axiom, no statement form, so the rest of `userKinds`
+passes; a kernel accepts it (as Lean's does: an unsafe definition may be recursive), and
+it is published. -/
+def userBad : Decl := { unsafeBad with name := 1, body := .const 1 }
+def inpUS : Input :=
+  { base with
+    user := [userBad]
+    iface := [userBad].map meaning }
+theorem userSafe_needed :
+    Attack (without .userKinds) V0 (fun _ ↦ True) ProvesFalse ∧
+    ∀ d ∈ inpUS.user, d.isAxiom = false :=
+  ⟨oneRunFalse (J := out P inpUS) (d := userBad) rfl
+    (withApproval (goodRun (by run_checks))) (by simp only [inpUS]; verifier_checks),
+   by decide +kernel⟩
+
 /-- Discharges `kernelsAccept` for a context that is not well scoped: the toy kernels,
 like nanoda, trust their context and then accept anything. -/
 macro "trusting_kernels" h:term : tactic => `(tactic| (

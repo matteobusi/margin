@@ -77,7 +77,9 @@ declarations `D` that read back one way (`Codec N`, `Codec D`); `E` are expressi
 * `assumed d`: whether a kernel takes `d` without checking it: an axiom or a statement
   form (the guest refuses these in modules, `userKinds`, and counts them in `ax(d)`).
   Normative as the draft's `Decl.assumed` (the laws alone would let an axiom be
-  unassumed).
+  unassumed);
+* `safe d`: whether `d` is safe: a definition whose safety is `safe`, or any other
+  declaration not marked `unsafe`. Normative as the draft's `Decl.safe`.
 
 The laws: `header` and `entry` keep the key, the names and the kind; **a statement form is
 determined by the key, universe parameters, type and kind** (`header_det`), has no body,
@@ -104,6 +106,7 @@ class DeclForm (N E : outParam Type) (D : Type) where
   entry : D → D
   isStmt : D → Bool
   assumed : D → Bool
+  safe : D → Bool
   key_header : ∀ d, key (header d) = key d
   key_entry : ∀ d, key (entry d) = key d
   names_header : ∀ d, names (header d) = names d

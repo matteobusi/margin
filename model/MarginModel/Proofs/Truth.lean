@@ -33,7 +33,7 @@ theorem RunOK.facts {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {i e : ℕ} 
     WellScoped (inp.context ++ inp.user.map meaning) ∧ inp.env = e ∧
       (∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl e n = some d) ∧ inp.iface ⊆ inp.pool := by
   cases h with
-  | mk _ _ _ he henvd hacc _ _ _ hctx _ _ _ hiface _ _ =>
+  | mk _ _ _ he henvd hacc _ _ _ hctx _ _ _ hiface _ _ _ _ =>
     exact ⟨hres k _ _ hks (hacc k hk) hctx, he, henvd, hiface⟩
 
 /-- An opened declaration is one of the run's. -/
@@ -59,14 +59,14 @@ theorem fullMeaning_completes {inp : Input σ} (hws : WellScoped (inp.context ++
     · exact .inl rfl
   · exact .inl (fullMeaning_pool (scope_nodup hws) h hn)
 
-/-- An environment declaration with allowed axioms holds, read in full, if meaning is
+/-- A safe environment declaration with allowed axioms holds, read in full, if meaning is
 local and the environment is correct. -/
 theorem env_holds {GoodEnv : ℕ → Prop} (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv)
     {inp : Input σ} (hfr : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
     (henvd : ∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl inp.env n = some d)
     (hge : GoodEnv inp.env) {n : ℕ} {d : Decl σ} (hd : P.envDecl inp.env n = some d)
-    (hax : d.axioms ⊆ P.Ax) : S.Holds (inp.fullMeaning P) (meaning d) := by
-  refine hloc _ _ _ ?_ (henv.holds _ n d hge hd hax)
+    (hsafe : d.safe = true) (hax : d.axioms ⊆ P.Ax) : S.Holds (inp.fullMeaning P) (meaning d) := by
+  refine hloc _ _ _ ?_ (henv.holds _ n d hge hd hsafe hax)
   refine cone_agree (fun m ↦ P.envDecl inp.env m ≠ none) (henv.closed _ _ _ hge hd) ?_ ?_
   · intro m y n hm hy hn
     obtain ⟨d', hd'⟩ := Option.ne_none_iff_exists'.1 hm
@@ -90,7 +90,7 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
   have hfr := h.pool_fresh
   have hnr := h.pool_notReserved
   induction h with
-  | mk inp below _ he henvd hacc hax _ _ hctx_ws hclosed hfresh _ _ hrun hopen ih =>
+  | mk inp below _ he henvd hacc hax _ _ hctx_ws hclosed hfresh _ _ hrun hopen hes hus ih =>
     subst he
     -- no module declaration is an axiom (K4): its own name would be in its axioms, which
     -- are environment names, but its names are fresh
@@ -164,7 +164,8 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
       · rw [envEntry_name, fullMeaning_env hfr henvd (henvd d hd d.name (by simp [Decl.names]))]
           at hy'
         cases hy'
-        exact env_holds hloc henv hfr henvd hge (henvd d hd d.name (by simp [Decl.names])) hax'
+        exact env_holds hloc henv hfr henvd hge (henvd d hd d.name (by simp [Decl.names]))
+          (hes d hd) hax'
       · rw [fullMeaning_pool (scope_nodup hws) (opened_pool ho) (by simp [Entry.names])] at hy'
         cases hy'
         exact hOpen o ho hax'
@@ -189,7 +190,7 @@ theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : �
           · exact absurd hb (hnr _ h' n hn)
         · simp [envMeaning, hd] at hy
     have huser := hsound k _ _ hks (hacc k hk) hctx_ws _
-      (fullMeaning_completes hws hfr henvd) hstd hctx hkinds
+      (fullMeaning_completes hws hfr henvd) hstd hctx hkinds hus
     intro x hx hax'
     simp only [Input.pool, List.mem_append, List.mem_map] at hx
     rcases hx with ⟨o, ho, rfl⟩ | ⟨d, hd, rfl⟩

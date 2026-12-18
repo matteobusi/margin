@@ -132,7 +132,7 @@ theorem final_meaning {GoodEnv : ℕ → Prop} {inp : Input σ} {w : Msg}
     exact resolve_of_mem hnodup (List.mem_append_right _ (hpool hx)) hn
   have hFiface : ∀ x ∈ inp.iface, ∀ n ∈ x.names, inp.fullMeaning P n = some x :=
     fun x hx n hn ↦ fullMeaning_pool hnodF (hpool hx) hn
-  have henvd := hc .envOpened (by decide)
+  have henvd := fun d hd ↦ (hc .envOpened (by decide) d hd).2
   have hFenv : ∀ {n d}, P.envDecl inp.env n = some d → inp.fullMeaning P n = some (meaning d) :=
     fullMeaning_env hfresh henvd
   -- names the statements reach: interface names and environment names

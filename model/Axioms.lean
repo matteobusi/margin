@@ -21,6 +21,8 @@ open MarginModel
 #print axioms Sanity.axiomsOK_needed
 #print axioms Sanity.ifaceCone_needed
 #print axioms Sanity.envOpened_needed
+#print axioms Sanity.envSafe_needed
+#print axioms Sanity.userSafe_needed
 #print axioms Sanity.envClosed_needed
 #print axioms Sanity.namesUnique_needed
 #print axioms Sanity.notReserved_needed

@@ -78,6 +78,10 @@ structure Decl (σ : Syntax) where
   /-- Assumed: its statement is taken without checking, its body ignored. In Lean, an axiom
   or a statement form (a kernel takes both as axioms). -/
   isAxiom : Bool := false
+  /-- Safe, in Lean's sense: not `unsafe` and not `partial`. Lean's kernel never lets a safe
+  declaration mention one that is not, and checks less of those that are not (an `unsafe`
+  definition may be recursive, so `unsafe def bad : False := bad` is accepted). -/
+  safe : Bool := true
   axioms : List ℕ
   deriving DecidableEq
 
@@ -553,8 +557,9 @@ inductive Check where
 
 /-- What each check requires of input `inp`, on witness `w`. -/
 def Check.holds (P : Params σ) (w : Msg) (inp : Input σ) : Check → Prop
-  -- 1. The environment openings are on `env_root`, in dependency order.
-  | .envOpened => ∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl inp.env n = some d
+  -- 1. The environment openings are safe and on `env_root`, in dependency order. (A4
+  -- vouches only for safe declarations.)
+  | .envOpened => ∀ d ∈ inp.envOpened, d.safe = true ∧ ∀ n ∈ d.names, P.envDecl inp.env n = some d
   | .envClosed => InOrder (inp.envOpened.map inp.envEntry)
   -- 2. Each dependency's receipt is in the witness; it was made by image `self`, over the
   -- same environment, and is private. Each opening is on the root of each of its
@@ -573,11 +578,12 @@ def Check.holds (P : Params σ) (w : Msg) (inp : Input σ) : Check → Prop
   | .fresh => ∀ d ∈ inp.user, ∀ n ∈ d.names, P.envDecl inp.env n = none
   | .notReserved => ∀ d ∈ inp.user, ∀ n ∈ d.names, n ∉ P.builtinNames
   | .namesUnique => (inp.envNames ++ inp.names).Nodup
-  -- 4. No module declaration is assumed: no axiom, no statement form (K4). (In the model,
-  -- implied by `axiomsOK` and `fresh`: an assumed declaration's own name is in its `ax`,
-  -- and `Ax` holds environment names. In Lean it also refuses `unsafe`, `partial`, `Quot`
-  -- and nested blocks, which the model does not have: needed there.)
-  | .userKinds => ∀ d ∈ inp.user, d.isAxiom = false
+  -- 4. Every module declaration is safe (A7 is only about safe modules), and none is
+  -- assumed: no axiom, no statement form (K4). (That none is assumed is also implied by
+  -- `axiomsOK` and `fresh`: an assumed declaration's own name is in its `ax`, and `Ax`
+  -- holds environment names. In Lean it also refuses `Quot` and nested blocks, which the
+  -- model does not have.)
+  | .userKinds => ∀ d ∈ inp.user, d.isAxiom = false ∧ d.safe = true
   -- 5. Each chosen kernel accepts the module, after the context.
   | .kernelsAccept => ∀ k ∈ inp.kernels, P.Accepts k inp.context inp.user
   -- 6. Each declaration records its `ax(d)`, which has only allowed axioms; a name it
@@ -614,12 +620,11 @@ def guestWith (P : Params σ) (Good : ℕ → Prop) (run : Check → Prop) : Gue
 guest) runs every check. -/
 def guest (P : Params σ) (Good : ℕ → Prop) : Guest := guestWith P Good fun _ ↦ True
 
-/-- The checks the properties need. The others (`depsPrivate`, `depsUsed`, `userKinds`,
-`exportsIn`, `coneEnv`, `kernelsNonempty`) are not needed in the model: `Properties.lean`
-proves the properties for an image that skips them. (`userKinds` is needed in the
-protocol, for what the model lacks.) -/
+/-- The checks the properties need. The others (`depsPrivate`, `depsUsed`, `exportsIn`,
+`coneEnv`, `kernelsNonempty`) are not needed in the model: `Properties.lean` proves the
+properties for an image that skips them. -/
 abbrev Check.Needed (c : Check) : Prop :=
-  c ∉ [Check.depsPrivate, .depsUsed, .userKinds, .exportsIn, .coneEnv, .kernelsNonempty]
+  c ∉ [Check.depsPrivate, .depsUsed, .exportsIn, .coneEnv, .kernelsNonempty]
 
 /-! ## 7. What the verifier checks -/
 
@@ -768,7 +773,8 @@ def Completes (K M : ℕ → Option (Entry σ)) : Prop :=
 names as the first declaration of that name in the context, then in the module; some
 context entries may be statements only. Given a well-scoped context (K1), take any
 reading `M` that completes the kernel's, in which built-in names are standard (K3) and
-every context name with allowed axioms holds. If the module has no axioms (K4), every
+every context name with allowed axioms holds. If the module is safe and has no axioms
+(K4), every
 declaration a sound kernel accepts that records the axioms of what it mentions, all
 allowed, holds in `M`. (K4 lets a kernel that accepts user axioms, such as nanoda in
 Margin's configuration, be sound.)
@@ -781,7 +787,7 @@ def KernelsSound (P : Params σ) (S : Semantics σ) (Sound : ℕ → Prop) : Pro
   ∀ k ctx user, Sound k → P.Accepts k ctx user → WellScoped ctx →
     ∀ M, Completes (resolve (ctx ++ user.map meaning)) M → BuiltinsStd P M →
     (∀ y ∈ ctx, ∀ y', M y.name = some y' → y'.axioms ⊆ P.Ax → S.Holds M y') →
-    (∀ d ∈ user, d.isAxiom = false) → ∀ d ∈ user, axiomsOf (resolve (ctx ++ user.map meaning)) d ⊆ d.axioms → d.axioms ⊆ P.Ax →
+    (∀ d ∈ user, d.isAxiom = false) → (∀ d ∈ user, d.safe = true) → ∀ d ∈ user, axiomsOf (resolve (ctx ++ user.map meaning)) d ⊆ d.axioms → d.axioms ⊆ P.Ax →
       S.Holds M (meaning d)
 
 /-- **Assumption A7, the verifier's part.** Some clause of the verifier's policy has only
@@ -796,10 +802,10 @@ def EnvsClosed (P : Params σ) (GoodEnv : ℕ → Prop) : Prop :=
 
 /-- What correct environments are (part of A4). -/
 structure EnvsCorrect (P : Params σ) (S : Semantics σ) (GoodEnv : ℕ → Prop) : Prop where
-  /-- Every declaration with allowed axioms holds, its names read as the environment's.
-  (Every Lean environment has `sorryAx`, which states `False`; its axioms are not
-  allowed.) -/
-  holds : ∀ e n d, GoodEnv e → P.envDecl e n = some d → d.axioms ⊆ P.Ax →
+  /-- Every safe declaration with allowed axioms holds, its names read as the
+  environment's. (Every Lean environment has `sorryAx`, which states `False`; its axioms
+  are not allowed. A declaration that is not safe may state anything.) -/
+  holds : ∀ e n d, GoodEnv e → P.envDecl e n = some d → d.safe = true → d.axioms ⊆ P.Ax →
     S.Holds (envMeaning P e) (meaning d)
   /-- The allowed axioms are environment declarations. -/
   axioms : ∀ e n, GoodEnv e → n ∈ P.Ax → P.envDecl e n ≠ none
@@ -823,7 +829,8 @@ inductive Valid (G : Guest) (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop) (i :
 * The run was made by image `i`, over environment `e`, and its environment declarations
   are `e`'s.
 * Every kernel in `Ks` accepted its module; its declarations record the axioms of what
-  they mention, all allowed, and none is an axiom.
+  they mention, all allowed, and none is an axiom. Its environment declarations and its
+  module are safe.
 * Every dependency of another owner was approved by that owner, if uncompromised.
 * Its context is well scoped (K1), its openings are closed, its own names are neither
   environment names nor built-in names, and its interface is its declarations.
@@ -845,6 +852,7 @@ inductive RunOK (P : Params σ) (i : ℕ) (KP : ℕ → Prop) (Ap : ℕ → Msg 
       (∀ d ∈ inp.deps, RunOK P i KP Ap e Ks (below d)) →
       (∀ o ∈ inp.opened, o.sources ≠ [] ∧ ∀ s ∈ o.sources,
         s.dep ∈ inp.deps ∧ o.entry ∈ (below s.dep).iface) →
+      (∀ d ∈ inp.envOpened, d.safe = true) → (∀ d ∈ inp.user, d.safe = true) →
       RunOK P i KP Ap e Ks inp
 
 /-- Run `r` is in the tree of run `inp`: it is `inp`, or it is in the tree of a run that

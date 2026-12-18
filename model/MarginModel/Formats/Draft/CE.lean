@@ -317,6 +317,14 @@ def Decl.assumed : Decl → Bool
   | .axiom .. | .stmt .. => true
   | _ => false
 
+/-- Safe: a definition whose safety is `safe`, or any other declaration not marked
+`unsafe`. (A statement form is only made of a theorem, a safe definition or a safe
+opaque constant.) -/
+def Decl.safe : Decl → Bool
+  | .axiom _ u | .opaque _ _ u _ | .induct _ _ _ u => !u
+  | .defn _ _ _ s _ => s == .safe
+  | .thm .. | .quot | .stmt .. => true
+
 def quotName : Name := .str .anonymous "Quot"
 
 /-- `names(d)`. For a block: its types, their constructors, their recursors. (This draft
@@ -388,6 +396,7 @@ instance : DeclForm Name Expr Decl where
   entry := Decl.entry
   isStmt := Decl.isStmt
   assumed := Decl.assumed
+  safe := Decl.safe
   key_header d := by
     cases d with
     | defn c v h s all => cases s <;> rfl

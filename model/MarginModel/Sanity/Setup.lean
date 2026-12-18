@@ -2,13 +2,15 @@
 # Sanity checks: the setting
 
 A hash satisfying A2, a semantics satisfying A8, and toy parameters. Statements are
-evaluated: a kernel accepts any axiom, a declaration that holds, or anything if its
+evaluated: a kernel accepts any axiom, any declaration that is not safe, a declaration that holds, or anything if its
 context states something false, or anything proved with axiom `0` (`sorryAx`); the axiom
 policy refuses axiom `0`. Such a kernel is sound (A7, which assumes no module axioms:
 K4), and resolves names (A6).
 
 * Image `7` is Margin's guest; image `9` is the attacker's.
-* Environment `5` is correct: `100` is `Real.pi := 3`, `101` is `Real.sin := Real.pi + 1`.
+* Environment `5` is correct: `100` is `Real.pi := 3`, `101` is `Real.sin := Real.pi + 1`;
+  `103` is `unsafe def bad : 0 = 1 := bad`, which A4 allows (it vouches only for safe
+  declarations).
   Environment `6` is not: it has a theorem `102` of `False`.
 * List signer `2` signs the lists `L0`: image `7` with kernel `0`, environment `5`.
 * Nobody is compromised.
@@ -376,11 +378,18 @@ def sorryAx : Decl := thm 0 (.num 0) (.num 1) [0]
 def piDecl : Decl := defn 100 (.num 3)
 def sinDecl : Decl := defn 101 (.add (.const 100) (.num 1))
 def badAxiom : Decl := thm 102 (.num 0) (.num 1)
+/-- `unsafe def bad : 0 = 1 := bad`: Lean's kernel accepts it, since an `unsafe`
+definition may be recursive. A correct environment may have it: A4 vouches only for safe
+declarations. -/
+def unsafeBad : Decl :=
+  { name := 103, stmt := .eq (.num 0) (.num 1), body := .const 103, isThm := false,
+    safe := false, axioms := [] }
 
 def envDecl : ℕ → ℕ → Option Decl
   | 5, 0 => some sorryAx
   | 5, 100 => some piDecl
   | 5, 101 => some sinDecl
+  | 5, 103 => some unsafeBad
   | 6, 102 => some badAxiom
   | 8, 102 => some badAxiom
   | _, _ => none
@@ -398,7 +407,7 @@ does in Margin's configuration), a declaration that holds, or anything whose pro
 mentions a declaration of the context that states something false. It knows nothing of
 axiom sets: the guest computes them. -/
 def ToyAccepts (ctx : List Entry) (user : List Decl) : Prop :=
-  ∀ d ∈ user, d.isAxiom = true ∨
+  ∀ d ∈ user, d.isAxiom = true ∨ d.safe = false ∨
     holdsB (kview (resolve (ctx ++ user.map meaning))) (meaning d) = true ∨
     ∃ n ∈ d.body.consts, ∃ y ∈ ctx, y.name = n ∧
       falseB (kview (resolve (ctx ++ user.map meaning))) y = true
@@ -481,11 +490,12 @@ theorem kview_completes {K M : ℕ → Option Entry} (hc : Completes K M) (hstd 
   · exact hc n y hy
 
 theorem P_sound : KernelsSound P toySem AllSound := by
-  intro k ctx user _ hacc hws M hcomp hstd hctx hkinds d hd hrec hax
+  intro k ctx user _ hacc hws M hcomp hstd hctx hkinds hsafe d hd hrec hax
   obtain ⟨hall, h⟩ := hacc hws
   have hcK := kview_completes hcomp hstd
-  rcases h d hd with h | h | ⟨n, hn, y, hy, rfl, hf⟩
+  rcases h d hd with h | h | h | ⟨n, hn, y, hy, rfl, hf⟩
   · simp [hkinds d hd] at h
+  · simp [hsafe d hd] at h
   · exact holds_mono hcK (holdsB_sound h)
   · have hK : resolve (ctx ++ user.map meaning) y.name = some y :=
       resolve_of_mem hall.nodup (List.mem_append_left _ hy) (by simp [Entry.names])
@@ -498,11 +508,11 @@ theorem P_sound : KernelsSound P toySem AllSound := by
 
 theorem P_envs_correct : EnvsCorrect P toySem GoodEnv0 := by
   refine ⟨?_, ?_, ?_, ?_⟩
-  · rintro e n d rfl h hax
+  · rintro e n d rfl h hsafe hax
     simp only [P, envDecl] at h
     split at h <;> cases h
     · exact absurd (hax (a := 0) (by simp [sorryAx, thm])) (by simp [P])
-    all_goals simp_all [toySem, toyHolds, meaning, piDecl, sinDecl, defn]
+    all_goals simp_all [toySem, toyHolds, meaning, piDecl, sinDecl, unsafeBad, defn]
   · simp [P]
   · rintro e n d rfl h hb
     simp only [P, Params.builtinNames, seven, defn, Decl.names, List.flatMap_cons,
@@ -513,7 +523,7 @@ theorem P_envs_correct : EnvsCorrect P toySem GoodEnv0 := by
     simp only [P, envDecl] at h
     split at h <;> cases h <;>
       simp_all [meaning, Entry.refs, Stmt.consts, Term.consts, sorryAx, piDecl, sinDecl, thm,
-        defn, P, envDecl]
+        unsafeBad, defn, P, envDecl]
 
 /-! ## Lists and verifiers -/
 

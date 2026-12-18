@@ -45,6 +45,7 @@ def declOf (d : D) (A : List N) : Decl (ceSyntax D ι) where
   body := d
   isThm := DeclForm.kind d == .thm
   isAxiom := DeclForm.assumed d
+  safe := DeclForm.safe d
   axioms := A.map ι
 
 /-- The CE declaration a layer-1 entry stands for: its body if it has one, else its

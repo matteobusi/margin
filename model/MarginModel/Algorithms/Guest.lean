@@ -70,8 +70,8 @@ structure Kernels (P : Params σ) where
 /-- One step: whether check `c` passes, on witness `w` and input `inp` (whose interface
 is already computed). -/
 def gcheck (P : Params σ) (K : Kernels P) (w : Msg) (inp : Input σ) : Check → Bool
-  -- 1. The environment openings: on `env_root`; each mentions only earlier names.
-  | .envOpened => inp.envOpened.all fun d ↦ d.names.all fun n ↦ P.envDecl inp.env n = some d
+  -- 1. The environment openings: safe, on `env_root`; each mentions only earlier names.
+  | .envOpened => inp.envOpened.all fun d ↦ d.safe && d.names.all fun n ↦ P.envDecl inp.env n = some d
   | .envClosed => allPrefix (fun A e ↦ e.refs.all fun n ↦ n ∈ e.names ∨ n ∈ names A)
       (inp.envOpened.map inp.envEntry)
   -- 2. The dependencies: receipts of image `self`, same environment, private. Each
@@ -91,8 +91,8 @@ def gcheck (P : Params σ) (K : Kernels P) (w : Msg) (inp : Input σ) : Check �
   | .fresh => inp.user.all fun d ↦ d.names.all fun n ↦ P.envDecl inp.env n = none
   | .notReserved => inp.user.all fun d ↦ d.names.all fun n ↦ n ∉ P.builtinNames
   | .namesUnique => (inp.envNames ++ inp.names).Nodup
-  -- 4. Nothing assumed. 5. Every chosen kernel accepts.
-  | .userKinds => inp.user.all fun d ↦ !d.isAxiom
+  -- 4. Nothing assumed, everything safe. 5. Every chosen kernel accepts.
+  | .userKinds => inp.user.all fun d ↦ !d.isAxiom && d.safe
   | .kernelsAccept => inp.kernels.all fun k ↦ K.check k inp.context inp.user
   -- 6. Each declaration records its axioms, all allowed (with names resolved over the
   -- whole module, as layer 1; the spec resolves over earlier declarations only). A name

@@ -17,7 +17,8 @@ The properties are not vacuous, and each check is needed.
 * `Sanity/Attacks.lean`: for each check of the image or the verifier that the properties
   need (except `policy`, which `Accepted` restates, and the leaf checks below), an
   execution without it in which a leaf states `False` or is false, or an owner never
-  approved.
+  approved. For the safety parts of `envOpened` and `userKinds`, the rest of the check
+  passes (`envSafe_needed`, `userSafe_needed`).
 * `Sanity/Meaning.lean`: for `fresh` and `coneClosed`, a final run without
   it whose leaves do not mean what the kernels checked.
 * `Sanity/Capture.lean`: two executions in which a dependency's theorem is read with
