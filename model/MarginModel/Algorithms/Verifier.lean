@@ -7,7 +7,8 @@ on what it actually receives, as a function that can be run.
 
 What it receives:
 * its configuration `V` (`Policy`), and the current time `now`;
-* the trust lists `L`, and the signature file: a list of signatures (`sigs`);
+* the manifest `L` and the signature file: a list of signatures (`sigs`) (with
+  `--recheck`, `V.useManifest` is false, and neither is used);
 * the receipt of image `i` with journal `J`;
 * the published leaves `shown`.
 
@@ -39,34 +40,32 @@ def sigsMsg : List Msg → Msg
   | [] => .τ
   | m :: ms => .pair m (sigsMsg ms)
 
-/-- The trusted signers with a signature on `L` in the file, each once. -/
-def validSigners (V : Policy) (L : TrustLists) (sigs : List Msg) : List ℕ :=
-  (V.signers.filter fun s ↦ Msg.sig s (.lists L) ∈ sigs).dedup
-
 /-- One step: whether check `c` passes. -/
 def vcheck (P : Params σ) (V : Policy) (now : ℕ) (L : TrustLists) (sigs : List Msg) (i : ℕ)
     (J : Journal) (shown : List (Entry σ)) : VCheck → Bool
-  -- The configuration is usable; the lists name each image and environment once.
-  | .configOK => V.signers ≠ [] ∧ 0 < V.threshold ∧ V.require ≠ [] ∧ V.require.all (· ≠ []) ∧
+  -- The configuration is usable; the manifest and the pinned entries each name each
+  -- image and environment once.
+  | .configOK => V.require ≠ [] ∧ V.require.all (· ≠ []) ∧
       V.envRequire ≠ [] ∧ V.envRequire.all (· ≠ [])
-  | .listsOK => (L.checkers.map (·.image)).Nodup ∧ (L.envs.map (·.root)).Nodup
-  -- The lists: signed by `threshold` trusted signers, recent enough, not expired.
-  | .signed => V.threshold ≤ (validSigners V L sigs).length
-  | .recent => V.minSeq ≤ L.sequence ∧ now < L.notAfter
-  -- The image: listed and not revoked; the journal is its own and public.
-  | .imageListed => L.checkers.any fun c ↦ c.image = i ∧ c.status ≠ .revoked
+  | .listsOK => (L.checkers.map (·.image)).Nodup ∧ (L.envs.map (·.root)).Nodup ∧
+      (V.pinnedImages.map (·.image)).Nodup ∧ (V.pinnedEnvs.map (·.root)).Nodup
+  -- The manifest, if used: signed by Margin's list key, recent enough, not expired.
+  | .signed => V.useManifest → Msg.sig V.listKey (.lists L) ∈ sigs
+  | .recent => V.useManifest → V.minSeq ≤ L.sequence ∧ now < L.notAfter
+  -- The image: trusted and not revoked; the journal is its own and public.
+  | .imageListed => (V.images L).any fun c ↦ c.image = i ∧ c.status ≠ .revoked
   | .isPublic => J.isPublic
   | .selfId => J.self = i
   -- The kernels: each listed for the image; the policy's clauses each met.
   | .kernelsListed => J.kernels.all fun k ↦
-      L.checkers.any fun c ↦ c.image = i ∧ c.status ≠ .revoked ∧ k ∈ c.kernels
+      (V.images L).any fun c ↦ c.image = i ∧ c.status ≠ .revoked ∧ k ∈ c.kernels
   | .policy => V.require.all fun c ↦ c.any (· ∈ J.kernels)
   -- The environment: listed and not revoked. Image and environment of the verifier's
   -- version; the image built with the version's axioms.
-  | .envListed => L.envs.any fun e ↦ e.root = J.env ∧ e.status ≠ .revoked ∧
+  | .envListed => (V.envs L).any fun e ↦ e.root = J.env ∧ e.status ≠ .revoked ∧
       V.envRequire.all fun c ↦ c.any (· ∈ e.checkedBy)
-  | .formats => (L.checkers.all fun c ↦ c.image = i → c.format = V.format ∧ c.axioms = P.Ax) ∧
-      L.envs.all fun e ↦ e.root = J.env → e.format = V.format
+  | .formats => ((V.images L).all fun c ↦ c.image = i → c.format = V.format ∧ c.axioms = P.Ax) ∧
+      (V.envs L).all fun e ↦ e.root = J.env → e.format = V.format
   -- The leaves: as many as the journal says, in strictly increasing name order; their
   -- tree's root is the journal's.
   | .allLeaves => shown.length = J.size ∧ shown.Pairwise (·.name < ·.name) ∧
@@ -94,10 +93,8 @@ theorem subterm_sigsMsg {m : Msg} : ∀ {sigs : List Msg}, m ∈ sigs → m ⊏ 
 theorem vcheck_sound {P : Params σ} {V now L sigs i J shown} {c : VCheck}
     (h : vcheck P V now L sigs i J shown c = true) : c.holds P V L (sigsMsg sigs) i J shown := by
   cases c <;> simp_all [vcheck, VCheck.holds]
-  case signed =>
-    refine ⟨validSigners V L sigs, List.nodup_dedup _, h, fun s hs ↦ ?_, fun s hs ↦ ?_⟩
-    · exact (List.mem_filter.1 (List.mem_dedup.1 hs)).1
-    · exact subterm_sigsMsg (by simpa using (List.mem_filter.1 (List.mem_dedup.1 hs)).2)
+  case signed => exact fun hu ↦ subterm_sigsMsg ((h.resolve_left (by simp [hu])))
+  case recent => exact fun hu ↦ (h.resolve_left (by simp [hu])).1
   case formats =>
     exact ⟨fun c hc hi ↦ ((h.1 c hc).resolve_left (not_not.2 hi)).1,
       fun e he hr ↦ (h.2 e he).resolve_left (not_not.2 hr)⟩

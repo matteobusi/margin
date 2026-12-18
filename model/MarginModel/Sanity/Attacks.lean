@@ -8,7 +8,7 @@ states `False` (`ProvesFalse`), an owner never approved (`OwnerNotApproved`,
 `Properties.verifier_sound` rule these out.
 
 In every attack nobody is compromised, kernels are sound (`P_sound`), the correct
-environment states nothing false (`P_envs_correct`), and the list signer `2` signs only the
+environment states nothing false (`P_envs_correct`), and Margin's list key `2` signs only the
 honest lists `L0`: the hypotheses of the properties hold.
 -/
 module
@@ -22,7 +22,7 @@ namespace MarginModel.Sanity
 
 open MarginModel StrandsLean Node Bundle
 
-/-- An attack: an execution of guest `G`, in which nobody is compromised and signer `2`
+/-- An attack: an execution of guest `G`, in which nobody is compromised and the list key `2`
 signs only `L0`, where a verifier with policy `V` that runs the checks `vrun` accepts
 journal `J` with leaves `shown`, and `bad` holds. -/
 def Attack (G : Guest) (V : Policy) (vrun : VCheck → Prop)
@@ -96,8 +96,8 @@ macro "verifier_checks" : tactic => `(tactic| (
     | exact absurd rfl hc.1
     | exact absurd rfl hc.2
     | (simp [VCheck.holds, V0, L0, out, ifaceTree, List.mapIdx, HashFn.root, HashFn.climb,
-        Tree.ofList, P, shown1, shown2, base, privRun, openIn, fakeDep, meaning, List.mapIdx.go]
-       try exact ⟨[2], by simp⟩)))
+        Tree.ofList, P, shown1, shown2, base, privRun, openIn, fakeDep, meaning, List.mapIdx.go,
+        Policy.images, Policy.envs])))
 
 /-- An honest prover whose private witness holds the owner's approval of `J`. -/
 theorem withApproval {G : Guest} {i id : ℕ} {r : Msg} {J : Journal}
@@ -387,8 +387,8 @@ def J9 (kernels : List ℕ) : Journal :=
 def L9 : TrustLists :=
   { sequence := 0, notAfter := 1, checkers := [⟨9, [0], 1, [], .accepted⟩], envs := [⟨5, 1, [0], .accepted⟩] }
 
-/-- **Without `signed`**, lists signed by signer `3`, whom the verifier does not trust,
-accept the attacker's image. -/
+/-- **Without `signed`**, lists signed by key `3`, not Margin's list key, accept the
+attacker's image. -/
 theorem signed_needed : Attack full V0 (· ≠ .signed) ProvesFalse :=
   ⟨fun a m ↦ a = 3 ∧ m = .lists L9, run1 L9 3 9 (J9 [0]), by simp,
     run1_exec (.inr ⟨rfl, rfl⟩) (attackerProve (badRun (by decide))),

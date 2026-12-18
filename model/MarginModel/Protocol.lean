@@ -628,19 +628,32 @@ abbrev Check.Needed (c : Check) : Prop :=
 
 /-! ## 7. What the verifier checks -/
 
-/-- A verifier's configuration: the list signers it trusts and the threshold `k` of
-`k`-of-`n`, the lowest list `sequence` it accepts, and its kernel policy (allow-list
-clauses: a journal passes if, for every clause, it lists at least one kernel of that
-clause; `[[a], [b]]` requires both `a` and `b`, `[[a, b]]` either); the same over the
-checkers of the environment (`env_require`); and the format version it checks the
-receipt against. -/
+/-- A verifier's configuration: Margin's list key; whether it uses the signed manifest
+(not with `--recheck`); its pinned entries, which its operator recomputed (a rebuilt
+image, a re-exported environment) and which it trusts without a signature; the lowest
+list `sequence` it accepts; its kernel policy (allow-list clauses: a journal passes if,
+for every clause, it lists at least one kernel of that clause; `[[a], [b]]` requires both
+`a` and `b`, `[[a, b]]` either); the same over the checkers of the environment
+(`env_require`); and the format version it checks the receipt against. -/
 structure Policy where
-  signers : List ℕ
-  threshold : ℕ
+  listKey : ℕ
+  useManifest : Bool := true
+  pinnedImages : List ImageEntry := []
+  pinnedEnvs : List EnvEntry := []
   minSeq : ℕ
   require : List (List ℕ)
   envRequire : List (List ℕ)
   format : ℕ
+
+/-- The image entries the verifier trusts: its pinned ones, then the manifest's if it
+uses the manifest. -/
+def Policy.images (V : Policy) (L : TrustLists) : List ImageEntry :=
+  V.pinnedImages ++ if V.useManifest then L.checkers else []
+
+/-- The environment entries the verifier trusts: its pinned ones, then the manifest's if
+it uses the manifest. -/
+def Policy.envs (V : Policy) (L : TrustLists) : List EnvEntry :=
+  V.pinnedEnvs ++ if V.useManifest then L.envs else []
 
 /-- The checks of the verifier, in the order of `docs/protocol.md`, "Verification". -/
 inductive VCheck where
@@ -652,30 +665,32 @@ inductive VCheck where
 `zk i (jr J)`, and the published leaves `shown`. -/
 def VCheck.holds (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : ℕ)
     (J : Journal) (shown : List (Entry σ)) : VCheck → Prop
-  -- 1. The configuration is usable: signers, a positive threshold, a policy without empty
-  -- clauses. 2. The lists name each image and environment once.
-  | .configOK => V.signers ≠ [] ∧ 0 < V.threshold ∧ V.require ≠ [] ∧ (∀ c ∈ V.require, c ≠ []) ∧
+  -- 1. The configuration is usable: a policy without empty clauses. 2. The manifest and
+  -- the pinned entries each name each image and environment once.
+  | .configOK => V.require ≠ [] ∧ (∀ c ∈ V.require, c ≠ []) ∧
       V.envRequire ≠ [] ∧ ∀ c ∈ V.envRequire, c ≠ []
-  | .listsOK => (L.checkers.map (·.image)).Nodup ∧ (L.envs.map (·.root)).Nodup
-  -- 3. At least `threshold` distinct trusted signers signed `L`. 4. `L` is recent enough.
-  -- (5. `receiptOK` is A1: the receipt is the term `zk i (jr J)`.)
-  | .signed => ∃ S : List ℕ, S.Nodup ∧ V.threshold ≤ S.length ∧ S ⊆ V.signers ∧
-      ∀ s ∈ S, Msg.sig s (.lists L) ⊏ sigs
-  | .recent => V.minSeq ≤ L.sequence
-  -- 6. `L` lists image `i`, not revoked. 7. `J` is public. 8. `J.self_id` is `i`.
-  | .imageListed => ∃ c ∈ L.checkers, c.image = i ∧ c.status ≠ .revoked
+  | .listsOK => (L.checkers.map (·.image)).Nodup ∧ (L.envs.map (·.root)).Nodup ∧
+      (V.pinnedImages.map (·.image)).Nodup ∧ (V.pinnedEnvs.map (·.root)).Nodup
+  -- 3. If the verifier uses the manifest, Margin's list key signed it, and 4. it is
+  -- recent enough. (5. `receiptOK` is A1: the receipt is the term `zk i (jr J)`.)
+  | .signed => V.useManifest = true → Msg.sig V.listKey (.lists L) ⊏ sigs
+  | .recent => V.useManifest = true → V.minSeq ≤ L.sequence
+  -- 6. A trusted entry has image `i`, not revoked. 7. `J` is public. 8. `J.self_id` is `i`.
+  | .imageListed => ∃ c ∈ V.images L, c.image = i ∧ c.status ≠ .revoked
   | .isPublic => J.isPublic = true
   | .selfId => J.self = i
-  -- 9. `L` lists every kernel of `J` for `i`. 10. The kernel policy.
-  | .kernelsListed => ∀ k ∈ J.kernels, ∃ c ∈ L.checkers, c.image = i ∧ c.status ≠ .revoked ∧
+  -- 9. A trusted entry lists every kernel of `J` for `i`. 10. The kernel policy.
+  | .kernelsListed => ∀ k ∈ J.kernels, ∃ c ∈ V.images L, c.image = i ∧ c.status ≠ .revoked ∧
       k ∈ c.kernels
   | .policy => ∀ c ∈ V.require, ∃ k ∈ c, k ∈ J.kernels
-  -- 11. `L` lists the environment, not revoked, checked by checkers that meet `env_require`.
-  | .envListed => ∃ e ∈ L.envs, e.root = J.env ∧ e.status ≠ .revoked ∧
+  -- 11. A trusted entry has the environment, not revoked, checked by checkers that meet
+  -- `env_require`.
+  | .envListed => ∃ e ∈ V.envs L, e.root = J.env ∧ e.status ≠ .revoked ∧
       ∀ c ∈ V.envRequire, ∃ k ∈ c, k ∈ e.checkedBy
-  -- 12. The entries of the image and of the environment are of the verifier's version.
-  | .formats => (∀ c ∈ L.checkers, c.image = i → c.format = V.format) ∧
-      ∀ e ∈ L.envs, e.root = J.env → e.format = V.format
+  -- 12. The trusted entries of the image and of the environment are of the verifier's
+  -- version.
+  | .formats => (∀ c ∈ V.images L, c.image = i → c.format = V.format) ∧
+      ∀ e ∈ V.envs L, e.root = J.env → e.format = V.format
   -- 13. These are all the leaves: the tree of the leaves, in order, has root `J.iface`.
   -- (The real tree is RFC 9162's over `J.iface_size` leaves sorted by name hash; its root
   -- is injective for a fixed count, `Formats.root_inj`.)
@@ -688,8 +703,7 @@ def VAccepts (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : ℕ
 
 /-- The verifier checks the properties need. The others (`configOK`, `listsOK`, `recent`,
 `kernelsListed`) are not needed: `Properties.lean` proves the properties for a verifier
-that skips them. (`configOK` guards what A4 assumes: a threshold of `0` makes
-`TrustedLists` false. `listsOK` makes a revocation mean one thing to every verifier: with
+that skips them. (`configOK` makes the policies meaningful. `listsOK` makes a revocation mean one thing to every verifier: with
 an image listed twice, `accepted` and `revoked`, soundness still rests on A4.) -/
 abbrev VCheck.Needed (c : VCheck) : Prop :=
   c ∉ [VCheck.configOK, .listsOK, .recent, .kernelsListed]
@@ -706,13 +720,14 @@ def ListOK (Good GoodEnv : ℕ → Prop) (f : ℕ) (L : TrustLists) : Prop :=
   (∀ c ∈ L.checkers, c.status ≠ .revoked → c.format = f → Good c.image) ∧
   ∀ e ∈ L.envs, e.status ≠ .revoked → e.format = f → GoodEnv e.root
 
-/-- **Assumption A4 (trust lists),** for verifier configuration `V`: fewer than
-`threshold` of its list signers are compromised, and honest list signers sign only
-correct lists. -/
+/-- **Assumption A4 (trust lists),** for verifier configuration `V`: its pinned entries
+are correct (its operator recomputed them); and, if it uses the manifest, Margin's list
+key is not compromised and signs only correct lists. -/
 def TrustedLists (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop) (Good GoodEnv : ℕ → Prop)
     (V : Policy) : Prop :=
-  (∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP s) → S.length < V.threshold) ∧
-  ∀ s L, s ∈ V.signers → Ap s (.lists L) → ListOK Good GoodEnv V.format L
+  ListOK Good GoodEnv V.format ⟨0, 0, V.pinnedImages, V.pinnedEnvs⟩ ∧
+  (V.useManifest = true → ¬ KP V.listKey ∧
+    ∀ L, Ap V.listKey (.lists L) → ListOK Good GoodEnv V.format L)
 
 /-- A verifier strand of execution `B` received signatures `sigs` and the receipt
 `zk i (jr J)`. -/

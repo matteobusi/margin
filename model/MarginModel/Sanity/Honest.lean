@@ -103,33 +103,32 @@ theorem execH : Execution (guest P Good0) KP0 (Ap apH) (run1 L0 2 7 JH) :=
 theorem acceptsH : VAccepts P V0 L0 (.sig 2 (.lists L0)) 7 JH (shown1 thm1) := by
   intro c
   cases c <;> simp [VCheck.holds, V0, L0, JH, out, inpH, base, shown1,
-    ifaceTree, Tree.ofList, P]
-  exact ⟨[2], by simp⟩
+    ifaceTree, Tree.ofList, P, Policy.images, Policy.envs]
 
 /-- **`verifier_sound` is not vacuous.** -/
 theorem honest_accepted : Accepted P Good0 GoodEnv0 KP0 (Ap apH) V0 7 JH (shown1 thm1) :=
   Properties.verifier_sound execH V0
-    ⟨fewer_compromised V0 rfl, signers_honest V0 rfl rfl (by simp [apH])⟩ L0 _ 7 JH _ ⟨_, vNode_run1⟩ acceptsH
+    (lists_trusted V0 rfl rfl rfl rfl (by simp [apH])) L0 _ 7 JH _ ⟨_, vNode_run1⟩ acceptsH
 
 /-- **`published_true` is not vacuous.** -/
 theorem honest_true :
     ∀ e ∈ shown1 thm1, toySem.Holds (readerMeaning P JH.env (shown1 thm1)) e :=
   Properties.published_true execH V0
-    ⟨fewer_compromised V0 rfl, signers_honest V0 rfl rfl (by simp [apH])⟩ toySem toy_local
+    (lists_trusted V0 rfl rfl rfl rfl (by simp [apH])) toySem toy_local
     AllSound ⟨[0], by simp [V0], fun _ _ ↦ trivial⟩ P_resolves P_sound P_envs_correct L0 _ 7 JH _
     ⟨_, vNode_run1⟩ acceptsH
 
 /-- **With every check, nothing proves `False`.** In any execution of Margin's image where
-nobody is compromised and signer `2` signs only `L0`, a verifier of format version `1`
-with a non-empty kernel policy (such as `V0`) never accepts a published leaf stating `False`. The attacks drop
+nobody is compromised and the list key `2` signs only `L0`, a verifier of format version
+`1` that pins nothing, with a non-empty kernel policy (such as `V0`) never accepts a published leaf stating `False`. The attacks drop
 one check each and get one. -/
 theorem no_false {B : Bundle Strand} {extra : ℕ → Msg → Prop} (hx : ∀ m, ¬ extra 2 m)
-    (hE : Execution (guest P Good0) KP0 (Ap extra) B) {V : Policy} (hV : V.signers = [2])
-    (hV1 : V.threshold = 1) (hf : V.format = 1) {c : List ℕ} (hc : c ∈ V.require) {L : TrustLists} {sigs : Msg} {i : ℕ} {J : Journal}
+    (hE : Execution (guest P Good0) KP0 (Ap extra) B) {V : Policy} (hV : V.listKey = 2)
+    (hf : V.format = 1) (hpi : V.pinnedImages = []) (hpe : V.pinnedEnvs = []) {c : List ℕ} (hc : c ∈ V.require) {L : TrustLists} {sigs : Msg} {i : ℕ} {J : Journal}
     {shown : List Entry} (received : Received B sigs i J)
     (hacc : VAccepts P V L sigs i J shown) : ∀ e ∈ shown, e.stmt ≠ falseStmt :=
   fun e he h ↦ not_holds_false h (Properties.published_true hE V
-    ⟨fewer_compromised V hV1, signers_honest V hV hf hx⟩ toySem toy_local AllSound
+    (lists_trusted V hV hf hpi hpe hx) toySem toy_local AllSound
     ⟨c, hc, fun _ _ ↦ trivial⟩ P_resolves P_sound P_envs_correct L sigs i J shown received hacc
     e he)
 

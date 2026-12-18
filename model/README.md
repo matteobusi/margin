@@ -66,7 +66,7 @@ The code (`margin-core`, through Aeneas) is layer 4.
 | `published_true` | for any semantics of statements in which meaning is local (A8): under A4, A6, A7 with A9 (for the kernels of one policy clause) and correct, closed environments, every published leaf holds, read as a reader reads it |
 | `…_needed_only` | the two above, for an image and a verifier that skip the checks not needed |
 | `published_attributed` | every published leaf was declared by a run of the tree whose owner is the journal's or is listed in `uses` |
-| `lists_satisfiable`, `lists_unsatisfiable` | for every configuration `configOK` accepts, A4 can hold with honest signers; with a threshold of `0` it cannot (the properties would be vacuous) |
+| `lists_satisfiable` | for every verifier configuration whose pinned entries are correct, A4 can hold, with Margin's list key honest |
 | `Algorithms.openLeaf_ok`, `Algorithms.receipt_checks` | honest roles agree: an owner's opening passes the citer's `openedOnRoot`; a public journal of `run` passes the verifier's checks on the receipt (count, strict order and root of the leaves) |
 | `Algorithms.journal_proof_free`, `Formats.DeclForm.entry_proof_free` | the journal, and a theorem's entry, are the same whatever the proofs, given the same axiom sets (a leaf commits `ax(d)`, which depends on the proof) |
 
@@ -78,11 +78,11 @@ the verifier could check would be a check instead (as `configOK` is).
 | Hypothesis | About | Guaranteed by | Can the verifier check it? |
 |---|---|---|---|
 | `Execution` | what principals can do (A1, A3) | cryptography, the roles | no |
-| `TrustedLists` (A4) | list signers and what they list | the signers; non-vacuous for every accepted configuration (`lists_satisfiable`) | only its configuration part: `configOK` |
+| `TrustedLists` (A4) | Margin's list key and what it signs; the verifier's pinned entries | Margin (key kept secret, correct lists), or the verifier's operator, who recomputed the pinned entries (`--recheck`); non-vacuous (`lists_satisfiable`) | no: it can only recompute entries, which is pinning |
 | `SoundPolicy` (A7) | which kernels are sound | the verifier's choice of policy | no: trust in kernels |
 | `KernelsResolve`, `KernelsSound` (A6, A7, A9) | kernels | kernel authors, reviews | no |
 | `Link/`: `ι` injective; no two declarations define a name (`hu`); the name tree lists every name (`hall`) and is strictly sorted (`hs`); a declaration defines a name | reading layer 1 off the bytes | CE (names are countable); A4 (for environment declarations, including a block with no types); the guest refuses a user block with no types | no: the guest checks only that an absence proof's neighbours are adjacent and bracket the name, not the tree's order or completeness |
-| `EnvsCorrect`, `EnvsClosed` (A4) | listed environments | Lean's kernel at export, list signers | no |
+| `EnvsCorrect`, `EnvsClosed` (A4) | listed environments | Lean's kernel at export, Margin or whoever recomputed the environment | no |
 | `Semantics.Local` (A8) | Lean's meaning | Lean | no |
 | `Received` | what the verifier got | itself | given |
 
@@ -110,7 +110,7 @@ name it has in `docs/protocol.md`.
 | `coneClosed` | a definition a statement mentions is not shown | `coneClosed_needed` |
 | `depApprovals` | a module of another owner is used without approval | `depApprovals_needed` |
 | `finalApproval` | a final receipt names an owner who never approved it | `finalApproval_needed` |
-| verifier `signed` | an untrusted signer's lists accept the attacker's image | `signed_needed` |
+| verifier `signed` | lists signed by a key other than Margin's accept the attacker's image | `signed_needed` |
 | verifier `imageListed` | the attacker's image is accepted (by a verifier that also skips `kernelsListed`) | `imageListed_needed` |
 | verifier `isPublic` | a module receipt is accepted as a result | `isPublic_needed` |
 | verifier `selfId` | a final run that required the attacker's image of its dependencies is accepted | `selfId_needed` |
@@ -218,12 +218,6 @@ Independent reviews found the rest:
    approval lets the citer publish what it was given); a verifier display that notation
    could fool (now normative); and gaps in the formats (canonical values, the trust
    lists' signatures, the verifier's and the citer's inputs);
-5. no notion of safety: `envOpened` and `userKinds` refused unsafe and partial
-   declarations in the spec only, and the model's A4 made every environment declaration
-   with allowed axioms hold, safe or not (stronger than the spec's). Now `Decl.safe`, A4
-   and A7 for safe declarations only, and an attack for each check
-   (`envSafe_needed`, `userSafe_needed`).
-
 5. a verifier configuration and lists that A4 rules out but the algorithm accepted (a
    threshold of `0`, an empty policy, an image listed twice: now `configOK` and
    `listsOK`); lists used at their `not_after`; `refs` still free in the CE laws (fifth
@@ -247,6 +241,14 @@ a hash homomorphism no hash has, now states that both roots fold the same tree. 
 found the fail-closed `axiomsOK` only in the spec (now in layers 1 and 2), `assumed` and
 `names` underconstrained by the CE laws (`assumed` now normative, `names_key` a law),
 and over-claims in this README.
+
+Comparing the spec, rewritten in ASD-STE100, with the model found that the model had no
+notion of safety: `envOpened` and `userKinds` refused unsafe and partial declarations in
+the spec only, and the model's A4 made every environment declaration with allowed axioms
+hold, safe or not (stronger than the spec's). Now `Decl.safe`, A4 and A7 are for safe
+declarations only, and each safety check has an attack (`envSafe_needed`,
+`userSafe_needed`). It also found `openedOnRoot` worded in the spec so that an opening
+from no dependency passed (the model always required one).
 
 ## Build
 

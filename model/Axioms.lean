@@ -75,7 +75,6 @@ open MarginModel
 #print axioms Sanity.modT_checks
 #print axioms Properties.published_attributed
 #print axioms Properties.lists_satisfiable
-#print axioms Properties.lists_unsatisfiable
 #print axioms Algorithms.journal_proof_free
 #print axioms Formats.DeclForm.entry_proof_free
 #print axioms Sanity.formatsImage_needed

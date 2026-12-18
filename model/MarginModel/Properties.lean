@@ -119,7 +119,7 @@ theorem verifier_sound (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (hacc : VAccepts P V L sigs i J shown) :
     Accepted P Good GoodEnv KP Ap V i J shown :=
   let ⟨_, hv⟩ := received
-  verifier_sound_with (fun _ _ ↦ trivial) hE.1 hE.2 lists.1 lists.2 hv (fun c _ ↦ hacc c)
+  verifier_sound_with (fun _ _ ↦ trivial) hE.1 hE.2 lists hv (fun c _ ↦ hacc c)
 
 /-- **Every published leaf is attributed.** Each was declared by a run of the final run's
 tree whose owner is the journal's owner or an owner listed in `uses`, and so (with
@@ -155,32 +155,21 @@ theorem published_true (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (hacc : VAccepts P V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env shown) e :=
   let ⟨_, hv⟩ := received
-  shown_holds (fun _ _ ↦ trivial) hE.1 hE.2 lists.1 lists.2 sound_policy meaning_local
+  shown_holds (fun _ _ ↦ trivial) hE.1 hE.2 lists sound_policy meaning_local
     kernels_resolve
     kernels_sound envs_correct hv (fun c _ ↦ hacc c)
 
-/-! ## The assumptions are never vacuous because of the configuration
+/-! ## A4 can hold
 
-A property is worthless if its assumptions cannot hold. What the verifier can check about
-them, it checks (`configOK`); the rest is about the world (keys, kernels, environments).
-For every configuration `configOK` accepts, A4 holds with nobody compromised and signers
-that sign correct lists; for one it refuses (threshold `0`), A4 cannot hold, so the
-properties would say nothing. -/
+A property is worthless if its assumptions cannot hold. For every verifier configuration
+and every manifest whose entries, and the pinned ones, are correct, A4 holds with nobody
+compromised and Margin's list key signing that manifest. -/
 
-theorem lists_satisfiable (P : Params σ) (V : Policy) (L : TrustLists)
-    (sigs : Msg) (i : ℕ) (J : Journal) (shown : List (Entry σ))
-    (hcfg : VCheck.configOK.holds P V L sigs i J shown) (Good GoodEnv : ℕ → Prop)
+theorem lists_satisfiable (V : Policy) (L : TrustLists) (Good GoodEnv : ℕ → Prop)
+    (hpin : ListOK Good GoodEnv V.format ⟨0, 0, V.pinnedImages, V.pinnedEnvs⟩)
     (hL : ListOK Good GoodEnv V.format L) :
-    TrustedLists (fun _ ↦ False) (fun _ m ↦ m = .lists L) Good GoodEnv V := by
-  refine ⟨fun S _ _ hS ↦ ?_, fun s L' _ h ↦ ?_⟩
-  · cases S with
-    | nil => exact hcfg.2.1
-    | cons s _ => exact absurd (hS s (List.mem_cons_self ..)) id
-  · cases h; exact hL
-
-theorem lists_unsatisfiable (V : Policy) (h : V.threshold = 0) (KP : ℕ → Prop)
-    (Ap : ℕ → Msg → Prop) (Good GoodEnv : ℕ → Prop) : ¬ TrustedLists KP Ap Good GoodEnv V :=
-  fun hl ↦ absurd (hl.1 [] List.nodup_nil (List.nil_subset _) (by simp)) (by omega)
+    TrustedLists (fun _ ↦ False) (fun _ m ↦ m = .lists L) Good GoodEnv V :=
+  ⟨hpin, fun _ ↦ ⟨id, fun L' h ↦ by cases h; exact hL⟩⟩
 
 /-! ## Checks the properties do not need
 
@@ -195,7 +184,7 @@ theorem verifier_sound_needed_only (hE : Execution (guestWith P Good Check.Neede
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
     Accepted P Good GoodEnv KP Ap V i J shown :=
   let ⟨_, hv⟩ := received
-  verifier_sound_with (fun _ h ↦ h) hE.1 hE.2 lists.1 lists.2 hv hacc
+  verifier_sound_with (fun _ h ↦ h) hE.1 hE.2 lists hv hacc
 
 theorem published_true_needed_only (hE : Execution (guestWith P Good Check.Needed) KP Ap B)
     (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics σ)
@@ -206,7 +195,7 @@ theorem published_true_needed_only (hE : Execution (guestWith P Good Check.Neede
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env shown) e :=
   let ⟨_, hv⟩ := received
-  shown_holds (fun _ h ↦ h) hE.1 hE.2 lists.1 lists.2 sound_policy meaning_local
+  shown_holds (fun _ h ↦ h) hE.1 hE.2 lists sound_policy meaning_local
     kernels_resolve
     kernels_sound envs_correct hv hacc
 

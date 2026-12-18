@@ -12,7 +12,7 @@ K4), and resolves names (A6).
   `103` is `unsafe def bad : 0 = 1 := bad`, which A4 allows (it vouches only for safe
   declarations).
   Environment `6` is not: it has a theorem `102` of `False`.
-* List signer `2` signs the lists `L0`: image `7` with kernel `0`, environment `5`.
+* Margin's list key `2` signs the lists `L0`: image `7` with kernel `0`, environment `5`.
 * Nobody is compromised.
 -/
 module
@@ -529,34 +529,30 @@ theorem P_envs_correct : EnvsCorrect P toySem GoodEnv0 := by
 
 /-- The honest lists: image `7` and environment `5` of format version `1`, and image `9`
 and environment `8` of version `2` (correct for their own version, which A4 lets list
-signers sign; to version `1`, `9` is any image, and `8` holds `badAxiom`). -/
+key signs; to version `1`, `9` is any image, and `8` holds `badAxiom`). -/
 def L0 : TrustLists :=
   { sequence := 0, notAfter := 1, checkers := [⟨7, [0], 1, [], .accepted⟩, ⟨9, [0], 2, [], .accepted⟩],
     envs := [⟨5, 1, [0], .accepted⟩, ⟨8, 2, [0], .accepted⟩] }
 
-/-- The verifier: format version `1`; trusts signer `2`, threshold 1, requires kernel `0`. -/
-def V0 : Policy := { signers := [2], threshold := 1, minSeq := 0, require := [[0]], envRequire := [[0]], format := 1 }
+/-- The verifier: format version `1`; Margin's list key is `2`; it uses the manifest and
+pins nothing; requires kernel `0`. -/
+def V0 : Policy := { listKey := 2, minSeq := 0, require := [[0]], envRequire := [[0]], format := 1 }
 
-/-- What honest principals sign in the sanity checks: signer `2` signs `L0`, and `extra`. -/
+/-- What honest principals sign in the sanity checks: the list key `2` signs `L0`, and
+`extra`. -/
 def Ap (extra : ℕ → Msg → Prop) (a : ℕ) (m : Msg) : Prop :=
   (a = 2 ∧ m = .lists L0) ∨ extra a m
 
-theorem fewer_compromised (V : Policy) (hV : V.threshold = 1) :
-    ∀ S : List ℕ, S.Nodup → S ⊆ V.signers → (∀ s ∈ S, KP0 s) → S.length < V.threshold := by
-  intro S _ _ h
-  cases S with
-  | nil => simp [hV]
-  | cons s _ => exact (h s (by simp)).elim
-
-/-- A4 holds if `extra` makes signer `2` sign nothing else. -/
-theorem signers_honest (V : Policy) (hV : V.signers = [2]) (hf : V.format = 1)
+/-- A4 holds if `extra` makes the list key `2` sign nothing else, for a verifier of
+version `1` with list key `2` that pins nothing. -/
+theorem lists_trusted (V : Policy) (hk : V.listKey = 2) (hf : V.format = 1)
+    (hpi : V.pinnedImages = []) (hpe : V.pinnedEnvs = [])
     {extra : ℕ → Msg → Prop} (hx : ∀ m, ¬ extra 2 m) :
-    ∀ s L, s ∈ V.signers → Ap extra s (.lists L) → ListOK Good0 GoodEnv0 V.format L := by
-  intro s L hs hap
-  simp only [hV, hf, List.mem_singleton] at hs ⊢
-  subst hs
+    TrustedLists KP0 (Ap extra) Good0 GoodEnv0 V := by
+  refine ⟨by simp [ListOK, hpi, hpe], fun _ ↦ ⟨by simp [KP0], fun L hap ↦ ?_⟩⟩
+  rw [hk] at hap
   rcases hap with ⟨-, h⟩ | h
-  · cases h; simp [ListOK, L0, Good0, GoodEnv0]
+  · cases h; simp [ListOK, L0, Good0, GoodEnv0, hf]
   · exact (hx _ h).elim
 
 end MarginModel.Sanity
