@@ -146,7 +146,8 @@ Not needed (`…_needed_only`):
   Lean's included. What statements mean is a parameter too (any `Prop`-valued
   semantics), constrained by A7 and A8. Names are part of the syntax
   (`Syntax.Name`): layer 1 uses only their equality; layer 2 orders leaves and lists
-  axioms by their hash (`nameHash`), which honest runs need injective on their names (A2).
+  axioms by their hash (`nh`, a parameter of layer 2), which honest runs need injective
+  on their names (A2).
   Declarations are definitions, theorems and axioms (refused in modules); a theorem means
   its statement. `Sanity/`
   uses a toy syntax (numbers, names and sums) and evaluates equations (`toySem`, local
@@ -183,8 +184,9 @@ Not needed (`…_needed_only`):
   tree of RFC 9162's shape, proved binding from `HashLaws`, `Algorithms.merkle`), and
   orders hashes as numbers.
   What layer 1's notions are in Lean (safe, assumed, `Ax`, built-ins) is in
-  `Link/Decl.lean`. Layer 1 still carries `Syntax.nameHash` and the name hashes of
-  `ImageEntry.axioms`, which only layer 2 reads.
+  `Link/Decl.lean`. The hash of names is a parameter of layer 2 only (`nh` of `run`
+  and `verify`); layer 1 keeps the name hashes of `ImageEntry.axioms` as list data,
+  which only layer 2 reads.
 - **Formats.** In layer 1, A2 is a binding commitment (`Commitment`). Layer 2 builds it
   from a Merkle tree whose hashes are atoms, injective with disjoint ranges
   (`HashLaws`): an idealization no function from unbounded bytes to 32 bytes meets.

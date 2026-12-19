@@ -58,7 +58,6 @@ def Stmt.consts : Stmt → List ℕ
 /-- The toy syntax. -/
 abbrev Toy : Syntax where
   Name := ℕ
-  nameHash := Hash.mk
   Stmt := Stmt
   Term := Term
   stmtConsts := Stmt.consts

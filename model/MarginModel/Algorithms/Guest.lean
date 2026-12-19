@@ -33,7 +33,7 @@ namespace MarginModel.Algorithms
 
 open MarginModel StrandsLean
 
-variable {σ : Syntax} {P : Params σ}
+variable {σ : Syntax} {P : Params σ} {nh : σ.Name → Hash}
 
 /-! ## Two passes over lists -/
 
@@ -56,8 +56,8 @@ def cone (E : List (Entry σ)) (roots : List σ.Name) : List (Entry σ) :=
 
 /-- The input with the interface the guest computes: the cone of the exports, sorted by
 name hash, as the verifier requires. -/
-def _root_.MarginModel.Input.withCone (inp : Input P) : Input P :=
-  { inp with iface := (cone inp.pool inp.exports).mergeSort fun a b ↦ σ.nameHash a.name ≤ σ.nameHash b.name }
+def _root_.MarginModel.Input.withCone (inp : Input P) (nh : σ.Name → Hash) : Input P :=
+  { inp with iface := (cone inp.pool inp.exports).mergeSort fun a b ↦ nh a.name ≤ nh b.name }
 
 /-! ## The guest -/
 
@@ -125,15 +125,15 @@ def gchecks : List Check :=
 
 /-- **The guest**: compute the interface, run the checks, and commit the journal, or stop
 at the first check that fails. -/
-def run (P : Params σ) (K : Kernels P) (w : Msg) (inp : Input P) : Except Check Journal :=
-  match gchecks.find? fun c ↦ !gcheck P K w inp.withCone c with
+def run (P : Params σ) (K : Kernels P) (nh : σ.Name → Hash) (w : Msg) (inp : Input P) : Except Check Journal :=
+  match gchecks.find? fun c ↦ !gcheck P K w (inp.withCone nh) c with
   | some c => .error c
-  | none => .ok (out P inp.withCone)
+  | none => .ok (out P (inp.withCone nh))
 
 /-- Margin's image as the algorithm: an image in `Good` commits only what `run` commits,
 on some input. -/
-def image (P : Params σ) (K : Kernels P) (Good : Image → Prop) : Guest where
-  Run i w j := Plain j ∧ (Good i → ∃ inp J, run P K w inp = .ok J ∧ j = .jr J)
+def image (P : Params σ) (K : Kernels P) (nh : σ.Name → Hash) (Good : Image → Prop) : Guest where
+  Run i w j := Plain j ∧ (Good i → ∃ inp J, run P K nh w inp = .ok J ∧ j = .jr J)
   run_plain h := h.1
 
 /-! ## The passes are right -/
@@ -226,8 +226,8 @@ theorem mem_cone {E : List (Entry σ)} {roots : List σ.Name} {x : Entry σ} (hx
 exports are the module's names. -/
 theorem cone_ok {P : Params σ} {w : Msg} {inp : Input P}
     (hex : ∀ n ∈ inp.exports, ∃ d ∈ inp.user, n ∈ d.names) :
-    Check.exportsIn.holds P w inp.withCone ∧ Check.ifaceCone.holds P w inp.withCone ∧
-      Check.coneClosed.holds P w inp.withCone := by
+    Check.exportsIn.holds P w (inp.withCone nh) ∧ Check.ifaceCone.holds P w (inp.withCone nh) ∧
+      Check.coneClosed.holds P w (inp.withCone nh) := by
   simp only [Check.holds, Input.withCone, List.mem_mergeSort]
   refine ⟨fun n hn ↦ ?_, fun x hx ↦ cone_inCone _ x hx, fun x hx n hn hin ↦ ?_⟩
   · obtain ⟨d, hd, hnd⟩ := hex n hn
@@ -256,13 +256,13 @@ theorem gcheck_kernels {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P}
 /-- **Refinement**: what `run` commits, layer 1's guest may commit: the journal of an
 input that passes every check. -/
 theorem run_sound {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P} {J : Journal}
-    (h : run P K w inp = .ok J) : J = out P inp.withCone ∧ ∀ c : Check, c.holds P w inp.withCone := by
+    (h : run P K nh w inp = .ok J) : J = out P (inp.withCone nh) ∧ ∀ c : Check, c.holds P w (inp.withCone nh) := by
   unfold run at h
   split at h
   · cases h
   · rename_i hn
     cases h
-    have pass : ∀ c ∈ gchecks, gcheck P K w inp.withCone c = true := fun c hc ↦ by
+    have pass : ∀ c ∈ gchecks, gcheck P K w (inp.withCone nh) c = true := fun c hc ↦ by
       simpa using List.find?_eq_none.1 hn c hc
     have hex : ∀ n ∈ inp.exports, ∃ d ∈ inp.user, n ∈ d.names := by
       simpa [gcheck, Input.withCone] using pass .exportsIn (by simp [gchecks])
@@ -279,7 +279,7 @@ theorem run_sound {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P} {J :
 
 /-- The image refines layer 1's: every run of it is a run of `guest P Good`. -/
 theorem image_refines {P : Params σ} {K : Kernels P} {Good : Image → Prop} {i : Image} {w j : Msg}
-    (h : (image P K Good).Run i w j) : (guest P Good).Run i w j := by
+    (h : (image P K nh Good).Run i w j) : (guest P Good).Run i w j := by
   refine ⟨h.1, fun hi ↦ ?_⟩
   obtain ⟨inp, J, hr, rfl⟩ := h.2 hi
   obtain ⟨rfl, hc⟩ := run_sound hr
@@ -287,7 +287,7 @@ theorem image_refines {P : Params σ} {K : Kernels P} {Good : Image → Prop} {i
 
 /-- Every strand of an execution of the image is a strand of layer 1. -/
 theorem space_refines {P : Params σ} {K : Kernels P} {Good : Image → Prop} {KP : Principal → Prop}
-    {Ap : Principal → Msg → Prop} {s : Strand} (h : Space (image P K Good) KP Ap s) :
+    {Ap : Principal → Msg → Prop} {s : Strand} (h : Space (image P K nh Good) KP Ap s) :
     Space (guest P Good) KP Ap s := by
   rcases h with h | h
   · left
@@ -315,30 +315,30 @@ theorem space_refines {P : Params σ} {K : Kernels P} {Good : Image → Prop} {K
 /-- **Executions refine**: an execution in which Margin's images run `run` is an execution
 of layer 1. Every property of `Properties.lean` holds for it. -/
 theorem execution_refines {P : Params σ} {K : Kernels P} {Good : Image → Prop} {KP : Principal → Prop}
-    {Ap : Principal → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K Good) KP Ap B) :
+    {Ap : Principal → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K nh Good) KP Ap B) :
     Execution (guest P Good) KP Ap B :=
   ⟨hE.1, fun n hn ↦ space_refines (hE.2 n hn)⟩
 
 /-- **The system is sound**: if Margin's images run `run` and a verifier running `verify`
 accepts, every property of `Properties.verifier_sound` holds. -/
 theorem system_sound {P : Params σ} {K : Kernels P} {Good : Image → Prop} {GoodEnv : Hash → Prop} {KP : Principal → Prop}
-    {Ap : Principal → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K Good) KP Ap B)
+    {Ap : Principal → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K nh Good) KP Ap B)
     (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (now : ℕ) (L : TrustLists)
     (sigs : List Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
-    (received : Received B (sigsMsg sigs) i J) (h : verify P V now L sigs i J shown = none) :
+    (received : Received B (sigsMsg sigs) i J) (h : verify P nh V now L sigs i J shown = none) :
     Accepted P Good GoodEnv KP Ap V i J shown :=
   verify_accepted (execution_refines hE) V lists now L sigs i J shown received h
 
 /-- **Published theorems are true** when Margin's images run `run` and the verifier runs
 `verify`, under the hypotheses of `Properties.published_true`. -/
 theorem system_true {P : Params σ} {K : Kernels P} {Good : Image → Prop} {GoodEnv : Hash → Prop} {KP : Principal → Prop}
-    {Ap : Principal → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K Good) KP Ap B)
+    {Ap : Principal → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K nh Good) KP Ap B)
     (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics σ)
     (meaning_local : S.Local) (Sound : Kernel → Prop) (sound_policy : SoundPolicy V Sound)
     (kernels_resolve : KernelsResolve P Sound) (kernels_sound : KernelsSound P S Sound)
     (envs_correct : EnvsCorrect P S GoodEnv) (now : ℕ) (L : TrustLists) (sigs : List Msg)
     (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B (sigsMsg sigs) i J)
-    (h : verify P V now L sigs i J shown = none) :
+    (h : verify P nh V now L sigs i J shown = none) :
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env shown) e :=
   Properties.published_true (execution_refines hE) V lists S meaning_local Sound sound_policy
     kernels_resolve kernels_sound envs_correct L _ i J shown received (verify_sound h)
@@ -349,7 +349,7 @@ leaves and its root are made of entries. (What leaves a run: the journal, and op
 of its leaves, which show entries and leaf salts.) -/
 theorem journal_proof_free (P : Params σ) (inp : Input P) (user' : List (Decl σ))
     (h : user'.map meaning = inp.user.map meaning) :
-    out P { inp with user := user' }.withCone = out P inp.withCone := by
+    out P (({ inp with user := user' } : Input P).withCone nh) = out P (inp.withCone nh) := by
   have hp : ({ inp with user := user' } : Input P).pool = inp.pool := by
     simp only [Input.pool, h]
   unfold Input.withCone
@@ -364,9 +364,9 @@ chosen kernels accept its module, `run` commits its journal. -/
 theorem run_complete {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P}
     (hk : ∀ k ∈ inp.kernels, K.check k inp.context inp.user = true)
     (hc : ∀ c : Check, c ∉ [Check.kernelsAccept, .ifaceCone, .coneClosed] →
-      c.holds P w inp.withCone) :
-    run P K w inp = .ok (out P inp.withCone) := by
-  have pass : ∀ c ∈ gchecks, gcheck P K w inp.withCone c = true := by
+      c.holds P w (inp.withCone nh)) :
+    run P K nh w inp = .ok (out P (inp.withCone nh)) := by
+  have pass : ∀ c ∈ gchecks, gcheck P K w (inp.withCone nh) c = true := by
     intro c _
     by_cases h1 : c = .kernelsAccept
     · subst h1; simp only [gcheck, List.all_eq_true]; exact hk

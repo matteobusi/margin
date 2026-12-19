@@ -48,7 +48,6 @@ variable {N E D : Type} [DeclForm N E D] [DecidableEq D]
 each is read for the names it mentions, `refs`, through `ι`. -/
 abbrev ceSyntax (D : Type) [DeclForm N E D] [DecidableEq D] (ι : N → ℕ) : Syntax where
   Name := ℕ
-  nameHash := Hash.mk
   Stmt := D
   Term := D
   stmtConsts s := (DeclForm.refs s).map ι

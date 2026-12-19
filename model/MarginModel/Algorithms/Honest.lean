@@ -21,7 +21,7 @@ namespace MarginModel.Algorithms
 
 open MarginModel
 
-variable {σ : Syntax} {P : Params σ}
+variable {σ : Syntax} {P : Params σ} {nh : σ.Name → Hash}
 
 /-! ## Owner and citer -/
 
@@ -58,7 +58,7 @@ theorem map_sublist_flatMap {α β} (f : α → β) (g : α → List β) :
 
 /-- The computed interface has distinct names, if the run's names are. -/
 theorem iface_names_nodup {inp : Input P} (h : (names inp.pool).Nodup) :
-    (inp.withCone.iface.map (·.name)).Nodup := by
+    ((inp.withCone nh).iface.map (·.name)).Nodup := by
   have h1 : (inp.pool.map (·.name)).Nodup :=
     List.Nodup.sublist (map_sublist_flatMap (fun x : Entry σ ↦ x.name) (fun x ↦ x.aux) _) (by simpa [names, Entry.names] using h)
   exact ((h1.sublist ((cone_sublist _ _).map _)).perm
@@ -66,27 +66,27 @@ theorem iface_names_nodup {inp : Input P} (h : (names inp.pool).Nodup) :
 
 /-- The computed interface is in strictly increasing name-hash order, if the run's names
 are distinct and no two names hash alike (A2). -/
-theorem iface_sorted (hH : Function.Injective σ.nameHash) {inp : Input P}
+theorem iface_sorted (hH : Function.Injective nh) {inp : Input P}
     (h : (names inp.pool).Nodup) :
-    inp.withCone.iface.Pairwise (σ.nameHash ·.name < σ.nameHash ·.name) := by
-  have hs : inp.withCone.iface.Pairwise
-      fun a b ↦ decide (σ.nameHash a.name ≤ σ.nameHash b.name) = true :=
+    (inp.withCone nh).iface.Pairwise (nh ·.name < nh ·.name) := by
+  have hs : (inp.withCone nh).iface.Pairwise
+      fun a b ↦ decide (nh a.name ≤ nh b.name) = true :=
     List.pairwise_mergeSort (fun _ _ _ h1 h2 ↦ by simp_all; exact le_trans h1 h2)
       (fun a b ↦ by simpa using le_total _ _) _
-  have hn := List.pairwise_map.1 (iface_names_nodup h)
+  have hn := List.pairwise_map.1 (iface_names_nodup (nh := nh) h)
   exact (hs.and hn).imp fun ⟨h1, h2⟩ ↦ lt_of_le_of_ne (by simpa using h1) (hH.ne h2)
 
 /-- **The verifier accepts what the guest commits, as far as the receipt goes.** A public
 journal that `run` commits, shown with its computed interface, passes `isPublic`,
 `selfId` and `allLeaves` for its image. -/
-theorem receipt_checks (hH : Function.Injective σ.nameHash) {P : Params σ} {K : Kernels P}
+theorem receipt_checks (hH : Function.Injective nh) {P : Params σ} {K : Kernels P}
     {w : Msg} {inp : Input P} {J : Journal}
-    (hrun : run P K w inp = .ok J) (hpub : inp.isPublic = true) (V : Policy) (now : ℕ)
+    (hrun : run P K nh w inp = .ok J) (hpub : inp.isPublic = true) (V : Policy) (now : ℕ)
     (L : TrustLists) (sigs : List Msg) :
     ∀ c ∈ [VCheck.isPublic, .selfId, .allLeaves],
-      vcheck P V now L sigs inp.self J inp.withCone.iface c = true := by
+      vcheck P nh V now L sigs inp.self J (inp.withCone nh).iface c = true := by
   obtain ⟨rfl, hc⟩ := run_sound hrun
-  have hnu : (names inp.withCone.pool).Nodup :=
+  have hnu : (names (inp.withCone nh).pool).Nodup :=
     (List.nodup_append.1 (hc .namesUnique)).2.1
   have hsort := iface_sorted hH (inp := inp) hnu
   intro c hc'

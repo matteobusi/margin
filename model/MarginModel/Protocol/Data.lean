@@ -59,9 +59,6 @@ structure Syntax where
   Name : Type
   Stmt : Type
   Term : Type
-  /-- The hash of a name. Layer 1 does not use it; the refinements below it order
-  leaves by it, and trust lists list axioms by it. -/
-  nameHash : Name → Hash
   /-- The names a statement mentions. -/
   stmtConsts : Stmt → List Name
   /-- The names a body mentions. -/
