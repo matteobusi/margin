@@ -24,18 +24,16 @@ variable {σ : Syntax}
 
 * `Accepts k ctx user`: kernel `k` accepts the declarations `user`, added in order after
   the context `ctx` (the meanings of the declarations it is given first).
-* `Ax`: the allowed axioms (`propext`, `Quot.sound`, `Classical.choice`).
+* `Ax`: the allowed axioms.
 * `builtins`: the standard declarations of the names kernels compute on without reading
-  their declarations (nanoda: `Nat.add`, `Quot.lift`, …), for every kernel.
+  their declarations, for every kernel.
 * `envDecl e n`: the declaration of the environment with root `e` that defines `n`, if
-  any. That it is a function is part of A4: an environment's declaration keys are unique
-  and its name tree is strictly sorted and lists exactly the names its declarations
-  define, so an absence proof shows `envDecl e n = none`.
+  any. That it is a function is part of A4: in a correct environment a name has at most
+  one declaration, and a run can show that a name has none (`fresh`).
 * `H`: the hash of interface trees (A2).
 
-The parameters are the same for every image in `Good`: `Ax`, CE and so the formats are
-fixed by the protocol version (`ce1`), and a verifier accepts an image and an
-environment only of its version (A4). -/
+The parameters are the same for every image in `Good`: they are fixed by the protocol
+version, and a verifier accepts an image and an environment only of its version (A4). -/
 structure Params (σ : Syntax) where
   Accepts : Kernel → List (Entry σ) → List (Decl σ) → Prop
   Ax : List σ.Name
@@ -69,7 +67,7 @@ structure Input (σ : Syntax) where
   /-- The environment declarations given to the kernels. -/
   envOpened : List (Decl σ)
   /-- The names of those given as statements only: the kernels do not see their values
-  (most of Mathlib is opened so; A9). -/
+  (A9). -/
   stmtOnly : List σ.Name := []
   deps : List Journal
   opened : List (Opening σ)
@@ -108,8 +106,8 @@ def Input.context (inp : Input σ) : List (Entry σ) :=
 /-- The interface tree: public entries in a final run; in a module run, entries, each with
 its leaf's salt. -/
 def ifaceTree (H : HashFn σ) (inp : Input σ) : Tree σ :=
-  if inp.isPublic then Tree.ofList (inp.iface.map .pub)
-  else Tree.ofList (inp.iface.mapIdx fun k e ↦ .priv (H.leafSalt inp.salt k) e)
+  if inp.isPublic then H.tree (inp.iface.map .pub)
+  else H.tree (inp.iface.mapIdx fun k e ↦ .priv (H.leafSalt inp.salt k) e)
 
 /-- What dependency `d` adds to the `uses` of a run of `owner`: `d` itself and what `d`
 uses, except the modules of `owner`. -/
@@ -178,8 +176,7 @@ def Check.holds (P : Params σ) (w : Msg) (inp : Input σ) : Check → Prop
   -- 4. Every module declaration is safe (A7 is only about safe modules), and none is
   -- assumed: no axiom, no statement form (K4). (That none is assumed is also implied by
   -- `axiomsOK` and `fresh`: an assumed declaration's own name is in its `ax`, and `Ax`
-  -- holds environment names. In Lean it also refuses `Quot` and nested blocks, which the
-  -- model does not have.)
+  -- holds environment names.)
   | .userKinds => ∀ d ∈ inp.user, d.isAxiom = false ∧ d.safe = true
   -- 5. Each chosen kernel accepts the module, after the context.
   | .kernelsAccept => ∀ k ∈ inp.kernels, P.Accepts k inp.context inp.user
@@ -207,7 +204,7 @@ def Check.holds (P : Params σ) (w : Msg) (inp : Input σ) : Check → Prop
 
 /-- An image that runs the checks `run` (for Margin's image: all of them). On witness `w`
 it commits `J` only if `J = out P inp` for an input `inp` that passes those checks. Any
-other image commits any bytes. -/
+other image commits any plain data. -/
 def guestWith (P : Params σ) (Good : Image → Prop) (run : Check → Prop) : Guest where
   Run i w j := Plain j ∧ (Good i → ∃ J, j = .jr J ∧
     ∃ inp : Input σ, J = out P inp ∧ ∀ c, run c → c.holds P w inp)
@@ -226,7 +223,7 @@ abbrev Check.Needed (c : Check) : Prop :=
 /-! ## The invariant: a good tree of runs -/
 
 /-- Entries in which no name is defined twice, and each entry mentions only names
-defined before it, or its own (Lean's rule for adding declarations). -/
+defined before it, or its own (the rule kernels apply when adding declarations). -/
 inductive WellScoped : List (Entry σ) → Prop
   | nil : WellScoped []
   | snoc (E : List (Entry σ)) (e : Entry σ) : WellScoped E → (names (E ++ [e])).Nodup →

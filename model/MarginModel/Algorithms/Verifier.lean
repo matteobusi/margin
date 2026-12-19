@@ -26,6 +26,7 @@ Results:
 module
 
 public import MarginModel.Properties
+public import MarginModel.Algorithms.Tree
 
 @[expose] public section
 
@@ -72,7 +73,7 @@ def vcheck (P : Params σ) (V : Policy) (now : ℕ) (L : TrustLists) (sigs : Lis
   -- The leaves: as many as the journal says, in strictly increasing name-hash order; their
   -- tree's root is the journal's.
   | .allLeaves => shown.length = J.size ∧ shown.Pairwise (σ.nameHash ·.name < σ.nameHash ·.name) ∧
-      P.H.root (Tree.ofList (shown.map .pub)) = J.iface
+      P.H.root (P.H.tree (shown.map .pub)) = J.iface
 
 /-- The checks, in order. -/
 def vchecks : List VCheck :=

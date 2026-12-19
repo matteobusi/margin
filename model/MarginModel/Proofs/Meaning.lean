@@ -113,7 +113,7 @@ theorem final_meaning {GoodEnv : Hash → Prop} {inp : Input σ} {w : Msg}
     (hk : k ∈ (out P inp).kernels) (hks : Sound k)
     (hfresh : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
     (hge : GoodEnv inp.env) (hcl : EnvsClosed P GoodEnv) {shown : List (Entry σ)}
-    (hroot : P.H.root (Tree.ofList (shown.map .pub)) = (out P inp).iface) :
+    (hroot : P.H.root (P.H.tree (shown.map .pub)) = (out P inp).iface) :
     SameMeaning P inp shown := by
   obtain rfl := shown_exact hpub hroot
   -- some kernel accepted the module, so everything the kernels know is well scoped

@@ -20,8 +20,8 @@ variable {σ : Syntax}
 
 /-! ## What the verifier checks -/
 
-/-- A verifier's configuration: Margin's list key; whether it uses the signed manifest
-(not with `--recheck`); its pinned entries, which its operator recomputed (a rebuilt
+/-- A verifier's configuration: Margin's list key; whether it uses the signed trust
+lists (the manifest); its pinned entries, which its operator recomputed (a rebuilt
 image, a re-exported environment) and which it trusts without a signature; the lowest
 list `sequence` it accepts; its kernel policy (allow-list clauses: a journal passes if,
 for every clause, it lists at least one kernel of that clause; `[[a], [b]]` requires both
@@ -91,9 +91,7 @@ def VCheck.holds (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i :
   | .formats => (∀ c ∈ V.images L, c.image = i → c.format = V.format) ∧
       ∀ e ∈ V.envs L, e.root = J.env → e.format = V.format
   -- 13. These are all the leaves: the tree of the leaves, in order, has root `J.iface`.
-  -- (The real tree is RFC 9162's over `J.iface_size` leaves sorted by name hash; its root
-  -- is injective for a fixed count, `Formats.root_inj`.)
-  | .allLeaves => P.H.root (Tree.ofList (shown.map .pub)) = J.iface
+  | .allLeaves => P.H.root (P.H.tree (shown.map .pub)) = J.iface
 
 /-- The verifier accepts: every check holds. -/
 def VAccepts (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : Image) (J : Journal)

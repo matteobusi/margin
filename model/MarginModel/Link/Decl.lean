@@ -11,6 +11,25 @@ through an injection `ι`, and `declOf d A` is CE declaration `d` with axiom set
   environment opening gives the kernels;
 * `names_link`: the names it defines are `names(d)`;
 * `refs_link`: the names it mentions are among `refs(d)`.
+
+**Layer 1's notions in Lean.** Layer 1 states them for any syntax; for Lean they are:
+
+* `Decl.safe`: not `unsafe` and not `partial`. Lean's kernel checks less of those (an
+  `unsafe` definition may be recursive, so `unsafe def bad : False := bad` is accepted),
+  and never lets a safe declaration mention one that is not.
+* `Decl.isAxiom`: an axiom, or a statement form (a kernel takes both as axioms).
+* `Decl.aux`: the other names of an inductive block: its types, constructors and
+  recursors.
+* `Params.Ax`: `propext`, `Quot.sound` and `Classical.choice`.
+* `Params.builtins`: the declarations kernels compute on without reading them (for
+  nanoda: `Nat.add`, `Quot.lift`, …).
+* `Input.stmtOnly`: most of Mathlib is opened as statements only.
+* `userKinds`: in Lean, the guest also refuses `Quot` and nested blocks in a module,
+  which layer 1 does not have.
+* `EnvsCorrect.holds`: every Lean environment has `sorryAx`, which states `False`; it is
+  not an allowed axiom.
+* `Kernel`: checkers that are not kernels of an image, such as Lean's C++ kernel, are
+  named in `checked_by` and `env_require`.
 -/
 module
 

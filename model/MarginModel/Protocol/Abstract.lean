@@ -50,9 +50,7 @@ variable {J L : Type}
 
 /-! ## Principals and images
 
-Each kind of identifier has its own type, so that the model cannot use one for another.
-(That the bytes keep them apart too is a matter for the formats: see the "Model" section
-of `docs/protocol.md`.) -/
+Each kind of identifier has its own type, so that the model cannot use one for another. -/
 
 /-- A principal: the holder of a signing key (an owner, or Margin's list key). -/
 structure Principal where
@@ -143,8 +141,7 @@ def Plain : Msg J L → Prop
 
 /-- The two purposes of an owner's approval: publishing a final journal, and letting
 another owner build on a module journal. A signature for one purpose is never a
-signature for the other. (How the bytes keep them apart, with a signing domain for
-each, is in the formats: `Formats.Purpose.domain`.) -/
+signature for the other. -/
 inductive Purpose where
   | publish | cite
   deriving DecidableEq

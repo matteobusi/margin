@@ -26,7 +26,8 @@ attacker is only in layer 1: lower layers make the honest roles concrete, which 
 the properties. In the other direction, `Algorithms.run_complete`: an honest input is
 committed (the guest computes the interface, so the prover need not). `Link/` has
 component lemmas toward reading layer 1's abstract parts off the bytes: the bytes' root
-is layer 1's tree folded with SHA-256 (`Link.root_ofList_link`); a declaration read from
+is RFC 9162's tree (`Tree.ofList`, layer 2's choice of layer 1's `HashFn.tree`) folded
+with SHA-256 (`Link.root_ofList_link`); a declaration read from
 CE has `entry(d)`, `header(d)`, `names(d)` and only `refs(d)` (`Link.entry_link` and the
 rest); an environment opening or absence proof that verifies against a declaration or
 name tree gives what layer 1's `envOpened` and `fresh` ask of `envDecl` read off that
@@ -176,6 +177,13 @@ Not needed (`…_needed_only`):
   places of encodings that read back one way. All hashes share one type: an
   environment root and an interface root are both 32 free bytes, and only A2's domains
   keep them apart, so the model keeps that confusion expressible.
+- **Concrete choices.** Layer 1 (`Protocol/`) names no hash function, signature scheme,
+  encoding, version string or tool. It leaves the shape of interface trees free
+  (`HashFn.tree`: any tree whose leaves are the list) and does not order hashes; layer 2
+  fixes both (`Algorithms/Tree.lean`: RFC 9162's tree, hashes ordered as numbers).
+  What layer 1's notions are in Lean (safe, assumed, `Ax`, built-ins) is in
+  `Link/Decl.lean`. Layer 1 still carries `Syntax.nameHash` and the name hashes of
+  `ImageEntry.axioms`, which only layer 2 reads.
 - **Formats.** In the protocol model, hashes are atoms, injective with disjoint
   ranges (A2): an idealization no function from unbounded bytes to 32 bytes meets.
   `Formats/` defines the bytes and proves each law of `HashLaws` for them unless two of
@@ -183,7 +191,7 @@ Not needed (`…_needed_only`):
   one could exhibit, not the pigeonhole one that always exists), and that a statement
   form is determined by the key, universe parameters, type and kind and is the same
   whatever the proof, so no leaf commits to a proof (`DeclForm.header_proof_free`).
-  `Link/` shows the bytes' trees are layer 1's (both RFC 9162's) and reads layer 1's
+  `Link/` shows the bytes' trees are layer 2's `Tree.ofList` (both RFC 9162's) and reads layer 1's
   declarations and `envDecl` off CE and an environment's bytes. Not linked yet: layer
   1's `envDecl` is not instantiated with `Link.envDeclOf`; `env_root` is not composed
   with the declaration and name roots (`Formats.envRoot_inj` is separate); no byte-level

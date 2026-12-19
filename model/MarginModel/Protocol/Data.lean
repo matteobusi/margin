@@ -21,14 +21,14 @@ export Abstract (Principal Image)
 /-! ## Data
 
 Each kind of identifier has its own type (principals and images: `Abstract.lean`), so
-the model cannot use one for another. All hash values share one type, `Hash`: in the
-bytes, an environment root and an interface root are both 32 free bytes, and only the
-domains of the hash (A2) keep them apart. Names and statements are syntax of any kind
+the model cannot use one for another. All hash values share one type, `Hash`: an
+environment root and an interface root are values of the same kind, and only the
+domain separation of the hash (A2) keeps them apart. Names and statements are syntax of any kind
 (`Syntax`), read by the protocol only for the names they mention; `Meaning.lean` says
 what they mean. -/
 
 /-- A kernel ID; more generally, the ID of a checker (`checked_by` and `env_require`
-also name checkers that are not kernels of an image, such as Lean's C++ kernel). -/
+also name checkers that are not kernels of an image). -/
 structure Kernel where
   id : ℕ
   deriving DecidableEq, Repr
@@ -38,7 +38,7 @@ structure Module where
   id : ℕ
   deriving DecidableEq, Repr
 
-/-- A hash value (a SHA-256 digest in the bytes). -/
+/-- A hash value. -/
 structure Hash where
   id : ℕ
   deriving DecidableEq, Repr
@@ -52,20 +52,16 @@ instance {n : ℕ} : OfNat Hash n := ⟨⟨n⟩⟩
 
 theorem Hash.id_injective : Function.Injective Hash.id := fun ⟨_⟩ ⟨_⟩ h ↦ by cases h; rfl
 
-/-- Hashes are ordered as their bytes are (leaves are sorted by name hash). -/
-instance : LinearOrder Hash := LinearOrder.lift' Hash.id Hash.id_injective
-
 /-- The syntax of statements (`Stmt`) and of bodies (`Term`: values and proofs). The
 protocol reads them only for the names they mention, so the syntax is a parameter: the
-properties hold for any. Lean's expressions are one instance; `Sanity/Setup.lean` has a
-toy one (numbers, names and sums). -/
+properties hold for any. -/
 structure Syntax where
-  /-- Names of declarations (in Lean, `Name`; in the bytes, name hashes). -/
+  /-- Names of declarations. -/
   Name : Type
   Stmt : Type
   Term : Type
-  /-- The hash of a name: the bytes order leaves by it, and trust lists list axioms by
-  it. -/
+  /-- The hash of a name. Layer 1 does not use it; the refinements below it order
+  leaves by it, and trust lists list axioms by it. -/
   nameHash : Name → Hash
   /-- The names a statement mentions. -/
   stmtConsts : Stmt → List Name
@@ -81,23 +77,21 @@ instance (σ : Syntax) : DecidableEq σ.Term := σ.decTerm
 
 variable {σ : Syntax}
 
-/-- A declaration: its name (`key(d)`), the other names it defines (an inductive block
-defines its types, constructors and recursors: `names(d)`), its statement (type), its
-body (value, or proof of a theorem), whether it is a theorem or an axiom, and its
-recorded axioms. -/
-
+/-- A declaration: its name (`key(d)`), the other names it defines (an inductive type
+also defines its constructors: `names(d)`), its statement (type), its body (value, or
+proof of a theorem), whether it is a theorem or an axiom, and its recorded axioms. -/
 structure Decl (σ : Syntax) where
   name : σ.Name
   aux : List σ.Name := []
   stmt : σ.Stmt
   body : σ.Term
   isThm : Bool
-  /-- Assumed: its statement is taken without checking, its body ignored. In Lean, an axiom
-  or a statement form (a kernel takes both as axioms). -/
+  /-- Assumed: its statement is taken without checking, its body ignored (an axiom, or
+  anything a kernel takes as one). -/
   isAxiom : Bool := false
-  /-- Safe, in Lean's sense: not `unsafe` and not `partial`. Lean's kernel never lets a safe
-  declaration mention one that is not, and checks less of those that are not (an `unsafe`
-  definition may be recursive, so `unsafe def bad : False := bad` is accepted). -/
+  /-- Safe: checked in full by the kernels. Kernels check less of a declaration that is
+  not safe (it may, for example, be recursive, and so state anything), and never let a
+  safe declaration mention one that is not. -/
   safe : Bool := true
   axioms : List σ.Name
   deriving DecidableEq
@@ -165,8 +159,8 @@ own. -/
 def InOrder (E : List (Entry σ)) : Prop :=
   ∀ A e B, E = A ++ e :: B → ∀ n ∈ e.refs, n ∈ e.names ∨ n ∈ names A
 
-/-- A journal (`MJ1`), without `note` (it plays no role here).
-`uses` holds `(iface_root, module, owner)` triples; `size` is `iface_size`. -/
+/-- A journal, without `note` (it plays no role here). `uses` holds `(iface_root,
+module, owner)` triples; `size` is the number of interface leaves. -/
 structure Journal where
   self : Image
   kernels : List Kernel
@@ -185,8 +179,9 @@ inductive Status where
   | accepted | superseded | revoked
   deriving DecidableEq, Repr
 
-/-- An image's entry in the trust lists: the kernels it contains, its format version (`ce1`:
-CE, the domains and `Ax`), the allowed axioms it was built with (their name hashes), and its status. -/
+/-- An image's entry in the trust lists: the kernels it contains, its format version
+(the version of the protocol it implements), the allowed axioms it was built with (their
+name hashes), and its status. -/
 structure ImageEntry where
   image : Image
   kernels : List Kernel
@@ -204,8 +199,8 @@ structure EnvEntry where
   status : Status
   deriving DecidableEq, Repr
 
-/-- Trust lists (`checkers.json` and `envs.json` together): a sequence number, the time
-after which they must not be used, the images and the environment roots. -/
+/-- Trust lists: a sequence number, the time after which they must not be used, the
+images and the environment roots. -/
 structure TrustLists where
   sequence : ℕ
   notAfter : ℕ
@@ -235,36 +230,18 @@ def Tree.leaves : Tree σ → List (Leaf σ)
   | .leaf l => [l]
   | .node l r => l.leaves ++ r.leaves
 
-/-- Where a tree of `n ≥ 2` leaves splits (RFC 9162): the largest power of two below
-`n`. -/
-def Tree.split (n : ℕ) : ℕ := go n 1
-where
-  go : ℕ → ℕ → ℕ
-    | 0, k => k
-    | f + 1, k => if 2 * k < n then go f (2 * k) else k
-
-/-- The tree of RFC 9162 over the given leaves, built with at most `f` levels. -/
-def Tree.build : ℕ → List (Leaf σ) → Tree σ
-  | _, [] => .empty
-  | _, [l] => .leaf l
-  | 0, _ :: _ :: _ => .empty
-  | f + 1, a :: b :: r =>
-    .node (Tree.build f ((a :: b :: r).take (Tree.split (r.length + 2))))
-      (Tree.build f ((a :: b :: r).drop (Tree.split (r.length + 2))))
-
-/-- The tree over the given leaves, shaped as in RFC 9162: no leaf, one leaf, or the tree
-of the first `split n` leaves and the tree of the rest. -/
-def Tree.ofList (ls : List (Leaf σ)) : Tree σ := Tree.build ls.length ls
-
 /-- **Assumption A2.** The hash of interface trees, with domain separation (`HashLaws`,
 in `HashLaws.lean`): leaf hashes are injective (a public and a private entry never hash
-alike), node hashes are injective, and hashes of different kinds never coincide. The
-formats satisfy each law unless two of the inputs involved collide (`Formats.leaf_inj`
-and the rest): A2 is "nobody finds a collision among the inputs the protocol hashes". -/
+alike), node hashes are injective, and hashes of different kinds never coincide. A2 is
+"nobody finds a collision among the inputs the protocol hashes". -/
 structure HashFn (σ : Syntax) extends HashLaws Hash (Leaf σ) where
-  /-- `s_k = H("ce1/leaf-salt" ‖ salt ‖ k)`: the salt of leaf `k` of a private interface
-  whose run has salt `salt`. -/
+  /-- The salt of leaf `k` of a private interface whose run has salt `salt`, derived
+  from `salt` and `k`. -/
   leafSalt : ℕ → ℕ → Hash
+  /-- The tree over a list of leaves. Any shape will do (the bytes fix one: layer 2,
+  `Algorithms/Tree.lean`), as long as its leaves are the list, in order. -/
+  tree : List (Leaf σ) → Tree σ
+  tree_leaves : ∀ ls, (tree ls).leaves = ls
 
 /-- The root of a tree. -/
 def HashFn.root (H : HashFn σ) : Tree σ → Hash

@@ -3,8 +3,8 @@
 
 One definition, shared by the model and the formats: the model's `HashFn` is
 `HashLaws Hash (Leaf σ)` (hashes as atoms, leaves of any syntax). It is an idealization:
-no function from unbounded bytes to 32-byte digests meets it. The formats prove each law
-for SHA-256 unless two named inputs collide (`Formats.leaf_inj` and the rest).
+no function from unbounded inputs to bounded outputs meets it. The formats prove each law
+for their hash unless two named inputs collide (`Formats.leaf_inj` and the rest).
 -/
 module
 

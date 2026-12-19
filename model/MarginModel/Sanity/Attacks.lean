@@ -381,7 +381,7 @@ theorem depsSameImage_needed :
 /-- A public journal of the attacker's image `9`, with one leaf: `False`. -/
 def J9 (kernels : List Kernel) : Journal :=
   { self := 9, kernels := kernels, env := 5, owner := 1, uses := [], module := 0,
-    isPublic := true, iface := hash.root (Tree.ofList [.pub (meaning (falseThm 1))]),
+    isPublic := true, iface := hash.root (hash.tree [.pub (meaning (falseThm 1))]),
     size := 1 }
 /-- Lists that accept image `9`. -/
 def L9 : TrustLists :=

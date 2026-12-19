@@ -27,33 +27,6 @@ theorem mem_names {E : List (Entry σ)} {n : σ.Name} : n ∈ names E ↔ ∃ x 
 theorem meaning_thm {d : Decl σ} (h : d.isThm = true) : (meaning d).body = none := by
   simp [meaning, h]
 
-theorem Tree.split_go {n : ℕ} : ∀ (f k : ℕ), 1 ≤ k → k < n →
-    1 ≤ Tree.split.go n f k ∧ Tree.split.go n f k < n
-  | 0, k, h1, h2 => ⟨h1, h2⟩
-  | f + 1, k, h1, h2 => by
-    simp only [Tree.split.go]
-    split
-    · exact Tree.split_go f (2 * k) (by omega) (by omega)
-    · exact ⟨h1, h2⟩
-
-theorem Tree.split_bounds {n : ℕ} (h : 2 ≤ n) : 1 ≤ Tree.split n ∧ Tree.split n < n :=
-  Tree.split_go n 1 le_rfl (by omega)
-
-theorem Tree.leaves_build : ∀ (f : ℕ) (l : List (Leaf σ)), l.length ≤ f + 1 →
-    (Tree.build f l).leaves = l
-  | f, [], _ => by cases f <;> rfl
-  | f, [_], _ => by cases f <;> rfl
-  | 0, _ :: _ :: _, h => by simp at h
-  | f + 1, a :: b :: r, h => by
-    have ⟨h1, h2⟩ := Tree.split_bounds (n := r.length + 2) (by omega)
-    simp only [List.length_cons] at h
-    simp only [Tree.build, Tree.leaves]
-    rw [Tree.leaves_build f _ (by simp; omega), Tree.leaves_build f _ (by simp; omega),
-      List.take_append_drop]
-
-@[simp] theorem Tree.leaves_ofList (l : List (Leaf σ)) : (Tree.ofList l).leaves = l :=
-  Tree.leaves_build _ l (by omega)
-
 namespace HashFn
 
 variable (H : HashFn σ)
@@ -92,9 +65,9 @@ theorem root_inj : ∀ t t' : Tree σ, H.root t = H.root t' → t = t'
     rw [root_inj a c h1, root_inj b d h2]
 
 /-- **Roots are injective:** two lists of leaves with the same root are equal. -/
-theorem root_ofList_inj (a b : List (Leaf σ))
-    (h : H.root (Tree.ofList a) = H.root (Tree.ofList b)) : a = b := by
-  simpa using congrArg Tree.leaves (root_inj H _ _ h)
+theorem root_tree_inj (a b : List (Leaf σ))
+    (h : H.root (H.tree a) = H.root (H.tree b)) : a = b := by
+  simpa [H.tree_leaves] using congrArg Tree.leaves (root_inj H _ _ h)
 
 end HashFn
 
@@ -102,7 +75,7 @@ end HashFn
 theorem ifaceTree_leaves (H : HashFn σ) (inp : Input σ) : (ifaceTree H inp).leaves =
     if inp.isPublic then inp.iface.map .pub
     else inp.iface.mapIdx (fun k e ↦ .priv (H.leafSalt inp.salt k) e) := by
-  unfold ifaceTree; split <;> simp
+  unfold ifaceTree; split <;> simp [H.tree_leaves]
 
 /-- A private leaf on the root of a run's interface is an entry of a private interface. -/
 theorem priv_on_root {P : Params σ} {inp : Input σ} {e : Entry σ} {r : Hash} {p : Path}
@@ -119,11 +92,11 @@ theorem priv_on_root {P : Params σ} {inp : Input σ} {e : Entry σ} {r : Hash} 
 
 /-- The leaves whose root is that of a public run's interface are its interface. -/
 theorem shown_exact {P : Params σ} {inp : Input σ} (hpub : inp.isPublic = true)
-    {shown : List (Entry σ)} (h : P.H.root (Tree.ofList (shown.map .pub)) = (out P inp).iface) :
+    {shown : List (Entry σ)} (h : P.H.root (P.H.tree (shown.map .pub)) = (out P inp).iface) :
     shown = inp.iface := by
-  have h' : (out P inp).iface = P.H.root (Tree.ofList (inp.iface.map .pub)) := by
+  have h' : (out P inp).iface = P.H.root (P.H.tree (inp.iface.map .pub)) := by
     simp [out, ifaceTree, hpub]
-  have := P.H.root_ofList_inj _ _ (h.trans h')
+  have := P.H.root_tree_inj _ _ (h.trans h')
   exact List.map_injective_iff.2 (fun _ _ h ↦ Leaf.pub.inj h) this
 
 end MarginModel

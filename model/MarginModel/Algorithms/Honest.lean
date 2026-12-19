@@ -63,7 +63,7 @@ theorem openLeaf_ok (P : Params σ) (inp : Input σ) (hpriv : inp.isPublic = fal
     ∃ s, openLeaf P inp k = some s ∧ s.dep = out P inp ∧
       P.H.climb s.path (P.H.leaf (.priv s.salt e)) = s.dep.iface := by
   have hl : (ifaceTree P.H inp).leaves[k]? = some (.priv (P.H.leafSalt inp.salt k) e) := by
-    simp [ifaceTree, hpriv, Tree.leaves_ofList, List.getElem?_mapIdx, he]
+    simp [ifaceTree, hpriv, HashFn.tree_leaves, List.getElem?_mapIdx, he]
   obtain ⟨p, hp, hc⟩ := pathTo_climb P.H _ k _ hl
   exact ⟨⟨out P inp, P.H.leafSalt inp.salt k, p⟩, by simp [openLeaf, hp], rfl, hc⟩
 

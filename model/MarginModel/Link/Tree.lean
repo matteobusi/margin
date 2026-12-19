@@ -1,15 +1,17 @@
 /-
 # Link: layer 1's interface tree is the bytes' tree
 
-Layer 1 hashes trees with any `HashFn`; the formats compute RFC 9162 roots over SHA-256
-digests (`Formats.root`). Both are folds of the same tree, layer 1's `Tree.ofList`: layer
-1's with its hashes (`HashFn.root_fold`), the formats' with SHA-256 (`root_ofList_link`).
-The split points are the same (`split_eq`).
+Layer 1 hashes trees of any shape (`HashFn.tree`) with any `HashFn`; the formats compute
+RFC 9162 roots over SHA-256 digests (`Formats.root`). For a `HashFn` whose shape is
+RFC 9162's (`tree := Tree.ofList`, `Algorithms/Tree.lean`), both are folds of the same
+tree: layer 1's with its hashes (`HashFn.root_fold`), the formats' with SHA-256
+(`root_ofList_link`). The split points are the same (`split_eq`).
 -/
 module
 
 public import MarginModel.Formats.Paths
 public import MarginModel.Proofs.Merkle
+public import MarginModel.Algorithms.Tree
 
 @[expose] public section
 
@@ -65,7 +67,7 @@ theorem root_build (sha : Formats.Bytes → Formats.Digest) (lh : Leaf σ → Fo
       root_build sha lh f _ (by simp; omega), root_build sha lh f _ (by simp; omega)]
 
 /-- **The bytes' root is layer 1's tree, hashed with the formats' hashes:** RFC 9162's
-root over the leaf digests is the fold of layer 1's `Tree.ofList` with the formats' leaf,
+root over the leaf digests is the fold of `Tree.ofList` with the formats' leaf,
 node and empty-tree hashes; layer 1's root is its fold with layer 1's (`root_fold`). The
 two trees are the same; only the hash differs. -/
 theorem root_ofList_link (sha : Formats.Bytes → Formats.Digest) (lh : Leaf σ → Formats.Digest)

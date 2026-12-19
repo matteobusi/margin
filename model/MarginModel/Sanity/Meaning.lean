@@ -27,7 +27,7 @@ leaves on its interface root (if the verifier keeps `allLeaves`), that do not me
 the kernels checked. -/
 def MeaningAttack (P : Params) (run : Check → Prop) (vrun : VCheck → Prop) : Prop :=
   ∃ (inp : Input) (w : Msg) (shown : List Entry), (∀ c, run c → c.holds P w inp) ∧ inp.isPublic = true ∧
-    (vrun .allLeaves → P.H.root (Tree.ofList (shown.map .pub)) = (out P inp).iface) ∧
+    (vrun .allLeaves → P.H.root (P.H.tree (shown.map .pub)) = (out P inp).iface) ∧
     ¬ SameMeaning P inp shown
 
 

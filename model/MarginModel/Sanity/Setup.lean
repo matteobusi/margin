@@ -18,6 +18,7 @@ K4), and resolves names (A6).
 module
 
 public import MarginModel.Properties
+public import MarginModel.Algorithms.Tree
 public import Mathlib.Logic.Encodable.Basic
 public import Mathlib.Logic.Equiv.List
 public import Mathlib.Data.Nat.Pairing
@@ -139,6 +140,8 @@ def hash : HashFn where
   leaf l := ⟨encLeaf l⟩
   node a b := ⟨5 * Nat.pair a.id b.id + 3⟩
   empty := ⟨4⟩
+  tree := Tree.ofList
+  tree_leaves := Tree.leaves_ofList
   leaf_inj a b h := by
     simp only [Hash.mk.injEq] at h
     cases a <;> cases b <;> simp only [encLeaf] at h <;> try omega

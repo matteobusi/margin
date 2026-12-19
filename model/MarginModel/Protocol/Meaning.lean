@@ -35,8 +35,8 @@ structure Semantics (σ : Syntax) where
   Holds : (σ.Name → Option (Entry σ)) → Entry σ → Prop
 
 /-- **Assumption A8 (meaning is local).** Whether an entry holds depends only on what the
-names it reaches mean. (In Lean, a constant means what its declaration says, and the
-declaration mentions only the names in its `refs`.) -/
+names it reaches mean: a name means what its declaration says, and a declaration
+mentions only the names in its `refs`. -/
 def Semantics.Local (S : Semantics σ) : Prop :=
   ∀ M M' e, (∀ n, DependsOn M e n → M n = M' n) → S.Holds M e → S.Holds M' e
 
@@ -65,10 +65,9 @@ names as the first declaration of that name in the context, then in the module; 
 context entries may be statements only. Given a well-scoped context (K1), take any
 reading `M` that completes the kernel's, in which built-in names are standard (K3) and
 every context name with allowed axioms holds. If the module is safe and has no axioms
-(K4), every
-declaration a sound kernel accepts that records the axioms of what it mentions, all
-allowed, holds in `M`. (K4 lets a kernel that accepts user axioms, such as nanoda in
-Margin's configuration, be sound.)
+(K4), every declaration a sound kernel accepts that records the axioms of what it
+mentions, all allowed, holds in `M`. (K4 lets a kernel that accepts axioms in a module be
+sound.)
 
 Reading over every completion is A9: a statement-only opening says no more than the
 declaration it comes from, so what is proved from the statement holds of any value that
@@ -94,8 +93,8 @@ def EnvsClosed (P : Params σ) (GoodEnv : Hash → Prop) : Prop :=
 /-- What correct environments are (part of A4). -/
 structure EnvsCorrect (P : Params σ) (S : Semantics σ) (GoodEnv : Hash → Prop) : Prop where
   /-- Every safe declaration with allowed axioms holds, its names read as the
-  environment's. (Every Lean environment has `sorryAx`, which states `False`; its axioms
-  are not allowed. A declaration that is not safe may state anything.) -/
+  environment's. (An environment may have an axiom that states `False`; it is not
+  allowed. A declaration that is not safe may state anything.) -/
   holds : ∀ e n d, GoodEnv e → P.envDecl e n = some d → d.safe = true → d.axioms ⊆ P.Ax →
     S.Holds (envMeaning P e) (meaning d)
   /-- The allowed axioms are environment declarations. -/
