@@ -27,8 +27,8 @@ theorem cone_agree {M M' : σ.Name → Option (Entry σ)} {x : Entry σ} (G : σ
 /-- What a good run gives the proofs below: what the kernels know is well scoped, the run
 is over `e`, its environment declarations are `e`'s, and its interface is its
 declarations. -/
-theorem RunOK.facts {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {i e : ℕ} {Ks : List ℕ}
-    {Sound : ℕ → Prop} (hres : KernelsResolve P Sound) {k : ℕ} (hk : k ∈ Ks) (hks : Sound k)
+theorem RunOK.facts {KP : Principal → Prop} {Ap : Principal → Msg → Prop} {i : Image} {e : Hash} {Ks : List Kernel}
+    {Sound : Kernel → Prop} (hres : KernelsResolve P Sound) {k : Kernel} (hk : k ∈ Ks) (hks : Sound k)
     {inp : Input σ} (h : RunOK P i KP Ap e Ks inp) :
     WellScoped (inp.context ++ inp.user.map meaning) ∧ inp.env = e ∧
       (∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl e n = some d) ∧ inp.iface ⊆ inp.pool := by
@@ -61,7 +61,7 @@ theorem fullMeaning_completes {inp : Input σ} (hws : WellScoped (inp.context ++
 
 /-- A safe environment declaration with allowed axioms holds, read in full, if meaning is
 local and the environment is correct. -/
-theorem env_holds {GoodEnv : ℕ → Prop} (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv)
+theorem env_holds {GoodEnv : Hash → Prop} (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv)
     {inp : Input σ} (hfr : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
     (henvd : ∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl inp.env n = some d)
     (hge : GoodEnv inp.env) {n : σ.Name} {d : Decl σ} (hd : P.envDecl inp.env n = some d)
@@ -81,10 +81,10 @@ theorem env_holds {GoodEnv : ℕ → Prop} (hloc : S.Local) (henv : EnvsCorrect 
 
 /-- **Every declaration of a good run holds**, read in full, if meaning is local, kernel
 `k` resolves names and is sound, and the environment is correct. -/
-theorem runOK_holds {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {GoodEnv : ℕ → Prop}
-    {Sound : ℕ → Prop} (hloc : S.Local) (hres : KernelsResolve P Sound)
+theorem runOK_holds {KP : Principal → Prop} {Ap : Principal → Msg → Prop} {GoodEnv : Hash → Prop}
+    {Sound : Kernel → Prop} (hloc : S.Local) (hres : KernelsResolve P Sound)
     (hsound : KernelsSound P S Sound) (henv : EnvsCorrect P S GoodEnv)
-    {i e : ℕ} {Ks : List ℕ} (hge : GoodEnv e) {k : ℕ} (hk : k ∈ Ks) (hks : Sound k)
+    {i : Image} {e : Hash} {Ks : List Kernel} (hge : GoodEnv e) {k : Kernel} (hk : k ∈ Ks) (hks : Sound k)
     {inp : Input σ} (h : RunOK P i KP Ap e Ks inp) :
     ∀ x ∈ inp.pool, x.axioms ⊆ P.Ax → S.Holds (inp.fullMeaning P) x := by
   have hfr := h.pool_fresh

@@ -169,7 +169,14 @@ Not needed (`…_needed_only`):
   formats) and `Good`, `GoodEnv` are that version's, and A4 (`ListOK`) speaks only of
   entries listed for it. Entries of other versions may be in the lists, and `formats`
   refuses them. That every image of a version has the same `P` is A4 and A5.
-- **Formats.** In the protocol model, hashes are numbers, injective with disjoint
+- **Identifiers.** Principals, images, kernels (and other checkers), modules and hashes
+  each have their own type, so the model cannot use one for another. Each split is
+  justified by the bytes: owners are hashes with their own domain at fixed places;
+  image IDs are the zkVM's, bound by receipts (A1); kernel and module IDs sit at fixed
+  places of encodings that read back one way. All hashes share one type: an
+  environment root and an interface root are both 32 free bytes, and only A2's domains
+  keep them apart, so the model keeps that confusion expressible.
+- **Formats.** In the protocol model, hashes are atoms, injective with disjoint
   ranges (A2): an idealization no function from unbounded bytes to 32 bytes meets.
   `Formats/` defines the bytes and proves each law of `HashLaws` for them unless two of
   the inputs involved collide (`CollisionIn sha S`, `S` explicit and finite: a collision

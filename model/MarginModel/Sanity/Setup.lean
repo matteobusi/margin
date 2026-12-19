@@ -57,7 +57,7 @@ def Stmt.consts : Stmt → List ℕ
 /-- The toy syntax. -/
 abbrev Toy : Syntax where
   Name := ℕ
-  nameHash := id
+  nameHash := Hash.mk
   Stmt := Stmt
   Term := Term
   stmtConsts := Stmt.consts
@@ -129,26 +129,33 @@ theorem encEntry_inj : Function.Injective encEntry := by
 /-- Leaves, nodes and the empty tree in disjoint residues modulo 5. -/
 def encLeaf : Leaf → ℕ
   | .pub e => 5 * encEntry e
-  | .priv s e => 5 * Nat.pair s (encEntry e) + 1
+  | .priv s e => 5 * Nat.pair s.id (encEntry e) + 1
 
 theorem encLeaf_mod (l : Leaf) : encLeaf l % 5 < 3 := by
   cases l <;> simp [encLeaf]
 
 def hash : HashFn where
-  leafSalt := Nat.pair
-  leaf := encLeaf
-  node a b := 5 * Nat.pair a b + 3
-  empty := 4
+  leafSalt a b := ⟨Nat.pair a b⟩
+  leaf l := ⟨encLeaf l⟩
+  node a b := ⟨5 * Nat.pair a.id b.id + 3⟩
+  empty := ⟨4⟩
   leaf_inj a b h := by
+    simp only [Hash.mk.injEq] at h
     cases a <;> cases b <;> simp only [encLeaf] at h <;> try omega
     · exact congrArg _ (encEntry_inj (by omega))
     · rename_i s e s' e'
-      have := Nat.pair_eq_pair.mp (by omega : Nat.pair s (encEntry e) = Nat.pair s' (encEntry e'))
+      have := Nat.pair_eq_pair.mp (by omega : Nat.pair s.id (encEntry e) = Nat.pair s'.id (encEntry e'))
+      cases s; cases s'
+      simp only at this
       rw [this.1, encEntry_inj this.2]
-  node_inj h := Nat.pair_eq_pair.mp (by omega)
-  leaf_ne_node l _ _ := by have := encLeaf_mod l; omega
-  empty_ne_node _ _ := by omega
-  empty_ne_leaf l := by have := encLeaf_mod l; omega
+  node_inj {a b c d} h := by
+    simp only [Hash.mk.injEq] at h
+    have := Nat.pair_eq_pair.mp (by omega : Nat.pair a.id b.id = Nat.pair c.id d.id)
+    cases a; cases b; cases c; cases d
+    simp_all
+  leaf_ne_node l _ _ := by have := encLeaf_mod l; simp only [ne_eq, Hash.mk.injEq]; omega
+  empty_ne_node _ _ := by simp only [ne_eq, Hash.mk.injEq]; omega
+  empty_ne_leaf l := by have := encLeaf_mod l; simp only [ne_eq, Hash.mk.injEq]; omega
 
 theorem A2_satisfiable : Nonempty HashFn := ⟨hash⟩
 
@@ -387,13 +394,13 @@ def unsafeBad : Decl :=
   { name := 103, stmt := .eq (.num 0) (.num 1), body := .const 103, isThm := false,
     safe := false, axioms := [] }
 
-def envDecl : ℕ → ℕ → Option Decl
-  | 5, 0 => some sorryAx
-  | 5, 100 => some piDecl
-  | 5, 101 => some sinDecl
-  | 5, 103 => some unsafeBad
-  | 6, 102 => some badAxiom
-  | 8, 102 => some badAxiom
+def envDecl : Hash → ℕ → Option Decl
+  | ⟨5⟩, 0 => some sorryAx
+  | ⟨5⟩, 100 => some piDecl
+  | ⟨5⟩, 101 => some sinDecl
+  | ⟨5⟩, 103 => some unsafeBad
+  | ⟨6⟩, 102 => some badAxiom
+  | ⟨8⟩, 102 => some badAxiom
   | _, _ => none
 
 /-- The toy kernels' one built-in name, `40`: they take it to be `7` without reading its
@@ -425,12 +432,12 @@ def P : Params :=
     envDecl := envDecl
     H := hash }
 
-def Good0 (i : ℕ) : Prop := i = 7
-def GoodEnv0 (e : ℕ) : Prop := e = 5
-def KP0 : ℕ → Prop := fun _ ↦ False
+def Good0 (i : Image) : Prop := i = 7
+def GoodEnv0 (e : Hash) : Prop := e = 5
+def KP0 : Principal → Prop := fun _ ↦ False
 
 /-- Every toy kernel is sound. -/
-def AllSound : ℕ → Prop := fun _ ↦ True
+def AllSound : Kernel → Prop := fun _ ↦ True
 
 theorem P_resolves : KernelsResolve P AllSound := fun _ _ _ _ h hws ↦ (h hws).1
 
@@ -547,19 +554,19 @@ def VR : Policy :=
             pinnedEnvs := [⟨5, 1, [0], .accepted⟩] }
 
 /-- A4 holds for `VR` whatever anyone signs: it trusts only its pinned entries. -/
-theorem lists_trusted_recheck {Ap : ℕ → Msg → Prop} : TrustedLists KP0 Ap Good0 GoodEnv0 VR :=
+theorem lists_trusted_recheck {Ap : Principal → Msg → Prop} : TrustedLists KP0 Ap Good0 GoodEnv0 VR :=
   ⟨by simp [ListOK, VR, V0, Good0, GoodEnv0], fun h ↦ by simp [VR] at h⟩
 
 /-- What honest principals sign in the sanity checks: the list key `2` signs `L0`, and
 `extra`. -/
-def Ap (extra : ℕ → Msg → Prop) (a : ℕ) (m : Msg) : Prop :=
+def Ap (extra : Principal → Msg → Prop) (a : Principal) (m : Msg) : Prop :=
   (a = 2 ∧ m = .lists L0) ∨ extra a m
 
 /-- A4 holds if `extra` makes the list key `2` sign nothing else, for a verifier of
 version `1` with list key `2` that pins nothing. -/
 theorem lists_trusted (V : Policy) (hk : V.listKey = 2) (hf : V.format = 1)
     (hpi : V.pinnedImages = []) (hpe : V.pinnedEnvs = [])
-    {extra : ℕ → Msg → Prop} (hx : ∀ m, ¬ extra 2 m) :
+    {extra : Principal → Msg → Prop} (hx : ∀ m, ¬ extra 2 m) :
     TrustedLists KP0 (Ap extra) Good0 GoodEnv0 V := by
   refine ⟨by simp [ListOK, hpi, hpe], fun _ ↦ ⟨by simp [KP0], fun L hap ↦ ?_⟩⟩
   rw [hk] at hap

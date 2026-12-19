@@ -30,7 +30,7 @@ macro "pbundle_step" : tactic => `(tactic| first
 macro "pbundle" : tactic => `(tactic| (apply IndBundle_sound; repeat pbundle_step))
 
 section
-variable (L : TrustLists) (a i : ℕ) (J : Journal)
+variable (L : TrustLists) (a : Principal) (i : Image) (J : Journal)
 
 abbrev sLists : Strand := (1, [⊕ .lists L])
 abbrev sSign : Strand := (2, [⊖ .lists L, ⊕ .sig a (.lists L)])
@@ -55,7 +55,7 @@ def run1 : Bundle Strand where
 
 theorem run1_bundle : IsBundle (run1 L a i J) := by unfold run1; pbundle
 
-variable (i' : ℕ) (J' : Journal)
+variable (i' : Image) (J' : Journal)
 
 /-- Two receipts: `zk i' (jr J')` from `data 0`, then `zk i (jr J)` from it. -/
 def run2 : Bundle Strand where
@@ -74,7 +74,7 @@ def run2 : Bundle Strand where
 
 theorem run2_bundle : IsBundle (run2 L a i J i' J') := by unfold run2; pbundle
 
-variable (i'' : ℕ) (J'' : Journal)
+variable (i'' : Image) (J'' : Journal)
 
 /-- Three receipts: `zk i'' (jr J'')` from `data 0`, `zk i' (jr J')` from it, then
 `zk i (jr J)` from that. -/
@@ -138,7 +138,7 @@ end
 
 /-! ## The shapes are executions -/
 
-variable {G : Guest} {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop} {L : TrustLists} {a i i' i'' : ℕ}
+variable {G : Guest} {KP : Principal → Prop} {Ap : Principal → Msg → Prop} {L : TrustLists} {a : Principal} {i i' i'' : Image}
   {J J' J'' : Journal}
 
 theorem run1_exec (hsign : Ap a (.lists L)) (h4 : Space G KP Ap (sProve i J 4 (.data 0))) :

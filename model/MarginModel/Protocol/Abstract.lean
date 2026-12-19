@@ -48,13 +48,35 @@ open StrandsLean
 
 variable {J L : Type}
 
+/-! ## Principals and images
+
+Each kind of identifier has its own type, so that the model cannot use one for another.
+In the bytes they are kept apart too: an owner is a hash with its own domain, at fixed
+places in the formats; an image ID is computed by the zkVM and bound by its receipts
+(A1). -/
+
+/-- A principal: the holder of a signing key (an owner, or Margin's list key). -/
+structure Principal where
+  id : ℕ
+  deriving DecidableEq, Repr
+
+/-- An image ID: the program that a receipt says was run. -/
+structure Image where
+  id : ℕ
+  deriving DecidableEq, Repr
+
+instance {n : ℕ} : OfNat Principal n := ⟨⟨n⟩⟩
+instance {n : ℕ} : OfNat Image n := ⟨⟨n⟩⟩
+@[simp] theorem Principal.ofNat (n : ℕ) : (OfNat.ofNat n : Principal) = ⟨n⟩ := rfl
+@[simp] theorem Image.ofNat (n : ℕ) : (OfNat.ofNat n : Image) = ⟨n⟩ := rfl
+
 /-! ## Messages -/
 
 /-- Messages, over journals `J` and trust lists `L`. -/
 inductive Msg (J L : Type) where
   /-- The void term (StrandsLean needs one; never in a trace). -/
   | τ : Msg J L
-  /-- Public data: hash values, names, image IDs. -/
+  /-- Public data (in the model, only the tags of approvals). -/
   | data : ℕ → Msg J L
   /-- A journal (bytes). -/
   | jr : J → Msg J L
@@ -68,13 +90,13 @@ inductive Msg (J L : Type) where
   shows neither `m` nor `k`'s other leaves. -/
   | leafSalt : ℕ → ℕ → Msg J L
   /-- The signing key of principal `a`. -/
-  | priv : ℕ → Msg J L
+  | priv : Principal → Msg J L
   /-- The signature of principal `a` on `m` (ML-DSA-87). It does not hide `m`. -/
-  | sig : ℕ → Msg J L → Msg J L
+  | sig : Principal → Msg J L → Msg J L
   /-- Pairing. -/
   | pair : Msg J L → Msg J L → Msg J L
   /-- A receipt: image `i` ran on some witness and committed journal `j`. -/
-  | zk : ℕ → Msg J L → Msg J L
+  | zk : Image → Msg J L → Msg J L
   deriving DecidableEq
 
 /-- Subterms: what is visible inside a message.
@@ -139,7 +161,7 @@ may be run, the attacker's own included; the only fact about all images is that 
 journal is bytes. -/
 
 structure Guest (J L : Type) where
-  Run : ℕ → Msg J L → Msg J L → Prop
+  Run : Image → Msg J L → Msg J L → Prop
   run_plain : ∀ {i w j}, Run i w j → Plain j
 
 /-! ## Roles -/
@@ -148,7 +170,7 @@ structure Guest (J L : Type) where
 
 **Assumption A3 (unforgeable signatures).** The only way to make `sig a m` is `sign`,
 which needs `priv a`; only `key` emits `priv a`, and only when `a` is compromised. -/
-inductive Pen (G : Guest J L) (KP : ℕ → Prop) : Strand J L → Prop
+inductive Pen (G : Guest J L) (KP : Principal → Prop) : Strand J L → Prop
   /-- Say any data, journal or trust list. -/
   | data (d i : ℕ) : Pen G KP (i, [⊕ .data d])
   | jr (j : J) (i : ℕ) : Pen G KP (i, [⊕ .jr j])
@@ -159,15 +181,15 @@ inductive Pen (G : Guest J L) (KP : ℕ → Prop) : Strand J L → Prop
   | cat (g h : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ g, ⊖ h, ⊕ .pair g h])
   | sep (g h : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .pair g h, ⊕ g, ⊕ h])
   /-- Use the key of a compromised principal; sign with any key it has. -/
-  | key (a i : ℕ) : KP a → Pen G KP (i, [⊕ .priv a])
-  | sign (a : ℕ) (m : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .priv a, ⊖ m, ⊕ .sig a m])
+  | key (a : Principal) (i : ℕ) : KP a → Pen G KP (i, [⊕ .priv a])
+  | sign (a : Principal) (m : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .priv a, ⊖ m, ⊕ .sig a m])
   /-- Compute the salt of any leaf from a run's salt. -/
   | leafSalt (m k i : ℕ) : Pen G KP (i, [⊖ .salt m, ⊕ .leafSalt m k])
   /-- Read the message of a signature, the journal of a receipt. -/
-  | unsign (a : ℕ) (m : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .sig a m, ⊕ m])
-  | journal (img : ℕ) (j : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .zk img j, ⊕ j])
+  | unsign (a : Principal) (m : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .sig a m, ⊕ m])
+  | journal (img : Image) (j : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .zk img j, ⊕ j])
   /-- Prove: run any image on a witness it has, and make the receipt. -/
-  | prove (img : ℕ) (w j : Msg J L) (i : ℕ) : G.Run img w j → Pen G KP (i, [⊖ w, ⊕ .zk img j])
+  | prove (img : Image) (w j : Msg J L) (i : ℕ) : G.Run img w j → Pen G KP (i, [⊖ w, ⊕ .zk img j])
 
 /-- The honest roles. `Ap a m`: principal `a` decides to sign `m` (an owner approves a
 journal; Margin's list key signs trust lists).
@@ -181,25 +203,25 @@ journal; Margin's list key signs trust lists).
 * `opening`: an owner opens leaf `k` of its run with salt `m` to someone: the
   leaf's entry and its audit path (bytes, which the attacker may have anyway) and the
   leaf's salt. It may be sent to anyone, compromised principals included. -/
-inductive Honest (G : Guest J L) (Ap : ℕ → Msg J L → Prop) : Strand J L → Prop
-  | approve (a : ℕ) (m : Msg J L) (i : ℕ) : Ap a m → Honest G Ap (i, [⊖ m, ⊕ .sig a m])
-  | prover (img : ℕ) (r x j : Msg J L) (i : ℕ) :
+inductive Honest (G : Guest J L) (Ap : Principal → Msg J L → Prop) : Strand J L → Prop
+  | approve (a : Principal) (m : Msg J L) (i : ℕ) : Ap a m → Honest G Ap (i, [⊖ m, ⊕ .sig a m])
+  | prover (img : Image) (r x j : Msg J L) (i : ℕ) :
       G.Run img (.pair r x) j →
       (∀ a m, Msg.sig a m ⊏ x → Ap a m) →
       (∀ i' d, ¬ Msg.zk i' d ⊏ x) →
       Honest G Ap (i, [⊖ r, ⊕ .zk img j])
-  | verifier (sigs : Msg J L) (img : ℕ) (j : Msg J L) (i : ℕ) :
+  | verifier (sigs : Msg J L) (img : Image) (j : Msg J L) (i : ℕ) :
       Honest G Ap (i, [⊖ sigs, ⊖ .zk img j])
   | opening (m k : ℕ) (i : ℕ) : Honest G Ap (i, [⊕ .leafSalt m k])
 
 /-- The strand space: every strand of an execution (a bundle) is the attacker's or an
 honest role. -/
-def Space (G : Guest J L) (KP : ℕ → Prop) (Ap : ℕ → Msg J L → Prop) (s : Strand J L) : Prop :=
+def Space (G : Guest J L) (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop) (s : Strand J L) : Prop :=
   Pen G KP s ∨ Honest G Ap s
 
 /-- An execution: a bundle (a finite, causally well-formed set of strand nodes in which
 every message received was sent) whose strands are all attacker or honest strands. -/
-def Execution (G : Guest J L) (KP : ℕ → Prop) (Ap : ℕ → Msg J L → Prop)
+def Execution (G : Guest J L) (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop)
     (B : Bundle (Strand J L)) : Prop :=
   IsBundle B ∧ BundleInSS B (Space G KP Ap)
 
@@ -209,7 +231,7 @@ def Seen (B : Bundle (Strand J L)) (t : Msg J L) : Prop :=
 
 /-- A verifier strand of execution `B` received signatures `sigs` and the receipt
 `zk i (jr j)`. -/
-def Received (B : Bundle (Strand J L)) (sigs : Msg J L) (i : ℕ) (j : J) : Prop :=
+def Received (B : Bundle (Strand J L)) (sigs : Msg J L) (i : Image) (j : J) : Prop :=
   ∃ n0, (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr j)]), 1⟩ : Node (Strand J L)) ∈ B
 
 /-! ## What receipts give -/
@@ -217,7 +239,7 @@ def Received (B : Bundle (Strand J L)) (sigs : Msg J L) (i : ℕ) (j : J) : Prop
 /-- A message `j` is valid for image `i`: some witness `w` makes `i` commit it; every
 signature in `w` by an uncompromised principal was approved by that principal; and every
 receipt of image `i` in `w` is valid too. -/
-inductive Valid (G : Guest J L) (KP : ℕ → Prop) (Ap : ℕ → Msg J L → Prop) (i : ℕ) :
+inductive Valid (G : Guest J L) (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop) (i : Image) :
     Msg J L → Prop
   | mk (w j : Msg J L) : G.Run i w j → (∀ a m, Msg.sig a m ⊏ w → ¬ KP a → Ap a m) →
       (∀ d, Msg.zk i d ⊏ w → Valid G KP Ap i d) → Valid G KP Ap i j
@@ -227,8 +249,8 @@ inductive Valid (G : Guest J L) (KP : ℕ → Prop) (Ap : ℕ → Msg J L → Pr
 witness by an uncompromised principal was approved, and every receipt of `i` in its
 witness has `Inv i`. `Guest.lean` gives Margin's image and the invariant it keeps
 (`guest_preserves`). -/
-def Preserves (G : Guest J L) (Good : ℕ → Prop) (KP : ℕ → Prop) (Ap : ℕ → Msg J L → Prop)
-    (Inv : ℕ → Msg J L → Prop) : Prop :=
+def Preserves (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop)
+    (Inv : Image → Msg J L → Prop) : Prop :=
   ∀ i w j, Good i → G.Run i w j → (∀ a m, Msg.sig a m ⊏ w → ¬ KP a → Ap a m) →
     (∀ d, Msg.zk i d ⊏ w → Inv i d) → Inv i j
 

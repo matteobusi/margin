@@ -16,11 +16,44 @@ namespace MarginModel
 
 open StrandsLean
 
+export Abstract (Principal Image)
+
 /-! ## Data
 
-Principals, images, kernels and hash values are natural numbers. Names and statements
-are syntax of any kind (`Syntax`), read by the protocol only for the names they mention;
-`Meaning.lean` says what they mean. -/
+Each kind of identifier has its own type (principals and images: `Abstract.lean`), so
+the model cannot use one for another. All hash values share one type, `Hash`: in the
+bytes, an environment root and an interface root are both 32 free bytes, and only the
+domains of the hash (A2) keep them apart. Names and statements are syntax of any kind
+(`Syntax`), read by the protocol only for the names they mention; `Meaning.lean` says
+what they mean. -/
+
+/-- A kernel ID; more generally, the ID of a checker (`checked_by` and `env_require`
+also name checkers that are not kernels of an image, such as Lean's C++ kernel). -/
+structure Kernel where
+  id : ℕ
+  deriving DecidableEq, Repr
+
+/-- A module ID, chosen by its owner. -/
+structure Module where
+  id : ℕ
+  deriving DecidableEq, Repr
+
+/-- A hash value (a SHA-256 digest in the bytes). -/
+structure Hash where
+  id : ℕ
+  deriving DecidableEq, Repr
+
+instance {n : ℕ} : OfNat Kernel n := ⟨⟨n⟩⟩
+instance {n : ℕ} : OfNat Module n := ⟨⟨n⟩⟩
+instance {n : ℕ} : OfNat Hash n := ⟨⟨n⟩⟩
+@[simp] theorem Kernel.ofNat (n : ℕ) : (OfNat.ofNat n : Kernel) = ⟨n⟩ := rfl
+@[simp] theorem Module.ofNat (n : ℕ) : (OfNat.ofNat n : Module) = ⟨n⟩ := rfl
+@[simp] theorem Hash.ofNat (n : ℕ) : (OfNat.ofNat n : Hash) = ⟨n⟩ := rfl
+
+theorem Hash.id_injective : Function.Injective Hash.id := fun ⟨_⟩ ⟨_⟩ h ↦ by cases h; rfl
+
+/-- Hashes are ordered as their bytes are (leaves are sorted by name hash). -/
+instance : LinearOrder Hash := LinearOrder.lift' Hash.id Hash.id_injective
 
 /-- The syntax of statements (`Stmt`) and of bodies (`Term`: values and proofs). The
 protocol reads them only for the names they mention, so the syntax is a parameter: the
@@ -33,7 +66,7 @@ structure Syntax where
   Term : Type
   /-- The hash of a name: the bytes order leaves by it, and trust lists list axioms by
   it. -/
-  nameHash : Name → ℕ
+  nameHash : Name → Hash
   /-- The names a statement mentions. -/
   stmtConsts : Stmt → List Name
   /-- The names a body mentions. -/
@@ -135,14 +168,14 @@ def InOrder (E : List (Entry σ)) : Prop :=
 /-- A journal (`MJ1`), without `note` (it plays no role here).
 `uses` holds `(iface_root, module, owner)` triples; `size` is `iface_size`. -/
 structure Journal where
-  self : ℕ
-  kernels : List ℕ
-  env : ℕ
-  owner : ℕ
-  uses : List (ℕ × ℕ × ℕ)
-  module : ℕ
+  self : Image
+  kernels : List Kernel
+  env : Hash
+  owner : Principal
+  uses : List (Hash × Module × Principal)
+  module : Module
   isPublic : Bool
-  iface : ℕ
+  iface : Hash
   size : ℕ
   deriving DecidableEq, Repr
 
@@ -153,21 +186,21 @@ inductive Status where
   deriving DecidableEq, Repr
 
 /-- An image's entry in the trust lists: the kernels it contains, its format version (`ce1`:
-CE, the domains and `Ax`), the allowed axioms it was built with, and its status. -/
+CE, the domains and `Ax`), the allowed axioms it was built with (their name hashes), and its status. -/
 structure ImageEntry where
-  image : ℕ
-  kernels : List ℕ
+  image : Image
+  kernels : List Kernel
   format : ℕ
-  axioms : List ℕ
+  axioms : List Hash
   status : Status
   deriving DecidableEq, Repr
 
 /-- An environment's entry in the trust lists: its root, format version, the checkers
 that checked it (`checked_by`) and its status. -/
 structure EnvEntry where
-  root : ℕ
+  root : Hash
   format : ℕ
-  checkedBy : List ℕ
+  checkedBy : List Kernel
   status : Status
   deriving DecidableEq, Repr
 
@@ -187,7 +220,7 @@ else in full), public (final run) or with its leaf's salt (module run). A leaf c
 nothing of a theorem's proof. -/
 inductive Leaf (σ : Syntax) where
   | pub : Entry σ → Leaf σ
-  | priv : ℕ → Entry σ → Leaf σ
+  | priv : Hash → Entry σ → Leaf σ
   deriving DecidableEq
 
 /-- The shape of an interface tree. -/
@@ -228,23 +261,23 @@ in `HashLaws.lean`): leaf hashes are injective (a public and a private entry nev
 alike), node hashes are injective, and hashes of different kinds never coincide. The
 formats satisfy each law unless two of the inputs involved collide (`Formats.leaf_inj`
 and the rest): A2 is "nobody finds a collision among the inputs the protocol hashes". -/
-structure HashFn (σ : Syntax) extends HashLaws ℕ (Leaf σ) where
+structure HashFn (σ : Syntax) extends HashLaws Hash (Leaf σ) where
   /-- `s_k = H("ce1/leaf-salt" ‖ salt ‖ k)`: the salt of leaf `k` of a private interface
   whose run has salt `salt`. -/
-  leafSalt : ℕ → ℕ → ℕ
+  leafSalt : ℕ → ℕ → Hash
 
 /-- The root of a tree. -/
-def HashFn.root (H : HashFn σ) : Tree σ → ℕ
+def HashFn.root (H : HashFn σ) : Tree σ → Hash
   | .empty => H.empty
   | .leaf l => H.leaf l
   | .node l r => H.node (H.root l) (H.root r)
 
 /-- An audit path, from the root down: `(true, s)` means "we are the right child and `s`
 is the hash of the left sibling". -/
-abbrev Path := List (Bool × ℕ)
+abbrev Path := List (Bool × Hash)
 
 /-- The root recomputed from a leaf hash and an audit path. -/
-def HashFn.climb (H : HashFn σ) : Path → ℕ → ℕ
+def HashFn.climb (H : HashFn σ) : Path → Hash → Hash
   | [], x => x
   | (true, s) :: p, x => H.node s (H.climb p x)
   | (false, s) :: p, x => H.node (H.climb p x) s

@@ -41,13 +41,13 @@ def Semantics.Local (S : Semantics σ) : Prop :=
   ∀ M M' e, (∀ n, DependsOn M e n → M n = M' n) → S.Holds M e → S.Holds M' e
 
 /-- How environment `e` reads names: as its declarations. -/
-def envMeaning (P : Params σ) (e : ℕ) (n : σ.Name) : Option (Entry σ) := (P.envDecl e n).map meaning
+def envMeaning (P : Params σ) (e : Hash) (n : σ.Name) : Option (Entry σ) := (P.envDecl e n).map meaning
 
 /-- **Assumption A6 (kernels resolve names),** for the kernels in `Sound`. Given a
 well-scoped context (K1, which the guest guarantees: kernels trust their context), a
 sound kernel accepts a module only if the context followed by the module is well scoped:
 it refuses unknown and duplicate names in the module. -/
-def KernelsResolve (P : Params σ) (Sound : ℕ → Prop) : Prop :=
+def KernelsResolve (P : Params σ) (Sound : Kernel → Prop) : Prop :=
   ∀ k ctx user, Sound k → P.Accepts k ctx user → WellScoped ctx →
     WellScoped (ctx ++ user.map meaning)
 
@@ -74,7 +74,7 @@ Reading over every completion is A9: a statement-only opening says no more than 
 declaration it comes from, so what is proved from the statement holds of any value that
 satisfies it. With no statement-only openings, `M` is the kernel's own reading, or reads
 more names. -/
-def KernelsSound (P : Params σ) (S : Semantics σ) (Sound : ℕ → Prop) : Prop :=
+def KernelsSound (P : Params σ) (S : Semantics σ) (Sound : Kernel → Prop) : Prop :=
   ∀ k ctx user, Sound k → P.Accepts k ctx user → WellScoped ctx →
     ∀ M, Completes (resolve (ctx ++ user.map meaning)) M → BuiltinsStd P M →
     (∀ y ∈ ctx, ∀ y', M y.name = some y' → y'.axioms ⊆ P.Ax → S.Holds M y') →
@@ -83,16 +83,16 @@ def KernelsSound (P : Params σ) (S : Semantics σ) (Sound : ℕ → Prop) : Pro
 
 /-- **Assumption A7, the verifier's part.** Some clause of the verifier's policy has only
 sound kernels, so every journal it accepts lists a sound kernel. -/
-def SoundPolicy (V : Policy) (Sound : ℕ → Prop) : Prop :=
+def SoundPolicy (V : Policy) (Sound : Kernel → Prop) : Prop :=
   ∃ c ∈ V.require, ∀ k ∈ c, Sound k
 
 /-- Correct environments are closed (part of A4): their declarations mention only their
 own names. -/
-def EnvsClosed (P : Params σ) (GoodEnv : ℕ → Prop) : Prop :=
+def EnvsClosed (P : Params σ) (GoodEnv : Hash → Prop) : Prop :=
   ∀ e n d, GoodEnv e → P.envDecl e n = some d → ∀ m ∈ (meaning d).refs, P.envDecl e m ≠ none
 
 /-- What correct environments are (part of A4). -/
-structure EnvsCorrect (P : Params σ) (S : Semantics σ) (GoodEnv : ℕ → Prop) : Prop where
+structure EnvsCorrect (P : Params σ) (S : Semantics σ) (GoodEnv : Hash → Prop) : Prop where
   /-- Every safe declaration with allowed axioms holds, its names read as the
   environment's. (Every Lean environment has `sorryAx`, which states `False`; its axioms
   are not allowed. A declaration that is not safe may state anything.) -/
@@ -114,7 +114,7 @@ def Input.kernelMeaning (inp : Input σ) : σ.Name → Option (Entry σ) :=
 /-- How a reader resolves a name in a statement: as the environment's declaration if the
 environment has one (a reader trusts the names of the library), otherwise as a published
 leaf. -/
-def readerMeaning (P : Params σ) (e : ℕ) (E : List (Entry σ)) (n : σ.Name) : Option (Entry σ) :=
+def readerMeaning (P : Params σ) (e : Hash) (E : List (Entry σ)) (n : σ.Name) : Option (Entry σ) :=
   match P.envDecl e n with
   | some d => some (meaning d)
   | none => resolve E n
@@ -152,8 +152,8 @@ structure SameMeaning (P : Params σ) (inp : Input σ) (E : List (Entry σ)) : P
   interface;
 * if some clause of the policy has only kernels that resolve names (A6), and correct
   environments are closed, the leaves mean what the kernels checked. -/
-structure Accepted (P : Params σ) (Good GoodEnv : ℕ → Prop) (KP : ℕ → Prop)
-    (Ap : ℕ → Msg → Prop) (V : Policy) (i : ℕ) (J : Journal) (shown : List (Entry σ)) : Prop where
+structure Accepted (P : Params σ) (Good : Image → Prop) (GoodEnv : Hash → Prop)
+    (KP : Principal → Prop) (Ap : Principal → Msg → Prop) (V : Policy) (i : Image) (J : Journal) (shown : List (Entry σ)) : Prop where
   good_image : Good i
   good_env : GoodEnv J.env
   owner_approved : ¬ KP J.owner → Ap J.owner (approval .publish J)

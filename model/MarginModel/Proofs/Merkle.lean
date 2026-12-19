@@ -105,7 +105,7 @@ theorem ifaceTree_leaves (H : HashFn σ) (inp : Input σ) : (ifaceTree H inp).le
   unfold ifaceTree; split <;> simp
 
 /-- A private leaf on the root of a run's interface is an entry of a private interface. -/
-theorem priv_on_root {P : Params σ} {inp : Input σ} {e : Entry σ} {r : ℕ} {p : Path}
+theorem priv_on_root {P : Params σ} {inp : Input σ} {e : Entry σ} {r : Hash} {p : Path}
     (h : P.H.climb p (P.H.leaf (.priv r e)) = (out P inp).iface) :
     inp.isPublic = false ∧ e ∈ inp.iface := by
   have := P.H.climb_sound _ p _ h

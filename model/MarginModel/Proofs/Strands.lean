@@ -18,7 +18,7 @@ open StrandsLean Node Bundle
 variable {J L : Type} [DecidableEq J] [DecidableEq L]
 
 section SubtermLemmas
-variable {a g h m j : Msg J L} {d x k i : ℕ} {jj : J} {l : L}
+variable {a g h m j : Msg J L} {d x k : ℕ} {i : Image} {pk : Principal} {jj : J} {l : L}
 @[simp, term_simps] theorem sub_τ : a ⊏ (Msg.τ : Msg J L) ↔ a = .τ := Iff.rfl
 @[simp, term_simps] theorem sub_data : a ⊏ Msg.data (J := J) (L := L) d ↔ a = .data d := Iff.rfl
 @[simp, term_simps] theorem sub_jr : a ⊏ Msg.jr (L := L) jj ↔ a = .jr jj := Iff.rfl
@@ -26,8 +26,8 @@ variable {a g h m j : Msg J L} {d x k i : ℕ} {jj : J} {l : L}
 @[simp, term_simps] theorem sub_sec : a ⊏ Msg.sec (J := J) (L := L) x ↔ a = .sec x := Iff.rfl
 @[simp, term_simps] theorem sub_salt : a ⊏ Msg.salt (J := J) (L := L) x ↔ a = .salt x := Iff.rfl
 @[simp, term_simps] theorem sub_leafSalt : a ⊏ Msg.leafSalt (J := J) (L := L) x k ↔ a = .leafSalt x k := Iff.rfl
-@[simp, term_simps] theorem sub_priv : a ⊏ Msg.priv (J := J) (L := L) k ↔ a = .priv k := Iff.rfl
-@[simp, term_simps] theorem sub_sig : a ⊏ Msg.sig k m ↔ a = .sig k m ∨ a ⊏ m := Iff.rfl
+@[simp, term_simps] theorem sub_priv : a ⊏ Msg.priv (J := J) (L := L) pk ↔ a = .priv pk := Iff.rfl
+@[simp, term_simps] theorem sub_sig : a ⊏ Msg.sig pk m ↔ a = .sig pk m ∨ a ⊏ m := Iff.rfl
 @[simp, term_simps] theorem sub_pair : a ⊏ Msg.pair g h ↔ a = .pair g h ∨ a ⊏ g ∨ a ⊏ h :=
   Iff.rfl
 @[simp, term_simps] theorem sub_zk : a ⊏ Msg.zk i j ↔ a = .zk i j ∨ a ⊏ j := Iff.rfl
@@ -48,11 +48,11 @@ theorem Plain.sub {j a : Msg J L} (hj : Plain j) (ha : a ⊏ j) : Plain a := by
     · exact ihh hj.2 ha
   | _ => simp [Plain] at hj
 
-@[simp] theorem Plain.not_zk {j : Msg J L} {i : ℕ} {r : Msg J L} (hj : Plain j) : ¬ Msg.zk i r ⊏ j :=
+@[simp] theorem Plain.not_zk {j : Msg J L} {i : Image} {r : Msg J L} (hj : Plain j) : ¬ Msg.zk i r ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
-@[simp] theorem Plain.not_sig {j : Msg J L} {k : ℕ} {m : Msg J L} (hj : Plain j) : ¬ Msg.sig k m ⊏ j :=
+@[simp] theorem Plain.not_sig {j : Msg J L} {k : Principal} {m : Msg J L} (hj : Plain j) : ¬ Msg.sig k m ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
-@[simp] theorem Plain.not_priv {j : Msg J L} {k : ℕ} (hj : Plain j) : ¬ Msg.priv k ⊏ j :=
+@[simp] theorem Plain.not_priv {j : Msg J L} {k : Principal} (hj : Plain j) : ¬ Msg.priv k ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
 @[simp] theorem Plain.not_sec {j : Msg J L} {x : ℕ} (hj : Plain j) : ¬ Msg.sec x ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
@@ -74,7 +74,7 @@ theorem exists_mpt {B : Bundle (Strand J L)} (hB : IsBundle B) (p : Msg J L → 
   obtain ⟨m, hin, hmin⟩ := exists_minimal_bundle hB hne
   exact ⟨m, (N_iff_inC_p.mp hin).1, minimal_N_then_mpt hB rfl hin hmin⟩
 
-variable {G : Guest J L} {KP : ℕ → Prop} {Ap : ℕ → Msg J L → Prop} {B : Bundle (Strand J L)}
+variable {G : Guest J L} {KP : Principal → Prop} {Ap : Principal → Msg J L → Prop} {B : Bundle (Strand J L)}
 
 /-- The first node of a strand is in the bundle with any later node. -/
 theorem first_mem (hB : IsBundle B) {s : Strand J L} {k : ℕ} (hm : (⟨s, k⟩ : Node (Strand J L)) ∈ B)
@@ -84,7 +84,7 @@ theorem first_mem (hB : IsBundle B) {s : Strand J L} {k : ℕ} (hm : (⟨s, k⟩
 /-! ### Keys and signatures -/
 
 /-- An uncompromised signing key never occurs in a bundle. -/
-theorem key_secret (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : ℕ}
+theorem key_secret (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : Principal}
     (ha : ¬ KP a) : ∀ n ∈ B, ¬ Msg.priv a ⊏ unsTerm n := by
   intro n hn hk
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.priv a ⊏ ·) hn hk
@@ -101,7 +101,7 @@ theorem key_secret (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : �
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
 
 /-- A signature of an uncompromised principal that occurs in a bundle was approved. -/
-theorem sig_approved (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : ℕ} {m : Msg J L}
+theorem sig_approved (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : Principal} {m : Msg J L}
     (ha : ¬ KP a) {n : Node (Strand J L)} (hn : n ∈ B) (hs : Msg.sig a m ⊏ unsTerm n) : Ap a m := by
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.sig a m ⊏ ·) hn hs
   rcases hS _ hm with hpen | hhon
@@ -131,7 +131,7 @@ theorem sig_approved (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : 
 /-! ### Receipts are valid (the basis of P4) -/
 
 /-- **P1 + P2 + P4.** Every receipt that occurs in a bundle is valid. -/
-theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (i : ℕ) :
+theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (i : Image) :
     ∀ n ∈ B, ∀ j, Msg.zk i j ⊏ unsTerm n → Valid G KP Ap i j := by
   intro n hn j hj
   by_contra hv
@@ -244,14 +244,14 @@ theorem leafSalt_opened (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {m
 /-! ### What a verifier receives from a good image -/
 
 /-- A valid message of a good image keeps the invariant that good images keep. -/
-theorem Valid.inv {Good : ℕ → Prop} {Inv : ℕ → Msg J L → Prop} {i : ℕ} {j : Msg J L}
+theorem Valid.inv {Good : Image → Prop} {Inv : Image → Msg J L → Prop} {i : Image} {j : Msg J L}
     (hP : Preserves G Good KP Ap Inv) (hG : Good i) (hv : Valid G KP Ap i j) : Inv i j := by
   induction hv with
   | mk w j hr hsig _ ih => exact hP i w j hG hr hsig ih
 
 /-- **The abstract property.** A journal that a verifier receives from a good image keeps
 the invariant that good images keep. -/
-theorem accepted_inv {Good : ℕ → Prop} {Inv : ℕ → Msg J L → Prop} {sigs : Msg J L} {i : ℕ}
+theorem accepted_inv {Good : Image → Prop} {Inv : Image → Msg J L → Prop} {sigs : Msg J L} {i : Image}
     {j : J} (hE : Execution G KP Ap B) (hP : Preserves G Good KP Ap Inv) (hG : Good i)
     (h : Received B sigs i j) : Inv i (.jr j) :=
   let ⟨_, hn⟩ := h

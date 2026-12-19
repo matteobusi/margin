@@ -37,10 +37,10 @@ The parameters are the same for every image in `Good`: `Ax`, CE and so the forma
 fixed by the protocol version (`ce1`), and a verifier accepts an image and an
 environment only of its version (A4). -/
 structure Params (σ : Syntax) where
-  Accepts : ℕ → List (Entry σ) → List (Decl σ) → Prop
+  Accepts : Kernel → List (Entry σ) → List (Decl σ) → Prop
   Ax : List σ.Name
   builtins : List (Decl σ)
-  envDecl : ℕ → σ.Name → Option (Decl σ)
+  envDecl : Hash → σ.Name → Option (Decl σ)
   H : HashFn σ
 
 /-- The names kernels compute on without reading their declarations. -/
@@ -50,7 +50,7 @@ def Params.builtinNames (P : Params σ) : List σ.Name := P.builtins.flatMap (·
 the audit path in the dependency's interface. -/
 structure Source where
   dep : Journal
-  salt : ℕ
+  salt : Hash
   path : Path
 
 /-- A declaration opened in a run, from one or more dependencies (more than one: a
@@ -64,8 +64,8 @@ structure Opening (σ : Syntax) where
 structure Input (σ : Syntax) where
   /-- `self_id`: the image required of the dependencies. The guest cannot know its own
   image ID; the verifier checks this field instead. -/
-  self : ℕ
-  env : ℕ
+  self : Image
+  env : Hash
   /-- The environment declarations given to the kernels. -/
   envOpened : List (Decl σ)
   /-- The names of those given as statements only: the kernels do not see their values
@@ -75,13 +75,13 @@ structure Input (σ : Syntax) where
   opened : List (Opening σ)
   /-- The module's own declarations, in order. -/
   user : List (Decl σ)
-  kernels : List ℕ
+  kernels : List Kernel
   exports : List σ.Name
   /-- The interface: the exports and their cone, as entries. Here any list the checks
   allow; the guest of layer 2 computes it (`Input.withCone`, in `Algorithms/Guest.lean`). -/
   iface : List (Entry σ)
-  owner : ℕ
-  module : ℕ
+  owner : Principal
+  module : Module
   isPublic : Bool
   salt : ℕ
 
@@ -113,7 +113,7 @@ def ifaceTree (H : HashFn σ) (inp : Input σ) : Tree σ :=
 
 /-- What dependency `d` adds to the `uses` of a run of `owner`: `d` itself and what `d`
 uses, except the modules of `owner`. -/
-def usesOf (owner : ℕ) (d : Journal) : List (ℕ × ℕ × ℕ) :=
+def usesOf (owner : Principal) (d : Journal) : List (Hash × Module × Principal) :=
   ((d.iface, d.module, d.owner) :: d.uses).filter (·.2.2 != owner)
 
 /-- The journal a run commits (steps 7 and 8). `kernels` is the chosen kernels intersected
@@ -208,14 +208,14 @@ def Check.holds (P : Params σ) (w : Msg) (inp : Input σ) : Check → Prop
 /-- An image that runs the checks `run` (for Margin's image: all of them). On witness `w`
 it commits `J` only if `J = out P inp` for an input `inp` that passes those checks. Any
 other image commits any bytes. -/
-def guestWith (P : Params σ) (Good : ℕ → Prop) (run : Check → Prop) : Guest where
+def guestWith (P : Params σ) (Good : Image → Prop) (run : Check → Prop) : Guest where
   Run i w j := Plain j ∧ (Good i → ∃ J, j = .jr J ∧
     ∃ inp : Input σ, J = out P inp ∧ ∀ c, run c → c.holds P w inp)
   run_plain h := h.1
 
 /-- **Assumption A5 (the guest is correct).** An image in `Good` (a build of Margin's
 guest) runs every check. -/
-def guest (P : Params σ) (Good : ℕ → Prop) : Guest := guestWith P Good fun _ ↦ True
+def guest (P : Params σ) (Good : Image → Prop) : Guest := guestWith P Good fun _ ↦ True
 
 /-- The checks the properties need. The others (`depsPrivate`, `depsUsed`, `exportsIn`,
 `coneEnv`, `kernelsNonempty`) are not needed in the model: `Properties.lean` proves the
@@ -246,8 +246,8 @@ inductive WellScoped : List (Entry σ) → Prop
 * Every dependency was made by a good run; every declaration the run opens is in the
   interface of each dependency it is opened from (so, by induction, it was checked in
   that run's tree). -/
-inductive RunOK (P : Params σ) (i : ℕ) (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop) (e : ℕ)
-    (Ks : List ℕ) : Input σ → Prop
+inductive RunOK (P : Params σ) (i : Image) (KP : Principal → Prop) (Ap : Principal → Msg → Prop)
+    (e : Hash) (Ks : List Kernel) : Input σ → Prop
   | mk (inp : Input σ) (below : Journal → Input σ) :
       inp.self = i → inp.env = e → (∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl e n = some d) →
       (∀ k ∈ Ks, P.Accepts k inp.context inp.user) →
@@ -272,15 +272,15 @@ inductive InTree (P : Params σ) : Input σ → Input σ → Prop
 
 /-- Every module of another owner that journal `J` lists in `uses` was approved by that
 owner, if uncompromised. -/
-def UsesApproved (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop) (J : Journal) : Prop :=
+def UsesApproved (KP : Principal → Prop) (Ap : Principal → Msg → Prop) (J : Journal) : Prop :=
   ∀ u ∈ J.uses, ¬ KP u.2.2 → ∃ d : Journal, (d.iface, d.module, d.owner) = u ∧ Ap u.2.2 (approval .cite d)
 
 /-- **The invariant of Margin's image** (with checks `run`): a journal `J` of image `i`
 (with `J.self = i`) was committed by a run with input `inp`, on witness `w`, that passes
 the checks; its tree is good for every kernels `Ks` that `J` lists; every module of
 another owner in `uses` was approved; and, if `J` is public, its owner approved it. -/
-def GoodTree (P : Params σ) (run : Check → Prop) (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop)
-    (i : ℕ) (j : Msg) : Prop :=
+def GoodTree (P : Params σ) (run : Check → Prop) (KP : Principal → Prop)
+    (Ap : Principal → Msg → Prop) (i : Image) (j : Msg) : Prop :=
   ∀ J, j = .jr J → J.self = i →
     (J.isPublic = true → ¬ KP J.owner → Ap J.owner (approval .publish J)) ∧
     ∀ Ks, Ks ⊆ J.kernels → ∃ inp w, J = out P inp ∧ (∀ c, run c → c.holds P w inp) ∧

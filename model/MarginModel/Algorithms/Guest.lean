@@ -64,7 +64,7 @@ def _root_.MarginModel.Input.withCone (inp : Input σ) : Input σ :=
 /-- The kernels as programs: `check k ctx user` runs kernel `k` on the module `user` after
 the context `ctx`. It accepts only what `Params.Accepts` says the kernel accepts. -/
 structure Kernels (P : Params σ) where
-  check : ℕ → List (Entry σ) → List (Decl σ) → Bool
+  check : Kernel → List (Entry σ) → List (Decl σ) → Bool
   sound : ∀ {k ctx user}, check k ctx user = true → P.Accepts k ctx user
 
 /-- One step: whether check `c` passes, on witness `w` and input `inp` (whose interface
@@ -132,7 +132,7 @@ def run (P : Params σ) (K : Kernels P) (w : Msg) (inp : Input σ) : Except Chec
 
 /-- Margin's image as the algorithm: an image in `Good` commits only what `run` commits,
 on some input. -/
-def image (P : Params σ) (K : Kernels P) (Good : ℕ → Prop) : Guest where
+def image (P : Params σ) (K : Kernels P) (Good : Image → Prop) : Guest where
   Run i w j := Plain j ∧ (Good i → ∃ inp J, run P K w inp = .ok J ∧ j = .jr J)
   run_plain h := h.1
 
@@ -278,7 +278,7 @@ theorem run_sound {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input σ} {J 
     · exact (gcheck_iff hc).1 (pass c (mem_gchecks fun h ↦ hc (by simp_all)))
 
 /-- The image refines layer 1's: every run of it is a run of `guest P Good`. -/
-theorem image_refines {P : Params σ} {K : Kernels P} {Good : ℕ → Prop} {i : ℕ} {w j : Msg}
+theorem image_refines {P : Params σ} {K : Kernels P} {Good : Image → Prop} {i : Image} {w j : Msg}
     (h : (image P K Good).Run i w j) : (guest P Good).Run i w j := by
   refine ⟨h.1, fun hi ↦ ?_⟩
   obtain ⟨inp, J, hr, rfl⟩ := h.2 hi
@@ -286,8 +286,8 @@ theorem image_refines {P : Params σ} {K : Kernels P} {Good : ℕ → Prop} {i :
   exact ⟨_, rfl, _, rfl, fun c _ ↦ hc c⟩
 
 /-- Every strand of an execution of the image is a strand of layer 1. -/
-theorem space_refines {P : Params σ} {K : Kernels P} {Good KP : ℕ → Prop}
-    {Ap : ℕ → Msg → Prop} {s : Strand} (h : Space (image P K Good) KP Ap s) :
+theorem space_refines {P : Params σ} {K : Kernels P} {Good : Image → Prop} {KP : Principal → Prop}
+    {Ap : Principal → Msg → Prop} {s : Strand} (h : Space (image P K Good) KP Ap s) :
     Space (guest P Good) KP Ap s := by
   rcases h with h | h
   · left
@@ -314,30 +314,30 @@ theorem space_refines {P : Params σ} {K : Kernels P} {Good KP : ℕ → Prop}
 
 /-- **Executions refine**: an execution in which Margin's images run `run` is an execution
 of layer 1. Every property of `Properties.lean` holds for it. -/
-theorem execution_refines {P : Params σ} {K : Kernels P} {Good KP : ℕ → Prop}
-    {Ap : ℕ → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K Good) KP Ap B) :
+theorem execution_refines {P : Params σ} {K : Kernels P} {Good : Image → Prop} {KP : Principal → Prop}
+    {Ap : Principal → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K Good) KP Ap B) :
     Execution (guest P Good) KP Ap B :=
   ⟨hE.1, fun n hn ↦ space_refines (hE.2 n hn)⟩
 
 /-- **The system is sound**: if Margin's images run `run` and a verifier running `verify`
 accepts, every property of `Properties.verifier_sound` holds. -/
-theorem system_sound {P : Params σ} {K : Kernels P} {Good GoodEnv KP : ℕ → Prop}
-    {Ap : ℕ → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K Good) KP Ap B)
+theorem system_sound {P : Params σ} {K : Kernels P} {Good : Image → Prop} {GoodEnv : Hash → Prop} {KP : Principal → Prop}
+    {Ap : Principal → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K Good) KP Ap B)
     (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (now : ℕ) (L : TrustLists)
-    (sigs : List Msg) (i : ℕ) (J : Journal) (shown : List (Entry σ))
+    (sigs : List Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
     (received : Received B (sigsMsg sigs) i J) (h : verify P V now L sigs i J shown = none) :
     Accepted P Good GoodEnv KP Ap V i J shown :=
   verify_accepted (execution_refines hE) V lists now L sigs i J shown received h
 
 /-- **Published theorems are true** when Margin's images run `run` and the verifier runs
 `verify`, under the hypotheses of `Properties.published_true`. -/
-theorem system_true {P : Params σ} {K : Kernels P} {Good GoodEnv KP : ℕ → Prop}
-    {Ap : ℕ → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K Good) KP Ap B)
+theorem system_true {P : Params σ} {K : Kernels P} {Good : Image → Prop} {GoodEnv : Hash → Prop} {KP : Principal → Prop}
+    {Ap : Principal → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K Good) KP Ap B)
     (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics σ)
-    (meaning_local : S.Local) (Sound : ℕ → Prop) (sound_policy : SoundPolicy V Sound)
+    (meaning_local : S.Local) (Sound : Kernel → Prop) (sound_policy : SoundPolicy V Sound)
     (kernels_resolve : KernelsResolve P Sound) (kernels_sound : KernelsSound P S Sound)
     (envs_correct : EnvsCorrect P S GoodEnv) (now : ℕ) (L : TrustLists) (sigs : List Msg)
-    (i : ℕ) (J : Journal) (shown : List (Entry σ)) (received : Received B (sigsMsg sigs) i J)
+    (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B (sigsMsg sigs) i J)
     (h : verify P V now L sigs i J shown = none) :
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env shown) e :=
   Properties.published_true (execution_refines hE) V lists S meaning_local Sound sound_policy

@@ -55,12 +55,12 @@ macro "run_checks" : tactic => `(tactic| (
     | (simp only [Check.holds, P]; decide +kernel)))
 
 /-- A run of image `7` commits `out P inp` on `w`, if `inp` passes the checks `run`. -/
-theorem goodRun {run : Check → Prop} {i : ℕ} {inp : Input} {w : Msg}
+theorem goodRun {run : Check → Prop} {i : Image} {inp : Input} {w : Msg}
     (h : ∀ c, run c → c.holds P w inp) : (guestWith P Good0 run).Run i w (.jr (out P inp)) :=
   ⟨trivial, fun _ ↦ ⟨_, rfl, inp, rfl, h⟩⟩
 
 /-- Any image but `7` commits anything. -/
-theorem badRun {run : Check → Prop} {i : ℕ} (hi : i ≠ 7) {w : Msg} {J : Journal} :
+theorem badRun {run : Check → Prop} {i : Image} (hi : i ≠ 7) {w : Msg} {J : Journal} :
     (guestWith P Good0 run).Run i w (.jr J) :=
   ⟨trivial, fun h ↦ absurd h hi⟩
 
@@ -88,7 +88,7 @@ def JH : Journal := out P inpH
 def shown1 (d : Decl) : List Entry := [meaning d]
 
 /-- Owner `1` approves `JH`. -/
-def apH (a : ℕ) (m : Msg) : Prop := a = 1 ∧ m = approval .publish JH
+def apH (a : Principal) (m : Msg) : Prop := a = 1 ∧ m = approval .publish JH
 
 theorem checksH : ∀ c : Check, c.holds P (.pair (.data 0) (.sig 1 (approval .publish JH))) inpH := by
   have : ∀ c : Check, True → c.holds P (.pair (.data 0) (.sig 1 (approval .publish JH))) inpH := by
@@ -130,9 +130,9 @@ theorem honest_true :
 nobody is compromised and the list key `2` signs only `L0`, a verifier of format version
 `1` that pins nothing, with a non-empty kernel policy (such as `V0`) never accepts a published leaf stating `False`. The attacks drop
 one check each and get one. -/
-theorem no_false {B : Bundle Strand} {extra : ℕ → Msg → Prop} (hx : ∀ m, ¬ extra 2 m)
+theorem no_false {B : Bundle Strand} {extra : Principal → Msg → Prop} (hx : ∀ m, ¬ extra 2 m)
     (hE : Execution (guest P Good0) KP0 (Ap extra) B) {V : Policy} (hV : V.listKey = 2)
-    (hf : V.format = 1) (hpi : V.pinnedImages = []) (hpe : V.pinnedEnvs = []) {c : List ℕ} (hc : c ∈ V.require) {L : TrustLists} {sigs : Msg} {i : ℕ} {J : Journal}
+    (hf : V.format = 1) (hpi : V.pinnedImages = []) (hpe : V.pinnedEnvs = []) {c : List Kernel} (hc : c ∈ V.require) {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal}
     {shown : List Entry} (received : Received B sigs i J)
     (hacc : VAccepts P V L sigs i J shown) : ∀ e ∈ shown, e.stmt ≠ falseStmt :=
   fun e he h ↦ not_holds_false h (Properties.published_true hE V

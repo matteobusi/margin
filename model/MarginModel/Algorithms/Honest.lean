@@ -97,8 +97,8 @@ theorem iface_sorted (hH : Function.Injective σ.nameHash) {inp : Input σ}
     inp.withCone.iface.Pairwise (σ.nameHash ·.name < σ.nameHash ·.name) := by
   have hs : inp.withCone.iface.Pairwise
       fun a b ↦ decide (σ.nameHash a.name ≤ σ.nameHash b.name) = true :=
-    List.pairwise_mergeSort (fun _ _ _ h1 h2 ↦ by simp_all; omega)
-      (fun a b ↦ by simp; omega) _
+    List.pairwise_mergeSort (fun _ _ _ h1 h2 ↦ by simp_all; exact le_trans h1 h2)
+      (fun a b ↦ by simpa using le_total _ _) _
   have hn := List.pairwise_map.1 (iface_names_nodup h)
   exact (hs.and hn).imp fun ⟨h1, h2⟩ ↦ lt_of_le_of_ne (by simpa using h1) (hH.ne h2)
 

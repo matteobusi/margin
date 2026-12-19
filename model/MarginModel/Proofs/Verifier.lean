@@ -11,15 +11,15 @@ variable {σ : Syntax}
 
 open StrandsLean Node Bundle
 
-variable {P : Params σ} {S : Semantics σ} {Good GoodEnv : ℕ → Prop} {KP : ℕ → Prop}
-  {Ap : ℕ → Msg → Prop}
+variable {P : Params σ} {S : Semantics σ} {Good : Image → Prop} {GoodEnv : Hash → Prop} {KP : Principal → Prop}
+  {Ap : Principal → Msg → Prop}
   {B : Bundle Strand} {run : Check → Prop}
 
 /-- The entries a verifier trusts are correct: its pinned ones by A4, and the manifest's,
 if it uses it, because Margin's uncompromised list key signed it. -/
 theorem trusted_ok (hB : IsBundle B) (hS : BundleInSS B (Space (guestWith P Good run) KP Ap))
     {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
-    {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal}
+    {L : TrustLists} {sigs : Msg} {i : Image} {n0 : ℕ} {J : Journal}
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hsig : V.useManifest = true → Msg.sig V.listKey (.lists L) ⊏ sigs) :
     ListOK Good GoodEnv V.format ⟨0, 0, V.images L, V.envs L⟩ := by
@@ -48,7 +48,7 @@ theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
     (hB : IsBundle B) (hS : BundleInSS B (Space (guestWith P Good run) KP Ap))
     {V : Policy}
     (lists : TrustedLists KP Ap Good GoodEnv V)
-    {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal} {shown : List (Entry σ)}
+    {L : TrustLists} {sigs : Msg} {i : Image} {n0 : ℕ} {J : Journal} {shown : List (Entry σ)}
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
     Accepted P Good GoodEnv KP Ap V i J shown := by
@@ -80,10 +80,10 @@ theorem shown_holds (hrun : ∀ c : Check, c.Needed → run c)
     (hB : IsBundle B) (hS : BundleInSS B (Space (guestWith P Good run) KP Ap))
     {V : Policy}
     (lists : TrustedLists KP Ap Good GoodEnv V)
-    {Sound : ℕ → Prop} (hpol : SoundPolicy V Sound) (hloc : S.Local)
+    {Sound : Kernel → Prop} (hpol : SoundPolicy V Sound) (hloc : S.Local)
     (hres : KernelsResolve P Sound) (hsound : KernelsSound P S Sound)
     (henv : EnvsCorrect P S GoodEnv)
-    {L : TrustLists} {sigs : Msg} {i n0 : ℕ} {J : Journal} {shown : List (Entry σ)}
+    {L : TrustLists} {sigs : Msg} {i : Image} {n0 : ℕ} {J : Journal} {shown : List (Entry σ)}
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env shown) e := by

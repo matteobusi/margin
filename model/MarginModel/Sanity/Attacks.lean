@@ -26,23 +26,23 @@ open MarginModel StrandsLean Node Bundle
 signs only `L0`, where a verifier with policy `V` that runs the checks `vrun` accepts
 journal `J` with leaves `shown`, and `bad` holds. -/
 def Attack (G : Guest) (V : Policy) (vrun : VCheck → Prop)
-    (bad : (ℕ → Msg → Prop) → Journal → List Entry → Prop) : Prop :=
-  ∃ (extra : ℕ → Msg → Prop) (B : Bundle Strand), (∀ m, ¬ extra 2 m) ∧
+    (bad : (Principal → Msg → Prop) → Journal → List Entry → Prop) : Prop :=
+  ∃ (extra : Principal → Msg → Prop) (B : Bundle Strand), (∀ m, ¬ extra 2 m) ∧
     Execution G KP0 (Ap extra) B ∧
     ∃ L sigs i n0 J shown, (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B ∧
       (∀ c, vrun c → c.holds P V L sigs i J shown) ∧ bad (Ap extra) J shown
 
 /-- A published leaf states `False`. -/
-def ProvesFalse (_ : ℕ → Msg → Prop) (_ : Journal) (shown : List Entry) : Prop :=
+def ProvesFalse (_ : Principal → Msg → Prop) (_ : Journal) (shown : List Entry) : Prop :=
   ∃ e ∈ shown, e.stmt = falseStmt
 /-- The owner of the journal never approved it. -/
-def OwnerNotApproved (Ap : ℕ → Msg → Prop) (J : Journal) (_ : List Entry) : Prop :=
+def OwnerNotApproved (Ap : Principal → Msg → Prop) (J : Journal) (_ : List Entry) : Prop :=
   ¬ Ap J.owner (approval .publish J)
 /-- A published leaf does not hold, read as a reader reads it. -/
-def PublishesUntrue (_ : ℕ → Msg → Prop) (J : Journal) (shown : List Entry) : Prop :=
+def PublishesUntrue (_ : Principal → Msg → Prop) (J : Journal) (shown : List Entry) : Prop :=
   ∃ e ∈ shown, ¬ toySem.Holds (readerMeaning P J.env shown) e
 /-- A module of another owner in `uses` was never approved by its owner. -/
-def UsesNotApproved (Ap : ℕ → Msg → Prop) (J : Journal) (_ : List Entry) : Prop :=
+def UsesNotApproved (Ap : Principal → Msg → Prop) (J : Journal) (_ : List Entry) : Prop :=
   ¬ UsesApproved KP0 Ap J
 
 /-- Margin's image without check `c`. -/
@@ -61,7 +61,7 @@ def falseThm (n : ℕ) (ax : List ℕ := []) (uses : ℕ := 102) : Decl :=
 def falseThm0 (n : ℕ) : Decl := thm n (.num 0) (.num 1) [] (.num 0)
 
 /-- A private journal claiming a module whose interface holds `badAxiom`, of image `i`. -/
-def fakeDep (i : ℕ) : Journal :=
+def fakeDep (i : Image) : Journal :=
   { self := i, kernels := [0], env := 5, owner := 1, uses := [], module := 2,
     isPublic := false, iface := hash.leaf (.priv 0 (meaning badAxiom)), size := 1 }
 
@@ -80,11 +80,11 @@ def privPath : Path := []
 def pathOf (inp : Input) (k : ℕ) : Path := (Algorithms.pathTo hash (ifaceTree hash inp) k).getD []
 
 /-- A module run of owner `1` (or `owner`) declaring `False` after opening it. -/
-def privRun (owner : ℕ := 1) : Input :=
+def privRun (owner : Principal := 1) : Input :=
   { base with isPublic := false, module := 1, owner := owner }
 
 /-- Owner `1` approves `J`. -/
-def approves (J : Journal) (a : ℕ) (m : Msg) : Prop := a = 1 ∧ m = approval .publish J
+def approves (J : Journal) (a : Principal) (m : Msg) : Prop := a = 1 ∧ m = approval .publish J
 
 theorem approves_not2 (J : Journal) : ∀ m, ¬ approves J 2 m := by simp [approves]
 
@@ -100,13 +100,13 @@ macro "verifier_checks" : tactic => `(tactic| (
         Policy.images, Policy.envs])))
 
 /-- An honest prover whose private witness holds the owner's approval of `J`. -/
-theorem withApproval {G : Guest} {i id : ℕ} {r : Msg} {J : Journal}
+theorem withApproval {G : Guest} {i : Image} {id : ℕ} {r : Msg} {J : Journal}
     (h : G.Run i (.pair r (.sig 1 (approval .publish J))) (.jr J)) :
     Space G KP0 (Ap (approves J)) (sProve i J id r) :=
   honestProver h (fun a m h ↦ by simp [approval] at h; exact .inr ⟨h.1, h.2⟩) (by simp [approval])
 
 /-- An honest prover whose private witness holds nothing. -/
-theorem noApproval {G : Guest} {Ap : ℕ → Msg → Prop} {i id : ℕ} {r : Msg} {J : Journal}
+theorem noApproval {G : Guest} {Ap : Principal → Msg → Prop} {i : Image} {id : ℕ} {r : Msg} {J : Journal}
     (h : G.Run i (.pair r (.data 0)) (.jr J)) : Space G KP0 Ap (sProve i J id r) :=
   honestProver h (by simp) (by simp)
 
@@ -303,7 +303,7 @@ def finalOver (d : Journal) (thm : Decl) : Input :=
 
 /-- The usual ending of a two-run attack that publishes `False`. -/
 theorem twoRunsFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J J' : Journal}
-    {i' : ℕ} {d : Decl} (hd : d.stmt = falseStmt)
+    {i' : Image} {d : Decl} (hd : d.stmt = falseStmt)
     (h4 : Space G KP0 (Ap (approves J)) (sProve 7 J 4 (.zk i' (.jr J'))))
     (h6 : Space G KP0 (Ap (approves J)) (sProve i' J' 6 (.data 0)))
     (hacc : ∀ c, vrun c → c.holds P V L0 (.sig 2 (.lists L0)) 7 J (shown1 d)) :
@@ -379,7 +379,7 @@ theorem depsSameImage_needed :
 /-! ## Checks of the verifier -/
 
 /-- A public journal of the attacker's image `9`, with one leaf: `False`. -/
-def J9 (kernels : List ℕ) : Journal :=
+def J9 (kernels : List Kernel) : Journal :=
   { self := 9, kernels := kernels, env := 5, owner := 1, uses := [], module := 0,
     isPublic := true, iface := hash.root (Tree.ofList [.pub (meaning (falseThm 1))]),
     size := 1 }

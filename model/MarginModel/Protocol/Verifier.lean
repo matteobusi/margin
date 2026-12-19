@@ -28,13 +28,13 @@ for every clause, it lists at least one kernel of that clause; `[[a], [b]]` requ
 `a` and `b`, `[[a, b]]` either); the same over the checkers of the environment
 (`env_require`); and the format version it checks the receipt against. -/
 structure Policy where
-  listKey : ℕ
+  listKey : Principal
   useManifest : Bool := true
   pinnedImages : List ImageEntry := []
   pinnedEnvs : List EnvEntry := []
   minSeq : ℕ
-  require : List (List ℕ)
-  envRequire : List (List ℕ)
+  require : List (List Kernel)
+  envRequire : List (List Kernel)
   format : ℕ
 
 /-- The image entries the verifier trusts: its pinned ones, then, if it uses the
@@ -57,7 +57,7 @@ inductive VCheck where
 
 /-- What each check requires: trust lists `L`, signatures `sigs` on them, the receipt
 `zk i (jr J)`, and the published leaves `shown`. -/
-def VCheck.holds (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : ℕ)
+def VCheck.holds (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : Image)
     (J : Journal) (shown : List (Entry σ)) : VCheck → Prop
   -- 1. The configuration is usable: a policy without empty clauses. 2. The manifest (if
   -- used) and the pinned entries each name each image and environment once.
@@ -96,7 +96,7 @@ def VCheck.holds (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i :
   | .allLeaves => P.H.root (Tree.ofList (shown.map .pub)) = J.iface
 
 /-- The verifier accepts: every check holds. -/
-def VAccepts (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : ℕ) (J : Journal)
+def VAccepts (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : Image) (J : Journal)
     (shown : List (Entry σ)) : Prop :=
   ∀ c : VCheck, c.holds P V L sigs i J shown
 
@@ -115,14 +115,15 @@ The model is the part of the protocol of one version: `P`, `Good` and `GoodEnv` 
 of version `f`. Entries of other versions are correct for their own version, which this
 version's guest does not implement: A4 tells a verifier of `f` nothing about them, and
 `formats` refuses them. -/
-def ListOK (Good GoodEnv : ℕ → Prop) (f : ℕ) (L : TrustLists) : Prop :=
+def ListOK (Good : Image → Prop) (GoodEnv : Hash → Prop) (f : ℕ) (L : TrustLists) : Prop :=
   (∀ c ∈ L.checkers, c.status ≠ .revoked → c.format = f → Good c.image) ∧
   ∀ e ∈ L.envs, e.status ≠ .revoked → e.format = f → GoodEnv e.root
 
 /-- **Assumption A4 (trust lists),** for verifier configuration `V`: its pinned entries
 are correct (its operator recomputed them); and, if it uses the manifest, Margin's list
 key is not compromised and signs only correct lists. -/
-def TrustedLists (KP : ℕ → Prop) (Ap : ℕ → Msg → Prop) (Good GoodEnv : ℕ → Prop)
+def TrustedLists (KP : Principal → Prop) (Ap : Principal → Msg → Prop) (Good : Image → Prop)
+    (GoodEnv : Hash → Prop)
     (V : Policy) : Prop :=
   ListOK Good GoodEnv V.format ⟨0, 0, V.pinnedImages, V.pinnedEnvs⟩ ∧
   (V.useManifest = true → ¬ KP V.listKey ∧

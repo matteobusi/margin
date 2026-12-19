@@ -44,7 +44,7 @@ def modB : Input :=
     iface := [xB].map meaning }
 
 /-- The salt of leaf `k` of a run with salt `0`. -/
-def s0 (k : ℕ) : ℕ := hash.leafSalt 0 k
+def s0 (k : ℕ) : Hash := hash.leafSalt 0 k
 
 /-- Opening `d`, leaf `k` of `dep`'s interface, with audit path `path`. -/
 def openAt (dep : Journal) (d : Decl) (k : ℕ) (path : Path) : Opening :=

@@ -62,12 +62,12 @@ theorem names_envMeanings (inp : Input σ) :
   simp [names, Input.envNames, List.flatMap_map]
 
 /-- A reader reads an environment name as the environment's declaration. -/
-theorem readerMeaning_env {e : ℕ} {n : σ.Name} {d : Decl σ} (E : List (Entry σ)) (h : P.envDecl e n = some d) :
+theorem readerMeaning_env {e : Hash} {n : σ.Name} {d : Decl σ} (E : List (Entry σ)) (h : P.envDecl e n = some d) :
     readerMeaning P e E n = some (meaning d) := by
   simp only [readerMeaning, h]
 
 /-- A reader reads another name as the entries `E` do. -/
-theorem readerMeaning_other {e : ℕ} {n : σ.Name} (E : List (Entry σ)) (h : P.envDecl e n = none) :
+theorem readerMeaning_other {e : Hash} {n : σ.Name} (E : List (Entry σ)) (h : P.envDecl e n = none) :
     readerMeaning P e E n = resolve E n := by
   simp only [readerMeaning, h]
 
@@ -107,9 +107,9 @@ theorem fullMeaning_pool {inp : Input σ}
 /-- **The published leaves mean what the kernels checked**, if kernels resolve names
 (A6), no declaration of the run is an environment declaration, and the environment is
 closed. -/
-theorem final_meaning {GoodEnv : ℕ → Prop} {inp : Input σ} {w : Msg}
+theorem final_meaning {GoodEnv : Hash → Prop} {inp : Input σ} {w : Msg}
     (hc : ∀ c : Check, c.Needed → c.holds P w inp)
-    (hpub : inp.isPublic = true) {Sound : ℕ → Prop} (hres : KernelsResolve P Sound) {k : ℕ}
+    (hpub : inp.isPublic = true) {Sound : Kernel → Prop} (hres : KernelsResolve P Sound) {k : Kernel}
     (hk : k ∈ (out P inp).kernels) (hks : Sound k)
     (hfresh : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
     (hge : GoodEnv inp.env) (hcl : EnvsClosed P GoodEnv) {shown : List (Entry σ)}

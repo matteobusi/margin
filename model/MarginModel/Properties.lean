@@ -47,18 +47,18 @@ open MarginModel StrandsLean
 
 variable {σ : Syntax}
 
-variable {P : Params σ} {Good GoodEnv : ℕ → Prop} {KP : ℕ → Prop} {Ap : ℕ → Msg → Prop}
+variable {P : Params σ} {Good : Image → Prop} {GoodEnv : Hash → Prop} {KP : Principal → Prop} {Ap : Principal → Msg → Prop}
   {B : Bundle Strand}
 
 /-! ## Signatures and keys -/
 
 /-- The key of an uncompromised principal is never seen. -/
-theorem keys_secret (G : Guest) (hE : Execution G KP Ap B) (a : ℕ) (ha : ¬ KP a) :
+theorem keys_secret (G : Guest) (hE : Execution G KP Ap B) (a : Principal) (ha : ¬ KP a) :
     ¬ Seen B (.priv a) :=
   fun ⟨n, hn, h⟩ ↦ key_secret hE.1 hE.2 ha n hn h
 
 /-- A signature of an uncompromised principal that is seen was approved by it. -/
-theorem signatures_authentic (G : Guest) (hE : Execution G KP Ap B) (a : ℕ) (m : Msg)
+theorem signatures_authentic (G : Guest) (hE : Execution G KP Ap B) (a : Principal) (m : Msg)
     (ha : ¬ KP a) (hs : Seen B (.sig a m)) : Ap a m :=
   let ⟨_, hn, h⟩ := hs; sig_approved hE.1 hE.2 ha hn h
 
@@ -67,7 +67,7 @@ theorem signatures_authentic (G : Guest) (hE : Execution G KP Ap B) (a : ℕ) (m
 /-- **Receipts are valid** (the basis of P4). Every receipt seen in an execution, for any image, is valid: a run
 of that image made it; every signature in its witness by an uncompromised principal was
 approved; and every receipt of the same image in its witness is valid, recursively. -/
-theorem receipts_valid (G : Guest) (hE : Execution G KP Ap B) (i : ℕ) (j : Msg)
+theorem receipts_valid (G : Guest) (hE : Execution G KP Ap B) (i : Image) (j : Msg)
     (hs : Seen B (.zk i j)) : Valid G KP Ap i j :=
   let ⟨n, hn, h⟩ := hs; receipt_valid hE.1 hE.2 i n hn j h
 
@@ -76,8 +76,8 @@ theorem receipts_valid (G : Guest) (hE : Execution G KP Ap B) (i : ℕ) (j : Msg
 /-- **What a verifier receives from a good image keeps the guest's invariant.** For any
 guest whose good images keep `Inv` (`Preserves`): a journal that a verifier in an
 execution received from a good image keeps `Inv`. -/
-theorem received_inv (G : Guest) (hE : Execution G KP Ap B) {Good : ℕ → Prop}
-    {Inv : ℕ → Msg → Prop} (guest_contract : Preserves G Good KP Ap Inv) (sigs : Msg) (i : ℕ)
+theorem received_inv (G : Guest) (hE : Execution G KP Ap B) {Good : Image → Prop}
+    {Inv : Image → Msg → Prop} (guest_contract : Preserves G Good KP Ap Inv) (sigs : Msg) (i : Image)
     (J : Journal) (good : Good i) (received : Received B sigs i J) : Inv i (.jr J) :=
   accepted_inv hE guest_contract good received
 
@@ -145,7 +145,7 @@ and of every other owner whose modules were used, a good tree of runs for every 
 `J` lists, with every other owner in it listed in `uses` (P2), leaves that are exactly the final interface, and (under A6) leaves that mean
 what the kernels checked. -/
 theorem verifier_sound (hE : Execution (guest P Good) KP Ap B) (V : Policy)
-    (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg) (i : ℕ)
+    (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg) (i : Image)
     (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : VAccepts P V L sigs i J shown) :
     Accepted P Good GoodEnv KP Ap V i J shown :=
@@ -158,7 +158,7 @@ tree whose owner is the journal's owner or an owner listed in `uses`, and so (wi
 run lies, being cited, if uncompromised. (Attribution is to owners: which of an owner's
 modules is not stated.) A leaf is never a declaration nobody in the tree made. -/
 theorem published_attributed (hE : Execution (guest P Good) KP Ap B) (V : Policy)
-    (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg) (i : ℕ)
+    (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg) (i : Image)
     (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : VAccepts P V L sigs i J shown) :
     ∃ inp, J = out P inp ∧ ∀ x ∈ shown, ∃ r, InTree P inp r ∧ x ∈ r.user.map meaning ∧
@@ -179,9 +179,9 @@ published leaf holds, its names read as a reader reads them: as the environment'
 declarations, or as the other published leaves. -/
 theorem published_true (hE : Execution (guest P Good) KP Ap B) (V : Policy)
     (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics σ) (meaning_local : S.Local)
-    (Sound : ℕ → Prop) (sound_policy : SoundPolicy V Sound)
+    (Sound : Kernel → Prop) (sound_policy : SoundPolicy V Sound)
     (kernels_resolve : KernelsResolve P Sound) (kernels_sound : KernelsSound P S Sound)
-    (envs_correct : EnvsCorrect P S GoodEnv) (L : TrustLists) (sigs : Msg) (i : ℕ) (J : Journal)
+    (envs_correct : EnvsCorrect P S GoodEnv) (L : TrustLists) (sigs : Msg) (i : Image) (J : Journal)
     (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : VAccepts P V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env shown) e :=
@@ -196,7 +196,7 @@ A property is worthless if its assumptions cannot hold. For every verifier confi
 and every manifest whose entries, and the pinned ones, are correct, A4 holds with nobody
 compromised and Margin's list key signing that manifest. -/
 
-theorem lists_satisfiable (V : Policy) (L : TrustLists) (Good GoodEnv : ℕ → Prop)
+theorem lists_satisfiable (V : Policy) (L : TrustLists) (Good : Image → Prop) (GoodEnv : Hash → Prop)
     (hpin : ListOK Good GoodEnv V.format ⟨0, 0, V.pinnedImages, V.pinnedEnvs⟩)
     (hL : ListOK Good GoodEnv V.format L) :
     TrustedLists (fun _ ↦ False) (fun _ m ↦ m = .lists L) Good GoodEnv V :=
@@ -211,7 +211,7 @@ Both properties hold for an image that skips the checks `depsPrivate`, `depsUsed
 
 theorem verifier_sound_needed_only (hE : Execution (guestWith P Good Check.Needed) KP Ap B)
     (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg)
-    (i : ℕ) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
+    (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
     Accepted P Good GoodEnv KP Ap V i J shown :=
   let ⟨_, hv⟩ := received
@@ -219,10 +219,10 @@ theorem verifier_sound_needed_only (hE : Execution (guestWith P Good Check.Neede
 
 theorem published_true_needed_only (hE : Execution (guestWith P Good Check.Needed) KP Ap B)
     (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics σ)
-    (meaning_local : S.Local) (Sound : ℕ → Prop) (sound_policy : SoundPolicy V Sound)
+    (meaning_local : S.Local) (Sound : Kernel → Prop) (sound_policy : SoundPolicy V Sound)
     (kernels_resolve : KernelsResolve P Sound) (kernels_sound : KernelsSound P S Sound)
     (envs_correct : EnvsCorrect P S GoodEnv) (L : TrustLists)
-    (sigs : Msg) (i : ℕ) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
+    (sigs : Msg) (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning P J.env shown) e :=
   let ⟨_, hv⟩ := received
