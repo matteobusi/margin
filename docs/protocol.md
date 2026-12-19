@@ -1251,9 +1251,9 @@ In the model, hashes are numbers. Layer 1 commits the interface leaves with a bi
 commitment (A2, `Commitment`). Layer 2 makes it a Merkle tree with the shape of RFC 9162
 (`merkle`), whose hashes are injective, with disjoint ranges (`HashLaws`). Names are a
 part of the syntax (`Syntax.Name`). Layer 1 uses only their equality. Layer 2 sorts
-leaves by the hash of the name (`nameHash`). Layer 1 names no hash function, signature
-scheme, encoding, version string or data structure. Thus the model checks the logic of
-the protocol.
+leaves by the hash of the name (`nh`, a parameter of layer 2). Layer 1 names no hash
+function, signature scheme, encoding, version string or data structure. Thus the model
+checks the logic of the protocol.
 
 `Formats/` checks the bytes:
 
@@ -1326,7 +1326,7 @@ These parts are not composed yet:
 - `env_root` with the two tree roots;
 - a guest at the level of bytes;
 - dependency openings, leaf salts, the journal and the inputs of the verifier;
-- the order of leaves: layer 2 sorts by `nameHash`, but `nameHash` is not linked to
+- the order of leaves: layer 2 sorts by its parameter `nh`, but `nh` is not linked to
   the name hash of the bytes;
 - layer 1's leaves and `Formats.leafHash`: `Link.root_ofList_link` takes any leaf hash.
   Thus what `allLeaves` needs is not composed;
