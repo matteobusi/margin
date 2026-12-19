@@ -1275,6 +1275,9 @@ checks the logic of the protocol.
   dependency receipts are valid too (the basis of P4).
 - `verifier_sound`: P1 and P2 for an accepted receipt.
 - `published_true`: the last item of P1, for each semantics that satisfies A8.
+- The properties of Margin are stated for a setting (`Setting`). `published_true` takes
+  all the assumptions together (`Assumptions`). `verifier_sound` takes only A4.
+  `Sanity.toy_assumptions` shows that all the assumptions can be true together.
 - `published_attributed`: an owner in the tree declared each published leaf: the owner
   of `J`, or an owner in `uses`.
 - `lists_satisfiable`: A4 can be true for each verifier configuration whose pinned
