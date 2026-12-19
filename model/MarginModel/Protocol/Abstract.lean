@@ -51,9 +51,8 @@ variable {J L : Type}
 /-! ## Principals and images
 
 Each kind of identifier has its own type, so that the model cannot use one for another.
-In the bytes they are kept apart too: an owner is a hash with its own domain, at fixed
-places in the formats; an image ID is computed by the zkVM and bound by its receipts
-(A1). -/
+(That the bytes keep them apart too is a matter for the formats: see the "Model" section
+of `docs/protocol.md`.) -/
 
 /-- A principal: the holder of a signing key (an owner, or Margin's list key). -/
 structure Principal where
@@ -78,20 +77,20 @@ inductive Msg (J L : Type) where
   | τ : Msg J L
   /-- Public data (in the model, only the tags of approvals). -/
   | data : ℕ → Msg J L
-  /-- A journal (bytes). -/
+  /-- A journal. -/
   | jr : J → Msg J L
-  /-- Trust lists (bytes). -/
+  /-- Trust lists. -/
   | lists : L → Msg J L
   /-- A secret atom: a proof that a prover keeps. -/
   | sec : ℕ → Msg J L
-  /-- The salt of a module run (32 random bytes), which its owner keeps. -/
+  /-- The salt of a module run: a fresh random value, which its owner keeps. -/
   | salt : ℕ → Msg J L
-  /-- `leafSalt m k`: the salt `s_k` of leaf `k` of the run with salt `m`. A hash: it
-  shows neither `m` nor `k`'s other leaves. -/
+  /-- `leafSalt m k`: the salt of leaf `k` of the run with salt `m`. Anyone with `m` can
+  compute it; it shows neither `m` nor the salts of the other leaves. -/
   | leafSalt : ℕ → ℕ → Msg J L
   /-- The signing key of principal `a`. -/
   | priv : Principal → Msg J L
-  /-- The signature of principal `a` on `m` (ML-DSA-87). It does not hide `m`. -/
+  /-- The signature of principal `a` on `m`. It does not hide `m`. -/
   | sig : Principal → Msg J L → Msg J L
   /-- Pairing. -/
   | pair : Msg J L → Msg J L → Msg J L
@@ -136,21 +135,22 @@ instance : TermSig (Msg J L) where
 /-- A strand: an identifier and a trace of sent (`⊕`) and received (`⊖`) messages. -/
 abbrev Strand (J L : Type) : Type := EmbeddedTraceStrand (Msg J L)
 
-/-- Plain data: what journals and trust lists are made of (bytes). -/
+/-- Plain data: what journals and trust lists are made of. -/
 def Plain : Msg J L → Prop
   | .data _ | .jr _ | .lists _ => True
   | .pair g h => Plain g ∧ Plain h
   | _ => False
 
-/-- The two purposes of an owner's approval, each its own signing domain
-(`ce1/publish/v1`, `ce1/cite/v1`): publishing a final journal, and letting another owner
-build on a module journal. -/
+/-- The two purposes of an owner's approval: publishing a final journal, and letting
+another owner build on a module journal. A signature for one purpose is never a
+signature for the other. (How the bytes keep them apart, with a signing domain for
+each, is in the formats: `Formats.Purpose.domain`.) -/
 inductive Purpose where
   | publish | cite
   deriving DecidableEq
 
-/-- What an owner signs to approve journal `j` for purpose `p`: the domain, then the
-journal. -/
+/-- What an owner signs to approve journal `j` for purpose `p`: a tag for the purpose,
+with the journal. -/
 def approval (p : Purpose) (j : J) : Msg J L :=
   .pair (.data (match p with | .publish => 0 | .cite => 1)) (.jr j)
 
@@ -158,7 +158,7 @@ def approval (p : Purpose) (j : J) : Msg J L :=
 
 A guest is a relation `Run i w j`: "image `i`, run on witness `w`, commits `j`". Any image
 may be run, the attacker's own included; the only fact about all images is that a
-journal is bytes. -/
+journal is plain data. -/
 
 structure Guest (J L : Type) where
   Run : Image → Msg J L → Msg J L → Prop
@@ -201,10 +201,12 @@ journal; Margin's list key signs trust lists).
 * `verifier`: receives signatures (on trust lists) and a receipt. What it checks is
   `VAccepts` (`Verifier.lean`).
 * `opening`: an owner opens leaf `k` of its run with salt `m` to someone: the
-  leaf's entry and its audit path (bytes, which the attacker may have anyway) and the
-  leaf's salt. It may be sent to anyone, compromised principals included. -/
+  leaf's entry and the proof that it is in the run's interface (plain data, which the
+  attacker may have anyway) and the leaf's salt. It may be sent to anyone, compromised
+  principals included. -/
 inductive Honest (G : Guest J L) (Ap : Principal → Msg J L → Prop) : Strand J L → Prop
-  | approve (a : Principal) (m : Msg J L) (i : ℕ) : Ap a m → Honest G Ap (i, [⊖ m, ⊕ .sig a m])
+  | approve (a : Principal) (m : Msg J L) (i : ℕ) :
+      Ap a m → Honest G Ap (i, [⊖ m, ⊕ .sig a m])
   | prover (img : Image) (r x j : Msg J L) (i : ℕ) :
       G.Run img (.pair r x) j →
       (∀ a m, Msg.sig a m ⊏ x → Ap a m) →
@@ -212,7 +214,8 @@ inductive Honest (G : Guest J L) (Ap : Principal → Msg J L → Prop) : Strand 
       Honest G Ap (i, [⊖ r, ⊕ .zk img j])
   | verifier (sigs : Msg J L) (img : Image) (j : Msg J L) (i : ℕ) :
       Honest G Ap (i, [⊖ sigs, ⊖ .zk img j])
-  | opening (m k : ℕ) (i : ℕ) : Honest G Ap (i, [⊕ .leafSalt m k])
+  | opening (m k : ℕ) (i : ℕ) :
+      Honest G Ap (i, [⊕ .leafSalt m k])
 
 /-- The strand space: every strand of an execution (a bundle) is the attacker's or an
 honest role. -/
