@@ -581,4 +581,23 @@ theorem lists_trusted (V : Policy) (hk : V.listKey = 2) (hf : V.format = 1)
   · cases h; simp [ListOK, L0, Good0, GoodEnv0, hf]
   · exact (hx _ h).elim
 
+/-- The toy setting: parameters `P`, image `7`, environment `5`, nobody compromised, the
+honest signers `Ap extra`, and verifier `V`. -/
+def toySetting (extra : Principal → Msg → Prop) (V : Policy) : Setting Toy :=
+  { P := P, Good := Good0, GoodEnv := GoodEnv0, KP := KP0, Ap := Ap extra, V := V }
+
+/-- **The assumptions hold together**, for the toy semantics and kernels, for a verifier
+of version `1` with list key `2` that pins nothing and has a policy clause `c`, if `extra`
+makes the list key sign nothing else. -/
+theorem toy_assumptions (V : Policy) (hk : V.listKey = 2) (hf : V.format = 1)
+    (hpi : V.pinnedImages = []) (hpe : V.pinnedEnvs = []) {c : List Kernel}
+    (hc : c ∈ V.require) {extra : Principal → Msg → Prop} (hx : ∀ m, ¬ extra 2 m) :
+    Assumptions (toySetting extra V) toySem AllSound where
+  lists := lists_trusted V hk hf hpi hpe hx
+  envs_correct := P_envs_correct
+  kernels_resolve := P_resolves
+  kernels_sound := P_sound
+  sound_policy := ⟨c, hc, fun _ _ ↦ trivial⟩
+  meaning_local := toy_local
+
 end MarginModel.Sanity

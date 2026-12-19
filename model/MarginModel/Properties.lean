@@ -32,8 +32,11 @@ The assumptions are:
   completion (`Completes`) of the kernels' reading;
 * correct environments (part of A4): `EnvsCorrect`, closed (`EnvsClosed`).
 
-Other hypotheses are named in each statement: `KP` (compromised principals), `Ap` (what
-each honest signer decides to sign), `Good`, `GoodEnv`.
+The properties of Margin are stated for a setting `X` (`Setting`: the parameters, `Good`,
+`GoodEnv`, `KP` (compromised principals), `Ap` (what each honest signer decides to sign)
+and the verifier's configuration). Each takes only the assumptions it uses:
+`verifier_sound` takes A4 (`lists`) alone; `published_true` takes all of them, bundled
+(`Assumptions`).
 -/
 module
 
@@ -129,17 +132,18 @@ theorem entries_proof_free (d : Decl σ) (hthm : d.isThm = true) :
 environment (`trusted_ok`); the abstract property gives `GoodTree` for the received journal
 (`received_inv`, with `guest_keeps_goodTree`); the meaning refinement gives the rest. -/
 
-/-- **End-to-end soundness.** Under A4, if a verifier in an execution received the
-receipt `zk i (jr J)` and accepted it, with lists `L` and published leaves `shown`, then
-everything in `Accepted` holds: a good image and environment, the approvals of the owner
-and of every other owner whose modules were used, a good tree of runs for every kernel
-`J` lists, with every other owner in it listed in `uses` (P2), leaves that are exactly the final interface, and (under A6) leaves that mean
-what the kernels checked. -/
-theorem verifier_sound (hE : Execution (guest P Good) KP Ap B) (V : Policy)
-    (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg) (i : Image)
-    (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
-    (hacc : VAccepts P V L sigs i J shown) :
-    Accepted P Good GoodEnv KP Ap V i J shown :=
+/-- **End-to-end soundness.** In setting `X`, under A4, if a verifier in an execution
+received the receipt `zk i (jr J)` and accepted it, with lists `L` and published leaves
+`shown`, then everything in `Accepted` holds: a good image and environment, the approvals
+of the owner and of every other owner whose modules were used, a good tree of runs for
+every kernel `J` lists, with every other owner in it listed in `uses` (P2), leaves that
+are exactly the final interface, and (under A6) leaves that mean what the kernels
+checked. -/
+theorem verifier_sound (X : Setting σ) (hE : Execution (guest X.P X.Good) X.KP X.Ap B)
+    (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) (L : TrustLists) (sigs : Msg)
+    (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
+    (hacc : VAccepts X.P X.V L sigs i J shown) :
+    Accepted X i J shown :=
   let ⟨_, hv⟩ := received
   verifier_sound_with (fun _ _ ↦ trivial) hE.1 hE.2 lists hv (fun c _ ↦ hacc c)
 
@@ -148,14 +152,14 @@ tree whose owner is the journal's owner or an owner listed in `uses`, and so (wi
 `Accepted.uses_approved`) an owner who approved a module of theirs, in whose tree the
 run lies, being cited, if uncompromised. (Attribution is to owners: which of an owner's
 modules is not stated.) A leaf is never a declaration nobody in the tree made. -/
-theorem published_attributed (hE : Execution (guest P Good) KP Ap B) (V : Policy)
-    (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg) (i : Image)
-    (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
-    (hacc : VAccepts P V L sigs i J shown) :
-    ∃ inp, J = out P inp ∧ ∀ x ∈ shown, ∃ r, InTree P inp r ∧ x ∈ r.user.map meaning ∧
+theorem published_attributed (X : Setting σ) (hE : Execution (guest X.P X.Good) X.KP X.Ap B)
+    (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) (L : TrustLists) (sigs : Msg)
+    (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
+    (hacc : VAccepts X.P X.V L sigs i J shown) :
+    ∃ inp, J = out X.P inp ∧ ∀ x ∈ shown, ∃ r, InTree X.P inp r ∧ x ∈ r.user.map meaning ∧
       (r.owner = J.owner ∨ ∃ u ∈ J.uses, u.2.2 = r.owner) := by
   obtain ⟨inp, hJ, hrun, howners, hshown, -⟩ :=
-    (verifier_sound hE V lists L sigs i J shown received hacc).final_run
+    (verifier_sound X hE lists L sigs i J shown received hacc).final_run
   refine ⟨inp, hJ, fun x hx ↦ ?_⟩
   obtain ⟨r, hr, hxr⟩ := hrun.pool_declared x (hrun.iface_pool (hshown ▸ hx))
   refine ⟨r, hr, hxr, ?_⟩
@@ -163,23 +167,19 @@ theorem published_attributed (hE : Execution (guest P Good) KP Ap B) (V : Policy
   · exact .inl ho
   · exact .inr (howners r hr ho)
 
-/-- **Published theorems are true**, for any semantics `S` of statements in which meaning
-is local (A8). Under A4, if some clause of the verifier's policy has only kernels that
-resolve names (A6) and are sound for `S` (A7), and environments are correct, every
-published leaf holds, its names read as a reader reads them: as the environment's
-declarations, or as the other published leaves. -/
-theorem published_true (hE : Execution (guest P Good) KP Ap B) (V : Policy)
-    (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics σ) (meaning_local : S.Local)
-    (Sound : Kernel → Prop) (sound_policy : SoundPolicy V Sound)
-    (kernels_resolve : KernelsResolve P Sound) (kernels_sound : KernelsSound P S Sound)
-    (envs_correct : EnvsCorrect P S GoodEnv) (L : TrustLists) (sigs : Msg) (i : Image) (J : Journal)
+/-- **Published theorems are true**, for any semantics `S` of statements. In setting `X`,
+under all the assumptions (`Assumptions`: A4, A6–A9 for the kernels in `Sound`, correct
+environments), every published leaf holds, its names read as a reader reads them: as the
+environment's declarations, or as the other published leaves. -/
+theorem published_true (X : Setting σ) (S : Semantics σ) (Sound : Kernel → Prop)
+    (A : Assumptions X S Sound) (hE : Execution (guest X.P X.Good) X.KP X.Ap B)
+    (L : TrustLists) (sigs : Msg) (i : Image) (J : Journal)
     (shown : List (Entry σ)) (received : Received B sigs i J)
-    (hacc : VAccepts P V L sigs i J shown) :
-    ∀ e ∈ shown, S.Holds (readerMeaning P J.env shown) e :=
+    (hacc : VAccepts X.P X.V L sigs i J shown) :
+    ∀ e ∈ shown, S.Holds (readerMeaning X.P J.env shown) e :=
   let ⟨_, hv⟩ := received
-  shown_holds (fun _ _ ↦ trivial) hE.1 hE.2 lists sound_policy meaning_local
-    kernels_resolve
-    kernels_sound envs_correct hv (fun c _ ↦ hacc c)
+  shown_holds (fun _ _ ↦ trivial) hE.1 hE.2 A.lists A.sound_policy A.meaning_local
+    A.kernels_resolve A.kernels_sound A.envs_correct hv (fun c _ ↦ hacc c)
 
 /-! ## A4 can hold
 
@@ -200,25 +200,23 @@ Both properties hold for an image that skips the checks `depsPrivate`, `depsUsed
 `listsOK`, `recent` and `kernelsListed`.
 `Sanity/` breaks a property without each of the other checks. -/
 
-theorem verifier_sound_needed_only (hE : Execution (guestWith P Good Check.Needed) KP Ap B)
-    (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (L : TrustLists) (sigs : Msg)
+theorem verifier_sound_needed_only (X : Setting σ)
+    (hE : Execution (guestWith X.P X.Good Check.Needed) X.KP X.Ap B)
+    (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) (L : TrustLists) (sigs : Msg)
     (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
-    (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
-    Accepted P Good GoodEnv KP Ap V i J shown :=
+    (hacc : ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown) :
+    Accepted X i J shown :=
   let ⟨_, hv⟩ := received
   verifier_sound_with (fun _ h ↦ h) hE.1 hE.2 lists hv hacc
 
-theorem published_true_needed_only (hE : Execution (guestWith P Good Check.Needed) KP Ap B)
-    (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics σ)
-    (meaning_local : S.Local) (Sound : Kernel → Prop) (sound_policy : SoundPolicy V Sound)
-    (kernels_resolve : KernelsResolve P Sound) (kernels_sound : KernelsSound P S Sound)
-    (envs_correct : EnvsCorrect P S GoodEnv) (L : TrustLists)
-    (sigs : Msg) (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
-    (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
-    ∀ e ∈ shown, S.Holds (readerMeaning P J.env shown) e :=
+theorem published_true_needed_only (X : Setting σ) (S : Semantics σ) (Sound : Kernel → Prop)
+    (A : Assumptions X S Sound) (hE : Execution (guestWith X.P X.Good Check.Needed) X.KP X.Ap B)
+    (L : TrustLists) (sigs : Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
+    (received : Received B sigs i J)
+    (hacc : ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown) :
+    ∀ e ∈ shown, S.Holds (readerMeaning X.P J.env shown) e :=
   let ⟨_, hv⟩ := received
-  shown_holds (fun _ h ↦ h) hE.1 hE.2 lists sound_policy meaning_local
-    kernels_resolve
-    kernels_sound envs_correct hv hacc
+  shown_holds (fun _ h ↦ h) hE.1 hE.2 A.lists A.sound_policy A.meaning_local
+    A.kernels_resolve A.kernels_sound A.envs_correct hv hacc
 
 end MarginModel.Properties

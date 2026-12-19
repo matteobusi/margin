@@ -321,27 +321,24 @@ theorem execution_refines {P : Params σ} {K : Kernels P} {Good : Image → Prop
 
 /-- **The system is sound**: if Margin's images run `run` and a verifier running `verify`
 accepts, every property of `Properties.verifier_sound` holds. -/
-theorem system_sound {P : Params σ} {K : Kernels P} {Good : Image → Prop} {GoodEnv : Hash → Prop} {KP : Principal → Prop}
-    {Ap : Principal → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K nh Good) KP Ap B)
-    (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (now : ℕ) (L : TrustLists)
+theorem system_sound (X : Setting σ) (K : Kernels X.P) {B : Bundle Strand}
+    (hE : Execution (image X.P K nh X.Good) X.KP X.Ap B)
+    (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) (now : ℕ) (L : TrustLists)
     (sigs : List Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
-    (received : Received B (sigsMsg sigs) i J) (h : verify P nh V now L sigs i J shown = none) :
-    Accepted P Good GoodEnv KP Ap V i J shown :=
-  verify_accepted (execution_refines hE) V lists now L sigs i J shown received h
+    (received : Received B (sigsMsg sigs) i J) (h : verify X.P nh X.V now L sigs i J shown = none) :
+    Accepted X i J shown :=
+  verify_accepted X (execution_refines hE) lists now L sigs i J shown received h
 
 /-- **Published theorems are true** when Margin's images run `run` and the verifier runs
-`verify`, under the hypotheses of `Properties.published_true`. -/
-theorem system_true {P : Params σ} {K : Kernels P} {Good : Image → Prop} {GoodEnv : Hash → Prop} {KP : Principal → Prop}
-    {Ap : Principal → Msg → Prop} {B : Bundle Strand} (hE : Execution (image P K nh Good) KP Ap B)
-    (V : Policy) (lists : TrustedLists KP Ap Good GoodEnv V) (S : Semantics σ)
-    (meaning_local : S.Local) (Sound : Kernel → Prop) (sound_policy : SoundPolicy V Sound)
-    (kernels_resolve : KernelsResolve P Sound) (kernels_sound : KernelsSound P S Sound)
-    (envs_correct : EnvsCorrect P S GoodEnv) (now : ℕ) (L : TrustLists) (sigs : List Msg)
-    (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B (sigsMsg sigs) i J)
-    (h : verify P nh V now L sigs i J shown = none) :
-    ∀ e ∈ shown, S.Holds (readerMeaning P J.env shown) e :=
-  Properties.published_true (execution_refines hE) V lists S meaning_local Sound sound_policy
-    kernels_resolve kernels_sound envs_correct L _ i J shown received (verify_sound h)
+`verify`, under the assumptions of `Properties.published_true`. -/
+theorem system_true (X : Setting σ) (K : Kernels X.P) (S : Semantics σ) (Sound : Kernel → Prop)
+    (A : Assumptions X S Sound) {B : Bundle Strand}
+    (hE : Execution (image X.P K nh X.Good) X.KP X.Ap B) (now : ℕ) (L : TrustLists)
+    (sigs : List Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
+    (received : Received B (sigsMsg sigs) i J) (h : verify X.P nh X.V now L sigs i J shown = none) :
+    ∀ e ∈ shown, S.Holds (readerMeaning X.P J.env shown) e :=
+  Properties.published_true X S Sound A (execution_refines hE) L _ i J shown received
+    (verify_sound h)
 
 /-- **The journal does not depend on proofs.** Two inputs whose module declarations mean the
 same (`meaning` drops a theorem's proof) commit the same journal: the interface, its

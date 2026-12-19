@@ -80,7 +80,11 @@ The code (`margin-core`, through Aeneas) is layer 4.
 ## Assumptions: who guarantees them
 
 Every hypothesis of the properties, and why the verifier does not check it. A hypothesis
-the verifier could check would be a check instead (as `configOK` is).
+the verifier could check would be a check instead (as `configOK` is). The properties of
+Margin are stated for a `Setting` (parameters, `Good`, `GoodEnv`, `KP`, `Ap`, the
+verifier's configuration); `published_true` takes the assumptions bundled
+(`Assumptions`: A4, A6–A9, correct environments), `verifier_sound` only A4 (`lists`).
+`Sanity.toy_assumptions` shows that all of them hold together.
 
 | Hypothesis | About | Guaranteed by | Can the verifier check it? |
 |---|---|---|---|

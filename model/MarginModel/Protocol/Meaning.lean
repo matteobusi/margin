@@ -2,7 +2,8 @@
 # Refinement 4: what checked statements mean
 
 What a statement says (A8); two assumptions about kernels: they resolve names (A6) and
-are sound (A7, with statement-only openings: A9); correct environments (A4). Then what
+are sound (A7, with statement-only openings: A9); correct environments (A4). The setting
+of the properties and their assumptions, bundled (`Setting`, `Assumptions`). Then what
 an accepted receipt gives (`Accepted`): the conclusion of the properties.
 -/
 module
@@ -104,6 +105,36 @@ structure EnvsCorrect (P : Params σ) (S : Semantics σ) (GoodEnv : Hash → Pro
     d ∈ P.builtins
   closed : EnvsClosed P GoodEnv
 
+/-! ## The setting and the assumptions -/
+
+/-- **A setting**: what the properties are about. The parameters of the protocol version
+(`P`); the images that are builds of Margin's guest (`Good`) and the correct environments
+(`GoodEnv`); the principals whose keys are compromised (`KP`); what each honest principal
+decides to sign (`Ap`); and the verifier's configuration (`V`). -/
+structure Setting (σ : Syntax) where
+  P : Params σ
+  Good : Image → Prop
+  GoodEnv : Hash → Prop
+  KP : Principal → Prop
+  Ap : Principal → Msg → Prop
+  V : Policy
+
+/-- **The assumptions** about setting `X` that the properties need, for a semantics `S` of
+statements and the kernels in `Sound`. Each property takes only those it uses. -/
+structure Assumptions (X : Setting σ) (S : Semantics σ) (Sound : Kernel → Prop) : Prop where
+  /-- A4: the trust lists the verifier relies on are correct. -/
+  lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V
+  /-- A4: correct environments are what they claim. -/
+  envs_correct : EnvsCorrect X.P S X.GoodEnv
+  /-- A6: the kernels in `Sound` resolve names. -/
+  kernels_resolve : KernelsResolve X.P Sound
+  /-- A7 and A9: the kernels in `Sound` are sound. -/
+  kernels_sound : KernelsSound X.P S Sound
+  /-- A7, the verifier's part: some clause of its policy has only kernels in `Sound`. -/
+  sound_policy : SoundPolicy X.V Sound
+  /-- A8: meaning is local. -/
+  meaning_local : S.Local
+
 /-! ## The conclusions -/
 
 /-- How the kernels of run `inp` resolve a name: in the context, then in the module. -/
@@ -151,18 +182,17 @@ structure SameMeaning (P : Params σ) (inp : Input P) (E : List (Entry σ)) : Pr
   interface;
 * if some clause of the policy has only kernels that resolve names (A6), and correct
   environments are closed, the leaves mean what the kernels checked. -/
-structure Accepted (P : Params σ) (Good : Image → Prop) (GoodEnv : Hash → Prop)
-    (KP : Principal → Prop) (Ap : Principal → Msg → Prop) (V : Policy) (i : Image) (J : Journal) (shown : List (Entry σ)) : Prop where
-  good_image : Good i
-  good_env : GoodEnv J.env
-  owner_approved : ¬ KP J.owner → Ap J.owner (approval .publish J)
-  uses_approved : UsesApproved KP Ap J
-  leaves_axioms : ∀ x ∈ shown, x.axioms ⊆ P.Ax
-  policy : ∀ c ∈ V.require, ∃ k ∈ c, k ∈ J.kernels
-  final_run : ∃ inp, J = out P inp ∧ RunOK P i KP Ap J.env J.kernels inp ∧
-    (∀ r, InTree P inp r → r.owner ≠ J.owner → ∃ u ∈ J.uses, u.2.2 = r.owner) ∧
+structure Accepted (X : Setting σ) (i : Image) (J : Journal) (shown : List (Entry σ)) : Prop where
+  good_image : X.Good i
+  good_env : X.GoodEnv J.env
+  owner_approved : ¬ X.KP J.owner → X.Ap J.owner (approval .publish J)
+  uses_approved : UsesApproved X.KP X.Ap J
+  leaves_axioms : ∀ x ∈ shown, x.axioms ⊆ X.P.Ax
+  policy : ∀ c ∈ X.V.require, ∃ k ∈ c, k ∈ J.kernels
+  final_run : ∃ inp, J = out X.P inp ∧ RunOK X.P i X.KP X.Ap J.env J.kernels inp ∧
+    (∀ r, InTree X.P inp r → r.owner ≠ J.owner → ∃ u ∈ J.uses, u.2.2 = r.owner) ∧
     shown = inp.iface ∧
-    (∀ Sound, SoundPolicy V Sound → KernelsResolve P Sound → EnvsClosed P GoodEnv →
-      SameMeaning P inp shown)
+    (∀ Sound, SoundPolicy X.V Sound → KernelsResolve X.P Sound → EnvsClosed X.P X.GoodEnv →
+      SameMeaning X.P inp shown)
 
 end MarginModel

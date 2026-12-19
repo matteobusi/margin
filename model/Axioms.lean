@@ -18,6 +18,7 @@ open MarginModel
 #print axioms Sanity.honest_accepted
 #print axioms Sanity.honest_accepted_recheck
 #print axioms Sanity.honest_true
+#print axioms Sanity.toy_assumptions
 #print axioms Sanity.no_false
 #print axioms Sanity.kernelsAccept_needed
 #print axioms Sanity.axiomsOK_needed

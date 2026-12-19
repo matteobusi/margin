@@ -51,7 +51,7 @@ theorem verifier_sound_with (hrun : ∀ c : Check, c.Needed → run c)
     {L : TrustLists} {sigs : Msg} {i : Image} {n0 : ℕ} {J : Journal} {shown : List (Entry σ)}
     (hv : (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
-    Accepted P Good GoodEnv KP Ap V i J shown := by
+    Accepted ⟨P, Good, GoodEnv, KP, Ap, V⟩ i J shown := by
   have hok := trusted_ok hB hS lists hv (hacc .signed (by decide))
   have hfmt := hacc .formats (by decide)
   obtain ⟨⟨c, hck, hci, hst⟩, -⟩ := hacc .imageListed (by decide)
