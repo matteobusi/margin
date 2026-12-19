@@ -142,7 +142,10 @@ Read these terms first. The other sections use them without explanation.
 - The **trust lists** are lists of images and environments, each with a status (for
   example `accepted` or `revoked`). They also hold the default kernel policy. Margin
   signs them with its **list key**. The list key also signs the Margin releases. The
-  verifier reads the trust lists.
+  verifier reads the trust lists. Each message that the list key signs starts with its
+  domain: `margin/lists/v2` for the trust lists, and `margin/release/v1` for a release
+  (`str("margin/release/v1") ‖ SHA-256(SHA256SUMS)`). Thus a signature on a release is
+  never a signature on trust lists.
 - A **pinned entry** is an entry of the trust lists in the configuration of the
   verifier. The operator of the verifier computed its image ID or `env_root` again
   (from a new build of the image, or a new export of the environment). The verifier
@@ -1163,7 +1166,7 @@ it, at the place where the verifier decides to trust it or not.
 | Proof system | RISC Zero version; recursion control root | `L.checkers` entry; the verifier |
 | Format version (`ce1`: CE, domains, `Ax`) | the domain prefix | `L.checkers` and `L.envs` entries (`format_version`); the verifier |
 | Environment | `env_root`; Lean version and githash; exporter; Lake packages and the hash of `lake-manifest.json`; `checked_by`; the envbuild commit that computed `ax` | `L.envs` entry |
-| Verifier | release, git commit, signed checksums | release signatures; the verifier prints them |
+| Verifier | release, git commit, signed checksums (domain `margin/release/v1`) | release signatures; the verifier prints them |
 | Trust lists | the `sequence`, `not_after` and file hashes of the manifest; Margin's list key | the manifest and its signature; the verifier (the public list key, the pinned entries) |
 | Formal proofs (Phase 2) | commit of the specification and of the proofs | `L.checkers` entry |
 
@@ -1237,6 +1240,8 @@ the exceptions:
 | `allLeaves` | the root over the leaves, in order (`Tree.ofList`). Count and order make the RFC 9162 root determine the leaves, unless two inputs of the two trees collide (`Formats.root_inj`) |
 | absence proofs | their result, `envDecl e n = none` (A4 makes `envDecl` a function) |
 | `axiomsOK` refuses a name that resolves to nothing | layers 1 and 2 (`Check.axiomsOK`) |
+| identifiers of different kinds | different types: `Principal`, `Image`, `Kernel` (also the other checkers of `checked_by` and `env_require`), `Module`, `Hash`. Thus the model cannot use one kind for a different kind. The bytes also keep them apart: an owner is a hash with its own domain, at fixed places; the zkVM computes image IDs, and receipts bind them (A1); kernel and module IDs are at fixed places of encodings that read back in one way. All hashes have one type. An `env_root` and an interface root are both free bytes in the input. Only the domains (A2) keep them apart, so the model lets the attacker use one for the other |
+| signatures of the list key on releases | not in the model. Their domain keeps them apart from the signatures on trust lists |
 
 In the model, hashes are numbers. They are injective, with disjoint ranges (A2). Names
 are a part of the syntax (`Syntax.Name`). Layer 1 uses only their equality. Layer 2 sorts
