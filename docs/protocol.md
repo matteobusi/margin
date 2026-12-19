@@ -990,8 +990,12 @@ The guest guarantees these properties of the three parts:
 **A2 Hashes.** Nobody finds a SHA-256 collision among the inputs that the protocol
 hashes. Nobody inverts SHA-256.
 
-- The model uses the usual symbolic assumption: hashes are injective, and hashes of
-  different domains have disjoint ranges.
+- Layer 1 of the model assumes a binding commitment to the interface leaves
+  (`Commitment`): a root fixes the list of leaves, and a proof that verifies is for a
+  leaf of that list. It does not assume that the commitment hides the other leaves.
+- Layer 2 makes the commitment a Merkle tree (`merkle`). It proves that the tree is
+  binding from the usual symbolic assumption (`HashLaws`): hashes are injective, and
+  hashes of different domains have disjoint ranges.
 - For the real byte formats, each of these laws is a theorem (`Formats/Hash.lean`). The
   theorem says: if the law fails for two values, then two of the inputs that the
   protocol hashes collide, and the theorem names them. A2 says that nobody finds such a
@@ -1237,18 +1241,19 @@ the exceptions:
 | `receiptOK` | A1: a receipt is a symbolic term that only a run makes |
 | the `env_require` of `envListed` | in `VCheck.envListed` and in layer 2. The properties do not use it: A4 makes listed environments correct |
 | format versions | the model is one version: `P`, `Good` and `GoodEnv` are of that version. A4 is only about the entries of that version, and `formats` refuses the others |
-| `allLeaves` | the root over the leaves, in order (`HashFn.tree`: layer 1 accepts any tree shape; layer 2 uses the shape of RFC 9162, `Tree.ofList`). Count and order make the RFC 9162 root determine the leaves, unless two inputs of the two trees collide (`Formats.root_inj`) |
+| `allLeaves` | the commitment to the leaves, in order (`Commitment.commit`; layer 2: the root of the RFC 9162 tree, `Tree.ofList`). Count and order make the RFC 9162 root determine the leaves, unless two inputs of the two trees collide (`Formats.root_inj`) |
 | absence proofs | their result, `envDecl e n = none` (A4 makes `envDecl` a function) |
 | `axiomsOK` refuses a name that resolves to nothing | layers 1 and 2 (`Check.axiomsOK`) |
 | identifiers of different kinds | different types: `Principal`, `Image`, `Kernel` (also the other checkers of `checked_by` and `env_require`), `Module`, `Hash`. Thus the model cannot use one kind for a different kind. The bytes also keep them apart: an owner is a hash with its own domain, at fixed places; the zkVM computes image IDs, and receipts bind them (A1); kernel and module IDs are at fixed places of encodings that read back in one way. All hashes have one type. An `env_root` and an interface root are both free bytes in the input. Only the domains (A2) keep them apart, so the model lets the attacker use one for the other |
 | signatures of the list key on releases | not in the model. Their domain keeps them apart from the signatures on trust lists |
 
-In the model, hashes are numbers. They are injective, with disjoint ranges (A2). Names
-are a part of the syntax (`Syntax.Name`). Layer 1 uses only their equality. Layer 2 sorts
-leaves by the hash of the name (`nameHash`). Layer 1 accepts any tree shape
-(`HashFn.tree`). Layer 2 uses the shape of RFC 9162 (`Tree.ofList`). Layer 1 names no
-hash function, signature scheme, encoding or version string. Thus the model checks the
-logic of the protocol.
+In the model, hashes are numbers. Layer 1 commits the interface leaves with a binding
+commitment (A2, `Commitment`). Layer 2 makes it a Merkle tree with the shape of RFC 9162
+(`merkle`), whose hashes are injective, with disjoint ranges (`HashLaws`). Names are a
+part of the syntax (`Syntax.Name`). Layer 1 uses only their equality. Layer 2 sorts
+leaves by the hash of the name (`nameHash`). Layer 1 names no hash function, signature
+scheme, encoding, version string or data structure. Thus the model checks the logic of
+the protocol.
 
 `Formats/` checks the bytes:
 
@@ -1308,7 +1313,7 @@ The attacker exists only in layer 1.
 The formats (`Formats/`) are layer 3. `Link/` has component lemmas. They are a part of
 a proof that layer 1 follows from the formats:
 
-- the root of the bytes is the tree of RFC 9162 (`Tree.ofList`), folded with SHA-256
+- the root of the bytes is the root of layer 2's Merkle tree (`Tree.ofList`), with SHA-256
   (`Link.root_ofList_link`);
 - a declaration read from CE has `entry(d)`, `header(d)`, `names(d)` and only `refs(d)`;
 - an environment opening or an absence proof that verifies gives what layer 1's
