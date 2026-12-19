@@ -26,10 +26,9 @@ open MarginModel
 leaves on its interface root (if the verifier keeps `allLeaves`), that do not mean what
 the kernels checked. -/
 def MeaningAttack (P : Params) (run : Check → Prop) (vrun : VCheck → Prop) : Prop :=
-  ∃ (inp : Input) (w : Msg) (shown : List Entry), (∀ c, run c → c.holds P w inp) ∧ inp.isPublic = true ∧
-    (vrun .allLeaves → P.H.root (P.H.tree (shown.map .pub)) = (out P inp).iface) ∧
+  ∃ (inp : MarginModel.Input P) (w : Msg) (shown : List Entry), (∀ c, run c → c.holds P w inp) ∧ inp.isPublic = true ∧
+    (vrun .allLeaves → P.C.commit (shown.map .pub) = (out P inp).iface) ∧
     ¬ SameMeaning P inp shown
-
 
 /-- A module's own `Real.pi` (`100`), with another value. -/
 def piFake : Decl := defn 100 (.num 9)
@@ -42,7 +41,7 @@ def thmT : Decl := thm 1 (.const 101) (.num 10)
 
 /-- The root check of a concrete run. -/
 macro "leaf_checks" : tactic => `(tactic| (
-  intro _; simp [shown1, shown2, out, ifaceTree, Tree.ofList, HashFn.root, P, base]))
+  intro _; simp [shown1, shown2, out, ifaceLeaves, merkle, Tree.ofList, HashFn.root, P, base]))
 
 /-- **Without `fresh`**, the module publishes its own `Real.pi`, and a statement about it
 reads as a statement about the environment's. -/

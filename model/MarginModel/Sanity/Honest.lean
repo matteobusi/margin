@@ -103,7 +103,7 @@ theorem execH : Execution (guest P Good0) KP0 (Ap apH) (run1 L0 2 7 JH) :=
 theorem acceptsH : VAccepts P V0 L0 (.sig 2 (.lists L0)) 7 JH (shown1 thm1) := by
   intro c
   cases c <;> simp [VCheck.holds, V0, L0, JH, out, inpH, base, shown1,
-    ifaceTree, P, Policy.images, Policy.envs]
+    ifaceLeaves, P, Policy.images, Policy.envs]
 
 /-- **`verifier_sound` is not vacuous.** -/
 theorem honest_accepted : Accepted P Good0 GoodEnv0 KP0 (Ap apH) V0 7 JH (shown1 thm1) :=
@@ -116,7 +116,7 @@ theorem honest_accepted_recheck : Accepted P Good0 GoodEnv0 KP0 (Ap apH) VR 7 JH
   Properties.verifier_sound execH VR lists_trusted_recheck L0 _ 7 JH _ ⟨_, vNode_run1⟩ (by
     intro c
     cases c <;> simp [VCheck.holds, VR, V0, L0, JH, out, inpH, base, shown1,
-      ifaceTree, P, Policy.images, Policy.envs])
+      ifaceLeaves, P, Policy.images, Policy.envs])
 
 /-- **`published_true` is not vacuous.** -/
 theorem honest_true :

@@ -6,8 +6,8 @@ runs: what it receives, the steps in order, and what it returns. Each comes with
 refinement theorem: whatever the function accepts, layer 1 accepts, so the properties of
 `Properties.lean` hold for the function.
 
-* `Algorithms/Tree.lean`: the shape of interface trees (RFC 9162's) and the order of
-  hashes, which layer 1 leaves free.
+* `Algorithms/Merkle.lean`: the interface commitment as a Merkle tree of RFC 9162's
+  shape (`merkle`, binding from `HashLaws`), and the order of hashes.
 * `Algorithms/Verifier.lean`: `verify`, and `verify_accepted`.
 * `Algorithms/Guest.lean`: `run` (Margin's image), `execution_refines`, `system_sound`
   (with `verify`), and `run_complete` (honest inputs are committed).
@@ -17,7 +17,7 @@ refinement theorem: whatever the function accepts, layer 1 accepts, so the prope
 -/
 module
 
-public import MarginModel.Algorithms.Tree
+public import MarginModel.Algorithms.Merkle
 public import MarginModel.Algorithms.Verifier
 public import MarginModel.Algorithms.Guest
 public import MarginModel.Algorithms.Honest

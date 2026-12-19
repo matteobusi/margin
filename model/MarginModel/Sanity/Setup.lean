@@ -18,7 +18,7 @@ K4), and resolves names (A6).
 module
 
 public import MarginModel.Properties
-public import MarginModel.Algorithms.Tree
+public import MarginModel.Algorithms.Merkle
 public import Mathlib.Logic.Encodable.Basic
 public import Mathlib.Logic.Equiv.List
 public import Mathlib.Data.Nat.Pairing
@@ -71,8 +71,6 @@ abbrev Leaf := MarginModel.Leaf Toy
 abbrev Tree := MarginModel.Tree Toy
 abbrev HashFn := MarginModel.HashFn Toy
 abbrev Params := MarginModel.Params Toy
-abbrev Opening := MarginModel.Opening Toy
-abbrev Input := MarginModel.Input Toy
 abbrev Semantics := MarginModel.Semantics Toy
 
 /-! ## A2 can hold -/
@@ -136,12 +134,9 @@ theorem encLeaf_mod (l : Leaf) : encLeaf l % 5 < 3 := by
   cases l <;> simp [encLeaf]
 
 def hash : HashFn where
-  leafSalt a b := ⟨Nat.pair a b⟩
   leaf l := ⟨encLeaf l⟩
   node a b := ⟨5 * Nat.pair a.id b.id + 3⟩
   empty := ⟨4⟩
-  tree := Tree.ofList
-  tree_leaves := Tree.leaves_ofList
   leaf_inj a b h := by
     simp only [Hash.mk.injEq] at h
     cases a <;> cases b <;> simp only [encLeaf] at h <;> try omega
@@ -160,7 +155,7 @@ def hash : HashFn where
   empty_ne_node _ _ := by simp only [ne_eq, Hash.mk.injEq]; omega
   empty_ne_leaf l := by have := encLeaf_mod l; simp only [ne_eq, Hash.mk.injEq]; omega
 
-theorem A2_satisfiable : Nonempty HashFn := ⟨hash⟩
+theorem A2_satisfiable : Nonempty (Commitment Toy) := ⟨merkle hash⟩
 
 /-! ## A semantics: evaluated statements
 
@@ -341,15 +336,18 @@ theorem InOrder.of_noRefs {E : List Entry} (h : ∀ e ∈ E, e.refs = []) : InOr
 
 /-! ## Deciding `openedClosed` -/
 
+section
+variable {Q : Params}
+
 /-- `openedClosed`, decided opening by opening (`acc`: the openings before). -/
-def closedGo (envN : List ℕ) : List Opening → List Opening → Bool
+def closedGo (envN : List ℕ) : List (MarginModel.Opening Q) → List (MarginModel.Opening Q) → Bool
   | _, [] => true
   | acc, o :: os => o.sources.all (fun s ↦ o.entry.refs.all fun n ↦
         envN.contains n || o.entry.names.contains n ||
         acc.any fun o' ↦ (o'.sources.map (·.dep)).contains s.dep && o'.entry.names.contains n) &&
       closedGo envN (acc ++ [o]) os
 
-theorem closedGo_sound (envN : List ℕ) : ∀ (os acc : List Opening), closedGo envN acc os = true →
+theorem closedGo_sound (envN : List ℕ) : ∀ (os acc : List (MarginModel.Opening Q)), closedGo envN acc os = true →
     ∀ A o B, acc ++ os = A ++ o :: B → acc.length ≤ A.length → ∀ s ∈ o.sources,
       ∀ n ∈ o.entry.refs, n ∈ envN ∨ n ∈ o.entry.names ∨
         ∃ o' ∈ A, s.dep ∈ o'.sources.map (·.dep) ∧ n ∈ o'.entry.names
@@ -371,9 +369,11 @@ theorem closedGo_sound (envN : List ℕ) : ∀ (os acc : List Opening), closedGo
       · exact .inr (.inl h)
       · exact .inr (.inr ⟨o', ho', h1, h2⟩)
 
-theorem openedClosed_of_decide {inp : Input} (h : closedGo inp.envNames [] inp.opened = true) :
+theorem openedClosed_of_decide {inp : MarginModel.Input Q} (h : closedGo inp.envNames [] inp.opened = true) :
     inp.openedClosed :=
   fun A o B hAB ↦ closedGo_sound _ _ [] h A o B (by simpa using hAB) (Nat.zero_le _)
+
+end
 
 /-! ## The toy parameters -/
 
@@ -427,13 +427,18 @@ def ToyAccepts (ctx : List Entry) (user : List Decl) : Prop :=
 /-- The parameters. Like nanoda, every kernel trusts its context: given a context that
 is not well scoped, it may accept anything. Given a well-scoped one, it resolves names
 (A6) and is sound (A7). -/
-def P : Params :=
+abbrev P : Params :=
   { Accepts := fun _ ctx user ↦
       WellScoped ctx → WellScoped (ctx ++ user.map meaning) ∧ ToyAccepts ctx user
     Ax := []
     builtins := [seven]
     envDecl := envDecl
-    H := hash }
+    C := merkle hash
+    leafSalt := fun a b ↦ ⟨Nat.pair a b⟩ }
+
+abbrev Opening := MarginModel.Opening P
+abbrev Input := MarginModel.Input P
+abbrev Source := MarginModel.Source P
 
 def Good0 (i : Image) : Prop := i = 7
 def GoodEnv0 (e : Hash) : Prop := e = 5
@@ -495,8 +500,8 @@ theorem kview_completes {K M : ℕ → Option Entry} (hc : Completes (σ := Toy)
       · exact ⟨_, h⟩
       · exact ⟨_, h⟩
     obtain ⟨z, hz⟩ := hM
-    obtain ⟨b, hb, rfl⟩ := hstd 40 z hz (by simp [P, Params.builtinNames, seven, defn, Decl.names])
-    simp only [P, List.mem_singleton] at hb
+    obtain ⟨b, hb, rfl⟩ := hstd 40 z hz (by simp [Params.builtinNames, seven, defn, Decl.names])
+    simp only [List.mem_singleton] at hb
     subst hb
     exact .inl hz
   · exact hc n y hy
@@ -521,21 +526,21 @@ theorem P_sound : KernelsSound P toySem AllSound := by
 theorem P_envs_correct : EnvsCorrect P toySem GoodEnv0 := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · rintro e n d rfl h hsafe hax
-    simp only [P, envDecl] at h
+    simp only [envDecl] at h
     split at h <;> cases h
-    · exact absurd (hax (a := 0) (by simp [sorryAx, thm])) (by simp [P])
+    · exact absurd (hax (a := 0) (by simp [sorryAx, thm])) (by simp)
     all_goals simp_all [toySem, toyHolds, meaning, piDecl, sinDecl, unsafeBad, defn]
-  · simp [P]
+  · simp
   · rintro e n d rfl h hb
-    simp only [P, Params.builtinNames, seven, defn, Decl.names, List.flatMap_cons,
+    simp only [Params.builtinNames, seven, defn, Decl.names, List.flatMap_cons,
       List.flatMap_nil, List.append_nil, List.mem_singleton] at hb
     subst hb
-    simp [P, envDecl] at h
+    simp [envDecl] at h
   · rintro e n d rfl h m hm
-    simp only [P, envDecl] at h
+    simp only [envDecl] at h
     split at h <;> cases h <;>
       simp_all [meaning, Entry.refs, Stmt.consts, Term.consts, sorryAx, piDecl, sinDecl, thm,
-        unsafeBad, defn, P, envDecl]
+        unsafeBad, defn, envDecl]
 
 /-! ## Lists and verifiers -/
 

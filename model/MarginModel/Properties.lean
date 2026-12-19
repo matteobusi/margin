@@ -8,7 +8,7 @@ The properties come in two levels:
 
 * **the abstract protocol** (sections "Signatures and keys" to "The guest's invariant"),
   for any journals, trust lists and guest;
-* **Margin** (sections "Openings" and after): the refinements discharge the abstract
+* **Margin** (sections "Margin: end to end" and after): the refinements discharge the abstract
   guest contract (`guest_preserves`) and the verifier's trust (`trusted_ok`), and give
   the meaning of what is accepted.
 
@@ -16,7 +16,7 @@ The assumptions are:
 
 * A1 (zero knowledge, knowledge soundness): `Subterm` (a receipt shows only its journal)
   and `Pen.prove` (a receipt is made only from a witness), in `Protocol/Abstract.lean`;
-* A2 (hash): `HashFn`, whose laws are `HashLaws` (which the formats satisfy without collisions);
+* A2 (binding commitments): `Commitment`, of which layer 2's Merkle trees are one (`merkle`, from `HashLaws`, which the formats satisfy without collisions);
 * A3 (signatures): `Pen.key` and `Pen.sign`;
 * A4 (trust lists): `TrustedLists`, for the verifier's format version;
 * A5 (the guest is correct): abstractly, a good image keeps an invariant (`Preserves`);
@@ -104,10 +104,9 @@ theorem proofs_not_transmitted (G : Guest) (hE : Execution G KP Ap B) (y : ℕ) 
 
 /-- **An opening shows one leaf** (by construction of the roles, like the above). A run's
 salt is never seen, and the salt `s_k` of leaf
-`k` of the run with salt `m` is seen only if an honest owner opened that leaf. The other
-leaves of an audit path show only their hashes, and without their salts these confirm no
-guess about them (that a salted hash hides what it hashes is not modelled: hashes are
-numbers).
+`k` of the run with salt `m` is seen only if an honest owner opened that leaf. That
+roots and opening proofs hide the other leaves is not modelled (`Commitment` assumes
+binding only; hiding is part of P3).
 
 `(m, k)` names one leaf only if no two runs share a salt: **each module run needs a fresh
 salt.** With a salt reused, leaf `k` of a later run has the salt of leaf `k` of an
@@ -123,14 +122,6 @@ show, carry no proof. -/
 theorem entries_proof_free (d : Decl σ) (hthm : d.isThm = true) :
     (meaning d).body = none :=
   meaning_thm hthm
-
-/-! ## Margin: openings -/
-
-/-- An audit path that takes the hash of leaf `l` to the root of tree `t` proves that `l`
-is in `t`. -/
-theorem openings_sound (H : HashFn σ) (l : Leaf σ) (p : Path) (t : Tree σ)
-    (h : H.climb p (H.leaf l) = H.root t) : l ∈ t.leaves :=
-  H.climb_sound l p t h
 
 /-! ## Margin: end to end
 

@@ -77,7 +77,7 @@ leaf. -/
 def privPath : Path := []
 
 /-- The audit path of leaf `k` of run `inp`'s interface, as its owner computes it. -/
-def pathOf (inp : Input) (k : ℕ) : Path := (Algorithms.pathTo hash (ifaceTree hash inp) k).getD []
+def pathOf (inp : Input) (k : ℕ) : Path := (pathTo hash (Tree.ofList (ifaceLeaves P inp)) k).getD []
 
 /-- A module run of owner `1` (or `owner`) declaring `False` after opening it. -/
 def privRun (owner : Principal := 1) : Input :=
@@ -95,7 +95,7 @@ macro "verifier_checks" : tactic => `(tactic| (
     | exact absurd rfl hc
     | exact absurd rfl hc.1
     | exact absurd rfl hc.2
-    | (simp [VCheck.holds, V0, L0, out, ifaceTree, List.mapIdx, HashFn.root, HashFn.climb,
+    | (simp [VCheck.holds, V0, L0, out, ifaceLeaves, List.mapIdx, HashFn.root, HashFn.climb,
         Tree.ofList, P, shown1, shown2, base, privRun, openIn, fakeDep, meaning, List.mapIdx.go,
         Policy.images, Policy.envs])))
 
@@ -381,7 +381,7 @@ theorem depsSameImage_needed :
 /-- A public journal of the attacker's image `9`, with one leaf: `False`. -/
 def J9 (kernels : List Kernel) : Journal :=
   { self := 9, kernels := kernels, env := 5, owner := 1, uses := [], module := 0,
-    isPublic := true, iface := hash.root (hash.tree [.pub (meaning (falseThm 1))]),
+    isPublic := true, iface := P.C.commit [.pub (meaning (falseThm 1))],
     size := 1 }
 /-- Lists that accept image `9`. -/
 def L9 : TrustLists :=

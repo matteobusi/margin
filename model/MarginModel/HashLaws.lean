@@ -1,7 +1,8 @@
 /-
-# What the protocol assumes of hashing (A2)
+# The laws of the hash of Merkle trees
 
-One definition, shared by the model and the formats: the model's `HashFn` is
+One definition, shared by layer 2 and the formats: layer 2's Merkle commitment
+(`Algorithms.merkle`) is binding, which is A2, if its hash satisfies
 `HashLaws Hash (Leaf σ)` (hashes as atoms, leaves of any syntax). It is an idealization:
 no function from unbounded inputs to bounded outputs meets it. The formats prove each law
 for their hash unless two named inputs collide (`Formats.leaf_inj` and the rest).

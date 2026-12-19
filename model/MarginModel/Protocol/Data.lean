@@ -2,13 +2,12 @@
 # Refinement 1: the data
 
 What the abstract protocol (`Abstract.lean`) leaves abstract: statements and
-declarations, journals, trust lists, and the interface trees whose roots journals commit.
+declarations, journals, trust lists, and the interface commitments that journals hold.
 Messages are the abstract ones over these journals and trust lists (`Msg`).
 -/
 module
 
 public import MarginModel.Protocol.Abstract
-public import MarginModel.HashLaws
 
 @[expose] public section
 
@@ -22,8 +21,8 @@ export Abstract (Principal Image)
 
 Each kind of identifier has its own type (principals and images: `Abstract.lean`), so
 the model cannot use one for another. All hash values share one type, `Hash`: an
-environment root and an interface root are values of the same kind, and only the
-domain separation of the hash (A2) keeps them apart. Names and statements are syntax of any kind
+environment root and an interface root are values of the same kind, and the model does
+not keep them apart, so an attacker may use one for the other. Names and statements are syntax of any kind
 (`Syntax`), read by the protocol only for the names they mention; `Meaning.lean` says
 what they mean. -/
 
@@ -208,9 +207,9 @@ structure TrustLists where
   envs : List EnvEntry
   deriving DecidableEq, Repr
 
-/-! ## Interface trees and their hash -/
+/-! ## Interface leaves and their commitment -/
 
-/-- A leaf of an interface tree: an entry (`entry(d)`: a theorem's statement, anything
+/-- An interface leaf: an entry (`entry(d)`: a theorem's statement, anything
 else in full), public (final run) or with its leaf's salt (module run). A leaf commits
 nothing of a theorem's proof. -/
 inductive Leaf (σ : Syntax) where
@@ -218,46 +217,24 @@ inductive Leaf (σ : Syntax) where
   | priv : Hash → Entry σ → Leaf σ
   deriving DecidableEq
 
-/-- The shape of an interface tree. -/
-inductive Tree (σ : Syntax) where
-  | empty : Tree σ
-  | leaf : Leaf σ → Tree σ
-  | node : Tree σ → Tree σ → Tree σ
+/-- **Assumption A2 (binding commitments).** How a run commits its interface leaves to
+one hash, and how an owner opens one leaf of it. An interface root (`commit`) fixes the
+list of leaves (`commit_inj`), and a proof that verifies against the root of a list is for
+a leaf of that list (`verify_sound`). Honest owners can open every leaf (`prove_ok`); only
+honest completeness uses this.
 
-/-- The leaves of a tree, left to right. -/
-def Tree.leaves : Tree σ → List (Leaf σ)
-  | .empty => []
-  | .leaf l => [l]
-  | .node l r => l.leaves ++ r.leaves
-
-/-- **Assumption A2.** The hash of interface trees, with domain separation (`HashLaws`,
-in `HashLaws.lean`): leaf hashes are injective (a public and a private entry never hash
-alike), node hashes are injective, and hashes of different kinds never coincide. A2 is
-"nobody finds a collision among the inputs the protocol hashes". -/
-structure HashFn (σ : Syntax) extends HashLaws Hash (Leaf σ) where
-  /-- The salt of leaf `k` of a private interface whose run has salt `salt`, derived
-  from `salt` and `k`. -/
-  leafSalt : ℕ → ℕ → Hash
-  /-- The tree over a list of leaves. Any shape will do (the bytes fix one: layer 2,
-  `Algorithms/Tree.lean`), as long as its leaves are the list, in order. -/
-  tree : List (Leaf σ) → Tree σ
-  tree_leaves : ∀ ls, (tree ls).leaves = ls
-
-/-- The root of a tree. -/
-def HashFn.root (H : HashFn σ) : Tree σ → Hash
-  | .empty => H.empty
-  | .leaf l => H.leaf l
-  | .node l r => H.node (H.root l) (H.root r)
-
-/-- An audit path, from the root down: `(true, s)` means "we are the right child and `s`
-is the hash of the left sibling". -/
-abbrev Path := List (Bool × Hash)
-
-/-- The root recomputed from a leaf hash and an audit path. -/
-def HashFn.climb (H : HashFn σ) : Path → Hash → Hash
-  | [], x => x
-  | (true, s) :: p, x => H.node s (H.climb p x)
-  | (false, s) :: p, x => H.node (H.climb p x) s
+The commitment need not hide anything: no property assumes that a root or a proof hides
+the other leaves. (That they do is part of P3, which the model leaves out.) -/
+structure Commitment (σ : Syntax) where
+  /-- A proof that a leaf is in a committed list. -/
+  Proof : Type
+  commit : List (Leaf σ) → Hash
+  verify : Hash → Leaf σ → Proof → Bool
+  /-- The owner's proof for leaf `k` of a list. -/
+  prove : List (Leaf σ) → ℕ → Option Proof
+  commit_inj : Function.Injective commit
+  verify_sound : ∀ {ls l p}, verify (commit ls) l p = true → l ∈ ls
+  prove_ok : ∀ {ls k l}, ls[k]? = some l → ∃ p, prove ls k = some p ∧ verify (commit ls) l p = true
 
 /-! ## Messages, strands and guests over these journals and trust lists -/
 

@@ -30,7 +30,8 @@ variable {σ : Syntax}
 * `envDecl e n`: the declaration of the environment with root `e` that defines `n`, if
   any. That it is a function is part of A4: in a correct environment a name has at most
   one declaration, and a run can show that a name has none (`fresh`).
-* `H`: the hash of interface trees (A2).
+* `C`: the commitment to interface leaves (A2).
+* `leafSalt m k`: the salt of leaf `k` of a private interface whose run has salt `m`.
 
 The parameters are the same for every image in `Good`: they are fixed by the protocol
 version, and a verifier accepts an image and an environment only of its version (A4). -/
@@ -39,27 +40,30 @@ structure Params (σ : Syntax) where
   Ax : List σ.Name
   builtins : List (Decl σ)
   envDecl : Hash → σ.Name → Option (Decl σ)
-  H : HashFn σ
+  C : Commitment σ
+  leafSalt : ℕ → ℕ → Hash
 
 /-- The names kernels compute on without reading their declarations. -/
 def Params.builtinNames (P : Params σ) : List σ.Name := P.builtins.flatMap (·.names)
 
+variable {P : Params σ}
+
 /-- Where an opened declaration comes from: a dependency's journal, the leaf's salt, and
-the audit path in the dependency's interface. -/
-structure Source where
+the proof that the leaf is in the dependency's interface. -/
+structure Source (P : Params σ) where
   dep : Journal
   salt : Hash
-  path : Path
+  proof : P.C.Proof
 
 /-- A declaration opened in a run, from one or more dependencies (more than one: a
 diamond): its entry, which is what the leaf commits (a theorem's statement, a
 definition in full, each with its kind). -/
-structure Opening (σ : Syntax) where
+structure Opening (P : Params σ) where
   entry : Entry σ
-  sources : List Source
+  sources : List (Source P)
 
-/-- The private input of a run. -/
-structure Input (σ : Syntax) where
+/-- The private input of a run, for parameters `P`. -/
+structure Input (P : Params σ) where
   /-- `self_id`: the image required of the dependencies. The guest cannot know its own
   image ID; the verifier checks this field instead. -/
   self : Image
@@ -70,7 +74,7 @@ structure Input (σ : Syntax) where
   (A9). -/
   stmtOnly : List σ.Name := []
   deps : List Journal
-  opened : List (Opening σ)
+  opened : List (Opening P)
   /-- The module's own declarations, in order. -/
   user : List (Decl σ)
   kernels : List Kernel
@@ -84,30 +88,30 @@ structure Input (σ : Syntax) where
   salt : ℕ
 
 /-- The declarations of a run, as entries: the opened ones, then the module's own. -/
-def Input.pool (inp : Input σ) : List (Entry σ) :=
+def Input.pool (inp : Input P) : List (Entry σ) :=
   inp.opened.map (·.entry) ++ inp.user.map meaning
 
 /-- The names the run's declarations define. -/
-def Input.names (inp : Input σ) : List σ.Name := MarginModel.names inp.pool
+def Input.names (inp : Input P) : List σ.Name := MarginModel.names inp.pool
 
 /-- The names the run's environment declarations define. -/
-def Input.envNames (inp : Input σ) : List σ.Name := inp.envOpened.flatMap (·.names)
+def Input.envNames (inp : Input P) : List σ.Name := inp.envOpened.flatMap (·.names)
 
 /-- What the kernels are given of environment declaration `d`: its meaning, or its
 statement only. -/
-def Input.envEntry (inp : Input σ) (d : Decl σ) : Entry σ :=
+def Input.envEntry (inp : Input P) (d : Decl σ) : Entry σ :=
   if d.name ∈ inp.stmtOnly then (meaning d).stmtOnly else meaning d
 
 /-- What the kernels are given before the module: the environment declarations, then the
 opened ones. -/
-def Input.context (inp : Input σ) : List (Entry σ) :=
+def Input.context (inp : Input P) : List (Entry σ) :=
   inp.envOpened.map inp.envEntry ++ inp.opened.map (·.entry)
 
-/-- The interface tree: public entries in a final run; in a module run, entries, each with
-its leaf's salt. -/
-def ifaceTree (H : HashFn σ) (inp : Input σ) : Tree σ :=
-  if inp.isPublic then H.tree (inp.iface.map .pub)
-  else H.tree (inp.iface.mapIdx fun k e ↦ .priv (H.leafSalt inp.salt k) e)
+/-- The interface leaves: public entries in a final run; in a module run, entries, each
+with its leaf's salt. -/
+def ifaceLeaves (P : Params σ) (inp : Input P) : List (Leaf σ) :=
+  if inp.isPublic then inp.iface.map .pub
+  else inp.iface.mapIdx fun k e ↦ .priv (P.leafSalt inp.salt k) e
 
 /-- What dependency `d` adds to the `uses` of a run of `owner`: `d` itself and what `d`
 uses, except the modules of `owner`. -/
@@ -116,7 +120,7 @@ def usesOf (owner : Principal) (d : Journal) : List (Hash × Module × Principal
 
 /-- The journal a run commits (steps 7 and 8). `kernels` is the chosen kernels intersected
 with those of every dependency; `uses` has no duplicates. -/
-def out (P : Params σ) (inp : Input σ) : Journal where
+def out (P : Params σ) (inp : Input P) : Journal where
   self := inp.self
   kernels := inp.kernels.filter fun k ↦ inp.deps.all fun d ↦ decide (k ∈ d.kernels)
   env := inp.env
@@ -124,14 +128,14 @@ def out (P : Params σ) (inp : Input σ) : Journal where
   uses := (inp.deps.flatMap (usesOf inp.owner)).dedup
   module := inp.module
   isPublic := inp.isPublic
-  iface := P.H.root (ifaceTree P.H inp)
+  iface := P.C.commit (ifaceLeaves P inp)
   size := inp.iface.length
 
 /-- **Openings are closed, in order, for each of their dependencies.** Every name an
 opened declaration mentions is an environment name, its own, or the name of an earlier
 opening from the same dependency. With `fresh` in every run, every name then means here
 what it meant in each run that checked the declaration. -/
-def Input.openedClosed (inp : Input σ) : Prop :=
+def Input.openedClosed (inp : Input P) : Prop :=
   ∀ A o B, inp.opened = A ++ o :: B → ∀ s ∈ o.sources, ∀ n ∈ o.entry.refs,
     n ∈ inp.envNames ∨ n ∈ o.entry.names ∨
       ∃ o' ∈ A, s.dep ∈ o'.sources.map (·.dep) ∧ n ∈ o'.entry.names
@@ -151,7 +155,7 @@ inductive Check where
   deriving DecidableEq
 
 /-- What each check requires of input `inp`, on witness `w`. -/
-def Check.holds (P : Params σ) (w : Msg) (inp : Input σ) : Check → Prop
+def Check.holds (P : Params σ) (w : Msg) (inp : Input P) : Check → Prop
   -- 1. The environment openings are safe and on `env_root`, in dependency order. (A4
   -- vouches only for safe declarations.)
   | .envOpened => ∀ d ∈ inp.envOpened, d.safe = true ∧ ∀ n ∈ d.names, P.envDecl inp.env n = some d
@@ -164,7 +168,7 @@ def Check.holds (P : Params σ) (w : Msg) (inp : Input σ) : Check → Prop
   | .depsSameEnv => ∀ d ∈ inp.deps, d.env = inp.env
   | .depsPrivate => ∀ d ∈ inp.deps, d.isPublic = false
   | .openedOnRoot => ∀ o ∈ inp.opened, o.sources ≠ [] ∧ ∀ s ∈ o.sources,
-      s.dep ∈ inp.deps ∧ P.H.climb s.path (P.H.leaf (.priv s.salt o.entry)) = s.dep.iface
+      s.dep ∈ inp.deps ∧ P.C.verify s.dep.iface (.priv s.salt o.entry) s.proof = true
   | .openedClosed => inp.openedClosed
   -- Every dependency has a declaration opened from it.
   | .depsUsed => ∀ d ∈ inp.deps, ∃ o ∈ inp.opened, d ∈ o.sources.map (·.dep)
@@ -207,7 +211,7 @@ it commits `J` only if `J = out P inp` for an input `inp` that passes those chec
 other image commits any plain data. -/
 def guestWith (P : Params σ) (Good : Image → Prop) (run : Check → Prop) : Guest where
   Run i w j := Plain j ∧ (Good i → ∃ J, j = .jr J ∧
-    ∃ inp : Input σ, J = out P inp ∧ ∀ c, run c → c.holds P w inp)
+    ∃ inp : Input P, J = out P inp ∧ ∀ c, run c → c.holds P w inp)
   run_plain h := h.1
 
 /-- **Assumption A5 (the guest is correct).** An image in `Good` (a build of Margin's
@@ -244,8 +248,8 @@ inductive WellScoped : List (Entry σ) → Prop
   interface of each dependency it is opened from (so, by induction, it was checked in
   that run's tree). -/
 inductive RunOK (P : Params σ) (i : Image) (KP : Principal → Prop) (Ap : Principal → Msg → Prop)
-    (e : Hash) (Ks : List Kernel) : Input σ → Prop
-  | mk (inp : Input σ) (below : Journal → Input σ) :
+    (e : Hash) (Ks : List Kernel) : Input P → Prop
+  | mk (inp : Input P) (below : Journal → Input P) :
       inp.self = i → inp.env = e → (∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl e n = some d) →
       (∀ k ∈ Ks, P.Accepts k inp.context inp.user) →
       (∀ d ∈ inp.user, axiomsOf (resolve (inp.context ++ inp.user.map meaning)) d ⊆ d.axioms ∧
@@ -263,9 +267,9 @@ inductive RunOK (P : Params σ) (i : Image) (KP : Principal → Prop) (Ap : Prin
 
 /-- Run `r` is in the tree of run `inp`: it is `inp`, or it is in the tree of a run that
 committed one of `inp`'s dependencies. -/
-inductive InTree (P : Params σ) : Input σ → Input σ → Prop
-  | self (inp : Input σ) : InTree P inp inp
-  | dep {inp r : Input σ} (r' : Input σ) : out P r' ∈ inp.deps → InTree P r' r → InTree P inp r
+inductive InTree (P : Params σ) : Input P → Input P → Prop
+  | self (inp : Input P) : InTree P inp inp
+  | dep {inp r : Input P} (r' : Input P) : out P r' ∈ inp.deps → InTree P r' r → InTree P inp r
 
 /-- Every module of another owner that journal `J` lists in `uses` was approved by that
 owner, if uncompromised. -/

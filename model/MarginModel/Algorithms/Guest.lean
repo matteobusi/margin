@@ -33,7 +33,7 @@ namespace MarginModel.Algorithms
 
 open MarginModel StrandsLean
 
-variable {σ : Syntax}
+variable {σ : Syntax} {P : Params σ}
 
 /-! ## Two passes over lists -/
 
@@ -56,7 +56,7 @@ def cone (E : List (Entry σ)) (roots : List σ.Name) : List (Entry σ) :=
 
 /-- The input with the interface the guest computes: the cone of the exports, sorted by
 name hash, as the verifier requires. -/
-def _root_.MarginModel.Input.withCone (inp : Input σ) : Input σ :=
+def _root_.MarginModel.Input.withCone (inp : Input P) : Input P :=
   { inp with iface := (cone inp.pool inp.exports).mergeSort fun a b ↦ σ.nameHash a.name ≤ σ.nameHash b.name }
 
 /-! ## The guest -/
@@ -69,7 +69,7 @@ structure Kernels (P : Params σ) where
 
 /-- One step: whether check `c` passes, on witness `w` and input `inp` (whose interface
 is already computed). -/
-def gcheck (P : Params σ) (K : Kernels P) (w : Msg) (inp : Input σ) : Check → Bool
+def gcheck (P : Params σ) (K : Kernels P) (w : Msg) (inp : Input P) : Check → Bool
   -- 1. The environment openings: safe, on `env_root`; each mentions only earlier names.
   | .envOpened => inp.envOpened.all fun d ↦ d.safe && d.names.all fun n ↦ P.envDecl inp.env n = some d
   | .envClosed => allPrefix (fun A e ↦ e.refs.all fun n ↦ n ∈ e.names ∨ n ∈ names A)
@@ -82,7 +82,7 @@ def gcheck (P : Params σ) (K : Kernels P) (w : Msg) (inp : Input σ) : Check �
   | .depsSameEnv => inp.deps.all fun d ↦ d.env = inp.env
   | .depsPrivate => inp.deps.all fun d ↦ !d.isPublic
   | .openedOnRoot => inp.opened.all fun o ↦ o.sources ≠ [] ∧ o.sources.all fun s ↦
-      s.dep ∈ inp.deps ∧ P.H.climb s.path (P.H.leaf (.priv s.salt o.entry)) = s.dep.iface
+      s.dep ∈ inp.deps ∧ P.C.verify s.dep.iface (.priv s.salt o.entry) s.proof
   | .openedClosed => allPrefix (fun A o ↦ o.sources.all fun s ↦ o.entry.refs.all fun n ↦
       n ∈ inp.envNames ∨ n ∈ o.entry.names ∨
         ∃ o' ∈ A, s.dep ∈ o'.sources.map (·.dep) ∧ n ∈ o'.entry.names) inp.opened
@@ -125,7 +125,7 @@ def gchecks : List Check :=
 
 /-- **The guest**: compute the interface, run the checks, and commit the journal, or stop
 at the first check that fails. -/
-def run (P : Params σ) (K : Kernels P) (w : Msg) (inp : Input σ) : Except Check Journal :=
+def run (P : Params σ) (K : Kernels P) (w : Msg) (inp : Input P) : Except Check Journal :=
   match gchecks.find? fun c ↦ !gcheck P K w inp.withCone c with
   | some c => .error c
   | none => .ok (out P inp.withCone)
@@ -224,7 +224,7 @@ theorem mem_cone {E : List (Entry σ)} {roots : List σ.Name} {x : Entry σ} (hx
 
 /-- **The computed interface passes `exportsIn`, `ifaceCone` and `coneClosed`** once the
 exports are the module's names. -/
-theorem cone_ok {P : Params σ} {w : Msg} {inp : Input σ}
+theorem cone_ok {P : Params σ} {w : Msg} {inp : Input P}
     (hex : ∀ n ∈ inp.exports, ∃ d ∈ inp.user, n ∈ d.names) :
     Check.exportsIn.holds P w inp.withCone ∧ Check.ifaceCone.holds P w inp.withCone ∧
       Check.coneClosed.holds P w inp.withCone := by
@@ -242,20 +242,20 @@ theorem mem_gchecks {c : Check} (h : c ∉ [Check.ifaceCone, .coneClosed]) : c �
   cases c <;> simp_all [gchecks]
 
 /-- Each step decides its check of layer 1 (the kernels: soundly). -/
-theorem gcheck_iff {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input σ} {c : Check}
+theorem gcheck_iff {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P} {c : Check}
     (hc : c ∉ [Check.kernelsAccept, .ifaceCone, .coneClosed, .exportsIn]) :
     gcheck P K w inp c = true ↔ c.holds P w inp := by
   cases c <;> simp_all [gcheck, Check.holds, allPrefix_iff, InOrder, Input.openedClosed,
     List.subset_def, imp_iff_not_or]
 
-theorem gcheck_kernels {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input σ}
+theorem gcheck_kernels {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P}
     (h : gcheck P K w inp .kernelsAccept = true) : Check.kernelsAccept.holds P w inp := by
   simp only [gcheck, List.all_eq_true] at h
   exact fun k hk ↦ K.sound (h k hk)
 
 /-- **Refinement**: what `run` commits, layer 1's guest may commit: the journal of an
 input that passes every check. -/
-theorem run_sound {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input σ} {J : Journal}
+theorem run_sound {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P} {J : Journal}
     (h : run P K w inp = .ok J) : J = out P inp.withCone ∧ ∀ c : Check, c.holds P w inp.withCone := by
   unfold run at h
   split at h
@@ -347,10 +347,10 @@ theorem system_true {P : Params σ} {K : Kernels P} {Good : Image → Prop} {Goo
 same (`meaning` drops a theorem's proof) commit the same journal: the interface, its
 leaves and its root are made of entries. (What leaves a run: the journal, and openings
 of its leaves, which show entries and leaf salts.) -/
-theorem journal_proof_free (P : Params σ) (inp : Input σ) (user' : List (Decl σ))
+theorem journal_proof_free (P : Params σ) (inp : Input P) (user' : List (Decl σ))
     (h : user'.map meaning = inp.user.map meaning) :
     out P { inp with user := user' }.withCone = out P inp.withCone := by
-  have hp : ({ inp with user := user' } : Input σ).pool = inp.pool := by
+  have hp : ({ inp with user := user' } : Input P).pool = inp.pool := by
     simp only [Input.pool, h]
   unfold Input.withCone
   rw [hp]
@@ -361,7 +361,7 @@ theorem journal_proof_free (P : Params σ) (inp : Input σ) (user' : List (Decl 
 /-- **Honest inputs are committed.** If an input passes layer 1's checks with the
 computed interface (the cone checks hold by construction and need not be shown), and its
 chosen kernels accept its module, `run` commits its journal. -/
-theorem run_complete {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input σ}
+theorem run_complete {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P}
     (hk : ∀ k ∈ inp.kernels, K.check k inp.context inp.user = true)
     (hc : ∀ c : Check, c ∉ [Check.kernelsAccept, .ifaceCone, .coneClosed] →
       c.holds P w inp.withCone) :

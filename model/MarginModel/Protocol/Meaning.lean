@@ -107,7 +107,7 @@ structure EnvsCorrect (P : Params σ) (S : Semantics σ) (GoodEnv : Hash → Pro
 /-! ## The conclusions -/
 
 /-- How the kernels of run `inp` resolve a name: in the context, then in the module. -/
-def Input.kernelMeaning (inp : Input σ) : σ.Name → Option (Entry σ) :=
+def Input.kernelMeaning {P : Params σ} (inp : Input P) : σ.Name → Option (Entry σ) :=
   resolve (inp.context ++ inp.user.map meaning)
 
 /-- How a reader resolves a name in a statement: as the environment's declaration if the
@@ -121,7 +121,7 @@ def readerMeaning (P : Params σ) (e : Hash) (E : List (Entry σ)) (n : σ.Name)
 /-- How run `inp` reads names in full: as the kernels do, but with the environment
 declarations in full (the kernels may have seen only their statements); and names the
 kernels do not see (those mentioned by bodies they did not see) as the environment's. -/
-def Input.fullMeaning (P : Params σ) (inp : Input σ) (n : σ.Name) : Option (Entry σ) :=
+def Input.fullMeaning (P : Params σ) (inp : Input P) (n : σ.Name) : Option (Entry σ) :=
   match resolve (inp.envOpened.map meaning ++ inp.pool) n with
   | some y => some y
   | none => envMeaning P inp.env n
@@ -133,7 +133,7 @@ def Input.fullMeaning (P : Params σ) (inp : Input σ) (n : σ.Name) : Option (E
   or another entry;
 * each name an entry defines, and every name its meaning depends on, means the same to a
   reader as to the run, read in full. -/
-structure SameMeaning (P : Params σ) (inp : Input σ) (E : List (Entry σ)) : Prop where
+structure SameMeaning (P : Params σ) (inp : Input P) (E : List (Entry σ)) : Prop where
   checked : ∀ x ∈ E, ∀ n ∈ x.names, inp.kernelMeaning n = some x
   resolves : ∀ x ∈ E, ∀ n ∈ x.refs, readerMeaning P inp.env E n ≠ none
   read : ∀ x ∈ E, ∀ n, n ∈ x.names ∨ DependsOn (inp.fullMeaning P) x n →

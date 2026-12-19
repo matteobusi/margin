@@ -9,7 +9,6 @@ open MarginModel
 #print axioms Properties.proofs_not_transmitted
 #print axioms Properties.openings_show_one_leaf
 #print axioms Properties.entries_proof_free
-#print axioms Properties.openings_sound
 #print axioms Properties.verifier_sound
 #print axioms Properties.published_true
 #print axioms Properties.verifier_sound_needed_only
@@ -62,6 +61,7 @@ open MarginModel
 #print axioms Algorithms.system_sound
 #print axioms Algorithms.system_true
 #print axioms Algorithms.run_complete
+#print axioms MarginModel.merkle
 #print axioms Sanity.freshKey_needed
 #print axioms Sanity.closedOneSource_needed
 #print axioms Formats.Draft.instDeclFormNameExprDecl

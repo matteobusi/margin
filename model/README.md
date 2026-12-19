@@ -26,8 +26,8 @@ attacker is only in layer 1: lower layers make the honest roles concrete, which 
 the properties. In the other direction, `Algorithms.run_complete`: an honest input is
 committed (the guest computes the interface, so the prover need not). `Link/` has
 component lemmas toward reading layer 1's abstract parts off the bytes: the bytes' root
-is RFC 9162's tree (`Tree.ofList`, layer 2's choice of layer 1's `HashFn.tree`) folded
-with SHA-256 (`Link.root_ofList_link`); a declaration read from
+is the root of layer 2's Merkle commitment (`Algorithms.merkle`, RFC 9162's tree
+`Tree.ofList`) with SHA-256 (`Link.root_ofList_link`); a declaration read from
 CE has `entry(d)`, `header(d)`, `names(d)` and only `refs(d)` (`Link.entry_link` and the
 rest); an environment opening or absence proof that verifies against a declaration or
 name tree gives what layer 1's `envOpened` and `fresh` ask of `envDecl` read off that
@@ -67,9 +67,8 @@ The code (`margin-core`, through Aeneas) is layer 4.
 | `guest_keeps_goodTree` | Margin's image keeps `GoodTree` (a good tree of runs, approvals): the abstract guest contract |
 | `receipts_valid` (the basis of P4) | every seen receipt is valid, for any image: a run made it, its approvals are genuine, its dependency receipts are valid. P1 and P2 for an accepted receipt are `verifier_sound` |
 | `proofs_not_transmitted` | the proofs a prover keeps are never sent (by construction of the roles; weaker than P3, indistinguishability, which is not proved) |
-| `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened; with a fresh salt per run, unopened leaves on an audit path confirm no guess (by construction of the roles) |
+| `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened, given a fresh salt per run (by construction of the roles; that roots and proofs hide the other leaves is not modelled) |
 | `entries_proof_free` | entries, which leaves commit and openings show, carry no proof |
-| `openings_sound` | an audit path to the root proves the leaf is in the tree |
 | `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment of the verifier's version; the approvals of the owner and of every other owner whose modules were used; leaves with allowed axioms; a good tree of runs for every kernel the journal lists, every other owner in it listed in `uses` (P2); leaves that are exactly the final interface; and, if a clause of the policy has only kernels that resolve names (A6), leaves whose names all resolve and that mean what the kernels checked |
 | `published_true` | for any semantics of statements in which meaning is local (A8): under A4, A6, A7 with A9 (for the kernels of one policy clause) and correct, closed environments, every published leaf holds, read as a reader reads it |
 | `…_needed_only` | the two above, for an image and a verifier that skip the checks not needed |
@@ -178,14 +177,17 @@ Not needed (`…_needed_only`):
   environment root and an interface root are both 32 free bytes, and only A2's domains
   keep them apart, so the model keeps that confusion expressible.
 - **Concrete choices.** Layer 1 (`Protocol/`) names no hash function, signature scheme,
-  encoding, version string or tool. It leaves the shape of interface trees free
-  (`HashFn.tree`: any tree whose leaves are the list) and does not order hashes; layer 2
-  fixes both (`Algorithms/Tree.lean`: RFC 9162's tree, hashes ordered as numbers).
+  encoding, version string, data structure or tool. Interface leaves are committed with
+  any binding commitment (`Commitment`: the root fixes the list, a verified proof is for
+  a leaf of it); layer 2 gives the one the bytes use (`Algorithms/Merkle.lean`: a Merkle
+  tree of RFC 9162's shape, proved binding from `HashLaws`, `Algorithms.merkle`), and
+  orders hashes as numbers.
   What layer 1's notions are in Lean (safe, assumed, `Ax`, built-ins) is in
   `Link/Decl.lean`. Layer 1 still carries `Syntax.nameHash` and the name hashes of
   `ImageEntry.axioms`, which only layer 2 reads.
-- **Formats.** In the protocol model, hashes are atoms, injective with disjoint
-  ranges (A2): an idealization no function from unbounded bytes to 32 bytes meets.
+- **Formats.** In layer 1, A2 is a binding commitment (`Commitment`). Layer 2 builds it
+  from a Merkle tree whose hashes are atoms, injective with disjoint ranges
+  (`HashLaws`): an idealization no function from unbounded bytes to 32 bytes meets.
   `Formats/` defines the bytes and proves each law of `HashLaws` for them unless two of
   the inputs involved collide (`CollisionIn sha S`, `S` explicit and finite: a collision
   one could exhibit, not the pigeonhole one that always exists), and that a statement

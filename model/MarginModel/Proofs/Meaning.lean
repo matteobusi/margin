@@ -53,11 +53,11 @@ theorem resolve_mem {S : List (Entry σ)} {n : σ.Name} {y : Entry σ} (h : reso
 /-! ### The final run -/
 
 /-- Everything the kernels know: the environment declarations, then the run's. -/
-theorem scope_eq (inp : Input σ) : inp.context ++ inp.user.map meaning =
+theorem scope_eq (inp : Input P) : inp.context ++ inp.user.map meaning =
     inp.envOpened.map inp.envEntry ++ inp.pool := by
   simp [Input.context, Input.pool]
 
-theorem names_envMeanings (inp : Input σ) :
+theorem names_envMeanings (inp : Input P) :
     names (inp.envOpened.map meaning) = inp.envNames := by
   simp [names, Input.envNames, List.flatMap_map]
 
@@ -72,7 +72,7 @@ theorem readerMeaning_other {e : Hash} {n : σ.Name} (E : List (Entry σ)) (h : 
   simp only [readerMeaning, h]
 
 /-- What the kernels know has no name twice. -/
-theorem scope_nodup {inp : Input σ} (h : WellScoped (inp.context ++ inp.user.map meaning)) :
+theorem scope_nodup {inp : Input P} (h : WellScoped (inp.context ++ inp.user.map meaning)) :
     (names (inp.envOpened.map meaning ++ inp.pool)).Nodup := by
   have := h.nodup
   rw [scope_eq, names_append, names_envEntries] at this
@@ -80,7 +80,7 @@ theorem scope_nodup {inp : Input σ} (h : WellScoped (inp.context ++ inp.user.ma
 
 /-- An environment name reads, in full, as the environment's declaration, if the run's
 environment declarations are the environment's and none of its own is. -/
-theorem fullMeaning_env {inp : Input σ}
+theorem fullMeaning_env {inp : Input P}
     (hfr : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
     (henvd : ∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl inp.env n = some d) {n : σ.Name}
     {d : Decl σ} (h : P.envDecl inp.env n = some d) : inp.fullMeaning P n = some (meaning d) := by
@@ -98,7 +98,7 @@ theorem fullMeaning_env {inp : Input σ}
   · simp [envMeaning, h]
 
 /-- A declaration of the run reads, in full, as itself. -/
-theorem fullMeaning_pool {inp : Input σ}
+theorem fullMeaning_pool {inp : Input P}
     (hnd : (names (inp.envOpened.map meaning ++ inp.pool)).Nodup) {x : Entry σ}
     (hp : x ∈ inp.pool) {n : σ.Name} (hn : n ∈ x.names) : inp.fullMeaning P n = some x := by
   have := resolve_of_mem hnd (List.mem_append_right _ hp) hn
@@ -107,13 +107,13 @@ theorem fullMeaning_pool {inp : Input σ}
 /-- **The published leaves mean what the kernels checked**, if kernels resolve names
 (A6), no declaration of the run is an environment declaration, and the environment is
 closed. -/
-theorem final_meaning {GoodEnv : Hash → Prop} {inp : Input σ} {w : Msg}
+theorem final_meaning {GoodEnv : Hash → Prop} {inp : Input P} {w : Msg}
     (hc : ∀ c : Check, c.Needed → c.holds P w inp)
     (hpub : inp.isPublic = true) {Sound : Kernel → Prop} (hres : KernelsResolve P Sound) {k : Kernel}
     (hk : k ∈ (out P inp).kernels) (hks : Sound k)
     (hfresh : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
     (hge : GoodEnv inp.env) (hcl : EnvsClosed P GoodEnv) {shown : List (Entry σ)}
-    (hroot : P.H.root (P.H.tree (shown.map .pub)) = (out P inp).iface) :
+    (hroot : P.C.commit (shown.map .pub) = (out P inp).iface) :
     SameMeaning P inp shown := by
   obtain rfl := shown_exact hpub hroot
   -- some kernel accepted the module, so everything the kernels know is well scoped

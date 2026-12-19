@@ -1,17 +1,17 @@
 /-
-# Link: layer 1's interface tree is the bytes' tree
+# Link: layer 2's Merkle tree is the bytes' tree
 
-Layer 1 hashes trees of any shape (`HashFn.tree`) with any `HashFn`; the formats compute
-RFC 9162 roots over SHA-256 digests (`Formats.root`). For a `HashFn` whose shape is
-RFC 9162's (`tree := Tree.ofList`, `Algorithms/Tree.lean`), both are folds of the same
-tree: layer 1's with its hashes (`HashFn.root_fold`), the formats' with SHA-256
+Layer 2 commits interface leaves as the root of `Tree.ofList` with any `HashFn`
+(`Algorithms.merkle`); the formats compute RFC 9162 roots over SHA-256 digests
+(`Formats.root`). Both are folds of the same tree: layer 2's with its hashes
+(`HashFn.root_fold`), the formats' with SHA-256
 (`root_ofList_link`). The split points are the same (`split_eq`).
 -/
 module
 
 public import MarginModel.Formats.Paths
-public import MarginModel.Proofs.Merkle
-public import MarginModel.Algorithms.Tree
+public import MarginModel.Proofs.Leaves
+public import MarginModel.Algorithms.Merkle
 
 @[expose] public section
 
@@ -38,7 +38,7 @@ theorem split_eq {n : ℕ} (h : 2 ≤ n) : Tree.split n = Formats.split n := by
   exact (show Tree.split n = 2 ^ m from hm).trans (Formats.split_eq h1 h2).symm
 
 /-- A tree folded with a leaf function, a node function and a value for the empty tree.
-Layer 1's root is its fold with layer 1's hashes (`HashFn.root_fold`). -/
+Layer 2's root is its fold with layer 2's hashes (`HashFn.root_fold`). -/
 def _root_.MarginModel.Tree.fold {α : Type} (lf : Leaf σ → α) (nd : α → α → α) (em : α) : Tree σ → α
   | .empty => em
   | .leaf l => lf l

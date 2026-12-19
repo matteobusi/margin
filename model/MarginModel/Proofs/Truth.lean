@@ -29,7 +29,7 @@ is over `e`, its environment declarations are `e`'s, and its interface is its
 declarations. -/
 theorem RunOK.facts {KP : Principal → Prop} {Ap : Principal → Msg → Prop} {i : Image} {e : Hash} {Ks : List Kernel}
     {Sound : Kernel → Prop} (hres : KernelsResolve P Sound) {k : Kernel} (hk : k ∈ Ks) (hks : Sound k)
-    {inp : Input σ} (h : RunOK P i KP Ap e Ks inp) :
+    {inp : Input P} (h : RunOK P i KP Ap e Ks inp) :
     WellScoped (inp.context ++ inp.user.map meaning) ∧ inp.env = e ∧
       (∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl e n = some d) ∧ inp.iface ⊆ inp.pool := by
   cases h with
@@ -37,12 +37,12 @@ theorem RunOK.facts {KP : Principal → Prop} {Ap : Principal → Msg → Prop} 
     exact ⟨hres k _ _ hks (hacc k hk) hctx, he, henvd, hiface⟩
 
 /-- An opened declaration is one of the run's. -/
-theorem opened_pool {inp : Input σ} {o : Opening σ} (h : o ∈ inp.opened) : o.entry ∈ inp.pool :=
+theorem opened_pool {inp : Input P} {o : Opening P} (h : o ∈ inp.opened) : o.entry ∈ inp.pool :=
   List.mem_append_left _ (List.mem_map_of_mem h)
 
 /-- The full reading completes the kernels': it adds the bodies of statement-only
 environment openings. -/
-theorem fullMeaning_completes {inp : Input σ} (hws : WellScoped (inp.context ++ inp.user.map meaning))
+theorem fullMeaning_completes {inp : Input P} (hws : WellScoped (inp.context ++ inp.user.map meaning))
     (hfr : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
     (henvd : ∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl inp.env n = some d) :
     Completes inp.kernelMeaning (inp.fullMeaning P) := by
@@ -62,7 +62,7 @@ theorem fullMeaning_completes {inp : Input σ} (hws : WellScoped (inp.context ++
 /-- A safe environment declaration with allowed axioms holds, read in full, if meaning is
 local and the environment is correct. -/
 theorem env_holds {GoodEnv : Hash → Prop} (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv)
-    {inp : Input σ} (hfr : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
+    {inp : Input P} (hfr : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
     (henvd : ∀ d ∈ inp.envOpened, ∀ n ∈ d.names, P.envDecl inp.env n = some d)
     (hge : GoodEnv inp.env) {n : σ.Name} {d : Decl σ} (hd : P.envDecl inp.env n = some d)
     (hsafe : d.safe = true) (hax : d.axioms ⊆ P.Ax) : S.Holds (inp.fullMeaning P) (meaning d) := by
@@ -85,7 +85,7 @@ theorem runOK_holds {KP : Principal → Prop} {Ap : Principal → Msg → Prop} 
     {Sound : Kernel → Prop} (hloc : S.Local) (hres : KernelsResolve P Sound)
     (hsound : KernelsSound P S Sound) (henv : EnvsCorrect P S GoodEnv)
     {i : Image} {e : Hash} {Ks : List Kernel} (hge : GoodEnv e) {k : Kernel} (hk : k ∈ Ks) (hks : Sound k)
-    {inp : Input σ} (h : RunOK P i KP Ap e Ks inp) :
+    {inp : Input P} (h : RunOK P i KP Ap e Ks inp) :
     ∀ x ∈ inp.pool, x.axioms ⊆ P.Ax → S.Holds (inp.fullMeaning P) x := by
   have hfr := h.pool_fresh
   have hnr := h.pool_notReserved

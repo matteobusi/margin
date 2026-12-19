@@ -5,9 +5,9 @@ Layer 1 (`Protocol.lean`) is abstract in its trees, declarations and environment
 are component lemmas toward reading each off the formats (layer 3). They are not yet
 composed into "the byte checks imply layer 1's" (README, "What is not modelled"):
 
-* `Link/Tree.lean`: the bytes' RFC 9162 root is the tree `Tree.ofList` (layer 2's
-  choice of `HashFn.tree`) folded with SHA-256 (`root_ofList_link`); layer 1's root is
-  the same tree folded with its hashes.
+* `Link/Tree.lean`: the bytes' RFC 9162 root is the tree `Tree.ofList` of layer 2's
+  Merkle commitment folded with SHA-256 (`root_ofList_link`); layer 2's root is the
+  same tree folded with its hashes.
 * `Link/Decl.lean`: a layer-1 declaration read from a CE declaration has `entry(d)` for its
   entry, `header(d)` for its statement-only entry, `names(d)` for its names and mentions
   only `refs(d)`.

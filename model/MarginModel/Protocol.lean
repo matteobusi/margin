@@ -8,7 +8,7 @@ them in this order:
    and trust lists: messages, the attacker, the honest roles, valid receipts, and the
    guest's contract (`Preserves`). Assumptions A1, A3, and A5 abstractly.
 2. `Protocol/Data.lean`: statements, declarations, journals, trust lists, interface
-   trees (A2). The abstract messages over these.
+   commitments (A2). The abstract messages over these.
 3. `Protocol/Guest.lean`: what Margin's image checks (`Check.holds`, A5), and the
    invariant it keeps (`GoodTree`: a good tree of runs).
 4. `Protocol/Verifier.lean`: what the verifier checks (`VCheck.holds`), and the trust

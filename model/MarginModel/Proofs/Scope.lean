@@ -1,7 +1,7 @@
 /- Proofs: well-scoped lists, and why a good run's context is well scoped. -/
 module
 
-public import MarginModel.Proofs.Merkle
+public import MarginModel.Proofs.Leaves
 public import Mathlib.Data.List.Dedup
 public import Mathlib.Data.List.Induction
 
@@ -9,7 +9,7 @@ public import Mathlib.Data.List.Induction
 
 namespace MarginModel
 
-variable {σ : Syntax}
+variable {σ : Syntax} {P : Params σ}
 
 /-! ### Well-scoped lists -/
 
@@ -101,20 +101,20 @@ theorem InOrder.of_wellScoped {E : List (Entry σ)} (h : WellScoped E) : InOrder
       obtain ⟨h1, -⟩ := List.append_inj' hAB rfl
       exact ih A e B' h1 n hn
 
-@[simp] theorem envEntry_name (inp : Input σ) (d : Decl σ) : (inp.envEntry d).name = d.name := by
+@[simp] theorem envEntry_name (inp : Input P) (d : Decl σ) : (inp.envEntry d).name = d.name := by
   unfold Input.envEntry; split <;> rfl
 
-@[simp] theorem envEntry_names (inp : Input σ) (d : Decl σ) :
+@[simp] theorem envEntry_names (inp : Input P) (d : Decl σ) :
     (inp.envEntry d).names = d.names := by
   unfold Input.envEntry; split <;> rfl
 
-theorem names_envEntries (inp : Input σ) :
+theorem names_envEntries (inp : Input P) :
     names (inp.envOpened.map inp.envEntry) = inp.envNames := by
   simp [names, Input.envNames, List.flatMap_map]
 
 /-- **The context of a run that passes its checks is well scoped** (K1): environment
 openings in order, dependency openings closed in order, and no name twice. -/
-theorem context_scoped {inp : Input σ} (henv : InOrder (inp.envOpened.map inp.envEntry))
+theorem context_scoped {inp : Input P} (henv : InOrder (inp.envOpened.map inp.envEntry))
     (hroot : ∀ o ∈ inp.opened, o.sources ≠ []) (hcl : inp.openedClosed)
     (huniq : (inp.envNames ++ inp.names).Nodup) : WellScoped inp.context := by
   unfold Input.context

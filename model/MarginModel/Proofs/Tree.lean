@@ -16,7 +16,7 @@ open StrandsLean Node Bundle
 variable {P : Params σ} {Good : Image → Prop} {KP : Principal → Prop} {Ap : Principal → Msg → Prop} {i : Image}
   {run : Check → Prop}
 
-theorem mem_out_kernels {inp : Input σ} {k : Kernel} (h : k ∈ (out P inp).kernels) :
+theorem mem_out_kernels {inp : Input P} {k : Kernel} (h : k ∈ (out P inp).kernels) :
     k ∈ inp.kernels ∧ ∀ d ∈ inp.deps, k ∈ d.kernels := by
   simpa [out, List.mem_filter] using h
 
@@ -24,13 +24,13 @@ theorem mem_usesOf {owner : Principal} {d : Journal} {u : Hash × Module × Prin
     u ∈ usesOf owner d ↔ (u = (d.iface, d.module, d.owner) ∨ u ∈ d.uses) ∧ u.2.2 ≠ owner := by
   simp [usesOf, List.mem_filter]
 
-theorem mem_out_uses {inp : Input σ} {u : Hash × Module × Principal} :
+theorem mem_out_uses {inp : Input P} {u : Hash × Module × Principal} :
     u ∈ (out P inp).uses ↔ ∃ d ∈ inp.deps, u ∈ usesOf inp.owner d := by
   simp [out, List.mem_dedup, List.mem_flatMap]
 
 /-- **Every other owner in the tree is in `uses`** (P2's last clause): `out` keeps, for
 each dependency, its own triple and its `uses`, less the run's owner. -/
-theorem owners_listed {inp r : Input σ} (ht : InTree P inp r) (hne : r.owner ≠ inp.owner) :
+theorem owners_listed {inp r : Input P} (ht : InTree P inp r) (hne : r.owner ≠ inp.owner) :
     ∃ u ∈ (out P inp).uses, u.2.2 = r.owner := by
   induction ht with
   | self => exact absurd rfl hne
@@ -66,7 +66,7 @@ theorem guest_preserves (hrun : ∀ c : Check, c.Needed → run c) :
       (ih (.jr d) hrec d rfl hds).2 Ks (fun k hk ↦ (mem_out_kernels (hK hk)).2 d hd)
     exact ⟨dinp, dw, h1, h2, hde ▸ h3, h4⟩
   classical
-  let below : Journal → Input σ := fun d ↦
+  let below : Journal → Input P := fun d ↦
     if h : ∃ dinp dw, d = out P dinp ∧ (∀ c, run c → c.holds P dw dinp) ∧
         RunOK P i KP Ap (out P inp).env Ks dinp ∧ UsesApproved KP Ap d
     then h.choose else inp
@@ -106,14 +106,14 @@ theorem guest_preserves (hrun : ∀ c : Check, c.Needed → run c) :
     · exact (hbelow d hd).choose_spec.2.2.2 u hu'' ha
 
 /-- The interface of a good run is made of its declarations. -/
-theorem RunOK.iface_pool {e : Hash} {Ks : List Kernel} {inp : Input σ}
+theorem RunOK.iface_pool {e : Hash} {Ks : List Kernel} {inp : Input P}
     (h : RunOK P i KP Ap e Ks inp) : inp.iface ⊆ inp.pool := by
   cases h with
   | mk _ _ _ _ _ _ _ _ _ _ _ _ _ hiface _ _ _ _ => exact hiface
 
 /-- In a good tree, no name a declaration of a run defines is an environment name: each
 run proved its own names absent, and openings come from runs below. -/
-theorem RunOK.pool_fresh {e : Hash} {Ks : List Kernel} {inp : Input σ}
+theorem RunOK.pool_fresh {e : Hash} {Ks : List Kernel} {inp : Input P}
     (h : RunOK P i KP Ap e Ks inp) : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl e n = none := by
   induction h with
   | mk inp below _ _ _ _ _ _ _ _ _ hfresh _ _ hrun hopen _ _ ih =>
@@ -129,7 +129,7 @@ theorem RunOK.pool_fresh {e : Hash} {Ks : List Kernel} {inp : Input σ}
 
 /-- In a good tree, every declaration of a run was declared by some run of its tree: an
 opening comes from the interface of a run below, which is made of its declarations. -/
-theorem RunOK.pool_declared {e : Hash} {Ks : List Kernel} {inp : Input σ}
+theorem RunOK.pool_declared {e : Hash} {Ks : List Kernel} {inp : Input P}
     (h : RunOK P i KP Ap e Ks inp) :
     ∀ x ∈ inp.pool, ∃ r, InTree P inp r ∧ x ∈ r.user.map meaning := by
   induction h with
@@ -145,7 +145,7 @@ theorem RunOK.pool_declared {e : Hash} {Ks : List Kernel} {inp : Input σ}
     · exact ⟨inp, .self _, hx⟩
 
 /-- In a good tree, every declaration of a run has allowed axioms. -/
-theorem RunOK.pool_axioms {e : Hash} {Ks : List Kernel} {inp : Input σ}
+theorem RunOK.pool_axioms {e : Hash} {Ks : List Kernel} {inp : Input P}
     (h : RunOK P i KP Ap e Ks inp) : ∀ x ∈ inp.pool, x.axioms ⊆ P.Ax := by
   induction h with
   | mk inp below _ _ _ _ hax _ _ _ _ _ _ _ hrun hopen _ _ ih =>
@@ -160,7 +160,7 @@ theorem RunOK.pool_axioms {e : Hash} {Ks : List Kernel} {inp : Input σ}
       exact (hax d hd).2
 
 /-- In a good tree, no declaration of a run defines a built-in name. -/
-theorem RunOK.pool_notReserved {e : Hash} {Ks : List Kernel} {inp : Input σ}
+theorem RunOK.pool_notReserved {e : Hash} {Ks : List Kernel} {inp : Input P}
     (h : RunOK P i KP Ap e Ks inp) : ∀ x ∈ inp.pool, ∀ n ∈ x.names, n ∉ P.builtinNames := by
   induction h with
   | mk inp below _ _ _ _ _ _ _ _ _ _ hnr _ hrun hopen _ _ ih =>

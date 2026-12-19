@@ -90,8 +90,8 @@ def VCheck.holds (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i :
   -- version.
   | .formats => (∀ c ∈ V.images L, c.image = i → c.format = V.format) ∧
       ∀ e ∈ V.envs L, e.root = J.env → e.format = V.format
-  -- 13. These are all the leaves: the tree of the leaves, in order, has root `J.iface`.
-  | .allLeaves => P.H.root (P.H.tree (shown.map .pub)) = J.iface
+  -- 13. These are all the leaves: their commitment, in order, is `J.iface`.
+  | .allLeaves => P.C.commit (shown.map .pub) = J.iface
 
 /-- The verifier accepts: every check holds. -/
 def VAccepts (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : Image) (J : Journal)
