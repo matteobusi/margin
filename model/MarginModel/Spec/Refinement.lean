@@ -13,14 +13,14 @@ verifier relies on are correct), layer 1's parameters are:
   (`claims`); its owner is `J.owner`, and the modules of others it uses are `J.uses`;
 * the verifier is shown entries, read the same way (`shownStmts`), and accepts if its
   checks hold (`VAccepts`). It admits a receipt if every check but `allLeaves` holds:
-  those do not look at the statements (`accepts_complete`).
+  those do not look at the statements (`margin_admits_accepted`).
 
 `margin` is the refinement, so layer 1's soundness and zero knowledge hold for Margin.
 `marginNeeded`, with only the checks the proof needs, is a step to it.
 
 **What soundness gives a reader** (`shown_true`): under all the assumptions, the shown
 statements are true, read as a reader reads them (`ShownTrue`). This is where layer 1's
-"checked" becomes "true": layer 1's truth (`Refinement.true`) applies, as Margin's sound
+"checked" becomes "true": layer 1's truth (`Refinement.truth`) applies, as Margin's sound
 kernels are sound in layer 1's sense (`kernels_sound`) and its base is true
 (`envBase_true`). The assumptions can all hold (`Sanity.toy_assumptions`), so `ShownTrue`
 is not true just because no setting meets them.
@@ -46,7 +46,7 @@ noncomputable def shownStmts (P : Params σ) (e : Hash) (shown : List (Entry σ)
   shown.map (close P e (readerMeaning P e shown))
 
 /-- The verifier accepts only receipts of good images, shown exactly what they claim. -/
-theorem accepts_claims {X : Setting σ} (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V)
+theorem margin_accepts_claims {X : Setting σ} (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V)
     {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)}
     (hauth : Authentic X.KP X.Ap sigs)
     (hacc : ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown) :
@@ -57,7 +57,7 @@ theorem accepts_claims {X : Setting σ} (lists : TrustedLists X.KP X.Ap X.Good X
   congr
 
 /-- **A run names the owners of its dependencies**, and those they name. -/
-theorem out_attributed {P : Params σ} (inp : Input P) {d : Journal} (hd : d ∈ inp.deps) :
+theorem margin_run_names_deps {P : Params σ} (inp : Input P) {d : Journal} (hd : d ∈ inp.deps) :
     ∀ a ∈ d.owner :: d.uses.map (·.2.2), a ∈ (out P inp).owner :: (out P inp).uses.map (·.2.2) := by
   intro a ha
   by_cases ho : a = inp.owner
@@ -98,7 +98,7 @@ theorem blind_out {P : Params σ} {inp : Input P} {k : ℕ} (hpriv : inp.isPubli
 
 /-- **The guest hides a sealed leaf**: two runs of a good image on inputs sealed under
 `leafSalt m k` commit journals with the same `blind m k`. -/
-theorem guest_hides {P : Params σ} {Good : Image → Prop} {run : Check → Prop} {i : Image}
+theorem margin_sealed_blind {P : Params σ} {Good : Image → Prop} {run : Check → Prop} {i : Image}
     {w w' : Msg} {inp inp' : Input P} {J J' : Journal} {m k : ℕ} (hG : Good i)
     (hr : (guestWith P Good run).Run i w inp (.jr J))
     (hr' : (guestWith P Good run).Run i w' inp' (.jr J')) (hs : Sealed m k inp inp') :
@@ -137,7 +137,7 @@ theorem claims_out {P : Params σ} {i : Image} {inp : Input P} (hp : inp.isPubli
 /-- **The verifier is complete**: if every check but `allLeaves` holds of a journal that
 a run committed (whatever the leaves), the verifier accepts it, shown the run's
 interface; so shown all that the receipt claims. -/
-theorem accepts_complete {P : Params σ} {V : Policy} {L : TrustLists} {sigs : Msg} {i : Image}
+theorem margin_admits_accepted {P : Params σ} {V : Policy} {L : TrustLists} {sigs : Msg} {i : Image}
     {inp : Input P} (run : VCheck → Prop)
     (hadm : ∀ c, run c → c ≠ .allLeaves → c.holds P V L sigs i (out P inp) []) (hpub : run .isPublic)
     (hself : run .selfId) :
@@ -166,12 +166,12 @@ noncomputable def marginNeeded (X : Setting σ) (lists : TrustedLists X.KP X.Ap 
   Admits L sigs i J := ∀ c : VCheck, c.Needed → c ≠ .allLeaves → c.holds X.P X.V L sigs i J []
   SameShape := SameShape
   Sealed := Sealed
-  Blind := blind X.P
-  accepts hauth hacc :=
+  blind := blind X.P
+  accepts_claims hauth hacc :=
     let ⟨_, hs, hc⟩ := hacc
-    let ⟨hG, he⟩ := accepts_claims lists hauth hc
+    let ⟨hG, he⟩ := margin_accepts_claims lists hauth hc
     ⟨hG, hs.trans he⟩
-  approved {_ _ _ i J} hauth hacc hv := by
+  accepts_approved {_ _ _ i J} hauth hacc hv := by
     obtain ⟨shown, -, hc⟩ := hacc
     have hG := accepts_good lists hauth hc
     obtain ⟨hown, htree⟩ := valid_inv (guest_preserves fun _ h ↦ h) hG hv J rfl
@@ -181,19 +181,19 @@ noncomputable def marginNeeded (X : Setting σ) (lists : TrustedLists X.KP X.Ap 
     obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hu
     obtain ⟨d, hd, hap⟩ := huses t ht hk
     exact ⟨d, hd, congrArg (·.2.2) hd, hap⟩
-  complete hG hr hadm := by
+  admits_accepted hG hr hadm := by
     obtain ⟨hj, -⟩ := hr.2 hG
     cases hj
-    exact accepts_complete _ hadm (by decide) (by decide)
-  attributed hG hr d hd := by
+    exact margin_admits_accepted _ hadm (by decide) (by decide)
+  run_names_deps hG hr d hd := by
     obtain ⟨hj, -⟩ := hr.2 hG
     cases hj
     intro a ha
     simp only [owners, List.map_map, Function.comp_def] at ha ⊢
-    exact out_attributed _ hd a ha
-  checked hG hv := runs_checked (fun _ h ↦ h) hG hv
-  proof_free hG hr hr' hs := guest_proof_free hG hr hr' hs
-  hides hG hr hr' hs := guest_hides hG hr hr' hs
+    exact margin_run_names_deps _ hd a ha
+  claims_checked hG hv := margin_claims_checked (fun _ h ↦ h) hG hv
+  proof_free hG hr hr' hs := margin_proof_free hG hr hr' hs
+  sealed_blind hG hr hr' hs := margin_sealed_blind hG hr hr' hs
 
 /-- **Margin refines the protocol**, under A4, with every check: Margin's image (`guest`)
 runs only as one with the needed checks does, and its verifier (`VAccepts`) accepts only
@@ -210,7 +210,7 @@ noncomputable def margin (X : Setting σ) (lists : TrustedLists X.KP X.Ap X.Good
     (fun hG hr hadm ↦ by
       obtain ⟨hj, -⟩ := hr.2 hG
       cases hj
-      obtain ⟨shown, hs, hc⟩ := accepts_complete (fun _ ↦ True) (fun c _ ↦ hadm c) trivial trivial
+      obtain ⟨shown, hs, hc⟩ := margin_admits_accepted (fun _ ↦ True) (fun c _ ↦ hadm c) trivial trivial
       exact ⟨shown, hs, fun c ↦ hc c trivial⟩)
 
 /-- **What it is for statements to hold, in layer 2.** Every shown statement is true, its
@@ -228,7 +228,7 @@ variable {B : Bundle Strand}
 and a verifier that runs at least the needed ones: if a verifier accepts, the shown
 statements are true. Layer 1's soundness says each was checked by every kernel the
 journal lists; the policy makes one of them sound (A7, `kernels_sound`); the base is
-true (A4, `envBase_true`); so layer 1's truth (`Refinement.true`) applies. -/
+true (A4, `envBase_true`); so layer 1's truth (`Refinement.truth`) applies. -/
 theorem shown_true_needed (X : Setting σ)
     (hE : Execution (guestWith X.P X.Good Check.Needed) X.Good X.KP X.Ap B) {L : TrustLists}
     {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)} (received : Received B sigs i J)
@@ -237,7 +237,7 @@ theorem shown_true_needed (X : Setting σ)
   obtain ⟨c, hc, hcs⟩ := A.sound_policy
   obtain ⟨k, hkc, hk⟩ := hacc .policy (by decide) c hc
   have hge := accepts_goodEnv A.lists (received_authentic hE received) hacc
-  have htrue := (marginNeeded X A.lists).true hE received ⟨shown, rfl, hacc⟩
+  have htrue := (marginNeeded X A.lists).truth hE received ⟨shown, rfl, hacc⟩
     ⟨k, hk, kernels_sound A.meaning_local A.envs_correct A.kernels_sound hge (hcs k hkc)⟩
     (fun _ ↦ envBase_true A.meaning_local A.envs_correct hge)
   exact shown_holds A.meaning_local A.envs_correct.closed hge

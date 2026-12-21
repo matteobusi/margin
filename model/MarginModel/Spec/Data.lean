@@ -245,7 +245,7 @@ structure Commitment (σ : Syntax) where
 abbrev Msg : Type := Abstract.Msg Journal TrustLists
 
 namespace Msg
-export Abstract.Msg (τ data jr lists salt leafSalt priv sig pair zk)
+export Abstract.Msg (τ data jr lists seed sealKey priv sig pair zk)
 end Msg
 
 /-- Strands over these messages. -/

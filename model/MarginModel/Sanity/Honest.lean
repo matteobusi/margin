@@ -4,7 +4,7 @@
 Owner `1` proves a public module with one theorem `thm1 : Real.pi = 3` (`Real.pi` is
 `100`), over environment `5`, with image `7` and kernel `0`. Margin's list key `2`
 signs `L0`; the verifier `V0` accepts. Every hypothesis of `verifier_sound` and
-`published_true` holds, so their conclusions are not vacuous.
+`shown_true` holds, so their conclusions are not vacuous.
 -/
 module
 
@@ -146,24 +146,23 @@ theorem honest_admitted :
 
 /-- **`verifier_sound` is not vacuous.** -/
 theorem honest_accepted : Accepted (toySetting apH V0) 7 JH (shown1 thm1) :=
-  Properties.verifier_sound (toySetting apH V0) execH
+  Steps.verifier_sound (toySetting apH V0) execH
     (lists_trusted V0 rfl rfl rfl rfl (by simp [apH])) L0 _ 7 JH _ ⟨_, vNode_run1⟩ acceptsH
 
 /-- **`verifier_sound` is not vacuous with `--recheck`**: the verifier `VR` uses no
 manifest, and trusts its pinned entries only. -/
 theorem honest_accepted_recheck : Accepted (toySetting apH VR) 7 JH (shown1 thm1) :=
-  Properties.verifier_sound (toySetting apH VR) execH lists_trusted_recheck L0 _ 7 JH _
+  Steps.verifier_sound (toySetting apH VR) execH lists_trusted_recheck L0 _ 7 JH _
     ⟨_, vNode_run1⟩ (by
     intro c
     cases c <;> simp [VCheck.holds, toySetting, VR, V0, L0, JH, out, inpH, base, shown1,
       ifaceLeaves, P, Policy.images, Policy.envs])
 
-/-- **`published_true` is not vacuous.** -/
+/-- **`shown_true` is not vacuous.** -/
 theorem honest_true :
     ∀ e ∈ shown1 thm1, toySem.Holds (readerMeaning P JH.env (shown1 thm1)) e :=
-  Properties.published_true (toySetting apH V0) toySem AllSound
-    (toy_assumptions V0 rfl rfl rfl rfl (c := [0]) (by simp [V0]) (by simp [apH])) execH L0 _ 7
-    JH _ ⟨_, vNode_run1⟩ acceptsH
+  shown_true (toySetting apH V0) execH ⟨_, vNode_run1⟩ acceptsH toySem AllSound
+    (toy_assumptions V0 rfl rfl rfl rfl (c := [0]) (by simp [V0]) (by simp [apH]))
 
 /-- **With every check, nothing proves `False`.** In any execution of Margin's image where
 nobody is compromised and the list key `2` signs only `L0`, a verifier of format version
@@ -174,7 +173,7 @@ theorem no_false {B : Bundle Strand} {extra : Principal → Msg → Prop} (hx : 
     (hf : V.format = 1) (hpi : V.pinnedImages = []) (hpe : V.pinnedEnvs = []) {c : List Kernel} (hc : c ∈ V.require) {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal}
     {shown : List Entry} (received : Received B sigs i J)
     (hacc : VAccepts P V L sigs i J shown) : ∀ e ∈ shown, e.stmt ≠ falseStmt :=
-  fun e he h ↦ not_holds_false h (Properties.published_true (toySetting extra V) toySem AllSound
-    (toy_assumptions V hV hf hpi hpe hc hx) hE L sigs i J shown received hacc e he)
+  fun e he h ↦ not_holds_false h (shown_true (toySetting extra V) hE received hacc toySem
+    AllSound (toy_assumptions V hV hf hpi hpe hc hx) e he)
 
 end MarginModel.Sanity

@@ -21,7 +21,7 @@ the attacker can make.
   its output is journal `j`". It never sends its private input.
 * Margin signs *trust lists* with its list key.
 * A *verifier* receives signatures and a receipt, and accepts it or not.
-* An owner *opens* one leaf of a run to someone, by sending the leaf's salt.
+* An owner *opens* one sealed part of a run to someone, by sending the part's key.
 * The *attacker* controls the network, has the keys of the compromised principals, and
   runs images of its own.
 
@@ -32,8 +32,8 @@ of its acceptances leads down to statements of the base (`Checked`).
 **The assumptions.** A1 (zero-knowledge proofs): a receipt shows only its journal
 (`Subterm`), and only a run makes a receipt of a good image (`Pen.prove`). A3
 (signatures): only the holder of a key signs with it (`Pen.key`, `Pen.sign`). A2h
-(hiding): from a journal `j`, someone without the key `leafSalt m k` learns only
-`Blind m k j` (a layer's `Refinement`); a symbolic model can only assume this, as it
+(hiding): from a journal `j`, someone without the key `sealKey m k` learns only
+`blind m k j` (a layer's `Refinement`); a symbolic model can only assume this, as it
 assumes A1. A5: the
 *good* images run the guest; every other image is the attacker's (`Pen.forge`).
 
@@ -86,11 +86,11 @@ inductive Msg (J L : Type) where
   | jr : J → Msg J L
   /-- Trust lists. -/
   | lists : L → Msg J L
-  /-- The salt of a run: a fresh random value, which its owner keeps. -/
-  | salt : ℕ → Msg J L
-  /-- `leafSalt m k`: the salt of leaf `k` of the run with salt `m`. Anyone with `m` can
-  compute it; it shows neither `m` nor the salts of the other leaves. -/
-  | leafSalt : ℕ → ℕ → Msg J L
+  /-- The seed of a run: a fresh random value, which its owner keeps. -/
+  | seed : ℕ → Msg J L
+  /-- `sealKey m k`: the key that seals part `k` of the run with seed `m`. Anyone with `m`
+  can compute it; it shows neither `m` nor the keys of the other parts. -/
+  | sealKey : ℕ → ℕ → Msg J L
   /-- The signing key of a principal. -/
   | priv : Principal → Msg J L
   /-- The signature of a principal on a message. It does not hide the message. -/
@@ -114,7 +114,7 @@ def Subterm (a : Msg J L) : Msg J L → Prop
 /-- (Lean plumbing: StrandsLean needs `Subterm` to be decidable.) -/
 instance instDecidableSubterm [DecidableEq J] [DecidableEq L] (a : Msg J L) :
     (b : Msg J L) → Decidable (Subterm a b)
-  | .τ | .data _ | .jr _ | .lists _ | .salt _ | .leafSalt _ _ | .priv _ =>
+  | .τ | .data _ | .jr _ | .lists _ | .seed _ | .sealKey _ _ | .priv _ =>
     inferInstanceAs (Decidable (a = _))
   | .sig _ m =>
     have := instDecidableSubterm a m
@@ -137,7 +137,7 @@ instance : TermSig (Msg J L) where
 /-- A strand: an identifier and a list of sent (`⊕`) and received (`⊖`) messages. -/
 abbrev Strand (J L : Type) : Type := EmbeddedTraceStrand (Msg J L)
 
-/-- Plain data: what journals and trust lists are made of. No key, signature, salt or
+/-- Plain data: what journals and trust lists are made of. No key, signature, seed or
 receipt is plain. -/
 def Plain : Msg J L → Prop
   | .data _ | .jr _ | .lists _ => True
@@ -216,8 +216,8 @@ inductive Pen (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Prop
   /-- Use the key of a compromised principal; sign with any key it has. -/
   | key (a : Principal) (i : ℕ) : KP a → Pen G Good KP (i, [⊕ .priv a])
   | sign (a : Principal) (m : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ .priv a, ⊖ m, ⊕ .sig a m])
-  /-- Compute the salt of any leaf from a run's salt. -/
-  | leafSalt (m k i : ℕ) : Pen G Good KP (i, [⊖ .salt m, ⊕ .leafSalt m k])
+  /-- Compute the key of any part from a run's seed. -/
+  | derive (m k i : ℕ) : Pen G Good KP (i, [⊖ .seed m, ⊕ .sealKey m k])
   /-- Read the message of a signature, the journal of a receipt. -/
   | unsign (a : Principal) (m : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ .sig a m, ⊕ m])
   | journal (img : Image) (j : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ .zk img j, ⊕ j])
@@ -239,9 +239,9 @@ journal; Margin's list key signs trust lists).
   It sends only the receipt.
 * `verifier`: receives signatures (on trust lists) and a receipt. What it accepts is a
   layer's `Accepts`.
-* `opening`: an owner sends the salt of leaf `k` of its run with salt `m`, to anyone,
-  compromised principals included. (The leaf itself, and the proof that it is in the
-  run's interface, are plain data, which the attacker may have anyway.) -/
+* `opening`: an owner sends the key of part `k` of its run with seed `m`, to anyone,
+  compromised principals included. (The part itself, and the proof that it is in the
+  run's journal, are plain data, which the attacker may have anyway.) -/
 inductive Honest (G : Guest J L I) (Ap : Principal → Msg J L → Prop) : Strand J L → Prop
   | approve (a : Principal) (m : Msg J L) (i : ℕ) :
       Ap a m → Honest G Ap (i, [⊖ m, ⊕ .sig a m])
@@ -253,7 +253,7 @@ inductive Honest (G : Guest J L I) (Ap : Principal → Msg J L → Prop) : Stran
   | verifier (sigs : Msg J L) (img : Image) (j : Msg J L) (i : ℕ) :
       Honest G Ap (i, [⊖ sigs, ⊖ .zk img j])
   | opening (m k : ℕ) (i : ℕ) :
-      Honest G Ap (i, [⊕ .leafSalt m k])
+      Honest G Ap (i, [⊕ .sealKey m k])
 
 /-! ## The strand space and its executions -/
 
@@ -330,7 +330,7 @@ the layer fixes:
 * who owns a journal (`owner`), and the modules of other owners it says it uses
   (`uses`);
 * `Sealed m k x x'`: private inputs `x` and `x'` differ only in content sealed under the
-  key `leafSalt m k` (for example, one leaf of a private interface); `Blind m k j`: what
+  key `sealKey m k` (for example, one statement a run keeps private); `blind m k j`: what
   someone without that key can learn from journal `j` (A2h);
 * `Admits a sigs i j`: the verifier's inputs and signatures trust image `i` and what
   journal `j` says of itself (its base, its kernels, that it is meant for verifiers).
@@ -339,20 +339,20 @@ the layer fixes:
 
 It proves:
 
-* `accepts`: on authentic signatures, a verifier accepts only a receipt of a good image,
+* `accepts_claims`: on authentic signatures, a verifier accepts only a receipt of a good image,
   shown exactly the statements it claims;
-* `approved`: on authentic signatures, a verifier accepts only a valid journal that is
+* `accepts_approved`: on authentic signatures, a verifier accepts only a valid journal that is
   approved (`Approved`);
-* `attributed`: the owners of a run's journal and of the modules it says it uses
+* `run_names_deps`: the owners of a run's journal and of the modules it says it uses
   (`owners`) include those of each of its dependencies;
-* `complete`: a verifier that admits a receipt of a run of a good image accepts it,
+* `admits_accepted`: a verifier that admits a receipt of a run of a good image accepts it,
   shown every statement it claims;
-* `checked`: a valid receipt of a good image claims only statements that each kernel it
+* `claims_checked`: a valid receipt of a good image claims only statements that each kernel it
   lists checked, from its base;
 * `proof_free`: two runs of a good image, with private inputs of the same shape, commit
   the same journal;
-* `hides`: two runs of a good image, with private inputs that differ only in content
-  sealed under a key, commit journals with the same `Blind` for that key. -/
+* `sealed_blind`: two runs of a good image, with private inputs that differ only in content
+  sealed under a key, commit journals with the same `blind` for that key. -/
 structure Refinement (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Prop)
     (Ap : Principal → Msg J L → Prop) (K : Kernels) (A : Type) where
   claims : Image → J → List K.Stmt
@@ -364,21 +364,21 @@ structure Refinement (G : Guest J L I) (Good : Image → Prop) (KP : Principal �
   Admits : A → Msg J L → Image → J → Prop
   SameShape : I → I → Prop
   Sealed : ℕ → ℕ → I → I → Prop
-  Blind : ℕ → ℕ → J → J
-  accepts : ∀ {a shown sigs i j}, Authentic KP Ap sigs → Accepts a shown sigs i j →
+  blind : ℕ → ℕ → J → J
+  accepts_claims : ∀ {a shown sigs i j}, Authentic KP Ap sigs → Accepts a shown sigs i j →
     Good i ∧ shown = claims i j
-  approved : ∀ {a shown sigs i j}, Authentic KP Ap sigs → Accepts a shown sigs i j →
+  accepts_approved : ∀ {a shown sigs i j}, Authentic KP Ap sigs → Accepts a shown sigs i j →
     Valid G Good KP Ap i (.jr j) → Approved KP Ap owner uses j
-  attributed : ∀ {i w x j}, Good i → G.Run i w x (.jr j) →
+  run_names_deps : ∀ {i w x j}, Good i → G.Run i w x (.jr j) →
     ∀ d ∈ G.deps x, owners owner uses d ⊆ owners owner uses j
-  complete : ∀ {a sigs i w x j}, Good i → G.Run i w x (.jr j) → Admits a sigs i j →
+  admits_accepted : ∀ {a sigs i w x j}, Good i → G.Run i w x (.jr j) → Admits a sigs i j →
     Accepts a (claims i j) sigs i j
-  checked : ∀ {i j}, Good i → Valid G Good KP Ap i (.jr j) →
+  claims_checked : ∀ {i j}, Good i → Valid G Good KP Ap i (.jr j) →
     ∀ s ∈ claims i j, ∀ k ∈ kernels j, Checked K k (base j) s
   proof_free : ∀ {i w x x' j j'}, Good i → G.Run i w x j → G.Run i w x' j' → SameShape x x' →
     j = j'
-  hides : ∀ {m k i w w' x x' j j'}, Good i → G.Run i w x (.jr j) → G.Run i w' x' (.jr j') →
-    Sealed m k x x' → Blind m k j = Blind m k j'
+  sealed_blind : ∀ {m k i w w' x x' j j'}, Good i → G.Run i w x (.jr j) → G.Run i w' x' (.jr j') →
+    Sealed m k x x' → blind m k j = blind m k j'
 
 /-- Message `t` is seen in execution `B`: it can be seen inside a message sent or
 received. -/

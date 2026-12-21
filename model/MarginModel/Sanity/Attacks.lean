@@ -5,7 +5,7 @@ Each theorem below drops one check, of Margin's image or of the verifier, and ex
 execution in which the verifier accepts and something goes wrong: a published leaf
 states `False` (`ProvesFalse`), an owner never approved (`OwnerNotApproved`,
 `UsesNotApproved`). With every check, `no_false` (in `Honest.lean`) and
-`Properties.verifier_sound` rule these out.
+`Steps.verifier_sound` rule these out.
 
 In every attack nobody is compromised, kernels are sound (`P_sound`), the correct
 environment states nothing false (`P_envs_correct`), and Margin's list key `2` signs only the

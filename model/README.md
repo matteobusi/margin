@@ -131,20 +131,20 @@ how they meet layer 1's obligations, checks of the design, and steps of proofs.
 Layer 1 also proves, of every execution, the facts the guarantees rest on:
 `keys_secret`, `signatures_authentic`, `received_authentic`, `receipts_valid` (every
 seen receipt of a good image was made by a tree of runs, the basis of P4) and
-`openings_show_one_leaf` (a leaf's salt is seen only if its owner opened it, given a
+`openings_show_one_part` (a leaf's salt is seen only if its owner opened it, given a
 fresh salt per run).
 
 **How each layer meets layer 1** (the obligations of `Refinement`):
 
 | Obligation | Layer 2 (`margin`) | Layer 3 (`implementation`) |
 |---|---|---|
-| `accepts` | `accepts_claims` | by `restrict`: `verify_sound` |
+| `accepts` | `margin_accepts_claims` | by `restrict`: `verify_sound` |
 | `approved` | from `GoodTree` (`guest_preserves`) | by `restrict` |
-| `attributed` | `out_attributed` | by `restrict` |
-| `complete` | `accepts_complete` | `receipt_checks` (needs the hash of names injective) |
-| `checked` | `runs_checked` | by `restrict`: `image_refines` |
-| `proof_free` | `guest_proof_free` | by `restrict` (`withCone_sameShape`) |
-| `hides` | `guest_hides` | by `restrict` |
+| `attributed` | `margin_run_names_deps` | by `restrict` |
+| `complete` | `margin_admits_accepted` | `receipt_checks` (needs the hash of names injective) |
+| `checked` | `margin_claims_checked` | by `restrict`: `image_refines` |
+| `proof_free` | `margin_proof_free` | by `restrict` (`withCone_sameShape`) |
+| `hides` | `margin_sealed_blind` | by `restrict` |
 
 For Margin, under its assumptions, "a sound kernel" and "a true base" hold
 (`kernels_sound`, `envBase_true`), so `true` gives `shown_true`: every shown statement
@@ -323,7 +323,7 @@ The model found three protocol bugs: the guest did not close environment and dep
 openings (a private `Real.pi` changed what the environment's `Real.sin` meant to the
 kernels); names could be captured across dependencies (`A`'s `L : d = 0` read with `B`'s
 `x`); and closure did not tell environment names from a dependency's own (`A`'s own
-`Real.pi`). Stating `openings_show_one_leaf` showed that a run's salt must be fresh.
+`Real.pi`). Stating `openings_show_one_part` showed that a run's salt must be fresh.
 Independent reviews found the rest:
 
 1. built-in names (K3), names defined by inductive blocks, diamonds, per-leaf salts, the

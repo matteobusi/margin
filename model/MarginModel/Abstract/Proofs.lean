@@ -24,8 +24,8 @@ variable {a g h m j : Msg J L} {d x k : ℕ} {i : Image} {pk : Principal} {jj : 
 @[simp, term_simps] theorem sub_data : a ⊏ Msg.data (J := J) (L := L) d ↔ a = .data d := Iff.rfl
 @[simp, term_simps] theorem sub_jr : a ⊏ Msg.jr (L := L) jj ↔ a = .jr jj := Iff.rfl
 @[simp, term_simps] theorem sub_lists : a ⊏ Msg.lists (J := J) l ↔ a = .lists l := Iff.rfl
-@[simp, term_simps] theorem sub_salt : a ⊏ Msg.salt (J := J) (L := L) x ↔ a = .salt x := Iff.rfl
-@[simp, term_simps] theorem sub_leafSalt : a ⊏ Msg.leafSalt (J := J) (L := L) x k ↔ a = .leafSalt x k := Iff.rfl
+@[simp, term_simps] theorem sub_seed : a ⊏ Msg.seed (J := J) (L := L) x ↔ a = .seed x := Iff.rfl
+@[simp, term_simps] theorem sub_sealKey : a ⊏ Msg.sealKey (J := J) (L := L) x k ↔ a = .sealKey x k := Iff.rfl
 @[simp, term_simps] theorem sub_priv : a ⊏ Msg.priv (J := J) (L := L) pk ↔ a = .priv pk := Iff.rfl
 @[simp, term_simps] theorem sub_sig : a ⊏ Msg.sig pk m ↔ a = .sig pk m ∨ a ⊏ m := Iff.rfl
 @[simp, term_simps] theorem sub_pair : a ⊏ Msg.pair g h ↔ a = .pair g h ∨ a ⊏ g ∨ a ⊏ h :=
@@ -54,10 +54,10 @@ theorem Plain.sub {j a : Msg J L} (hj : Plain j) (ha : a ⊏ j) : Plain a := by
   fun h ↦ by simpa [Plain] using hj.sub h
 @[simp] theorem Plain.not_priv {j : Msg J L} {k : Principal} (hj : Plain j) : ¬ Msg.priv k ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
-@[simp] theorem Plain.not_salt {j : Msg J L} {x : ℕ} (hj : Plain j) : ¬ Msg.salt x ⊏ j :=
+@[simp] theorem Plain.not_seed {j : Msg J L} {x : ℕ} (hj : Plain j) : ¬ Msg.seed x ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
-@[simp] theorem Plain.not_leafSalt {j : Msg J L} {x k : ℕ} (hj : Plain j) :
-    ¬ Msg.leafSalt x k ⊏ j :=
+@[simp] theorem Plain.not_sealKey {j : Msg J L} {x k : ℕ} (hj : Plain j) :
+    ¬ Msg.sealKey x k ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
 
 /-! ### The minimal-node argument, packaged -/
@@ -185,52 +185,52 @@ theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap))
       · exact (G.run_plain hr).not_zk hy
     | _ => simp [Mpt, Mpti, p, SignedTerm.IsPositive] at hmpt <;> aesop
 
-/-! ### Salts -/
+/-! ### Seeds and keys of sealed parts -/
 
-/-- No run's salt is ever sent: its owner keeps it, and a receipt does not show its
+/-- No run's seed is ever sent: its owner keeps it, and a receipt does not show its
 witness (A1). -/
-theorem salt_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) (m : ℕ) :
-    ∀ n ∈ B, ¬ Msg.salt m ⊏ unsTerm n := by
+theorem seed_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) (m : ℕ) :
+    ∀ n ∈ B, ¬ Msg.seed m ⊏ unsTerm n := by
   intro n hn hy
-  obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.salt m ⊏ ·) hn hy
+  obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.seed m ⊏ ·) hn hy
   rcases hS _ hm with hpen | hhon
   · cases hpen with
     | prove _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
-      exact (G.run_plain hr).not_salt hmpt.2.1
+      exact (G.run_plain hr).not_seed hmpt.2.1
     | forge _ _ _ _ _ hj =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
-      exact hj.not_salt hmpt.2.1
+      exact hj.not_seed hmpt.2.1
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
   · cases hhon with
     | prover _ _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
-      exact (G.run_plain hr).not_salt hmpt.2.1
+      exact (G.run_plain hr).not_seed hmpt.2.1
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
 
-/-- A leaf's salt that occurs in a bundle was sent by an opening of that leaf. -/
-theorem leafSalt_opened (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) {m k : ℕ}
-    {n : Node (Strand J L)} (hn : n ∈ B) (hy : Msg.leafSalt m k ⊏ unsTerm n) :
-    ∃ i, (⟨(i, [⊕ .leafSalt m k]), 0⟩ : Node (Strand J L)) ∈ B := by
-  obtain ⟨⟨s, j⟩, hm, hmpt⟩ := exists_mpt hB (Msg.leafSalt m k ⊏ ·) hn hy
+/-- A part's key that occurs in a bundle was sent by an opening of that part. -/
+theorem sealKey_opened (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) {m k : ℕ}
+    {n : Node (Strand J L)} (hn : n ∈ B) (hy : Msg.sealKey m k ⊏ unsTerm n) :
+    ∃ i, (⟨(i, [⊕ .sealKey m k]), 0⟩ : Node (Strand J L)) ∈ B := by
+  obtain ⟨⟨s, j⟩, hm, hmpt⟩ := exists_mpt hB (Msg.sealKey m k ⊏ ·) hn hy
   rcases hS _ hm with hpen | hhon
   · cases hpen with
     | prove _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
-      exact absurd hmpt.2.1 (G.run_plain hr).not_leafSalt
+      exact absurd hmpt.2.1 (G.run_plain hr).not_sealKey
     | forge _ _ _ _ _ hj =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
-      exact absurd hmpt.2.1 hj.not_leafSalt
-    | leafSalt m' k' i' =>
+      exact absurd hmpt.2.1 hj.not_sealKey
+    | derive m' k' i' =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       obtain ⟨-, -, rfl⟩ := hmpt
-      exact absurd (sub_refl (Msg.salt m')) <|
-        salt_not_sent hB hS m' _ (mem_of_mem_of_index_lt (i := 0) hB hm (by omega))
+      exact absurd (sub_refl (Msg.seed m')) <|
+        seed_not_sent hB hS m' _ (mem_of_mem_of_index_lt (i := 0) hB hm (by omega))
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
   · cases hhon with
     | prover _ _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
-      exact absurd hmpt.2.1 (G.run_plain hr).not_leafSalt
+      exact absurd hmpt.2.1 (G.run_plain hr).not_sealKey
     | opening m' k' i' =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hmpt
@@ -287,8 +287,8 @@ end MarginModel.Abstract
 
 namespace MarginModel
 
-export Abstract (sub_τ sub_data sub_jr sub_lists sub_salt sub_leafSalt sub_priv sub_sig
+export Abstract (sub_τ sub_data sub_jr sub_lists sub_seed sub_sealKey sub_priv sub_sig
   sub_pair sub_zk τ_eq sub_refl exists_mpt first_mem key_secret sig_approved receipt_valid
-  salt_not_sent leafSalt_opened received_authentic)
+  seed_not_sent sealKey_opened received_authentic)
 
 end MarginModel

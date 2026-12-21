@@ -1,4 +1,4 @@
-/- Proofs: runs of Margin's guest claim only checked statements (`runs_checked`), and
+/- Proofs: runs of Margin's guest claim only checked statements (`margin_claims_checked`), and
 checked statements are true (`checked_true`). -/
 module
 
@@ -355,7 +355,7 @@ variable {Good : Image → Prop} {run : Check → Prop}
 
 /-- **Runs of the guest claim only checked statements**: a valid receipt of a good image
 claims statements that every kernel its journal lists checked, from its environment. -/
-theorem runs_checked (hrun : ∀ c : Check, c.Needed → run c) {J : Journal} (hG : Good i)
+theorem margin_claims_checked (hrun : ∀ c : Check, c.Needed → run c) {J : Journal} (hG : Good i)
     (hv : Valid (guestWith P Good run) Good KP Ap i (.jr J)) :
     ∀ s ∈ (claims P i J : List (kernels P).Stmt), ∀ k ∈ J.kernels,
       Checked (kernels P) k (envBase P J.env) s := by
@@ -381,7 +381,7 @@ theorem runs_checked (hrun : ∀ c : Check, c.Needed → run c) {J : Journal} (h
 /-- **The journal does not depend on proofs**: two runs of a good image, on inputs of the
 same shape, commit the same journal. `out` reads no module declaration: the interface,
 its leaves and its root are made of entries. -/
-theorem guest_proof_free {w : Msg} {inp inp' : Input P} {j j' : Msg} (hG : Good i)
+theorem margin_proof_free {w : Msg} {inp inp' : Input P} {j j' : Msg} (hG : Good i)
     (hr : (guestWith P Good run).Run i w inp j) (hr' : (guestWith P Good run).Run i w inp' j')
     (hs : SameShape inp inp') : j = j' := by
   rw [(hr.2 hG).1, (hr'.2 hG).1]

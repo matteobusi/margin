@@ -19,8 +19,8 @@ Results:
 * `run_sound`: whatever `run` commits, layer 2's guest may commit;
 * `implementation`: so the image and `verify` refine layer 2's refinement `margin`
   (`Refinement.restrict`), and layer 1's soundness and zero knowledge hold for them;
-  so do `ShownTrue` (`system_true`, as `Properties.published_true`) and `Accepted`
-  (`system_sound`, as `Properties.verifier_sound`);
+  so do `ShownTrue` (`system_true`, as `shown_true`) and `Accepted`
+  (`system_sound`, as `Steps.verifier_sound`);
 * `run_complete`: an honest input, one that passes layer 2's checks with its kernels
   accepting, is committed (the cone needs no check from the prover).
 -/
@@ -311,18 +311,18 @@ theorem withCone_sameShape {inp inp' : Input P} (h : SameShape inp inp') :
   simp_all
 
 /-- **The system is sound**: if Margin's images run `run` and a verifier running `verify`
-accepts, every property of `Properties.verifier_sound` holds. -/
+accepts, every property of `Steps.verifier_sound` holds. -/
 theorem system_sound (X : Setting σ) (K : Kernels X.P) {B : Bundle Strand}
     (hE : Execution (image X.P K nh X.Good) X.Good X.KP X.Ap B)
     (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) (now : ℕ) (L : TrustLists)
     (sigs : List Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
     (received : Received B (sigsMsg sigs) i J) (h : verify X.P nh X.V now L sigs i J shown = none) :
     Accepted X i J shown :=
-  Properties.verifier_sound X (hE.mono fun _ _ _ _ h ↦ image_refines h) lists L _ i J shown
+  Steps.verifier_sound X (hE.mono fun _ _ _ _ h ↦ image_refines h) lists L _ i J shown
     received (verify_sound h)
 
 /-- **Published theorems are true** when Margin's images run `run` and the verifier runs
-`verify`, under the assumptions of `Properties.published_true`. -/
+`verify`, under the assumptions of `shown_true`. -/
 theorem system_true (X : Setting σ) (K : Kernels X.P) {B : Bundle Strand}
     (hE : Execution (image X.P K nh X.Good) X.Good X.KP X.Ap B) (now : ℕ) (L : TrustLists)
     (sigs : List Msg) (i : Image) (J : Journal) (shown : List (Entry σ))

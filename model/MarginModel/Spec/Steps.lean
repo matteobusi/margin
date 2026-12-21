@@ -1,20 +1,20 @@
 /-
-# Layer 2: what Margin's guarantees give, and checks of the design
+# Layer 2: steps of the proofs, and checks of the design
 
-Not new guarantees: those are all layer 1's, which hold for Margin because `margin`
-(`Refinement.lean`) is a refinement. Here, for a setting `X` (`Setting`):
+Not guarantees: those are all layer 1's, which hold for Margin because `margin`
+(`Refinement.lean`) is a refinement; `shown_true` is what layer 1's truth gives for it.
+For a setting `X` (`Setting`):
 
-* `published_true`: layer 1's truth for Margin, under all the assumptions: published
-  theorems are true, read as a reader reads them;
-* `verifier_sound`, `published_attributed`, `entries_proof_free`: steps of the proofs,
-  in Margin's terms (`Accepted`: images, environment, approvals, the tree of runs);
-* `lists_satisfiable`, `…_needed_only`: checks of the design: A4 can hold, and the
-  checks the proofs do not need are not needed.
+* `Steps`: what an accepted receipt gives in Margin's terms (`verifier_sound`:
+  `Accepted`, under A4 only), that each published leaf was declared by a named owner
+  (`published_attributed`), and that entries carry no proof (`entries_proof_free`);
+* `Design`: A4 can hold (`lists_satisfiable`), and the checks the proofs do not need are
+  not needed (`verifier_sound_needed_only`).
 
-Where the assumptions are: A1, A2h and A3 in `Abstract/Protocol.lean` (A2h is `blind`
-for Margin, `Kernels.lean`); A2 is `Commitment` (`Data.lean`); A5 is `guest`
-(`Guest.lean`); A4 and A7–A9 are `Assumptions` (`Meaning.lean`), of which
-`verifier_sound` takes only A4 (`lists`). The README says who guarantees each.
+Where the assumptions are: A1–A4 in `Abstract/Protocol.lean` (A3 is `blind` for Margin,
+`Kernels.lean`; A4 is `guest`, `Guest.lean`); A5 is `Commitment` (`Data.lean`); A6–A8
+are `Assumptions` (`Meaning.lean`), of which `verifier_sound` takes only A6 (`lists`).
+The README says who guarantees each.
 -/
 module
 
@@ -23,7 +23,7 @@ public import MarginModel.Abstract.Properties
 
 @[expose] public section
 
-namespace MarginModel.Properties
+namespace MarginModel.Steps
 
 open MarginModel StrandsLean
 
@@ -74,17 +74,13 @@ theorem published_attributed (X : Setting σ) (hE : Execution (guest X.P X.Good)
   · exact .inl ho
   · exact .inr (howners r hr ho)
 
-/-- **Published theorems are true**, for any semantics `S` of statements. In setting `X`,
-under all the assumptions (`Assumptions`: A4, A7–A9 for the kernels in `Sound`, correct
-environments), every published leaf holds, its names read as a reader reads them: as the
-environment's declarations, or as the other published leaves. -/
-theorem published_true (X : Setting σ) (S : Semantics σ) (Sound : Kernel → Prop)
-    (A : Assumptions X S Sound) (hE : Execution (guest X.P X.Good) X.Good X.KP X.Ap B)
-    (L : TrustLists) (sigs : Msg) (i : Image) (J : Journal)
-    (shown : List (Entry σ)) (received : Received B sigs i J)
-    (hacc : VAccepts X.P X.V L sigs i J shown) :
-    ∀ e ∈ shown, S.Holds (readerMeaning X.P J.env shown) e :=
-  shown_true X hE received hacc S Sound A
+end MarginModel.Steps
+
+namespace MarginModel.Design
+
+open MarginModel StrandsLean
+
+variable {σ : Syntax} {B : Bundle Strand}
 
 /-! ## A4 can hold
 
@@ -98,9 +94,9 @@ theorem lists_satisfiable (V : Policy) (L : TrustLists) (Good : Image → Prop) 
     TrustedLists (fun _ ↦ False) (fun _ m ↦ m = .lists L) Good GoodEnv V :=
   ⟨hpin, fun _ ↦ ⟨id, fun L' h ↦ by cases h; exact hL⟩⟩
 
-/-! ## Checks the properties do not need
+/-! ## Checks the proofs do not need
 
-Both properties hold for an image that skips the checks `depsPrivate`, `depsUsed`,
+`verifier_sound` (and `shown_true_needed`, in `Refinement.lean`) hold for an image that skips the checks `depsPrivate`, `depsUsed`,
 `exportsIn`, `coneEnv` and `kernelsNonempty`, and a verifier that skips `configOK`,
 `listsOK`, `recent` and `kernelsListed`.
 `Sanity/` breaks a property without each of the other checks. -/
@@ -113,12 +109,4 @@ theorem verifier_sound_needed_only (X : Setting σ)
     Accepted X i J shown :=
   received_accepted (fun _ h ↦ h) lists hE received hacc
 
-theorem published_true_needed_only (X : Setting σ) (S : Semantics σ) (Sound : Kernel → Prop)
-    (A : Assumptions X S Sound) (hE : Execution (guestWith X.P X.Good Check.Needed) X.Good X.KP X.Ap B)
-    (L : TrustLists) (sigs : Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
-    (received : Received B sigs i J)
-    (hacc : ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown) :
-    ∀ e ∈ shown, S.Holds (readerMeaning X.P J.env shown) e :=
-  shown_true_needed X hE received hacc S Sound A
-
-end MarginModel.Properties
+end MarginModel.Design

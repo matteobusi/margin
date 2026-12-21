@@ -7,16 +7,16 @@ as steps of proofs, not as guarantees.
 
 For every refinement (`Refinement`, in `Protocol.lean`) and every execution:
 
-* **Soundness** (`Refinement.sound`): if a verifier accepts a receipt it received, it is
+* **Soundness** (`Refinement.soundness`): if a verifier accepts a receipt it received, it is
   shown exactly what the receipt claims, and every statement of it was checked by every
   kernel the receipt lists, from the receipt's base.
-* **Truth** (`Refinement.true`): so, if one of these kernels is sound and the base is
+* **Truth** (`Refinement.truth`): so, if one of these kernels is sound and the base is
   true, every statement shown is true, for any notion of truth.
 * **Approval** (`Refinement.approval`): the receipt's owner approved publishing it, and
   every owner whose modules it says it uses approved citing them, unless compromised.
 * **Attribution** (`Refinement.attribution`): every owner whose journal is in the
   receipt's tree is named by the receipt.
-* **Completeness** (`Refinement.complete`, a fact the layer proves): a verifier accepts
+* **Completeness** (`Refinement.completeness`): a verifier accepts
   every receipt of a run of a good image that it admits, shown all it claims.
 * **Zero knowledge** (`Refinement.zero_knowledge`): a good image's journal does not
   depend on the proofs in its private input. So an honest prover sends the same message
@@ -54,25 +54,33 @@ Why: the signatures it received are authentic (A3), so it accepts only statement
 receipt of a good image claims (`accepts`); a receipt of a good image that is seen was
 made by a tree of runs (A1, `receipts_valid`); and such a receipt claims only checked
 statements (`checked`). -/
-theorem Refinement.sound (R : Refinement G Good KP Ap K A) (hE : Execution G Good KP Ap B)
+theorem Refinement.soundness (R : Refinement G Good KP Ap K A) (hE : Execution G Good KP Ap B)
     {a : A} {shown : List K.Stmt} {sigs : Msg J L} {i : Image} {j : J}
     (received : Received B sigs i j) (hacc : R.Accepts a shown sigs i j) :
     ∀ s ∈ shown, ∀ k ∈ R.kernels j, Checked K k (R.base j) s := by
-  obtain ⟨hG, hclaims⟩ := R.accepts (received_authentic hE received) hacc
+  obtain ⟨hG, hclaims⟩ := R.accepts_claims (received_authentic hE received) hacc
   obtain ⟨_, hn⟩ := received
   have hv := receipt_valid hE.1 hE.2 i _ hn (.jr j) (sub_refl _)
-  exact fun s hs ↦ R.checked hG hv s (hclaims ▸ hs)
+  exact fun s hs ↦ R.claims_checked hG hv s (hclaims ▸ hs)
 
 /-- **Truth.** In every execution, if a verifier accepts a receipt it received, every
 statement it is shown holds, for any notion of truth `Holds` for which one kernel the
 receipt lists is sound and the receipt's base is true. -/
-theorem Refinement.true (R : Refinement G Good KP Ap K A) (hE : Execution G Good KP Ap B)
+theorem Refinement.truth (R : Refinement G Good KP Ap K A) (hE : Execution G Good KP Ap B)
     {a : A} {shown : List K.Stmt} {sigs : Msg J L} {i : Image} {j : J}
     (received : Received B sigs i j) (hacc : R.Accepts a shown sigs i j) {Holds : K.Stmt → Prop}
     (hk : ∃ k ∈ R.kernels j, K.Sound Holds k) (hb : ∀ b, R.base j b → Holds b) :
     ∀ s ∈ shown, Holds s := by
   obtain ⟨k, hkj, hks⟩ := hk
-  exact fun s hs ↦ (R.sound hE received hacc s hs k hkj).holds hks hb
+  exact fun s hs ↦ (R.soundness hE received hacc s hs k hkj).holds hks hb
+
+/-- **Completeness.** A verifier accepts every receipt of a run of a good image that it
+admits, shown all the receipt claims. So soundness is not had by accepting nothing.
+(A fact each layer proves, `admits_accepted`: it is about the verifier alone.) -/
+theorem Refinement.completeness (R : Refinement G Good KP Ap K A) {a : A} {sigs : Msg J L}
+    {i : Image} {w : Msg J L} {x : I} {j : J} (hG : Good i) (hr : G.Run i w x (.jr j))
+    (hadm : R.Admits a sigs i j) : R.Accepts a (R.claims i j) sigs i j :=
+  R.admits_accepted hG hr hadm
 
 /-- **Approval.** In every execution, if a verifier accepts a receipt it received, its
 journal is approved: its owner approved publishing it, and every owner whose modules it
@@ -87,7 +95,7 @@ theorem Refinement.approval (R : Refinement G Good KP Ap K A) (hE : Execution G 
     Approved KP Ap R.owner R.uses j := by
   have ha := received_authentic hE received
   obtain ⟨_, hn⟩ := received
-  exact R.approved ha hacc (receipt_valid hE.1 hE.2 i _ hn (.jr j) (sub_refl _))
+  exact R.accepts_approved ha hacc (receipt_valid hE.1 hE.2 i _ hn (.jr j) (sub_refl _))
 
 /-- **Attribution.** Every journal in the tree of a journal of a good image has its owner,
 and the owners of the modules it says it uses, among those the journal names. So no
@@ -95,25 +103,25 @@ owner's work is used without being named. -/
 theorem Refinement.attribution (R : Refinement G Good KP Ap K A) {i : Image} (hG : Good i)
     {j d : J} (h : InTree G i j d) : owners R.owner R.uses d ⊆ owners R.owner R.uses j := by
   induction h with
-  | dep hr hd => exact R.attributed hG hr _ hd
+  | dep hr hd => exact R.run_names_deps hG hr _ hd
   | step _ _ ih ih' => exact fun a ha ↦ ih (ih' ha)
 
 /-- **Hiding.** Two honest provers that run a good image on the same received witness,
-with private inputs that differ only in content sealed under the key `leafSalt m k`,
-send receipts whose journals have the same `Blind m k`. In an execution in which no
+with private inputs that differ only in content sealed under the key `sealKey m k`,
+send receipts whose journals have the same `blind m k`. In an execution in which no
 owner opens that key, nobody sees it. With A2h, the two runs look the same to everyone
 in the execution, the attacker included.
 
-Zero knowledge is the case of a key that no one ever opens, and a `Blind` that forgets
+Zero knowledge is the case of a key that no one ever opens, and a `blind` that forgets
 nothing. -/
 theorem Refinement.hiding (R : Refinement G Good KP Ap K A) (hE : Execution G Good KP Ap B)
     {img : Image} (hG : Good img) {r x : Msg J L} {inp inp' : I} {j j' : J} {m k : ℕ}
     (hr : G.Run img (.pair r x) inp (.jr j)) (hr' : G.Run img (.pair r x) inp' (.jr j'))
     (hs : R.Sealed m k inp inp')
-    (hclosed : ∀ n, (⟨(n, [⊕ .leafSalt m k]), 0⟩ : Node (Strand J L)) ∉ B) :
-    R.Blind m k j = R.Blind m k j' ∧ ¬ Seen B (.leafSalt m k) :=
-  ⟨R.hides hG hr hr' hs, fun ⟨_, hn, h⟩ ↦
-    let ⟨n, hn'⟩ := leafSalt_opened hE.1 hE.2 hn h; hclosed n hn'⟩
+    (hclosed : ∀ n, (⟨(n, [⊕ .sealKey m k]), 0⟩ : Node (Strand J L)) ∉ B) :
+    R.blind m k j = R.blind m k j' ∧ ¬ Seen B (.sealKey m k) :=
+  ⟨R.sealed_blind hG hr hr' hs, fun ⟨_, hn, h⟩ ↦
+    let ⟨n, hn'⟩ := sealKey_opened hE.1 hE.2 hn h; hclosed n hn'⟩
 
 /-- **Zero knowledge.** An honest prover that runs a good image sends the same strand
 for private inputs of the same shape: inputs that differ only in their proofs. So every
@@ -156,14 +164,14 @@ def Refinement.restrict (R : Refinement G Good KP Ap K A) {I' : Type} {G' : Gues
   Admits := Admits'
   SameShape x x' := R.SameShape (g x) (g x')
   Sealed m k x x' := R.Sealed m k (g x) (g x')
-  Blind := R.Blind
-  accepts ha hacc := R.accepts ha (accepts _ _ _ _ _ hacc)
-  approved ha hacc hv := R.approved ha (accepts _ _ _ _ _ hacc) (hv.mono runs)
-  attributed hG hr d hd := R.attributed hG (runs _ _ _ _ hr) d (deps _ ▸ hd)
-  complete := complete
-  checked hG hv := R.checked hG (hv.mono runs)
+  blind := R.blind
+  accepts_claims ha hacc := R.accepts_claims ha (accepts _ _ _ _ _ hacc)
+  accepts_approved ha hacc hv := R.accepts_approved ha (accepts _ _ _ _ _ hacc) (hv.mono runs)
+  run_names_deps hG hr d hd := R.run_names_deps hG (runs _ _ _ _ hr) d (deps _ ▸ hd)
+  admits_accepted := complete
+  claims_checked hG hv := R.claims_checked hG (hv.mono runs)
   proof_free hG hr hr' hs := R.proof_free hG (runs _ _ _ _ hr) (runs _ _ _ _ hr') hs
-  hides hG hr hr' hs := R.hides hG (runs _ _ _ _ hr) (runs _ _ _ _ hr') hs
+  sealed_blind hG hr hr' hs := R.sealed_blind hG (runs _ _ _ _ hr) (runs _ _ _ _ hr') hs
 
 namespace Properties
 
@@ -195,18 +203,18 @@ theorem receipts_valid (hE : Execution G Good KP Ap B) (i : Image) (j : Msg J L)
     (hs : Seen B (.zk i j)) : Valid G Good KP Ap i j :=
   let ⟨n, hn, h⟩ := hs; receipt_valid hE.1 hE.2 i n hn j h
 
-/-- **An opening shows one leaf** (by construction of the roles). A run's salt is never
-seen, and the salt `s_k` of leaf `k` of the run with salt `m` is seen only if an honest
-owner opened that leaf.
+/-- **An opening shows one part** (by construction of the roles). A run's seed is never
+seen, and the key of part `k` of the run with seed `m` is seen only if an honest owner
+opened that part.
 
-`(m, k)` names one leaf only if no two runs share a salt: **each module run needs a fresh
-salt.** With a salt reused, leaf `k` of a later run has the salt of leaf `k` of an
+`(m, k)` names one part only if no two runs share a seed: **each run needs a fresh
+seed.** With a seed reused, part `k` of a later run has the key of part `k` of an
 earlier one, and whoever had the earlier opening can confirm guesses about it. -/
-theorem openings_show_one_leaf (hE : Execution G Good KP Ap B) :
-    (∀ m, ¬ Seen B (.salt m)) ∧
-    ∀ m k, Seen B (.leafSalt m k) → ∃ i, (⟨(i, [⊕ .leafSalt m k]), 0⟩ : Node (Strand J L)) ∈ B :=
-  ⟨fun m ⟨n, hn, h⟩ ↦ salt_not_sent hE.1 hE.2 m n hn h,
-    fun _ _ ⟨_, hn, h⟩ ↦ leafSalt_opened hE.1 hE.2 hn h⟩
+theorem openings_show_one_part (hE : Execution G Good KP Ap B) :
+    (∀ m, ¬ Seen B (.seed m)) ∧
+    ∀ m k, Seen B (.sealKey m k) → ∃ i, (⟨(i, [⊕ .sealKey m k]), 0⟩ : Node (Strand J L)) ∈ B :=
+  ⟨fun m ⟨n, hn, h⟩ ↦ seed_not_sent hE.1 hE.2 m n hn h,
+    fun _ _ ⟨_, hn, h⟩ ↦ sealKey_opened hE.1 hE.2 hn h⟩
 
 end Properties
 

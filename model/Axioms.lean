@@ -1,33 +1,39 @@
-/- Run `lake env lean Axioms.lean`: the axioms each property depends on. -/
+/- Run `lake env lean Axioms.lean`: the axioms each result depends on. -/
 import MarginModel
 open MarginModel
-#print axioms Abstract.Refinement.sound
-#print axioms Abstract.Refinement.zero_knowledge
-#print axioms Abstract.Refinement.true
+-- Layer 1: the guarantees (P1–P8), and the facts they rest on
+#print axioms Abstract.Refinement.soundness
+#print axioms Abstract.Refinement.truth
 #print axioms Abstract.Refinement.approval
 #print axioms Abstract.Refinement.attribution
+#print axioms Abstract.Refinement.completeness
+#print axioms Abstract.Refinement.zero_knowledge
 #print axioms Abstract.Refinement.hiding
+#print axioms Abstract.Refinement.restrict
+#print axioms Abstract.Properties.receipts_valid
 #print axioms Abstract.Properties.keys_secret
 #print axioms Abstract.Properties.signatures_authentic
-#print axioms Abstract.Properties.receipts_valid
 #print axioms Abstract.Properties.received_authentic
-#print axioms Abstract.Refinement.restrict
-#print axioms Abstract.Properties.openings_show_one_leaf
-#print axioms Properties.entries_proof_free
-#print axioms MarginModel.marginNeeded
+#print axioms Abstract.Properties.openings_show_one_part
+-- Layers 2 and 3: the refinements, and the facts layer 1 requires of them
 #print axioms MarginModel.margin
-#print axioms MarginModel.runs_checked
-#print axioms MarginModel.checked_true
+#print axioms MarginModel.marginNeeded
+#print axioms MarginModel.margin_accepts_claims
+#print axioms MarginModel.margin_run_names_deps
+#print axioms MarginModel.margin_admits_accepted
+#print axioms MarginModel.margin_claims_checked
+#print axioms MarginModel.margin_proof_free
+#print axioms MarginModel.margin_sealed_blind
 #print axioms MarginModel.kernels_sound
 #print axioms MarginModel.envBase_true
-#print axioms MarginModel.accepts_complete
+#print axioms MarginModel.checked_true
 #print axioms MarginModel.shown_true
-#print axioms MarginModel.Algorithms.implementation
+#print axioms Algorithms.implementation
+-- The rest: steps, design checks, sanity, formats, links
+#print axioms Steps.entries_proof_free
 #print axioms MarginModel.Algorithms.system_true
-#print axioms Properties.verifier_sound
-#print axioms Properties.published_true
-#print axioms Properties.verifier_sound_needed_only
-#print axioms Properties.published_true_needed_only
+#print axioms Steps.verifier_sound
+#print axioms Design.verifier_sound_needed_only
 #print axioms Sanity.A2_satisfiable
 #print axioms Sanity.toy_local
 #print axioms Sanity.honest_accepted
@@ -77,7 +83,6 @@ open MarginModel
 #print axioms Algorithms.verify_sound
 #print axioms Algorithms.verify_accepted
 #print axioms Algorithms.run_sound
-#print axioms Algorithms.implementation
 #print axioms Algorithms.system_sound
 #print axioms Algorithms.system_true
 #print axioms Algorithms.run_complete
@@ -96,8 +101,8 @@ open MarginModel
 #print axioms Formats.envOpening_sound
 #print axioms Sanity.finalT_checks
 #print axioms Sanity.modT_checks
-#print axioms Properties.published_attributed
-#print axioms Properties.lists_satisfiable
+#print axioms Steps.published_attributed
+#print axioms Design.lists_satisfiable
 #print axioms Algorithms.journal_proof_free
 #print axioms Formats.DeclForm.entry_proof_free
 #print axioms Sanity.formatsImage_needed

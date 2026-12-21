@@ -30,13 +30,13 @@ The proofs (`Spec/Proofs/`):
 
 * Margin's image keeps `GoodTree` (`guest_preserves`, `Proofs/Tree.lean`);
 * so a valid receipt of a good image claims only statements that every kernel it lists
-  checked (`runs_checked`, `Proofs/Checked.lean`), and its journal is the same whatever
-  the proofs (`guest_proof_free`);
+  checked (`margin_claims_checked`, `Proofs/Checked.lean`), and its journal is the same whatever
+  the proofs (`margin_proof_free`);
 * under A4, the verifier accepts only receipts of good images, shown exactly their
-  claims (`accepts_claims`), and only approved journals (from `GoodTree`); it accepts
-  every run's receipt that it admits (`accepts_complete`);
-* a run names the owners of its dependencies (`out_attributed`); a sealed leaf leaves
-  the journal the same once blinded (`guest_hides`);
+  claims (`margin_accepts_claims`), and only approved journals (from `GoodTree`); it accepts
+  every run's receipt that it admits (`margin_admits_accepted`);
+* a run names the owners of its dependencies (`margin_run_names_deps`); a sealed leaf leaves
+  the journal the same once blinded (`margin_sealed_blind`);
 * under A4 and A7–A9, sound kernels are sound in layer 1's sense (`kernels_sound`) and
   the base is true (`envBase_true`), so checked statements are true (`checked_true`).
 
@@ -51,4 +51,4 @@ public import MarginModel.Spec.Verifier
 public import MarginModel.Spec.Meaning
 public import MarginModel.Spec.Kernels
 public import MarginModel.Spec.Refinement
-public import MarginModel.Spec.Properties
+public import MarginModel.Spec.Steps

@@ -17,7 +17,7 @@ K4).
 -/
 module
 
-public import MarginModel.Spec.Properties
+public import MarginModel.Spec.Steps
 public import MarginModel.Concrete.Algorithms.Merkle
 public import Mathlib.Logic.Encodable.Basic
 public import Mathlib.Logic.Equiv.List

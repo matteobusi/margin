@@ -23,11 +23,11 @@ formats: name hash).
 Results:
 * `verify_sound`: if `verify` returns `none`, the verifier of layer 2 accepts (the
   signature file, as one message, `sigsMsg sigs`);
-* `verify_accepted`: so every property of `Properties.verifier_sound` holds for it.
+* `verify_accepted`: so every property of `Steps.verifier_sound` holds for it.
 -/
 module
 
-public import MarginModel.Spec.Properties
+public import MarginModel.Spec.Steps
 public import MarginModel.Concrete.Algorithms.Merkle
 
 @[expose] public section
@@ -120,13 +120,13 @@ theorem verify_sound {P : Params σ} {nh : σ.Name → Hash} {V now L sigs i J s
   fun c ↦ vcheck_sound (by simpa using List.find?_eq_none.1 h c (mem_vchecks c))
 
 /-- **The properties hold for the algorithm**: a receipt and signature file that `verify`
-accepts give everything `Properties.verifier_sound` gives. -/
+accepts give everything `Steps.verifier_sound` gives. -/
 theorem verify_accepted (X : Setting σ) {nh : σ.Name → Hash} {B : Bundle Strand}
     (hE : Execution (guest X.P X.Good) X.Good X.KP X.Ap B)
     (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) (now : ℕ) (L : TrustLists)
     (sigs : List Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
     (received : Received B (sigsMsg sigs) i J) (h : verify X.P nh X.V now L sigs i J shown = none) :
     Accepted X i J shown :=
-  Properties.verifier_sound X hE lists L (sigsMsg sigs) i J shown received (verify_sound h)
+  Steps.verifier_sound X hE lists L (sigsMsg sigs) i J shown received (verify_sound h)
 
 end MarginModel.Algorithms
