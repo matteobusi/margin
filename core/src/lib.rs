@@ -9,7 +9,7 @@
 //! two functions refine the protocol model, so that its guarantees P1-P8 hold for them.
 //!
 //! What the core needs from outside is one trait, [`Host`]. The proof's assumptions about
-//! it are one Lean structure (`HostSpec`).
+//! it are two Lean structures, `Correct` and `Says` (`lean/MarginCore/Host.lean`).
 //!
 //! Style: safe Rust in the subset Aeneas translates; one function for each check, with
 //! the check's name in `docs/protocol.md`; no `unsafe`, no dependency.
