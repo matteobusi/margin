@@ -500,6 +500,16 @@ theorem commits_ok (C : Correct H W) {l o : Slice D} (h : guest.commits H j l o 
   refine ⟨by rw [h1]; simp, ?_⟩
   rw [← (C.digest_eq h).1 rfl]; exact root_ok C hr
 
+theorem filterMap_get {α : Type} {f : Usize → Option α} : ∀ (l : List Usize),
+    (∀ p ∈ l, ∃ z, f p = some z) → ∀ i : ℕ, (l.filterMap f)[i]? = l[i]?.bind f
+  | [], _, i => by simp
+  | a :: l, hl, i => by
+    obtain ⟨z, hz⟩ := hl a (by simp)
+    rw [List.filterMap_cons_some hz]
+    cases i with
+    | zero => simp [hz]
+    | succ i => simpa using filterMap_get l (fun p hp ↦ hl p (by simp [hp])) i
+
 /-- `map` over positions of the interface, as a list. -/
 theorem map_items {F : Type} {I : core.ops.function.Fn F (Usize × Usize) D} {f : F}
     {v : alloc.vec.Vec D} {g : ℕ → data.Item N T → Hash} (h : list.map I inp.iface.deref f = ok v)
@@ -516,20 +526,8 @@ theorem map_items {F : Type} {I : core.ops.function.Fn F (Usize × Usize) D} {f 
     obtain ⟨z, hz, -⟩ := hf _ _ hp _ hd
     exact ⟨z, hz⟩
   refine ⟨?_, hl, hall⟩
-  have hget : ∀ (l : List Usize), (∀ p ∈ l, ∃ z, inp.items.val[p.val]? = some z) → ∀ i : ℕ,
-      (l.filterMap fun p ↦ inp.items.val[p.val]?)[i]? = l[i]?.bind fun p ↦ inp.items.val[p.val]? := by
-    intro l
-    induction l with
-    | nil => simp
-    | cons a l ih =>
-      intro hl i
-      obtain ⟨z, hz⟩ := hl a (by simp)
-      rw [List.filterMap_cons_some (f := fun p : Usize ↦ inp.items.val[p.val]?) hz]
-      cases i with
-      | zero => simp [hz]
-      | succ i => simpa using ih (fun p hp ↦ hl p (by simp [hp])) i
   refine List.ext_getElem? fun i ↦ ?_
-  rw [List.getElem?_map, List.getElem?_mapIdx, hget _ hall]
+  rw [List.getElem?_map, List.getElem?_mapIdx, filterMap_get _ hall]
   cases hp : inp.iface.val[i]? with
   | none =>
     have : v.val[i]? = none := by rw [List.getElem?_eq_none_iff] at hp ⊢; omega
@@ -707,12 +705,17 @@ structure Passed (H : host.Host S N T D K M) (h₀ : S) (j : data.Journal D K M)
   final_approval : guest.final_approval H h₀ j = ok true
   kernels_nonempty : j.kernels.val ≠ []
 
-theorem step_ok {b : Result Bool} {r : Result (core.result.Result Unit guest.Check)} {e : guest.Check} :
-    (do let x ← b; if x then r else ok (core.result.Result.Err e)) = ok (.Ok ()) ↔ b = ok true ∧ r = ok (.Ok ()) := by
+theorem step_ok {ε : Type} {b : Result Bool} {r : Result (core.result.Result Unit ε)} {e : ε} :
+    (do let x ← b; if x then r else ok (core.result.Result.Err e)) = ok (.Ok ()) ↔
+      b = ok true ∧ r = ok (.Ok ()) := by
   rw [bind_eq_ok]
   constructor
   · rintro ⟨x, hx, h⟩; cases x <;> simp at h; exact ⟨hx, h⟩
   · rintro ⟨hx, h⟩; exact ⟨true, hx, by simpa using h⟩
+
+theorem test_ok {ε : Type} {b : Bool} {r : Result (core.result.Result Unit ε)} {e : ε} :
+    (if b then r else ok (core.result.Result.Err e)) = ok (.Ok ()) ↔ b = true ∧ r = ok (.Ok ()) := by
+  cases b <;> simp
 
 /-- **`guest::check` runs every check.** -/
 theorem check_ok {h₀ : S} (h : guest.check H h₀ j inp = ok (.Ok ())) : Passed H h₀ j inp := by
