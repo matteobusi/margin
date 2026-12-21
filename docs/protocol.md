@@ -195,21 +195,21 @@ This document does not specify these items yet:
 Margin's guarantee has three layers. Each layer has its own assumptions:
 
 1. **The protocol**: the formats, the checks of the guest and the checks of the
-   verifier. Assumptions A1–A5 apply (cryptography, trust lists, a correct guest).
+   verifier. Assumptions A1–A6 apply (cryptography, a correct guest, trust lists).
 2. **The kernel contract**. The guest guarantees properties of the declarations that it
-   gives to a kernel (K1–K5). We trust the kernel to use them correctly (A6, A7).
+   gives to a kernel (K1–K5). We trust the kernel to use them correctly (K6, A7).
    A bug in a kernel is outside the protocol. A guest that does not obey the contract
    has a protocol bug.
 3. **What statements mean**: what a statement says depends only on the declarations of the names
-   that it reaches (A8, A9). Listed environments are correct (A4).
+   that it reaches (A8, A7). Listed environments are correct (A6).
 
 ## Parties
 
 | Party | Has | We trust it for |
 |---|---|---|
 | Owner | an ML-DSA-87 key pair `(sk, pk)`; `owner = H_{ce1/owner/ml-dsa-87}(pk)` | nothing (it can be malicious) |
-| Prover | a development `D` (private); the receipts of the modules that it uses | nothing for soundness. The prover has `D` in clear: Margin does not protect `D` from the prover or from the machines that it uses (see "Scope"). Margin keeps the proofs of `D` secret from readers and citers (P3) |
-| Guest `I` | nothing; it runs on any input | the correctness of its code (A5; Phase 2 of the roadmap) |
+| Prover | a development `D` (private); the receipts of the modules that it uses | nothing for soundness. The prover has `D` in clear: Margin does not protect `D` from the prover or from the machines that it uses (see "Scope"). Margin keeps the proofs of `D` secret from readers and citers (P6) |
+| Guest `I` | nothing; it runs on any input | the correctness of its code (A4; Phase 2 of the roadmap) |
 | Verifier | trust lists `L` (signed by Margin's list key), or none; pinned entries; a kernel policy | its own code |
 | Attacker | all public receipts, interfaces and journals; its own keys and images | — |
 
@@ -281,7 +281,7 @@ The protocol fixes only the requirements for CE. These are `DeclForm` in
 - If `names(d)` is not empty, its first name is `key(d)`.
 - The guest computes `names(d)` only for a user declaration or the entry of a
   dependency. It never computes it for a nested block. For an environment opening, the
-  guest uses the list that the declaration leaf commits (A4).
+  guest uses the list that the declaration leaf commits (A6).
 - These functions must be exactly as in `Formats/Draft/CE.lean`:
   - `refs(d)` must be exactly `Decl.refs`, with `Expr.refs` for each term;
   - the set of assumed declarations (axioms and statement forms) must be exactly
@@ -310,7 +310,7 @@ are not normative.
   also part of it. Thus each new version gives each owner a new ID. This is
   intentional.
 - The rules are also part of the version: the checks of "Run" and "Verification", the
-  kernel contract, and what A4 requires of an image. A change to the rules that changes
+  kernel contract, and what A6 requires of an image. A change to the rules that changes
   what an accepted receipt means is a new version, with new domains. This is true also
   if no encoding changes.
 - There is one exception: the domain of the trust lists, `margin/lists/v2`. The lists
@@ -351,7 +351,7 @@ canonical form. For example:
   dependencies of each opening are distinct, and the axiom sets of the openings are
   strictly sorted.
 
-For these formats, each hash assumption of the model (A2) is true unless two of the
+For these formats, each hash assumption of the model (A5) is true unless two of the
 hashed inputs collide. Each theorem names these inputs (`CollisionIn`,
 `Formats/Hash.lean`). Audit paths and absence proofs are sound in the same sense
 (`Formats/Paths.lean`).
@@ -394,7 +394,7 @@ An implementation must make the same bytes.
   - each constant;
   - the structure of each projection (`proj`);
   - `Nat` for a natural-number literal, and `String` for a string literal. (Kernels
-    expand literals into names. These names are environment names, A4.)
+    expand literals into names. These names are environment names, A6.)
 
   For an inductive block, `refs(d)` holds the names in its types and in its
   constructor types.
@@ -590,10 +590,10 @@ lowercase hexadecimal. `name` and `version` do not contain `@` or `/`.
 
 `source` is a git commit (SHA-1). If an upstream project changes to SHA-256 commits, a
 new version is necessary. The `source` commit does not fix the code. The image fixes
-it: the image is a reproducible build, and A4 vouches for it.
+it: the image is a reproducible build, and A6 vouches for it.
 
 The adapter that connects the guest to a kernel is part of the image. It is not part of
-the kernel ID. A5 covers its correctness.
+the kernel ID. A4 covers its correctness.
 
 ### Approvals
 
@@ -775,7 +775,7 @@ A declaration that is not in the cone stays private, for example a lemma that on
 proofs use. Dependent runs cannot use it.
 
 A module run checks its own proofs. It trusts the statements that it opens, as Lean
-trusts imported files. The model proves that this is sound (A9, P4).
+trusts imported files. The model proves that this is sound (A7, P8).
 
 **Proofs across modules.** A kernel can unfold theorems. For example, `decide` on a
 function defined by well-founded recursion unfolds theorems. A proof that unfolds a
@@ -876,10 +876,10 @@ The checks are:
     `superseded`. Its `checked_by` satisfies the `env_require` policy. Also, no pinned
     entry and no entry of `L` revokes `J.env_root` (as in 6). If the entry of `I` or of
     `J.env_root` is pinned, the pair (`I`, `J.env_root`) is in the `pairs` of the
-    configuration: the operator tested it for nested blocks (A4, rule 4).
+    configuration: the operator tested it for nested blocks (A6, rule 4).
 12. `formats`: the trusted entries of `I` and of `J.env_root` have one format version, and the
     verifier implements that version (`V.format` in the model: one verification, one
-    version). The `axioms` of `I` are the `Ax` of that version. A4 vouches for an entry
+    version). The `axioms` of `I` are the `Ax` of that version. A6 vouches for an entry
     only for its own version. For example, a `ce1` image reads an environment that is
     correct for `ce2` with the CE and `Ax` of `ce1`.
 13. `allLeaves`: `leaves` are `J.iface_size` public leaves, sorted by name hash, strictly
@@ -917,8 +917,8 @@ With `--recheck`, the verifier still trusts:
 - the verifier release: the guests, Lean releases, packages and policies that it
   names, and its exporter, checker and envbuild;
 - the build tools, the sandbox, and Lean's kernel;
-- the guest (A5), and the kernels of the kernel policy and their built-in names (A4
-  rule 3, A6, A7).
+- the guest (A4), and the kernels of the kernel policy and their built-in names (A6
+  rule 3, K6, A7).
 
 The list key signs the verifier release. Thus, if the list key is stolen, `--recheck`
 gives protection only with a verifier release from before the theft, or with a
@@ -956,7 +956,7 @@ The guest guarantees these properties of the three parts:
 
 - **K1 Scope.** Each declaration mentions only names that earlier declarations define,
   or that it defines itself. No name has two definitions. (`envClosed`,
-  `openedClosed`, `namesUnique`. For U, the kernels of the clause of A7 check it: A6.)
+  `openedClosed`, `namesUnique`. For U, the kernels of the clause of A7 check it: K6.)
 - **K2 Faithful openings.**
   - Each declaration of E is the committed declaration or its statement form
     (`envOpened`; the bytes that the guest hashed: `envOpening_sound`).
@@ -979,6 +979,13 @@ The guest guarantees these properties of the three parts:
   blocks (`userKinds`; `axiomsOK` and `fresh` also refuse axioms and statement forms).
 - **K5 Axioms.** For each declaration in E and D, `ax(d)` is what the environment or the
   dependency committed. For U, the guest computes `ax(d)` (`axiomsOK`).
+- **K6 Names.** This is a rule for kernels, not a guarantee of the guest. One clause of
+  the kernel policy contains only kernels that are sound (A7) and that resolve names. A
+  kernel that resolves names obeys these rules:
+  - Let its context satisfy K1. Then it accepts a module only if these are true:
+    - each declaration of the module mentions only names defined before it, or by itself;
+    - no name is defined two times in the context and the module together.
+  - The names that it adds for `d` are exactly `names(d)`.
 
 ## Assumptions
 
@@ -987,7 +994,22 @@ The guest guarantees these properties of the three parts:
 - A receipt for `(I, J)` exists only if a run of `I` produced `J` (knowledge soundness).
 - The receipt shows nothing except `J` (zero knowledge).
 
-**A2 Hashes.** Nobody finds a SHA-256 collision among the inputs that the protocol
+**A2 Signatures.** ML-DSA-87 is unforgeable. Only the holder of `sk` can make a
+signature that verifies with `pk`.
+
+**A3 Hiding.** A root, and the audit paths of other leaves, show nothing about a
+private leaf to a person who does not have the salt of that leaf. (The salt has 32
+random bytes, and it is new for each run.) The model does not prove this. A symbolic
+model can only assume it, as it assumes A1. Only P7 uses A3. In the model, A3 says: a
+person without the key `sealKey m k` learns only `blind m k j` of a journal `j`. For
+Margin, `blind` removes leaf `k` from the root.
+
+**A4 Guest.** The guest is correct (a lemma of Phase 2):
+
+- If a run of `I` produces `J`, each check of "Run" is true for its input.
+- Each kernel adapter gives its kernel exactly the context and the module.
+
+**A5 Hashes.** Nobody finds a SHA-256 collision among the inputs that the protocol
 hashes. Nobody inverts SHA-256.
 
 - Layer 2 of the model assumes a binding commitment to the interface leaves
@@ -996,25 +1018,14 @@ hashes. Nobody inverts SHA-256.
 - Layer 3 makes the commitment a Merkle tree (`merkle`). It proves that the tree is
   binding from the usual symbolic assumption (`HashLaws`): hashes are injective, and
   hashes of different domains have disjoint ranges.
-
 - For the real byte formats, each of these laws is a theorem (`Formats/Hash.lean`). The
   theorem says: if the law fails for two values, then two of the inputs that the
-  protocol hashes collide, and the theorem names them. A2 says that nobody finds such a
-  collision. Thus, with A2, each law is true for the inputs that the protocol hashes.
+  protocol hashes collide, and the theorem names them. A5 says that nobody finds such a
+  collision. Thus, with A5, each law is true for the inputs that the protocol hashes.
   This includes the disjoint ranges of different domains: they are proved, not
   assumed.
 
-**A2h Hiding.** A root, and the audit paths of other leaves, show nothing about a
-private leaf to a person who does not have the salt of that leaf. (The salt has 32
-random bytes, and it is new for each run.) The model does not prove this. A symbolic
-model can only assume it, as it assumes A1. Only the property "hiding" uses A2h. In the
-model, A2h says: a person without the key `leafSalt m k` learns only `Blind m k j` of
-a journal `j`. For Margin, `blind` removes leaf `k` from the root.
-
-**A3 Signatures.** ML-DSA-87 is unforgeable. Only the holder of `sk` can make a
-signature that verifies with `pk`.
-
-**A4 Trust lists.** The trusted entries obey the rules below. The verifier trusts
+**A6 Trust lists.** The trusted entries obey the rules below. The verifier trusts
 these parties for this:
 
 - the operator of the verifier: the operator computed each pinned entry again, from
@@ -1048,21 +1059,8 @@ The trusted entries obey these rules:
 Also, the default kernel policy (of the lists, or of the verifier release) satisfies
 the clause condition of A7.
 
-**A5 Guest.** The guest is correct (a lemma of Phase 2):
-
-- If a run of `I` produces `J`, each check of "Run" is true for its input.
-- Each kernel adapter gives its kernel exactly the context and the module.
-
-**A6 Names.** One clause of the kernel policy contains only kernels that are sound (A7) and
-that resolve names. A kernel that resolves names obeys these rules:
-
-- Let its context satisfy K1. Then it accepts a module only if these are true:
-  - each declaration of the module mentions only names defined before it, or by itself;
-  - no name is defined two times in the context and the module together.
-- The names that it adds for `d` are exactly `names(d)`.
-
 **A7 Sound kernels.** Each accepted journal has a sound kernel: one or more clauses of
-the kernel policy of the verifier contain only sound kernels (for A6, the same clause). A
+the kernel policy of the verifier contain only sound kernels (for K6, the same clause). A
 sound kernel obeys these rules:
 
 - It refuses a theorem whose type is not a proposition.
@@ -1071,46 +1069,54 @@ sound kernel obeys these rules:
   Then it accepts a declaration `d` with `ax(d) ⊆ Ax` only if this is true: if the
   context declarations with `ax ⊆ Ax` hold, then `d` holds. Names are read as the
   kernel reads them.
+- Statement-only openings: let a kernel prove a result from the statement of a
+  declaration. Then the result is true for each value of that
+  declaration that satisfies the context, with standard built-in names. In particular, it
+  is true for the real value of the declaration. (In the
+  model, A7 holds over each completion of what the kernel reads.)
 
 **A8 Local meaning.** Meaning is local. If a declaration holds or not depends only on
 the declarations of the names that it reaches.
 
-**A9 Statements are weaker.** Let a kernel prove a result from the statement of a
-declaration (a statement-only opening). Then the result is true for each value of that
-declaration that satisfies the context, with standard built-in names. In particular, it
-is true for the real value of the declaration. (In the
-model, A7 holds over each completion of what the kernel reads.)
-
-A1–A5 are the assumptions of the protocol. A6 and A7 are the assumptions about kernels.
-A8 and A9 are about Lean, and so is the word "holds" in A4.
+A1–A4 are the assumptions of layer 1: cryptography, and a correct guest. A5 and A6
+are about hashes and trust lists. A7 is about kernels. A8 is about Lean, and so is the
+word "holds" in A6.
 
 ## Properties
+
+The model proves each property in layer 1 (see "Model"). Each property has the same
+number in the model.
 
 **P1 Soundness.** If `V(L, receipt, leaves)` accepts `J`, then there is a tree of runs
 of image `J.self_id` over `J.env_root`, with `J` at the root, and these are true:
 
+- The leaves are exactly the final interface: the statements that the receipt claims.
 - Each kernel in `J.kernels` accepted the declarations of each run, over the
   environment and the openings of the dependencies of that run.
-- The leaves are exactly the final interface.
-- Under A6 (for the kernels of one clause of the kernel policy, as in A7) and closed listed
-  environments (A4): each name that a leaf mentions is a leaf or an environment
-  declaration. No leaf defines an environment name. Each leaf, and each name that it
-  reaches, means to a reader what it meant to the kernels.
 - The axiom set of each leaf is a subset of `Ax`.
-- Under A6–A9, each leaf holds. Its names are read as the declarations of the
-  environment, or as other leaves.
+- Under closed listed environments (A6): each name that a leaf mentions is a leaf or
+  an environment declaration. No leaf defines an environment name. Each leaf, and each
+  name that it reaches, means to a reader what it meant to the kernels.
 
-**P2 Approval.** If `V` accepts `J`, these are true, for each key that is not
-compromised (A3):
+**P2 Truth.** Under A7 and A8, each leaf holds. Its names are read as the declarations
+of the environment, or as other leaves.
+
+**P3 Approval.** If `V` accepts `J`, these are true, for each key that is not
+compromised (A2):
 
 - The holder of the key of `J.owner` approved `J`.
 - For each `(X, m, Y)` in `J.uses`, the holder of the key of `Y` approved a run whose
   interface root is `X`.
 - Nobody can be added to `owner` or `uses` without their approval.
-- Each other owner that has a module in the tree is in `uses`. (Not each module: a
-  module of `Y` that only modules of `Y` build on is not listed.)
 
-**P3 Zero knowledge.** For an honest prover: if two developments give the same `J` and
+**P4 Attribution.** Each other owner that has a module in the tree is in `uses`. (Not
+each module: a module of `Y` that only modules of `Y` build on is not listed.)
+
+**P5 Completeness.** `V` accepts each receipt of an honest run that it admits: all its
+checks except `allLeaves` are true. It accepts the receipt with all the leaves of the
+interface.
+
+**P6 Zero knowledge.** For an honest prover: if two developments give the same `J` and
 the same leaves, the attacker cannot see a difference between their receipts. A final
 receipt and its leaves show:
 
@@ -1129,9 +1135,11 @@ An owner can open a module to a different owner. Then that owner sees the cone
 declarations. No leaf
 commits a proof. Thus no opening confirms a guess about a proof.
 
-**P4 Composition.** If the receipts of the dependencies satisfy P1 and P2, then the
-receipt of a run over them also satisfies P1 and P2. P1 and P2 follow by induction on
-the tree.
+**P7 Hiding.** Let two module runs be different only in one private leaf. If the owner
+does not open that leaf, a person cannot see a difference between the two runs (A3).
+
+**P8 Composition.** If the receipts of the dependencies satisfy P1–P4, then the receipt
+of a run over them also satisfies P1–P4. P1–P4 follow by induction on the tree.
 
 ## Authorship
 
@@ -1141,7 +1149,7 @@ authorship claim.
 The guest checks approvals only where the owner changes. The reason is the cost: each
 check costs approximately 13.6 M cycles (spike, 2026-12-14: 11.1 M to decode the public
 key, 2.4 M to verify). Thus a build has one check, plus one check for each module of a different
-owner. P2 stays true:
+owner. P3 stays true:
 
 - A module that names a different owner gets into `uses` only through a run that
   checked the approval of that owner on it.
@@ -1206,28 +1214,35 @@ The model is a strand space in Lean, on top of
 [StrandsLean](https://github.com/matteobusi/strandslean). It is on branch
 `model/strands`, in `model/`.
 
-**What the model proves.** These properties are true in each execution:
+**What the model proves.** These properties are true in each execution. Each has the
+number of "Properties", and is a theorem of layer 1 (`Refinement.<name>`):
 
-- **Soundness.** A verifier accepts a receipt that it received. Then the verifier is
-  shown exactly the statements that the receipt claims, and each kernel that the
-  receipt lists checked each of these statements. "Checked" means
-  that a finite tree of acceptances by the kernel goes down to the environment.
-- **Truth.** If one of these kernels is sound, and the environment is true, each
-  statement that the verifier is shown is true.
-- **Approval.** The owner of the receipt approved it for publication. Each owner in
-  `uses` approved a module of its own for citing. (This is not true for a compromised
-  owner.)
-- **Attribution.** The receipt names each owner of a module in its tree of runs.
-- **Completeness.** A verifier accepts each receipt of a run of a good image that it
-  admits, with all the statements that the receipt claims. "Admits" means that all
-  checks except `allLeaves` are true. Thus soundness is not true only because the
-  verifier accepts nothing.
-- **Zero knowledge.** An honest prover sends the same message for all the proofs that
-  it can use. The journal of a receipt does not change when the proofs change.
-- **Hiding.** Two honest runs whose inputs are different only in content sealed with a
-  key give journals that are equal after `Blind`. If nobody opens the key, nobody sees
-  it. Thus, under A2h, a person without the key cannot see a difference between the
-  two runs. For Margin, the content is one leaf of a private interface.
+- **P1 Soundness** (`soundness`). A verifier accepts a receipt that it received. Then
+  the verifier is shown exactly the statements that the receipt claims, and each kernel
+  that the receipt lists checked each of these statements. "Checked" means that a
+  finite tree of acceptances by the kernel goes down to the environment.
+- **P2 Truth** (`truth`). If one of these kernels is sound, and the environment is
+  true, each statement that the verifier is shown is true.
+- **P3 Approval** (`approval`). The owner of the receipt approved it for publication.
+  Each owner in `uses` approved a module of its own for citing. (This is not true for
+  a compromised owner.)
+- **P4 Attribution** (`attribution`). The receipt names each owner of a module in its
+  tree of runs.
+- **P5 Completeness** (`completeness`). A verifier accepts each receipt of a run of a
+  good image that it admits, with all the statements that the receipt claims. "Admits"
+  means that all checks except `allLeaves` are true. Thus soundness is not true only
+  because the verifier accepts nothing.
+- **P6 Zero knowledge** (`zero_knowledge`). An honest prover sends the same message for
+  all the proofs that it can use. The journal of a receipt does not change when the
+  proofs change.
+- **P7 Hiding** (`hiding`). Two honest runs whose inputs are different only in content
+  sealed with a key give journals that are equal after `blind`. If nobody opens the
+  key, nobody sees it. Thus, under A3, a person without the key cannot see a
+  difference between the two runs. For Margin, the content is one leaf of a private
+  interface.
+- **P8 Composition** (`receipts_valid`). Each receipt that a person sees comes from a
+  tree of runs, or from an image that is not good.
+- Each lower layer keeps P1–P7 (`restrict`).
 
 All guarantees of the model are in layer 1. Layers 2 and 3 only prove the facts that
 layer 1 requires of them, check the design (each check is necessary, the assumptions
@@ -1260,7 +1275,7 @@ these:
    of Lean.
 
 Lean does not check two things: that the verifier of the model is the verifier of this
-document, and that the good images run the guest (A5). `model/README.md` explains the
+document, and that the good images run the guest (A4). `model/README.md` explains the
 other parts of the model.
 
 **Correspondence.** Each check of "Run" is a constructor of `Check`. Each check of
@@ -1271,34 +1286,34 @@ the exceptions:
 |---|---|
 | `kernelsInImage` | none: `Params.Accepts` gives each kernel ID to each image of the version |
 | `envOpened`: the kinds of statement-only openings | not in the model: `Input.stmtOnly` can name any environment declaration. (The model has safety: `Decl.safe`. `envSafe_needed` shows that the safety part of `envOpened` is necessary.) |
-| `envClosed` for a statement-only opening | the model checks only the names in its header. The value is closed by A4 (`EnvsClosed`) |
+| `envClosed` for a statement-only opening | the model checks only the names in its header. The value is closed by A6 (`EnvsClosed`) |
 | `axiomsOK` | the model resolves names over the whole module, not only over the earlier declarations and `d`. Thus the model's check is weaker, and the properties are true with it |
 | the limit of `2^32` interface leaves | not in the model: a format limit (the leaf index is a `u32`) |
-| `note` | not in layer 2: the model's `Journal` has no `note`. Thus P2 in the model says nothing about `note`. Only the formats put `note` in the approved `journal_hash` |
-| the names that a kernel adds (A6, and A4 for nested blocks) | by construction: the guest and the kernels use the same `names` (in the model, this is a part of A7). The model cannot show an attack on this |
+| `note` | not in layer 2: the model's `Journal` has no `note`. Thus P3 in the model says nothing about `note`. Only the formats put `note` in the approved `journal_hash` |
+| the names that a kernel adds (K6, and A6 for nested blocks) | by construction: the guest and the kernels use the same `names` (in the model, this is a part of A7). The model cannot show an attack on this |
 | A7: a sound kernel refuses a theorem whose type is not a proposition | not in the model: the model has no types, and a theorem means its statement |
-| A4: the environment defines the names that kernels expand literals into | not in the model: the model has no literals |
+| A6: the environment defines the names that kernels expand literals into | not in the model: the model has no literals |
 | how the verifier shows names; `EnvNames` | normative, but not in the model. The model fixes only how a reader resolves names (`readerMeaning`) |
 | `userKinds` | assumed declarations (`isAxiom`: axioms and statement forms) and safety (`Decl.safe`: `unsafe` and `partial`). `axiomsOK` and `fresh` already refuse assumed declarations. `userSafe_needed` shows that the safety part is necessary. `Quot` and nested blocks are not in the model |
 | the kernel contract of `kernelsAccept` | `WellScoped` (K1), `BuiltinsStd` (K3), no assumed module declarations (K4), `axiomsOK` (K5), hypotheses of A7 |
 | `notReserved` | over one list of built-in names for all images (`Params.builtins`). This is exact for one image, or for images whose kernels have the same built-in names. There is no attack: a tree has one image (`depsSameImage`). Lists for each image in the model would not change the protocol |
-| `configOK`, `listsOK` | in `VCheck`, but the properties do not need them. `configOK` makes the policies meaningful. A4 can be true for each configuration with correct pinned entries (`lists_satisfiable`). `listsOK` makes a revocation mean the same to each verifier that uses the lists |
-| pinned entries; `--recheck` | `Policy.pinnedImages`, `Policy.pinnedEnvs`, `Policy.useManifest`; A4 assumes the pinned entries correct. How the operator computes them (the build, the build data, the release's recipes and allow-lists, the sandbox) is not in the model. The test of pairs with a pinned entry, and its part of check 11, are not in the model (it has no nested blocks). `honest_accepted_recheck`: the properties are not vacuous without the lists |
+| `configOK`, `listsOK` | in `VCheck`, but the properties do not need them. `configOK` makes the policies meaningful. A6 can be true for each configuration with correct pinned entries (`lists_satisfiable`). `listsOK` makes a revocation mean the same to each verifier that uses the lists |
+| pinned entries; `--recheck` | `Policy.pinnedImages`, `Policy.pinnedEnvs`, `Policy.useManifest`; A6 assumes the pinned entries correct. How the operator computes them (the build, the build data, the release's recipes and allow-lists, the sandbox) is not in the model. The test of pairs with a pinned entry, and its part of check 11, are not in the model (it has no nested blocks). `honest_accepted_recheck`: the properties are not vacuous without the lists |
 | revocation in a list without a signature (6, 11) | in the model. The properties do not need it: it can only cause a refusal |
-| statement-only environment openings | `Input.stmtOnly`. A9 is `Completes` in A7. The model reads each run in full (`fullMeaning`). That the bytes give the kernels `d` or `header(d)` is `Formats.envOpening_sound` |
+| statement-only environment openings | `Input.stmtOnly`. Their part of A7 is `Completes`. The model reads each run in full (`fullMeaning`). That the bytes give the kernels `d` or `header(d)` is `Formats.envOpening_sound` |
 | the interface, computed by the guest | layer 2: an input that `exportsIn`, `ifaceCone` and `coneClosed` make the cone of the exports. Layer 3: computed (`Algorithms.cone`, sorted by name hash); the two cone checks are then proved |
 | the `not_after` of `recent`; the `axioms` of `formats`; the count and order of `allLeaves` | layer 3 (`Algorithms.verify`). The properties do not need them |
 | `receiptOK` | A1: a receipt is a symbolic term that only a run makes |
-| the `env_require` of `envListed` | in `VCheck.envListed` and in layer 3. The properties do not use it: A4 makes listed environments correct |
-| format versions | the model is one version: `P`, `Good` and `GoodEnv` are of that version. A4 is only about the entries of that version, and `formats` refuses the others |
+| the `env_require` of `envListed` | in `VCheck.envListed` and in layer 3. The properties do not use it: A6 makes listed environments correct |
+| format versions | the model is one version: `P`, `Good` and `GoodEnv` are of that version. A6 is only about the entries of that version, and `formats` refuses the others |
 | `allLeaves` | the commitment to the leaves, in order (`Commitment.commit`; layer 3: the root of the RFC 9162 tree, `Tree.ofList`). Count and order make the RFC 9162 root determine the leaves, unless two inputs of the two trees collide (`Formats.root_inj`) |
-| absence proofs | their result, `envDecl e n = none` (A4 makes `envDecl` a function) |
+| absence proofs | their result, `envDecl e n = none` (A6 makes `envDecl` a function) |
 | `axiomsOK` refuses a name that resolves to nothing | layers 2 and 3 (`Check.axiomsOK`) |
-| identifiers of different kinds | different types: `Principal`, `Image`, `Kernel` (also the other checkers of `checked_by` and `env_require`), `Module`, `Hash`. Thus the model cannot use one kind for a different kind. The bytes also keep them apart: an owner is a hash with its own domain, at fixed places; the zkVM computes image IDs, and receipts bind them (A1); kernel and module IDs are at fixed places of encodings that read back in one way. All hashes have one type. An `env_root` and an interface root are both free bytes in the input. Only the domains (A2) keep them apart, so the model lets the attacker use one for the other |
+| identifiers of different kinds | different types: `Principal`, `Image`, `Kernel` (also the other checkers of `checked_by` and `env_require`), `Module`, `Hash`. Thus the model cannot use one kind for a different kind. The bytes also keep them apart: an owner is a hash with its own domain, at fixed places; the zkVM computes image IDs, and receipts bind them (A1); kernel and module IDs are at fixed places of encodings that read back in one way. All hashes have one type. An `env_root` and an interface root are both free bytes in the input. Only the domains (A5) keep them apart, so the model lets the attacker use one for the other |
 | signatures of the list key on releases | not in the model. Their domain keeps them apart from the signatures on trust lists |
 
 In the model, hashes are numbers. Layer 2 commits the interface leaves with a binding
-commitment (A2, `Commitment`). Layer 3 makes it a Merkle tree with the shape of RFC 9162
+commitment (A5, `Commitment`). Layer 3 makes it a Merkle tree with the shape of RFC 9162
 (`merkle`), whose hashes are injective, with disjoint ranges (`HashLaws`). Names are a
 part of the syntax (`Syntax.Name`). Layer 2 uses only their equality. Layer 3 sorts
 leaves by the hash of the name (`nh`, a parameter of layer 3). Layers 1 and 2 name no
@@ -1317,45 +1332,30 @@ checks the logic of the protocol.
 
 **Results.**
 
-- `margin` (layer 2): under A4, Margin is a refinement of layer 1. Thus all the
-  guarantees of layer 1 are true for Margin. The proof of soundness uses an invariant of the
-  guest, `GoodTree`: a good tree of runs with the approvals (`guest_preserves`).
-- `runs_checked`: a valid receipt of a good image claims only statements that each
-  kernel of its journal checked. `guest_proof_free`: the journal does not change when
-  the proofs change. `Sanity.honest_zk` shows two runs that are different only in
-  their proofs.
-- `checked_true`: under A4, A7, A8 and A9, a statement that a sound kernel checked is
-  true. `shown_true` uses it: the statements that a verifier is shown are true
-  (`ShownTrue`).
-- The model does not use the first rule of A6 (a kernel refuses a module that is not
+- `margin` (layer 2) and `Algorithms.implementation` (layer 3): under A6, each is a
+  refinement of layer 1. Thus P1–P8 are true for Margin. Each proves the facts that
+  layer 1 requires, with a lemma `margin_<fact>`: for example, `margin_claims_checked`
+  uses an invariant of the guest, `GoodTree` (`guest_preserves`).
+- `kernels_sound`, `envBase_true`: under A6, A7 and A8, a sound kernel is sound in the
+  sense of layer 1, and the environment is true. Thus `shown_true`: the statements that
+  a verifier is shown are true (`ShownTrue`).
+- The model does not use the first rule of K6 (a kernel refuses a module that is not
   well scoped). The checks of the guest are sufficient: `namesUnique`, and the part of
   `axiomsOK` that refuses a name that resolves to nothing.
-- `receipts_valid`: each receipt comes from a run, with genuine approvals, and its
-  dependency receipts are valid too (the basis of P4).
-- `verifier_sound`: P1 and P2 for an accepted receipt (`Accepted`). It needs only A4.
-  It is a step of the proof of the goal.
-- `published_true`: the last item of P1, for each semantics that satisfies A8. It is
-  `shown_true`.
-- The properties of Margin are stated for a setting (`Setting`). `published_true` takes
-  all the assumptions together (`Assumptions`). `verifier_sound` takes only A4.
-  `Sanity.toy_assumptions` shows that all the assumptions can be true together.
-- `published_attributed`: an owner in the tree declared each published leaf: the owner
-  of `J`, or an owner in `uses`.
-- `lists_satisfiable`: A4 can be true for each verifier configuration whose pinned
-  entries are correct.
-- `verifier_sound_needed_only`, `published_true_needed_only`: the same properties, for an
-  image and a verifier that do only the necessary checks.
-- `entries_proof_free`, `openings_show_one_leaf`: true by construction.
-- `guest_hides`: two module runs whose inputs are different only in leaf `k` commit
-  journals that are equal after `blind`. `out_attributed`: a run names the owners of
-  its dependencies. `accepts_complete`: the verifier accepts each admitted receipt.
-  These are three of the facts that layer 1 requires.
-- For each check that the properties use, `Sanity/` has an attack without that check.
-  The exception is `policy`: the conclusion of `verifier_sound` restates it
-  (`Accepted.policy`).
-- `Properties.lean` proves the properties without the other checks.
-- `fresh` for each name and `openedClosed` for each source each have an attack on the
-  narrower check.
+- Steps of the proofs (`Steps`, `Spec/Steps.lean`): `verifier_sound` gives P1, P3 and
+  P4 in the terms of layer 2 (`Accepted`), under A6 only. `published_attributed`: an
+  owner in the tree declared each published leaf. `entries_proof_free`: no entry holds
+  a proof.
+- Checks of the design (`Design`): `lists_satisfiable`: A6 can be true for each
+  verifier configuration whose pinned entries are correct. `verifier_sound_needed_only`
+  and `shown_true_needed`: the same results, for an image and a verifier that do only
+  the necessary checks. For each necessary check, `Sanity/` has an attack without that
+  check. The exception is `policy`: the conclusion of `verifier_sound` restates it
+  (`Accepted.policy`). `fresh` for each name and `openedClosed` for each source each
+  have an attack on the narrower check.
+- `Sanity/` shows that the hypotheses can be true: `honest_accepted`,
+  `honest_admitted`, `honest_zk`, `honest_sealed`, `toy_assumptions` (all the
+  assumptions together).
 - There is no `sorry`. The proofs use only the standard axioms of Lean.
 
 `model/README.md` tells what each check is for, what is not in the model, and what the
@@ -1404,7 +1404,7 @@ These parts are not composed yet:
 - the sizes of the hashed input sets: a tree with more than `2^256` leaves has a
   collision. Thus `root_inj` has meaning only for real tree sizes.
 
-A5 is Phase 2: in Phase 2, the Aeneas output of `margin-core` must refine layer 3.
+A4 is Phase 2: in Phase 2, the Aeneas output of `margin-core` must refine layer 3.
 
 Two parts are below layer 3. `margin-core` also implements them:
 
@@ -1421,7 +1421,7 @@ Two parts are below layer 3. `margin-core` also implements them:
 | `owner` is always a key hash. An anonymous owner uses a new key for each build | no special case; a key for each module would show the count of modules |
 | `uses` lists "X by Y" only for modules of other owners | this is a citation, not co-authorship; the count of the owner's own modules stays private |
 | One axiom rule: `ax(d) ⊆ Ax` for each user declaration. User declarations are never axioms (`userKinds`, K4) | the forbidden constants are axioms that are not in `Ax`; one rule for libraries and results; nanoda permits all axioms |
-| No `unsafe` environment openings. No nested blocks in modules (`ce1`) | A4 can vouch only for checked declarations; the names of nested blocks depend on the analysis of the kernel |
+| No `unsafe` environment openings. No nested blocks in modules (`ce1`) | A6 can vouch only for checked declarations; the names of nested blocks depend on the analysis of the kernel |
 | A format version (`ce1`) fixes `Ax`, CE and each format, in each domain. The lists name the version of each entry | an image that reads bytes differently, or that allows other axioms, cannot be combined with roots and journals of a different version |
 | Each name that a user declaration defines is proved absent from the environment, in each run | no user name hides an environment name; environment names in dependency leaves need no tags; built-in names stay the names of the environment |
 | The environment root has a name tree, and commits the sizes of both trees | absence proofs must cover constructors and recursors; the guest checks audit paths against committed sizes |
@@ -1433,7 +1433,7 @@ Two parts are below layer 3. `margin-core` also implements them:
 | A cite approval names no citer | the openings decide who can cite; one signature for each module |
 | The guest computes the interface: exactly the cone of the module's own exports | the prover has no freedom. This is not consent: a cite approval lets the citer publish each entry that it got |
 | Statement-only environment openings carry the header bytes. The guest hashes them and gives them to the kernels | the kernels get exactly what the leaf commits |
-| Lean defines the formats (`Formats/`). The text describes them | encodings are proved to read back in one way only; A2 becomes "no collision among named inputs"; `margin-core` refines this target |
+| Lean defines the formats (`Formats/`). The text describes them | encodings are proved to read back in one way only; A5 becomes "no collision among named inputs"; `margin-core` refines this target |
 | The bytes of CE are left to `margin-core`. The protocol fixes only the requirements for CE | the bytes depend on the exporter and the kernel interface; it is better that the refinement target agrees with the types of the implementation |
 | Each hash and each signed message starts with its domain as a `str` (no bare tag bytes, thus no RFC 9162 `0x00`/`0x01`) | one rule for domain separation, proved one time; from RFC 9162, Margin keeps only the tree shape |
 | Leaves are sorted by name hash. The verifier computes the root again from all public leaves | one check gives the positions and the different names; the index of a private leaf shows nothing about the order of the run |
@@ -1446,7 +1446,7 @@ Two parts are below layer 3. `margin-core` also implements them:
 | Kernel IDs with version, source commit, patch hash and configuration hash | to trust or distrust exact kernel versions over time |
 | `kernels` in the journal, as an intersection over the tree. The kernel policy of the verifier decides | to distrust a kernel needs no revocation |
 | The trust lists are signed as one manifest | an old environment list cannot be combined with a new checker list |
-| One list key (Margin's), and pinned entries instead of `k` of `n` signers | the image ID and `env_root` of each entry can be computed again. A verifier that does not trust the list key, or thinks that it is stolen, computes the entries (`--recheck`), and needs no other signers. It still trusts the code of Margin (A5) and its verifier release, but not the key |
+| One list key (Margin's), and pinned entries instead of `k` of `n` signers | the image ID and `env_root` of each entry can be computed again. A verifier that does not trust the list key, or thinks that it is stolen, computes the entries (`--recheck`), and needs no other signers. It still trusts the code of Margin (A4) and its verifier release, but not the key |
 | Verifiers list non-environment names, and never hide a subterm that mentions one | published definitions and instances change what a statement means, also through notation |
 | Symbolic model on StrandsLean. Receipts are `zk i j`, without the witness as a subterm | one framework now, and for the parts with state later |
 

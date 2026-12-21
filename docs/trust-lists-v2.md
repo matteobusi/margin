@@ -5,7 +5,7 @@ Status: draft, 2026-12-16. Replaces the format in `spec/trust-lists.md` once imp
 ## Role
 
 A receipt proves only that the program with image ID `X` produced journal `J`. Two lists
-say what that means (`L` in `docs/protocol.md`, assumption A4):
+say what that means (`L` in `docs/protocol.md`, assumption A6):
 
 - `checkers.json`: which image IDs are reproducible builds of the Margin guest, and which
   kernels each one contains. Without it, any program could print "theorem T, checked".
@@ -160,7 +160,7 @@ shipped with a release.
   other kernels on the full export, off-chain (for example nanoda natively). The
   verifier's `env_require` policy applies to it, with the same clause rules as
   `require`.
-- **Nested blocks (A4).** Before signing a list, Margin checks, for every pair of a
+- **Nested blocks (A6).** Before signing a list, Margin checks, for every pair of a
   listed image and a listed environment of the same format version, that each kernel of
   the image adds, for every nested inductive block of the environment, exactly the
   `names(d)` its declaration leaf commits. Listing a new image re-checks it against
@@ -230,8 +230,8 @@ one kernel in `J.kernels` is in the clause.
   valid if that kernel satisfies the clause.
 - There are no wildcards and no deny-list: a kernel version is accepted only once it is
   named.
-- The default policy is part of the signed list, and Margin vouches for it (A4).
-  Without the signed list, the release's compiled-in default applies (A4 too).
+- The default policy is part of the signed list, and Margin vouches for it (A6).
+  Without the signed list, the release's compiled-in default applies (A6 too).
   A verifier's own policy (command line) replaces it, with the same format.
 - A policy with no clause, or with an empty clause, is refused.
 
@@ -261,7 +261,7 @@ implements:
   tags).
 
 An operator can add other sources to its configuration, after it examined them; it is
-then responsible for them (A4).
+then responsible for them (A6).
 
 **Pinning.** An operator pins only an entry that it computed again:
 
