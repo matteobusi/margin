@@ -85,7 +85,8 @@ layer 3.
 
 `MarginModel/Sanity/` shows that the properties are not vacuous: an honest execution
 that meets every hypothesis, two runs that differ only in their proofs
-(`Sanity.honest_zk`), and an attack for each check the properties need.
+(`Sanity.honest_zk`), two module runs that differ only in one leaf
+(`Sanity.honest_leaf_hidden`), and an attack for each check the properties need.
 
 ## Properties
 
