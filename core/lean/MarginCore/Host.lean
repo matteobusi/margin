@@ -74,7 +74,6 @@ structure Ideal (N E T D K M : Type) [DeclForm N E T] where
   kernel : K → Kernel
   module : M → Module
   digest_inj : Function.Injective digest
-  kernel_inj : Function.Injective kernel
   module_inj : Function.Injective module
   /-- The allowed axioms, and the standard declarations of the built-in names. -/
   Ax : List N
@@ -90,7 +89,6 @@ structure Ideal (N E T D K M : Type) [DeclForm N E T] where
   /-- A leaf of its name tree: a name's hash, and its declaration's key's. -/
   envName : Hash → Hash → Hash
   envRoot : Hash → ℕ → Hash → ℕ → Hash
-  name_inj : Function.Injective nameHash
   decl_inj : Function.Injective declHash
   envDecl_inj : ∀ {h x a n h' x' a' n'}, envDecl h x a n = envDecl h' x' a' n' →
     h = h' ∧ x = x' ∧ a = a' ∧ n = n'
