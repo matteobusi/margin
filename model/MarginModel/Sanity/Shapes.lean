@@ -138,11 +138,11 @@ end
 
 /-! ## The shapes are executions -/
 
-variable {G : Guest} {KP : Principal → Prop} {Ap : Principal → Msg → Prop} {L : TrustLists} {a : Principal} {i i' i'' : Image}
+variable {G : Guest} {Good : Image → Prop} {KP : Principal → Prop} {Ap : Principal → Msg → Prop} {L : TrustLists} {a : Principal} {i i' i'' : Image}
   {J J' J'' : Journal}
 
-theorem run1_exec (hsign : Ap a (.lists L)) (h4 : Space G KP Ap (sProve i J 4 (.data 0))) :
-    Execution G KP Ap (run1 L a i J) := by
+theorem run1_exec (hsign : Ap a (.lists L)) (h4 : Space G Good KP Ap (sProve i J 4 (.data 0))) :
+    Execution G Good KP Ap (run1 L a i J) := by
   refine ⟨run1_bundle L a i J, fun n hn ↦ ?_⟩
   simp only [Bundle.mem_def, run1, List.mem_cons, List.not_mem_nil, or_false] at hn
   rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -151,9 +151,9 @@ theorem run1_exec (hsign : Ap a (.lists L)) (h4 : Space G KP Ap (sProve i J 4 (.
     | exact .inl (.lists _ _) | exact .inr (.approve _ _ _ hsign)
 
 theorem run2_exec (hsign : Ap a (.lists L))
-    (h4 : Space G KP Ap (sProve i J 4 (.zk i' (.jr J'))))
-    (h6 : Space G KP Ap (sProve i' J' 6 (.data 0))) :
-    Execution G KP Ap (run2 L a i J i' J') := by
+    (h4 : Space G Good KP Ap (sProve i J 4 (.zk i' (.jr J'))))
+    (h6 : Space G Good KP Ap (sProve i' J' 6 (.data 0))) :
+    Execution G Good KP Ap (run2 L a i J i' J') := by
   refine ⟨run2_bundle L a i J i' J', fun n hn ↦ ?_⟩
   simp only [Bundle.mem_def, run2, List.mem_cons, List.not_mem_nil, or_false] at hn
   rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -162,10 +162,10 @@ theorem run2_exec (hsign : Ap a (.lists L))
     | exact .inl (.lists _ _) | exact .inr (.approve _ _ _ hsign)
 
 theorem run3_exec (hsign : Ap a (.lists L))
-    (h4 : Space G KP Ap (sProve i J 4 (.zk i' (.jr J'))))
-    (h6 : Space G KP Ap (sProve i' J' 6 (.zk i'' (.jr J''))))
-    (h7 : Space G KP Ap (sProve i'' J'' 7 (.data 0))) :
-    Execution G KP Ap (run3 L a i J i' J' i'' J'') := by
+    (h4 : Space G Good KP Ap (sProve i J 4 (.zk i' (.jr J'))))
+    (h6 : Space G Good KP Ap (sProve i' J' 6 (.zk i'' (.jr J''))))
+    (h7 : Space G Good KP Ap (sProve i'' J'' 7 (.data 0))) :
+    Execution G Good KP Ap (run3 L a i J i' J' i'' J'') := by
   refine ⟨run3_bundle L a i J i' J' i'' J'', fun n hn ↦ ?_⟩
   simp only [Bundle.mem_def, run3, List.mem_cons, List.not_mem_nil, or_false] at hn
   rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -174,10 +174,10 @@ theorem run3_exec (hsign : Ap a (.lists L))
     | exact .inl (.data _ _) | exact .inl (.lists _ _) | exact .inr (.approve _ _ _ hsign)
 
 theorem runFork_exec (hsign : Ap a (.lists L))
-    (h4 : Space G KP Ap (sProve i J 4 (.pair (.zk i' (.jr J')) (.zk i'' (.jr J'')))))
-    (h6 : Space G KP Ap (sProve i' J' 6 (.data 0)))
-    (h7 : Space G KP Ap (sProve i'' J'' 7 (.data 0))) :
-    Execution G KP Ap (runFork L a i J i' J' i'' J'') := by
+    (h4 : Space G Good KP Ap (sProve i J 4 (.pair (.zk i' (.jr J')) (.zk i'' (.jr J'')))))
+    (h6 : Space G Good KP Ap (sProve i' J' 6 (.data 0)))
+    (h7 : Space G Good KP Ap (sProve i'' J'' 7 (.data 0))) :
+    Execution G Good KP Ap (runFork L a i J i' J' i'' J'') := by
   refine ⟨runFork_bundle L a i J i' J' i'' J'', fun n hn ↦ ?_⟩
   simp only [Bundle.mem_def, runFork, List.mem_cons, List.not_mem_nil, or_false] at hn
   rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
@@ -201,12 +201,12 @@ theorem vNode_run3 : vNode L a i J ∈ run3 L a i J i' J' i'' J'' := by
 signatures and no receipts. -/
 theorem honestProver {id : ℕ} {r x : Msg} (hrun : G.Run i (.pair r x) (.jr J))
     (hsig : ∀ a m, Msg.sig a m ⊏ x → Ap a m) (hzk : ∀ i' d, ¬ Msg.zk i' d ⊏ x) :
-    Space G KP Ap (sProve i J id r) :=
+    Space G Good KP Ap (sProve i J id r) :=
   .inr (.prover i r x (.jr J) id hrun hsig hzk)
 
 /-- The attacker runs image `i` on the message `r` it received. -/
 theorem attackerProve {id : ℕ} {r : Msg} (hrun : G.Run i r (.jr J)) :
-    Space G KP Ap (sProve i J id r) :=
+    Space G Good KP Ap (sProve i J id r) :=
   .inl (.prove i r (.jr J) id hrun)
 
 end MarginModel.Sanity

@@ -28,7 +28,7 @@ journal `J` with leaves `shown`, and `bad` holds. -/
 def Attack (G : Guest) (V : Policy) (vrun : VCheck → Prop)
     (bad : (Principal → Msg → Prop) → Journal → List Entry → Prop) : Prop :=
   ∃ (extra : Principal → Msg → Prop) (B : Bundle Strand), (∀ m, ¬ extra 2 m) ∧
-    Execution G KP0 (Ap extra) B ∧
+    Execution G Good0 KP0 (Ap extra) B ∧
     ∃ L sigs i n0 J shown, (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr J)]), 1⟩ : Node Strand) ∈ B ∧
       (∀ c, vrun c → c.holds P V L sigs i J shown) ∧ bad (Ap extra) J shown
 
@@ -102,12 +102,12 @@ macro "verifier_checks" : tactic => `(tactic| (
 /-- An honest prover whose private witness holds the owner's approval of `J`. -/
 theorem withApproval {G : Guest} {i : Image} {id : ℕ} {r : Msg} {J : Journal}
     (h : G.Run i (.pair r (.sig 1 (approval .publish J))) (.jr J)) :
-    Space G KP0 (Ap (approves J)) (sProve i J id r) :=
+    Space G Good0 KP0 (Ap (approves J)) (sProve i J id r) :=
   honestProver h (fun a m h ↦ by simp [approval] at h; exact .inr ⟨h.1, h.2⟩) (by simp [approval])
 
 /-- An honest prover whose private witness holds nothing. -/
 theorem noApproval {G : Guest} {Ap : Principal → Msg → Prop} {i : Image} {id : ℕ} {r : Msg} {J : Journal}
-    (h : G.Run i (.pair r (.data 0)) (.jr J)) : Space G KP0 Ap (sProve i J id r) :=
+    (h : G.Run i (.pair r (.data 0)) (.jr J)) : Space G Good0 KP0 Ap (sProve i J id r) :=
   honestProver h (by simp) (by simp)
 
 /-! ## Checks of Margin's image
@@ -117,7 +117,7 @@ One run: the final run itself breaks the rule. -/
 /-- The usual ending of a one-run attack that publishes `False`. -/
 theorem oneRunFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J : Journal} {d : Decl}
     (hd : d.stmt = falseStmt)
-    (hrun : Space G KP0 (Ap (approves J)) (sProve 7 J 4 (.data 0)))
+    (hrun : Space G Good0 KP0 (Ap (approves J)) (sProve 7 J 4 (.data 0)))
     (hacc : ∀ c, vrun c → c.holds P V L0 (.sig 2 (.lists L0)) 7 J (shown1 d)) :
     Attack G V vrun ProvesFalse :=
   ⟨approves J, run1 L0 2 7 J, approves_not2 J, run1_exec (.inl ⟨rfl, rfl⟩) hrun,
@@ -304,8 +304,8 @@ def finalOver (d : Journal) (thm : Decl) : Input :=
 /-- The usual ending of a two-run attack that publishes `False`. -/
 theorem twoRunsFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J J' : Journal}
     {i' : Image} {d : Decl} (hd : d.stmt = falseStmt)
-    (h4 : Space G KP0 (Ap (approves J)) (sProve 7 J 4 (.zk i' (.jr J'))))
-    (h6 : Space G KP0 (Ap (approves J)) (sProve i' J' 6 (.data 0)))
+    (h4 : Space G Good0 KP0 (Ap (approves J)) (sProve 7 J 4 (.zk i' (.jr J'))))
+    (h6 : Space G Good0 KP0 (Ap (approves J)) (sProve i' J' 6 (.data 0)))
     (hacc : ∀ c, vrun c → c.holds P V L0 (.sig 2 (.lists L0)) 7 J (shown1 d)) :
     Attack G V vrun ProvesFalse :=
   ⟨approves J, run2 L0 2 7 J i' J', approves_not2 J, run2_exec (.inl ⟨rfl, rfl⟩) h4 h6,

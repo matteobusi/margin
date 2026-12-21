@@ -122,7 +122,7 @@ theorem verify_sound {P : Params σ} {nh : σ.Name → Hash} {V now L sigs i J s
 /-- **The properties hold for the algorithm**: a receipt and signature file that `verify`
 accepts give everything `Properties.verifier_sound` gives. -/
 theorem verify_accepted (X : Setting σ) {nh : σ.Name → Hash} {B : Bundle Strand}
-    (hE : Execution (guest X.P X.Good) X.KP X.Ap B)
+    (hE : Execution (guest X.P X.Good) X.Good X.KP X.Ap B)
     (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) (now : ℕ) (L : TrustLists)
     (sigs : List Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
     (received : Received B (sigsMsg sigs) i J) (h : verify X.P nh X.V now L sigs i J shown = none) :

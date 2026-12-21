@@ -86,7 +86,7 @@ authentic, so it trusts only a good image (`accepts_good`), whose journal keeps
 `GoodTree` (`received_inv`), which gives `Accepted` (`accepted_of_inv`). For an image
 that runs at least the needed checks and a verifier that runs at least the needed ones. -/
 theorem received_accepted (hrun : ∀ c : Check, c.Needed → run c) {V : Policy}
-    (lists : TrustedLists KP Ap Good GoodEnv V) (hE : Execution (guestWith P Good run) KP Ap B)
+    (lists : TrustedLists KP Ap Good GoodEnv V) (hE : Execution (guestWith P Good run) Good KP Ap B)
     {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)}
     (received : Received B sigs i J)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :

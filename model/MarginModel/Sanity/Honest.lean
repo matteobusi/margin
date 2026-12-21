@@ -95,7 +95,7 @@ theorem checksH : ∀ c : Check, c.holds P (.pair (.data 0) (.sig 1 (approval .p
     run_checks
   exact fun c ↦ this c trivial
 
-theorem execH : Execution (guest P Good0) KP0 (Ap apH) (run1 L0 2 7 JH) :=
+theorem execH : Execution (guest P Good0) Good0 KP0 (Ap apH) (run1 L0 2 7 JH) :=
   run1_exec (.inl ⟨rfl, rfl⟩)
     (honestProver (goodRun fun c _ ↦ checksH c)
       (fun a m h ↦ by simp [approval] at h; exact .inr ⟨h.1, h.2⟩) (by simp [approval]))
@@ -131,7 +131,7 @@ nobody is compromised and the list key `2` signs only `L0`, a verifier of format
 `1` that pins nothing, with a non-empty kernel policy (such as `V0`) never accepts a published leaf stating `False`. The attacks drop
 one check each and get one. -/
 theorem no_false {B : Bundle Strand} {extra : Principal → Msg → Prop} (hx : ∀ m, ¬ extra 2 m)
-    (hE : Execution (guest P Good0) KP0 (Ap extra) B) {V : Policy} (hV : V.listKey = 2)
+    (hE : Execution (guest P Good0) Good0 KP0 (Ap extra) B) {V : Policy} (hV : V.listKey = 2)
     (hf : V.format = 1) (hpi : V.pinnedImages = []) (hpe : V.pinnedEnvs = []) {c : List Kernel} (hc : c ∈ V.require) {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal}
     {shown : List Entry} (received : Received B sigs i J)
     (hacc : VAccepts P V L sigs i J shown) : ∀ e ∈ shown, e.stmt ≠ falseStmt :=

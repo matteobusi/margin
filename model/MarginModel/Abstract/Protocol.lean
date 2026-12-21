@@ -7,9 +7,8 @@ and `L`). Read this file first: it is the whole protocol at the level of who sen
 **The goal** (`Refinement`, end of this file): if a verifier accepts a receipt it
 received, the statements it is shown hold. Which images are good (`Good`), what
 statements are and what "hold" means (`Holds`) are parameters; a more concrete layer is a
-`Refinement` for them: it chooses what the verifier checks (`Accepts`), shows that every
-other image is free for the attacker (`attacker`), and proves the goal, in every
-execution. A layer that breaks the protocol cannot prove the goal. Layer 2 (`Spec/`) and
+`Refinement` for them: it chooses what the verifier checks (`Accepts`), and proves the
+goal in every execution, where every image outside `Good` is the attacker's. A layer that breaks the protocol cannot prove the goal. Layer 2 (`Spec/`) and
 layer 3 (`Concrete/`) are such refinements, for the same `Good` and `Holds`.
 
 **The protocol.**
@@ -26,7 +25,8 @@ layer 3 (`Concrete/`) are such refinements, for the same `Good` and `Holds`.
 **The assumptions at this level.**
 
 * A1 (zero knowledge, knowledge soundness): a receipt shows only its journal (`Subterm`),
-  and is made only by running an image on a witness (`Pen.prove`, `Honest.prover`).
+  and a receipt of a good image is made only by running it on a witness (`Pen.prove`,
+  `Honest.prover`). The attacker's own images commit anything (`Pen.forge`).
 * A3 (signatures): only the holder of a key signs with it (`Pen.key`, `Pen.sign`).
 
 A5 (the guest is correct) is not an assumption here: a refinement must prove the goal
@@ -105,7 +105,7 @@ inductive Msg (J L : Type) where
 **Assumption A1 (zero knowledge).** The subterms of `zk i j` are itself and the subterms
 of `j`. The witness is not a subterm: a receipt shows its journal and nothing else.
 (Knowledge soundness, the other half of A1, is the `prove` rule of the attacker: a
-receipt is made only from a witness.) -/
+receipt of a good image is made only from a witness.) -/
 def Subterm (a : Msg J L) : Msg J L → Prop
   | .sig k m => a = .sig k m ∨ Subterm a m
   | .pair g h => a = .pair g h ∨ Subterm a g ∨ Subterm a h
@@ -157,9 +157,10 @@ def approval (p : Purpose) (j : J) : Msg J L :=
 
 /-! ## Guests
 
-A guest is a relation `Run i w j`: "image `i`, run on witness `w`, commits `j`". Any image
-may be run, the attacker's own included; the only fact about all images is that a
-journal is plain data. -/
+A guest is a relation `Run i w j`: "image `i`, run on witness `w`, commits `j`". The
+only fact about all images is that a journal is plain data. A layer chooses the guest
+and the *good* images (`Good`): those that run the layer's guest (A5). Every other image
+is the attacker's: it commits anything (`Pen.forge`), whatever the guest says. -/
 
 structure Guest (J L : Type) where
   Run : Image → Msg J L → Msg J L → Prop
@@ -167,30 +168,34 @@ structure Guest (J L : Type) where
 
 /-! ## Roles -/
 
-/-- The attacker (penetrator strands). `KP a`: the key of `a` is compromised.
+/-- The attacker (penetrator strands). `KP a`: the key of `a` is compromised. `Good`: the
+images that run the guest; the attacker builds and runs any other image.
 
 **Assumption A3 (unforgeable signatures).** The only way to make `sig a m` is `sign`,
 which needs `priv a`; only `key` emits `priv a`, and only when `a` is compromised. -/
-inductive Pen (G : Guest J L) (KP : Principal → Prop) : Strand J L → Prop
+inductive Pen (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop) : Strand J L → Prop
   /-- Say any data, journal or trust list. -/
-  | data (d i : ℕ) : Pen G KP (i, [⊕ .data d])
-  | jr (j : J) (i : ℕ) : Pen G KP (i, [⊕ .jr j])
-  | lists (l : L) (i : ℕ) : Pen G KP (i, [⊕ .lists l])
+  | data (d i : ℕ) : Pen G Good KP (i, [⊕ .data d])
+  | jr (j : J) (i : ℕ) : Pen G Good KP (i, [⊕ .jr j])
+  | lists (l : L) (i : ℕ) : Pen G Good KP (i, [⊕ .lists l])
   /-- Drop, copy, pair and split messages. -/
-  | flush (g : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ g])
-  | tee (g : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ g, ⊕ g, ⊕ g])
-  | cat (g h : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ g, ⊖ h, ⊕ .pair g h])
-  | sep (g h : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .pair g h, ⊕ g, ⊕ h])
+  | flush (g : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ g])
+  | tee (g : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ g, ⊕ g, ⊕ g])
+  | cat (g h : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ g, ⊖ h, ⊕ .pair g h])
+  | sep (g h : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ .pair g h, ⊕ g, ⊕ h])
   /-- Use the key of a compromised principal; sign with any key it has. -/
-  | key (a : Principal) (i : ℕ) : KP a → Pen G KP (i, [⊕ .priv a])
-  | sign (a : Principal) (m : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .priv a, ⊖ m, ⊕ .sig a m])
+  | key (a : Principal) (i : ℕ) : KP a → Pen G Good KP (i, [⊕ .priv a])
+  | sign (a : Principal) (m : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ .priv a, ⊖ m, ⊕ .sig a m])
   /-- Compute the salt of any leaf from a run's salt. -/
-  | leafSalt (m k i : ℕ) : Pen G KP (i, [⊖ .salt m, ⊕ .leafSalt m k])
+  | leafSalt (m k i : ℕ) : Pen G Good KP (i, [⊖ .salt m, ⊕ .leafSalt m k])
   /-- Read the message of a signature, the journal of a receipt. -/
-  | unsign (a : Principal) (m : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .sig a m, ⊕ m])
-  | journal (img : Image) (j : Msg J L) (i : ℕ) : Pen G KP (i, [⊖ .zk img j, ⊕ j])
+  | unsign (a : Principal) (m : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ .sig a m, ⊕ m])
+  | journal (img : Image) (j : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ .zk img j, ⊕ j])
   /-- Prove: run any image on a witness it has, and make the receipt. -/
-  | prove (img : Image) (w j : Msg J L) (i : ℕ) : G.Run img w j → Pen G KP (i, [⊖ w, ⊕ .zk img j])
+  | prove (img : Image) (w j : Msg J L) (i : ℕ) : G.Run img w j → Pen G Good KP (i, [⊖ w, ⊕ .zk img j])
+  /-- Prove with an image of its own: one that is not good commits any plain journal. -/
+  | forge (img : Image) (w j : Msg J L) (i : ℕ) : ¬ Good img → Plain j →
+      Pen G Good KP (i, [⊖ w, ⊕ .zk img j])
 
 /-- The honest roles. `Ap a m`: principal `a` decides to sign `m` (an owner approves a
 journal; Margin's list key signs trust lists).
@@ -220,14 +225,15 @@ inductive Honest (G : Guest J L) (Ap : Principal → Msg J L → Prop) : Strand 
 
 /-- The strand space: every strand of an execution (a bundle) is the attacker's or an
 honest role. -/
-def Space (G : Guest J L) (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop) (s : Strand J L) : Prop :=
-  Pen G KP s ∨ Honest G Ap s
+def Space (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop)
+    (Ap : Principal → Msg J L → Prop) (s : Strand J L) : Prop :=
+  Pen G Good KP s ∨ Honest G Ap s
 
 /-- An execution: a bundle (a finite, causally well-formed set of strand nodes in which
 every message received was sent) whose strands are all attacker or honest strands. -/
-def Execution (G : Guest J L) (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop)
-    (B : Bundle (Strand J L)) : Prop :=
-  IsBundle B ∧ BundleInSS B (Space G KP Ap)
+def Execution (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop)
+    (Ap : Principal → Msg J L → Prop) (B : Bundle (Strand J L)) : Prop :=
+  IsBundle B ∧ BundleInSS B (Space G Good KP Ap)
 
 /-- Message `t` is seen in execution `B`: it occurs inside a message sent or received. -/
 def Seen (B : Bundle (Strand J L)) (t : Msg J L) : Prop :=
@@ -245,19 +251,21 @@ by that principal. -/
 def Authentic (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop) (m : Msg J L) : Prop :=
   ∀ a x, Msg.sig a x ⊏ m → ¬ KP a → Ap a x
 
-/-- A message `j` is valid for image `i`: some witness `w` makes `i` commit it; the
-signatures in `w` are authentic; and every receipt of image `i` in `w` is valid too. -/
-inductive Valid (G : Guest J L) (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop) (i : Image) :
-    Msg J L → Prop
+/-- A message `j` is valid for image `i`: either some witness `w` makes `i` commit it, the
+signatures in `w` are authentic, and every receipt of image `i` in `w` is valid too; or
+`i` is not good, and `j` is plain. -/
+inductive Valid (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop)
+    (Ap : Principal → Msg J L → Prop) (i : Image) : Msg J L → Prop
   | mk (w j : Msg J L) : G.Run i w j → Authentic KP Ap w →
-      (∀ d, Msg.zk i d ⊏ w → Valid G KP Ap i d) → Valid G KP Ap i j
+      (∀ d, Msg.zk i d ⊏ w → Valid G Good KP Ap i d) → Valid G Good KP Ap i j
+  | forged (j : Msg J L) : ¬ Good i → Plain j → Valid G Good KP Ap i j
 
 /-! ## The contract
 
 What every layer below must give. A layer is given:
 
 * `Good`: the images that run the layer's guest (A5). Every other image is the
-  attacker's.
+  attacker's (`Pen.forge`).
 * What statements are (`Stmt`), and what it is for statements to hold (`Holds j shown`:
   the statements `shown`, read in the context of journal `j`, are true).
 
@@ -267,21 +275,16 @@ These are parameters, not choices of the layer: the layer cannot weaken them. -/
 decisions `Ap`, good images `Good`, and meaning `Holds`. It chooses the verifier's
 decision `Accepts a shown sigs i j`: on its local inputs `a` (of type `A`), the
 statements `shown` it is shown, the signatures `sigs` it received, and the receipt
-`zk i (jr j)`. It proves:
-
-* `attacker`: the guest does not weaken the attacker. An image outside `Good` commits
-  any plain journal, on any witness.
-* `sound`, the goal: in every execution, if a verifier received `sigs` and
-  `zk i (jr j)` and accepts them, the shown statements hold.
+`zk i (jr j)`. It proves the goal (`sound`): in every execution, if a verifier received
+`sigs` and `zk i (jr j)` and accepts them, the shown statements hold.
 
 How the layer proves `sound` is its own business (layer 2 uses an invariant of its
 guest). The contract says nothing about completeness: a verifier that accepts nothing
 is sound. `Sanity/` checks that honest runs are accepted. -/
-structure Refinement (G : Guest J L) (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop)
-    (Good : Image → Prop) {Stmt : Type} (Holds : J → List Stmt → Prop) (A : Type) where
+structure Refinement (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop)
+    (Ap : Principal → Msg J L → Prop) {Stmt : Type} (Holds : J → List Stmt → Prop) (A : Type) where
   Accepts : A → List Stmt → Msg J L → Image → J → Prop
-  attacker : ∀ i w j, ¬ Good i → Plain j → G.Run i w j
-  sound : ∀ {B : Bundle (Strand J L)}, Execution G KP Ap B → ∀ a shown sigs i j,
+  sound : ∀ {B : Bundle (Strand J L)}, Execution G Good KP Ap B → ∀ a shown sigs i j,
     Received B sigs i j → Accepts a shown sigs i j → Holds j shown
 
 end MarginModel.Abstract

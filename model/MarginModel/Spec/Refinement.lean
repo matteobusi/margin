@@ -37,9 +37,8 @@ def ShownTrue (X : Setting σ) (J : Journal) (shown : List (Entry σ)) : Prop :=
 /-- **Margin refines the protocol**, with only the checks the proof needs: an image that
 runs them, and a verifier that runs them on its trust lists. -/
 def marginNeeded (X : Setting σ) :
-    Refinement (guestWith X.P X.Good Check.Needed) X.KP X.Ap X.Good (ShownTrue X) TrustLists where
+    Refinement (guestWith X.P X.Good Check.Needed) X.Good X.KP X.Ap (ShownTrue X) TrustLists where
   Accepts L shown sigs i J := ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown
-  attacker _ _ _ hi hj := ⟨hj, fun h ↦ absurd h hi⟩
   sound hE _ _ _ _ _ received hacc _ _ A :=
     accepted_true A (received_accepted (fun _ h ↦ h) A.lists hE received hacc)
 
@@ -47,11 +46,10 @@ def marginNeeded (X : Setting σ) :
 as one with the needed checks does, and its verifier (`VAccepts`) accepts only what one
 with the needed checks accepts. -/
 def margin (X : Setting σ) :
-    Refinement (guest X.P X.Good) X.KP X.Ap X.Good (ShownTrue X) TrustLists :=
+    Refinement (guest X.P X.Good) X.Good X.KP X.Ap (ShownTrue X) TrustLists :=
   (marginNeeded X).restrict id (fun L shown sigs i J ↦ VAccepts X.P X.V L sigs i J shown)
     (fun _ _ _ h ↦ ⟨h.1, fun hi ↦
       let ⟨J, hj, inp, hJ, hc⟩ := h.2 hi; ⟨J, hj, inp, hJ, fun c _ ↦ hc c trivial⟩⟩)
-    (fun _ _ _ hi hj ↦ ⟨hj, fun h ↦ absurd h hi⟩)
     (fun _ _ _ _ _ h c _ ↦ h c)
 
 end MarginModel

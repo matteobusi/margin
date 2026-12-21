@@ -74,7 +74,7 @@ theorem exists_mpt {B : Bundle (Strand J L)} (hB : IsBundle B) (p : Msg J L → 
   obtain ⟨m, hin, hmin⟩ := exists_minimal_bundle hB hne
   exact ⟨m, (N_iff_inC_p.mp hin).1, minimal_N_then_mpt hB rfl hin hmin⟩
 
-variable {G : Guest J L} {KP : Principal → Prop} {Ap : Principal → Msg J L → Prop} {B : Bundle (Strand J L)}
+variable {G : Guest J L} {Good : Image → Prop} {KP : Principal → Prop} {Ap : Principal → Msg J L → Prop} {B : Bundle (Strand J L)}
 
 /-- The first node of a strand is in the bundle with any later node. -/
 theorem first_mem (hB : IsBundle B) {s : Strand J L} {k : ℕ} (hm : (⟨s, k⟩ : Node (Strand J L)) ∈ B)
@@ -84,7 +84,7 @@ theorem first_mem (hB : IsBundle B) {s : Strand J L} {k : ℕ} (hm : (⟨s, k⟩
 /-! ### Keys and signatures -/
 
 /-- An uncompromised signing key never occurs in a bundle. -/
-theorem key_secret (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : Principal}
+theorem key_secret (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) {a : Principal}
     (ha : ¬ KP a) : ∀ n ∈ B, ¬ Msg.priv a ⊏ unsTerm n := by
   intro n hn hk
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.priv a ⊏ ·) hn hk
@@ -93,6 +93,9 @@ theorem key_secret (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : Pr
     | prove _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       exact (G.run_plain hr).not_priv hmpt.2.1
+    | forge _ _ _ _ _ hj =>
+      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
+      exact hj.not_priv hmpt.2.1
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
   · cases hhon with
     | prover _ _ _ _ _ hr =>
@@ -101,7 +104,7 @@ theorem key_secret (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : Pr
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
 
 /-- A signature of an uncompromised principal that occurs in a bundle was approved. -/
-theorem sig_approved (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : Principal} {m : Msg J L}
+theorem sig_approved (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) {a : Principal} {m : Msg J L}
     (ha : ¬ KP a) {n : Node (Strand J L)} (hn : n ∈ B) (hs : Msg.sig a m ⊏ unsTerm n) : Ap a m := by
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.sig a m ⊏ ·) hn hs
   rcases hS _ hm with hpen | hhon
@@ -109,6 +112,9 @@ theorem sig_approved (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : 
     | prove _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       exact absurd hmpt.2.1 (G.run_plain hr).not_sig
+    | forge _ _ _ _ _ hj =>
+      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
+      exact absurd hmpt.2.1 hj.not_sig
     | sign a' m' i' =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       obtain ⟨hnot, ⟨rfl, -⟩ | h, rfl⟩ := hmpt
@@ -131,16 +137,16 @@ theorem sig_approved (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {a : 
 /-! ### Receipts are valid (the basis of P4) -/
 
 /-- **P1 + P2 + P4.** Every receipt that occurs in a bundle is valid. -/
-theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (i : Image) :
-    ∀ n ∈ B, ∀ j, Msg.zk i j ⊏ unsTerm n → Valid G KP Ap i j := by
+theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) (i : Image) :
+    ∀ n ∈ B, ∀ j, Msg.zk i j ⊏ unsTerm n → Valid G Good KP Ap i j := by
   intro n hn j hj
   by_contra hv
-  let p : Msg J L → Prop := fun t ↦ ∃ j, Msg.zk i j ⊏ t ∧ ¬ Valid G KP Ap i j
+  let p : Msg J L → Prop := fun t ↦ ∃ j, Msg.zk i j ⊏ t ∧ ¬ Valid G Good KP Ap i j
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB p hn ⟨j, hj, hv⟩
   -- a run whose signatures are approved and that is not valid has an invalid receipt in
   -- its witness
   have hdep : ∀ w j, G.Run i w j → (∀ a m, Msg.sig a m ⊏ w → ¬ KP a → Ap a m) →
-      ¬ Valid G KP Ap i j → p w := fun w j hr hsig hnv ↦ by
+      ¬ Valid G Good KP Ap i j → p w := fun w j hr hsig hnv ↦ by
     by_contra hpw
     exact hnv (.mk w j hr hsig fun d hd ↦ by_contra fun hdv ↦ hpw ⟨d, hd, hdv⟩)
   rcases hS _ hm with hpen | hhon
@@ -154,6 +160,12 @@ theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (i :
           (fun a m hs ha ↦ sig_approved hB hS ha h0 hs) hnv
         exact hdv (hall d hd)
       · exact (G.run_plain hr).not_zk hx
+    | forge img w j' _ hg hj =>
+      simp [Mpt, Mpti, p, SignedTerm.IsPositive] at hmpt
+      obtain ⟨-, ⟨x, hx, hnv⟩, rfl⟩ := hmpt
+      rcases hx with ⟨rfl, rfl⟩ | hx
+      · exact hnv (.forged _ hg hj)
+      · exact hj.not_zk hx
     | _ => simp [Mpt, Mpti, p, SignedTerm.IsPositive] at hmpt <;> aesop
   · cases hhon with
     | prover img r x j' _ hr hgen hx =>
@@ -179,7 +191,7 @@ theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (i :
 
 /-- A secret atom (a proof the honest prover keeps in its private witness `x`)
 never occurs in a bundle, although the prover publishes receipts over it. -/
-theorem proofs_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (y : ℕ) :
+theorem proofs_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) (y : ℕ) :
     ∀ n ∈ B, ¬ Msg.sec y ⊏ unsTerm n := by
   intro n hn hy
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.sec y ⊏ ·) hn hy
@@ -188,6 +200,9 @@ theorem proofs_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (y
     | prove _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       exact (G.run_plain hr).not_sec hmpt.2.1
+    | forge _ _ _ _ _ hj =>
+      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
+      exact hj.not_sec hmpt.2.1
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
   · cases hhon with
     | prover _ _ _ _ _ hr =>
@@ -199,7 +214,7 @@ theorem proofs_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (y
 
 /-- No run's salt is ever sent: its owner keeps it, and a receipt does not show its
 witness (A1). -/
-theorem salt_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (m : ℕ) :
+theorem salt_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) (m : ℕ) :
     ∀ n ∈ B, ¬ Msg.salt m ⊏ unsTerm n := by
   intro n hn hy
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.salt m ⊏ ·) hn hy
@@ -208,6 +223,9 @@ theorem salt_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (m :
     | prove _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       exact (G.run_plain hr).not_salt hmpt.2.1
+    | forge _ _ _ _ _ hj =>
+      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
+      exact hj.not_salt hmpt.2.1
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
   · cases hhon with
     | prover _ _ _ _ _ hr =>
@@ -216,7 +234,7 @@ theorem salt_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) (m :
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
 
 /-- A leaf's salt that occurs in a bundle was sent by an opening of that leaf. -/
-theorem leafSalt_opened (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {m k : ℕ}
+theorem leafSalt_opened (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) {m k : ℕ}
     {n : Node (Strand J L)} (hn : n ∈ B) (hy : Msg.leafSalt m k ⊏ unsTerm n) :
     ∃ i, (⟨(i, [⊕ .leafSalt m k]), 0⟩ : Node (Strand J L)) ∈ B := by
   obtain ⟨⟨s, j⟩, hm, hmpt⟩ := exists_mpt hB (Msg.leafSalt m k ⊏ ·) hn hy
@@ -225,6 +243,9 @@ theorem leafSalt_opened (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {m
     | prove _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       exact absurd hmpt.2.1 (G.run_plain hr).not_leafSalt
+    | forge _ _ _ _ _ hj =>
+      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
+      exact absurd hmpt.2.1 hj.not_leafSalt
     | leafSalt m' k' i' =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       obtain ⟨-, -, rfl⟩ := hmpt
@@ -244,7 +265,7 @@ theorem leafSalt_opened (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {m
 /-! ### What a verifier receives -/
 
 /-- The signatures a verifier receives are authentic: they occur in the bundle. -/
-theorem received_authentic (hE : Execution G KP Ap B) {sigs : Msg J L} {i : Image} {j : J}
+theorem received_authentic (hE : Execution G Good KP Ap B) {sigs : Msg J L} {i : Image} {j : J}
     (h : Received B sigs i j) : Authentic KP Ap sigs :=
   let ⟨_, hn⟩ := h
   fun _ _ hs hk ↦ sig_approved hE.1 hE.2 hk (first_mem hE.1 hn Nat.one_pos) hs
@@ -253,11 +274,12 @@ theorem received_authentic (hE : Execution G KP Ap B) {sigs : Msg J L} {i : Imag
 
 /-- A guest that runs only as `G` does has no more strands than `G`. -/
 theorem Space.mono {G' : Guest J L} (runs : ∀ i w j, G'.Run i w j → G.Run i w j)
-    {s : Strand J L} (h : Space G' KP Ap s) : Space G KP Ap s := by
+    {s : Strand J L} (h : Space G' Good KP Ap s) : Space G Good KP Ap s := by
   rcases h with h | h
   · refine .inl ?_
     cases h with
     | prove img w j i hr => exact .prove img w j i (runs _ _ _ hr)
+    | forge img w j i hg hj => exact .forge img w j i hg hj
     | _ => constructor <;> assumption
   · refine .inr ?_
     cases h with
@@ -266,22 +288,19 @@ theorem Space.mono {G' : Guest J L} (runs : ∀ i w j, G'.Run i w j → G.Run i 
 
 /-- An execution with a guest that runs only as `G` does is an execution with `G`. -/
 theorem Execution.mono {G' : Guest J L} (runs : ∀ i w j, G'.Run i w j → G.Run i w j)
-    (hE : Execution G' KP Ap B) : Execution G KP Ap B :=
+    (hE : Execution G' Good KP Ap B) : Execution G Good KP Ap B :=
   ⟨hE.1, fun n hn ↦ Space.mono runs (hE.2 n hn)⟩
 
-/-- **Refining a refinement**: a guest `G'` that runs only as `G` does, and whose images
-outside `Good` commit any plain journal, and a verifier `Accepts'` that accepts only what
-`R`'s accepts (its inputs read by `f`), refine the protocol for the same `Good` and
-`Holds`. -/
-def Refinement.restrict {Good : Image → Prop} {Stmt : Type} {Holds : J → List Stmt → Prop}
-    {A : Type} (R : Refinement G KP Ap Good Holds A) {G' : Guest J L} {A' : Type} (f : A' → A)
+/-- **Refining a refinement**: a guest `G'` that runs only as `G` does, and a verifier
+`Accepts'` that accepts only what `R`'s accepts (its inputs read by `f`), refine the
+protocol for the same `Good` and `Holds`. -/
+def Refinement.restrict {Stmt : Type} {Holds : J → List Stmt → Prop}
+    {A : Type} (R : Refinement G Good KP Ap Holds A) {G' : Guest J L} {A' : Type} (f : A' → A)
     (Accepts' : A' → List Stmt → Msg J L → Image → J → Prop)
     (runs : ∀ i w j, G'.Run i w j → G.Run i w j)
-    (attacker : ∀ i w j, ¬ Good i → Plain j → G'.Run i w j)
     (accepts : ∀ a shown sigs i j, Accepts' a shown sigs i j → R.Accepts (f a) shown sigs i j) :
-    Refinement G' KP Ap Good Holds A' where
+    Refinement G' Good KP Ap Holds A' where
   Accepts := Accepts'
-  attacker := attacker
   sound hE a shown sigs i j hr ha :=
     R.sound (hE.mono runs) (f a) shown sigs i j hr (accepts a shown sigs i j ha)
 

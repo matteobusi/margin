@@ -65,7 +65,7 @@ of the owner and of every other owner whose modules were used, a good tree of ru
 every kernel `J` lists, with every other owner in it listed in `uses` (P2), leaves that
 are exactly the final interface, and (under A6) leaves that mean what the kernels
 checked. -/
-theorem verifier_sound (X : Setting σ) (hE : Execution (guest X.P X.Good) X.KP X.Ap B)
+theorem verifier_sound (X : Setting σ) (hE : Execution (guest X.P X.Good) X.Good X.KP X.Ap B)
     (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) (L : TrustLists) (sigs : Msg)
     (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : VAccepts X.P X.V L sigs i J shown) :
@@ -77,7 +77,7 @@ tree whose owner is the journal's owner or an owner listed in `uses`, and so (wi
 `Accepted.uses_approved`) an owner who approved a module of theirs, in whose tree the
 run lies, being cited, if uncompromised. (Attribution is to owners: which of an owner's
 modules is not stated.) A leaf is never a declaration nobody in the tree made. -/
-theorem published_attributed (X : Setting σ) (hE : Execution (guest X.P X.Good) X.KP X.Ap B)
+theorem published_attributed (X : Setting σ) (hE : Execution (guest X.P X.Good) X.Good X.KP X.Ap B)
     (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) (L : TrustLists) (sigs : Msg)
     (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : VAccepts X.P X.V L sigs i J shown) :
@@ -97,7 +97,7 @@ under all the assumptions (`Assumptions`: A4, A6–A9 for the kernels in `Sound`
 environments), every published leaf holds, its names read as a reader reads them: as the
 environment's declarations, or as the other published leaves. -/
 theorem published_true (X : Setting σ) (S : Semantics σ) (Sound : Kernel → Prop)
-    (A : Assumptions X S Sound) (hE : Execution (guest X.P X.Good) X.KP X.Ap B)
+    (A : Assumptions X S Sound) (hE : Execution (guest X.P X.Good) X.Good X.KP X.Ap B)
     (L : TrustLists) (sigs : Msg) (i : Image) (J : Journal)
     (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : VAccepts X.P X.V L sigs i J shown) :
@@ -124,7 +124,7 @@ Both properties hold for an image that skips the checks `depsPrivate`, `depsUsed
 `Sanity/` breaks a property without each of the other checks. -/
 
 theorem verifier_sound_needed_only (X : Setting σ)
-    (hE : Execution (guestWith X.P X.Good Check.Needed) X.KP X.Ap B)
+    (hE : Execution (guestWith X.P X.Good Check.Needed) X.Good X.KP X.Ap B)
     (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) (L : TrustLists) (sigs : Msg)
     (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown) :
@@ -132,7 +132,7 @@ theorem verifier_sound_needed_only (X : Setting σ)
   received_accepted (fun _ h ↦ h) lists hE received hacc
 
 theorem published_true_needed_only (X : Setting σ) (S : Semantics σ) (Sound : Kernel → Prop)
-    (A : Assumptions X S Sound) (hE : Execution (guestWith X.P X.Good Check.Needed) X.KP X.Ap B)
+    (A : Assumptions X S Sound) (hE : Execution (guestWith X.P X.Good Check.Needed) X.Good X.KP X.Ap B)
     (L : TrustLists) (sigs : Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
     (received : Received B sigs i J)
     (hacc : ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown) :

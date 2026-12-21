@@ -15,9 +15,9 @@ the copy on this branch is an older draft) as a strand space, on top of
 **Layer 1 is the contract.** Its goal: in every execution, if a verifier accepts a
 receipt it received, the statements it is shown hold. Which images are good (`Good`),
 what statements are and what "hold" means (`Holds`) are parameters of the contract, not
-choices of a layer. A `Refinement` for them chooses the verifier's decision (`Accepts`),
-shows that its guest does not weaken the attacker (`attacker`: an image outside `Good`
-commits any plain journal), and proves the goal (`sound`).
+choices of a layer. Every image outside `Good` is the attacker's: it commits any plain
+journal (`Pen.forge`), whatever the guest says. A `Refinement` for them chooses the
+verifier's decision (`Accepts`) and proves the goal (`sound`).
 
 **Each lower layer is a refinement for the same `Good` and `Holds`.** Layer 2 fixes `Holds` as
 `ShownTrue` (`Spec/Refinement.lean`: true in every semantics, and for every set of
@@ -79,7 +79,7 @@ Layer 1, for any guest (`Abstract.Properties`):
 |---|---|
 | `keys_secret` | the key of an uncompromised principal is never seen |
 | `signatures_authentic` | a seen signature of an uncompromised principal was approved by it |
-| `receipts_valid` (the basis of P4) | every seen receipt is valid, for any image: a run made it, its approvals are genuine, its dependency receipts are valid. P1 and P2 for an accepted receipt are `verifier_sound` |
+| `receipts_valid` (the basis of P4) | every seen receipt is valid, for any image: a run made it, its approvals are genuine, its dependency receipts are valid; or the image is not good (the attacker's). P1 and P2 for an accepted receipt are `verifier_sound` |
 | `received_authentic` | the signatures a verifier receives are authentic |
 | `proofs_not_transmitted` | the proofs a prover keeps are never sent (by construction of the roles; weaker than P3, indistinguishability, which is not proved) |
 | `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened, given a fresh salt per run (by construction of the roles; that roots and proofs hide the other leaves is not modelled) |
