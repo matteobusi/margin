@@ -1199,11 +1199,11 @@ The model is a strand space in Lean, on top of
 `model/strands`, in `model/`. Read these files in this order:
 
 1. Layer 1, in `model/MarginModel/Abstract/`:
-   - `Protocol.lean`: the protocol as a strand space, on one page. Journals and trust
-     lists are abstract. At the end, `Refinement`: what a more concrete layer must
-     prove;
+   - `Protocol.lean`: the protocol as a strand space, on one page. Journals, trust
+     lists and statements are abstract. At the end, `Refinement`: the goal that a more
+     concrete layer must prove;
    - `Properties.lean`: the properties of the abstract protocol. They are true for each
-     guest and each refinement.
+     guest, and thus for each refinement.
 2. Layer 2, in `model/MarginModel/Spec/`:
    - `Data.lean`: statements, names, declarations, journals, trust lists, the
      commitment;
@@ -1211,7 +1211,8 @@ The model is a strand space in Lean, on top of
      image keeps (`GoodTree`);
    - `Verifier.lean`: the checks of the verifier (`VCheck`), and the trust lists (A4);
    - `Meaning.lean`: kernels, what statements mean, and `Accepted`;
-   - `Refinement.lean`: layer 2 as a refinement of layer 1 (`margin`);
+   - `Refinement.lean`: what "the statements hold" means in layer 2 (`ShownTrue`), and
+     layer 2 as a refinement of layer 1 (`margin`);
    - `Properties.lean`: the properties of Margin. Lean checks each against its proof.
 
    `model/MarginModel/Spec.lean` gives this order.
@@ -1271,18 +1272,16 @@ checks the logic of the protocol.
 
 **Results.**
 
-- `accepted_goal` (layer 1): for each refinement, a receipt that a verifier receives
-  and accepts gives the goal of the refinement. This is the property of the abstract
-  protocol.
-- `margin` (layer 2): Margin is a refinement of layer 1. Its invariant is `GoodTree`, a
-  good tree of runs with the approvals (`guest_preserves`). Its goal is `Accepted`, and
-  the truth of the published statements under the assumptions.
+- `margin` (layer 2): Margin is a refinement of layer 1. It proves the goal of layer 1
+  for `ShownTrue`: the published statements are true under the assumptions. The proof
+  uses an invariant of the guest, `GoodTree`: a good tree of runs with the approvals
+  (`guest_preserves`).
 - `receipts_valid`: each receipt comes from a run, with genuine approvals, and its
   dependency receipts are valid too (the basis of P4).
-- `verifier_sound`: P1 and P2 for an accepted receipt. It is `accepted_goal` for
-  `margin`.
+- `verifier_sound`: P1 and P2 for an accepted receipt (`Accepted`). It needs only A4.
+  It is a step of the proof of the goal.
 - `published_true`: the last item of P1, for each semantics that satisfies A8. It is
-  also `accepted_goal` for `margin`.
+  the goal of layer 1 for `margin`.
 - The properties of Margin are stated for a setting (`Setting`). `published_true` takes
   all the assumptions together (`Assumptions`). `verifier_sound` takes only A4.
   `Sanity.toy_assumptions` shows that all the assumptions can be true together.
@@ -1307,24 +1306,24 @@ model and the independent reviews found.
 
 **Layers.** The model has three layers. Each layer is a folder:
 
-- Layer 1: the abstract protocol (`Abstract/`). It is the contract. A refinement gives
-  the good images, their invariant, the decision of the verifier and the goal. It
-  proves three obligations: good images keep the invariant (A5), the verifier trusts
-  only good images, and the invariant gives the goal. Layer 1 proves one time that, in
-  each execution, an accepted receipt gives the goal (`accepted_goal`).
-- Layer 2: Margin's protocol (`Spec/`). It is a refinement of layer 1 (`margin`). Its
-  properties come only from `accepted_goal`.
+- Layer 1: the abstract protocol (`Abstract/`). It is the contract. Its goal: in each
+  execution, if a verifier accepts a receipt that it received, the statements that it
+  is shown hold. What "hold" means (`Holds`) is a parameter of the contract. A layer
+  cannot change it. A refinement gives the decision of the verifier (`Accepts`), and
+  proves the goal for it (`sound`).
+- Layer 2: Margin's protocol (`Spec/`). It sets `Holds` to `ShownTrue`. It is a
+  refinement of layer 1 (`margin`). Its proof uses an invariant of the guest
+  (`GoodTree`). The invariant is not part of the contract.
 - Layer 3: the concrete protocol (`Concrete/`). It has the roles as algorithms that
   run (`Algorithms/`), the bytes (`Formats/`), and lemmas between them (`Link/`).
 
 The algorithms are a refinement of `margin` (`Algorithms.implementation`). Layer 2's
 guest can commit each journal that `run` commits. Layer 2's verifier accepts each
-journal that `verify` accepts. Thus `accepted_goal` gives the properties for the
-algorithms (`Algorithms.system_sound`, `Algorithms.system_true`). `run` commits an
+journal that `verify` accepts. Thus the algorithms prove the goal for the same
+`ShownTrue` (`Algorithms.system_true`), and `Accepted` (`Algorithms.system_sound`). `run` commits an
 honest input (`Algorithms.run_complete`). The attacker exists only in layer 1.
 
-If a lower layer does not obey the protocol, it cannot prove its obligations. Then it
-has no properties.
+If a lower layer does not obey the protocol, it cannot prove the goal.
 
 `Link/` has component lemmas. They are a part of a proof that layer 2 follows from the
 formats:
