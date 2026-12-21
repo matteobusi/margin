@@ -1027,7 +1027,7 @@ This needs a `salt` with 32 random bytes that is new for each run. It also needs
 the leaves). The model does not prove A3. A symbolic model can only assume it, as it
 assumes A1. Only P7 uses A3. In the model, A3 is a hypothesis of P7
 (`KeysHide`): two journals look the same if they are equal after `blind m ks` and nobody
-sees the keys `sealKey m k`, for `k` in `ks`. For Margin, `blind` removes the leaves with
+sees the seed `m` or the keys `sealKey m k`, for `k` in `ks`. For Margin, `blind` removes the leaves with
 these keys from each root in the journal.
 
 **A4 Guest.** The guest is correct (a lemma of Phase 2):
@@ -1177,10 +1177,13 @@ commits a proof. Thus no opening confirms a guess about a proof.
 
 **P7 Hiding.** Let two runs have the same view, except for a set of private leaves: their
 own leaves, or leaves of the modules that they use. These leaves can be different in all
-things, also in their names. If nobody opens these leaves, nobody sees their salts, and
-the two journals are the same without these leaves. Thus a person cannot see a
+things, also in their names. If nobody opens these leaves, and nobody steals the `salt`
+of their run, nobody sees their salts. The two journals are the same without these
+leaves. Thus a person cannot see a
 difference between the two runs (A3). P7 says nothing about a leaf that its owner opened
-to one person and not to another person.
+to one person and not to another person. With a stolen `salt`, a person can
+confirm guesses about the leaves of the runs with that `salt`, and of no other run. A
+stolen owner key does not help with this.
 
 **P8 Composition.** Each receipt of Margin's guest that a person sees comes from a run of
 that guest. The signatures that this run used are genuine. The receipts that it got are
@@ -1283,8 +1286,8 @@ number of "Properties", and is a theorem of layer 1 (`Refinement.<name>`):
   all the inputs with the same view (`SameView`). For Margin, the view is what the
   journal is made from: the leaves, `uses`, and the other fields.
 - **P7 Hiding** (`hiding`). Let two runs have inputs with the same view, except for parts
-  that are sealed with some keys. If nobody opens the keys, the two journals look the
-  same. This is true for each meaning of "look the same" that satisfies A3
+  that are sealed with some keys. If nobody opens the keys, and the attacker does not
+  steal the seed of the run, the two journals look the same. This is true for each meaning of "look the same" that satisfies A3
   (`KeysHide`). For Margin, the parts are leaves of private interfaces.
 - **P8 Composition** (`receipts_valid`). Each receipt that a person sees comes from a
   tree of runs, or from an image that is not good.
@@ -1301,7 +1304,7 @@ shown are true.
 
 The attacker controls the network. It has the keys of the compromised principals. It
 runs each image, also Margin's guest, on each private input. It makes receipts of its
-own images for each journal.
+own images for each journal. It can steal the seed of a run (for Margin, the `salt`).
 
 **What to read.** Lean checks each proof. To know what the model proves, read only
 these:
@@ -1402,8 +1405,9 @@ checks the logic of the protocol.
   (`Accepted.policy`). `fresh` for each name and `openedClosed` for each source each
   have an attack on the narrower check.
 - `Sanity/` shows that the hypotheses can be true: `honest_accepted`,
-  `honest_admitted`, `honest_zk`, `honest_sealed`, `honest_blind`, `toy_assumptions` (all the
-  assumptions together).
+  `honest_admitted`, `honest_zk`, `honest_sealed`, `honest_blind`.
+  `stolen_seed` shows why P7 needs a `salt` that is not stolen. All the assumptions can
+  be true together (`toy_assumptions`).
 - There is no `sorry`. The proofs use only the standard axioms of Lean.
 
 `model/README.md` tells what each check is for, what is not in the model, and what the
