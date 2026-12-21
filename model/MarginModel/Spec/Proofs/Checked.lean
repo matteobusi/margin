@@ -118,7 +118,7 @@ def HoldsIn (P : Params σ) (S : Semantics σ) (e : Hash) (s : (kernels P).Stmt)
 
 variable {S : Semantics σ} {GoodEnv : Hash → Prop}
 
-/-- **The base is true**: under A4 and A8, the safe declarations of a correct
+/-- **The base is true**: under A6 and A8, the safe declarations of a correct
 environment, with allowed axioms, hold. -/
 theorem envBase_true (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv) {e : Hash}
     (hge : GoodEnv e) {s : (kernels P).Stmt} (hb : envBase P e s) : HoldsIn P S e s := by
@@ -139,7 +139,7 @@ theorem envBase_true (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv) {e : Hash
   simp [Stmt.read, envMeaning, hs, hd']
 
 /-- **Margin's sound kernels are sound in layer 1's sense**: if kernel `k` is sound
-(A7), meaning is local (A8) and environment `e` is correct (A4), `k` accepts a statement
+(A7), meaning is local (A8) and environment `e` is correct (A6), `k` accepts a statement
 of `e` only if it holds whenever its context does. -/
 theorem kernels_sound {Sound : Kernel → Prop} (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv)
     (hsound : KernelsSound P S Sound) {e : Hash} (hge : GoodEnv e) {k : Kernel} (hk : Sound k) :
@@ -161,7 +161,7 @@ theorem kernels_sound {Sound : Kernel → Prop} (hloc : S.Local) (henv : EnvsCor
   exact hloc _ _ _ (agree_close henv.closed hge hM) this
 
 /-- **Checked statements are true**: if kernel `k` is sound (A7), meaning is local (A8)
-and environment `e` is correct (A4), every statement in `e` that `k` checked from `e`'s
+and environment `e` is correct (A6), every statement in `e` that `k` checked from `e`'s
 base holds. -/
 theorem checked_true {Sound : Kernel → Prop} (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv)
     (hsound : KernelsSound P S Sound) {e : Hash} (hge : GoodEnv e) {k : Kernel} (hk : Sound k)

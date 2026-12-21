@@ -65,7 +65,7 @@ theorem iface_names_nodup {inp : Input P} (h : (names inp.pool).Nodup) :
     ((List.mergeSort_perm _ _).map _).symm)
 
 /-- The computed interface is in strictly increasing name-hash order, if the run's names
-are distinct and no two names hash alike (A2). -/
+are distinct and no two names hash alike (A5). -/
 theorem iface_sorted (hH : Function.Injective nh) {inp : Input P}
     (h : (names inp.pool).Nodup) :
     (inp.withCone nh).iface.Pairwise (nh ·.name < nh ·.name) := by
@@ -108,11 +108,11 @@ structure AInput where
   L : TrustLists
   sigs : List Msg
 
-/-- **The algorithms refine the protocol**, under A4: the image `image` (runs of a good
+/-- **The algorithms refine the protocol**, under A6: the image `image` (runs of a good
 image are runs of `guest`: `image_refines`) and `verify` (it accepts only what `VAccepts`
 accepts: `verify_sound`) refine layer 2's `margin`. `verify` admits a receipt if every
 check but `allLeaves` passes, and then accepts it shown the run's interface
-(`receipt_checks`, which needs the hash of names injective, A2). So layer 1's goal holds
+(`receipt_checks`, which needs the hash of names injective, A5). So layer 1's goal holds
 for them. -/
 noncomputable def implementation (X : Setting σ) (K : Kernels X.P) (nh : σ.Name → Hash)
     (hH : Function.Injective nh) (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) :

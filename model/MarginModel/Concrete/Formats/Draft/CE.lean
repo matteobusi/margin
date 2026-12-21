@@ -479,7 +479,7 @@ instance : DeclForm Name Expr Decl where
     | nil => exact .inl rfl
     | cons a t => exact .inr rfl
 
-/-- The reduction of A2 applies to this CE. -/
+/-- The reduction of A5 applies to this CE. -/
 example (sha : Bytes → Digest) (l l' : Leaf Name Decl) (h : leafHash sha l = leafHash sha l') :
     l = l' ∨ CollisionIn sha (l.inputs sha ∪ l'.inputs sha) := leaf_inj h
 

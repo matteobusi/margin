@@ -13,8 +13,8 @@ The byte formats of `docs/protocol.md`, as Lean definitions: the specification t
   misses no name, `refs_complete`); every hash, with its domain; interface leaves, trees (RFC 9162
   shape), the environment root; audit paths (RFC 9162 verification), absence proofs, and
   the openings: environment openings give the kernels the environment's declaration or
-  its statement form (`envOpening_sound`). **A2 reduced**: each law of `HashLaws`, the
-  structure the algorithms' `HashFn` extends (so its Merkle commitment is binding: A2), holds for these formats unless two named
+  its statement form (`envOpening_sound`). **A5 reduced**: each law of `HashLaws`, the
+  structure the algorithms' `HashFn` extends (so its Merkle commitment is binding: A5), holds for these formats unless two named
   inputs collide (`CollisionIn`); and a root over a fixed number of leaves determines
   them (`root_inj`), which links the verifier's `allLeaves` to the model's.
 * `Formats/Paths.lean`: RFC 9162's verification algorithm climbs the tree `root` builds

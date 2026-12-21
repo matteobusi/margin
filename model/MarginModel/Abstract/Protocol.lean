@@ -30,12 +30,12 @@ it takes as given. A statement is *checked* by a kernel, from a base, if a finit
 of its acceptances leads down to statements of the base (`Checked`).
 
 **The assumptions.** A1 (zero-knowledge proofs): a receipt shows only its journal
-(`Subterm`), and only a run makes a receipt of a good image (`Pen.prove`). A3
-(signatures): only the holder of a key signs with it (`Pen.key`, `Pen.sign`). A2h
+(`Subterm`), and only a run makes a receipt of a good image (`Pen.prove`). A2
+(signatures): only the holder of a key signs with it (`Pen.key`, `Pen.sign`). A3
 (hiding): from a journal `j`, someone without the key `sealKey m k` learns only
 `blind m k j` (a layer's `Refinement`); a symbolic model can only assume this, as it
-assumes A1. A5: the
-*good* images run the guest; every other image is the attacker's (`Pen.forge`).
+assumes A1. A4 (a correct guest): the *good* images run the guest; every other image is
+the attacker's (`Pen.forge`). Layer 2 adds A5–A8 (hashes, trust lists, kernels, Lean).
 
 **What a layer gives** (`Refinement`): what journals, trust lists, private inputs and
 kernels are; what a receipt claims; who owns a journal and whose modules it uses; what
@@ -43,9 +43,10 @@ the verifier accepts, and which receipts it admits; which inputs differ only in 
 or only in content sealed under a key, and what a journal shows to someone without that
 key. And seven facts, each about one role alone, with no attacker (`Refinement`).
 
-**The goal** (`Properties.lean`), for every layer and every execution: soundness (with
-exactly the claims shown), truth, approval, attribution, completeness, zero knowledge
-and hiding; and a more concrete layer keeps them all.
+**The goal** (`Properties.lean`), for every layer and every execution: P1 soundness
+(with exactly the claims shown), P2 truth, P3 approval, P4 attribution, P5
+completeness, P6 zero knowledge, P7 hiding, P8 composition; and a more concrete layer
+keeps them all.
 -/
 module
 
@@ -187,7 +188,7 @@ private input `x`, can commit `j`". The witness is messages: the receipts and si
 the run uses. The private input (of type `I`) is what the prover never sends: its proofs
 above all. `deps x`: the journals of the dependency receipts a run on `x` uses. A journal
 is always plain data. The *good* images (`Good`) are those that run
-the guest (assumption A5). Every other image is the attacker's, whatever the guest says
+the guest (assumption A4). Every other image is the attacker's, whatever the guest says
 (`Pen.forge`). -/
 
 structure Guest (J L I : Type) where
@@ -201,7 +202,7 @@ variable {I : Type}
 
 /-- The attacker's steps. `KP a`: the key of principal `a` is compromised.
 
-**Assumption A3 (signatures).** The only way to make `sig a m` is `sign`, which needs
+**Assumption A2 (signatures).** The only way to make `sig a m` is `sign`, which needs
 `priv a`; only `key` sends `priv a`, and only if `a` is compromised. -/
 inductive Pen (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Prop) : Strand J L → Prop
   /-- Say any data, journal or trust list. -/
@@ -331,7 +332,7 @@ the layer fixes:
   (`uses`);
 * `Sealed m k x x'`: private inputs `x` and `x'` differ only in content sealed under the
   key `sealKey m k` (for example, one statement a run keeps private); `blind m k j`: what
-  someone without that key can learn from journal `j` (A2h);
+  someone without that key can learn from journal `j` (A3);
 * `Admits a sigs i j`: the verifier's inputs and signatures trust image `i` and what
   journal `j` says of itself (its base, its kernels, that it is meant for verifiers).
   It does not look at the statements;

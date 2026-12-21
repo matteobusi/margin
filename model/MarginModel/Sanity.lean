@@ -3,8 +3,8 @@
 
 The properties are not vacuous, and each check is needed.
 
-* `Sanity/Setup.lean`: a hash satisfying A2 (`A2_satisfiable`); a semantics satisfying A8
-  (`toySem`, `toy_local`); an environment with `sorryAx`, correct for A4
+* `Sanity/Setup.lean`: a hash satisfying A5 (`A5_satisfiable`); a semantics satisfying A8
+  (`toySem`, `toy_local`); an environment with `sorryAx`, correct for A6
   (`P_envs_correct`); toy kernels that, like nanoda, trust their context and compute on a
   built-in name, and are sound (`P_sound`) and resolve names (`P_resolves`) under the
   kernel contract.

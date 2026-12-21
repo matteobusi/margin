@@ -1,13 +1,13 @@
 /-
 # Algorithms: interface commitments as Merkle trees
 
-Layer 2 commits interface leaves with any binding commitment (`Commitment`, A2). Here is
+Layer 2 commits interface leaves with any binding commitment (`Commitment`, A5). Here is
 the one the bytes use: a Merkle tree of RFC 9162's shape (`Tree.ofList`) over a hash with
 domain separation (`HashFn`, whose laws are `HashLaws`), opened by audit paths.
 
 * `merkle H`: the commitment. Its laws are proved from `HashLaws`: openings are sound
   (`climb_sound`), roots are injective (`root_ofList_inj`), every leaf has a path
-  (`pathTo_climb`). So A2 reduces to `HashLaws`, which the formats prove for SHA-256
+  (`pathTo_climb`). So A5 reduces to `HashLaws`, which the formats prove for SHA-256
   unless two named inputs collide.
 * `Link/Tree.lean` shows that `Tree.ofList` is the tree of the formats.
 * Hashes are ordered as numbers (`LinearOrder Hash`); leaves are sorted by name hash.

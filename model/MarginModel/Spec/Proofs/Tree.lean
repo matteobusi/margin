@@ -28,7 +28,7 @@ theorem mem_out_uses {inp : Input P} {u : Hash × Module × Principal} :
     u ∈ (out P inp).uses ↔ ∃ d ∈ inp.deps, u ∈ usesOf inp.owner d := by
   simp [out, List.mem_dedup, List.mem_flatMap]
 
-/-- **Every other owner in the tree is in `uses`** (P2's last clause): `out` keeps, for
+/-- **Every other owner in the tree is in `uses`** (P4): `out` keeps, for
 each dependency, its own triple and its `uses`, less the run's owner. -/
 theorem owners_listed {inp r : Input P} (ht : InTree P inp r) (hne : r.owner ≠ inp.owner) :
     ∃ u ∈ (out P inp).uses, u.2.2 = r.owner := by

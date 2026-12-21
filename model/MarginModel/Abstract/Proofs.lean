@@ -132,9 +132,9 @@ theorem sig_approved (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) 
       · exact absurd h hnot
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
 
-/-! ### Receipts are valid (the basis of P4) -/
+/-! ### Receipts are valid (P8) -/
 
-/-- **P1 + P2 + P4.** Every receipt that occurs in a bundle is valid. -/
+/-- **P8, the basis of P1, P3 and P4.** Every receipt that occurs in a bundle is valid. -/
 theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) (i : Image) :
     ∀ n ∈ B, ∀ j, Msg.zk i j ⊏ unsTerm n → Valid G Good KP Ap i j := by
   intro n hn j hj

@@ -34,7 +34,7 @@ open MarginModel
 #print axioms MarginModel.Algorithms.system_true
 #print axioms Steps.verifier_sound
 #print axioms Design.verifier_sound_needed_only
-#print axioms Sanity.A2_satisfiable
+#print axioms Sanity.A5_satisfiable
 #print axioms Sanity.toy_local
 #print axioms Sanity.honest_accepted
 #print axioms Sanity.honest_accepted_recheck

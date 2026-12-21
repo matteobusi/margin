@@ -219,13 +219,13 @@ inductive Leaf (σ : Syntax) where
   | priv : Hash → Entry σ → Leaf σ
   deriving DecidableEq
 
-/-- **Assumption A2 (binding commitments).** How a run commits its interface leaves to
+/-- **Assumption A5 (binding commitments).** How a run commits its interface leaves to
 one hash, and how an owner opens one leaf of it. An interface root (`commit`) fixes the
 list of leaves (`commit_inj`), and a proof that verifies against the root of a list is for
 a leaf of that list (`verify_sound`). Honest owners can open every leaf (`prove_ok`); only
 honest completeness uses this.
 
-Binding is all the proofs use. Hiding (A2h: a root, and the proofs of other leaves, show
+Binding is all the proofs use. Hiding (A3: a root, and the proofs of other leaves, show
 nothing about a leaf whose salt one does not have) is not a field: a symbolic model can
 only assume it. `Properties.leaf_hidden` states what it gives. -/
 structure Commitment (σ : Syntax) where

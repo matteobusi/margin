@@ -1,7 +1,7 @@
 /-
 # Sanity checks: the setting
 
-A hash satisfying A2, a semantics satisfying A8, and toy parameters. Statements are
+A hash satisfying A5, a semantics satisfying A8, and toy parameters. Statements are
 evaluated: a kernel accepts any axiom, any declaration that is not safe, a declaration that holds, or anything if its
 context states something false, or anything proved with axiom `0` (`sorryAx`); the axiom
 policy refuses axiom `0`. Such a kernel is sound (A7, which assumes no module axioms:
@@ -9,7 +9,7 @@ K4).
 
 * Image `7` is Margin's guest; image `9` is the attacker's.
 * Environment `5` is correct: `100` is `Real.pi := 3`, `101` is `Real.sin := Real.pi + 1`;
-  `103` is `unsafe def bad : 0 = 1 := bad`, which A4 allows (it vouches only for safe
+  `103` is `unsafe def bad : 0 = 1 := bad`, which A6 allows (it vouches only for safe
   declarations).
   Environment `6` is not: it has a theorem `102` of `False`.
 * Margin's list key `2` signs the lists `L0`: image `7` with kernel `0`, environment `5`.
@@ -72,7 +72,7 @@ abbrev HashFn := MarginModel.HashFn Toy
 abbrev Params := MarginModel.Params Toy
 abbrev Semantics := MarginModel.Semantics Toy
 
-/-! ## A2 can hold -/
+/-! ## A5 can hold -/
 
 /-- Injective encodings of terms, statements and entries. -/
 def encTerm : Term → ℕ
@@ -154,7 +154,7 @@ def hash : HashFn where
   empty_ne_node _ _ := by simp only [ne_eq, Hash.mk.injEq]; omega
   empty_ne_leaf l := by have := encLeaf_mod l; simp only [ne_eq, Hash.mk.injEq]; omega
 
-theorem A2_satisfiable : Nonempty (Commitment Toy) := ⟨merkle hash⟩
+theorem A5_satisfiable : Nonempty (Commitment Toy) := ⟨merkle hash⟩
 
 /-! ## A semantics: evaluated statements
 
@@ -390,7 +390,7 @@ def piDecl : Decl := defn 100 (.num 3)
 def sinDecl : Decl := defn 101 (.add (.const 100) (.num 1))
 def badAxiom : Decl := thm 102 (.num 0) (.num 1)
 /-- `unsafe def bad : 0 = 1 := bad`: Lean's kernel accepts it, since an `unsafe`
-definition may be recursive. A correct environment may have it: A4 vouches only for safe
+definition may be recursive. A correct environment may have it: A6 vouches only for safe
 declarations. -/
 def unsafeBad : Decl :=
   { name := 103, stmt := .eq (.num 0) (.num 1), body := .const 103, isThm := false,
@@ -458,7 +458,7 @@ theorem value_mono {K M : ℕ → Option Entry} (hc : Completes (σ := Toy) K M)
     · simp [Entry.stmtOnly] at hb
   | add a b x y _ _ iha ihb => exact .add a b x y iha ihb
 
-/-- **A9 holds for evaluated statements:** what holds of a reading holds of any
+/-- **A7 holds for evaluated statements:** what holds of a reading holds of any
 completion of it. -/
 theorem holds_mono {K M : ℕ → Option Entry} (hc : Completes (σ := Toy) K M) {e : Entry}
     (h : toyHolds K e) : toyHolds M e := by
@@ -543,7 +543,7 @@ theorem P_envs_correct : EnvsCorrect P toySem GoodEnv0 := by
 /-! ## Lists and verifiers -/
 
 /-- The honest lists: image `7` and environment `5` of format version `1`, and image `9`
-and environment `8` of version `2` (correct for their own version, which A4 lets list
+and environment `8` of version `2` (correct for their own version, which A6 lets list
 key signs; to version `1`, `9` is any image, and `8` holds `badAxiom`). -/
 def L0 : TrustLists :=
   { sequence := 0, notAfter := 1, checkers := [⟨7, [0], 1, [], .accepted⟩, ⟨9, [0], 2, [], .accepted⟩],
@@ -559,7 +559,7 @@ def VR : Policy :=
   { V0 with useManifest := false, pinnedImages := [⟨7, [0], 1, [], .accepted⟩],
             pinnedEnvs := [⟨5, 1, [0], .accepted⟩] }
 
-/-- A4 holds for `VR` whatever anyone signs: it trusts only its pinned entries. -/
+/-- A6 holds for `VR` whatever anyone signs: it trusts only its pinned entries. -/
 theorem lists_trusted_recheck {Ap : Principal → Msg → Prop} : TrustedLists KP0 Ap Good0 GoodEnv0 VR :=
   ⟨by simp [ListOK, VR, V0, Good0, GoodEnv0], fun h ↦ by simp [VR] at h⟩
 
@@ -568,7 +568,7 @@ theorem lists_trusted_recheck {Ap : Principal → Msg → Prop} : TrustedLists K
 def Ap (extra : Principal → Msg → Prop) (a : Principal) (m : Msg) : Prop :=
   (a = 2 ∧ m = .lists L0) ∨ extra a m
 
-/-- A4 holds if `extra` makes the list key `2` sign nothing else, for a verifier of
+/-- A6 holds if `extra` makes the list key `2` sign nothing else, for a verifier of
 version `1` with list key `2` that pins nothing. -/
 theorem lists_trusted (V : Policy) (hk : V.listKey = 2) (hf : V.format = 1)
     (hpi : V.pinnedImages = []) (hpe : V.pinnedEnvs = [])

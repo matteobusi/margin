@@ -163,7 +163,7 @@ theorem envOpened_needed : Attack (without .envOpened) V0 (fun _ ↦ True) Prove
     (by simp only [inpEO]; verifier_checks)
 
 /-- **`envOpened` must refuse what is not safe.** The correct environment `5` has
-`unsafe def bad : 0 = 1 := bad` (A4 vouches only for safe declarations). Opened, it is on
+`unsafe def bad : 0 = 1 := bad` (A6 vouches only for safe declarations). Opened, it is on
 `env_root`, so the rest of `envOpened` passes; the kernels trust it, and accept `False`
 proved from it. -/
 def inpES : Input :=
@@ -458,7 +458,7 @@ theorem formats_needed : Attack full V0 (· ≠ .formats) ProvesFalse :=
 
 /-- **Two versions side by side.** Without `formats`, image `9`, listed by Margin's
 list key for format version `2` only, is accepted by a verifier of version `1`. To version
-`1`, an image of another version is any image: A4 says nothing about it (`ListOK`), so the
+`1`, an image of another version is any image: A6 says nothing about it (`ListOK`), so the
 model treats it as the attacker's. -/
 theorem formatsImage_needed : Attack full V0 (· ≠ .formats) ProvesFalse :=
   ⟨fun _ _ ↦ False, run1 L0 2 9 (J9 [0]), by simp,

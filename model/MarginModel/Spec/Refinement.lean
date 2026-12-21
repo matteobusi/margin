@@ -1,10 +1,10 @@
 /-
 # Layer 2 refines layer 1
 
-The whole link between the two layers. For a setting `X`, under A4 (the trust lists the
+The whole link between the two layers. For a setting `X`, under A6 (the trust lists the
 verifier relies on are correct), layer 1's parameters are:
 
-* the guest `guest` (A5), whose private input is an `Input`; two inputs have the same
+* the guest `guest` (A4), whose private input is an `Input`; two inputs have the same
   shape if they differ only in proofs (`SameShape`);
 * the kernels `kernels`: a statement is an entry read in an environment, which a kernel
   checked if it accepted the module that declares it; the base is the environment's safe
@@ -152,7 +152,7 @@ theorem margin_admits_accepted {P : Params σ} {V : Policy} {L : TrustLists} {si
   · have := hadm c hc hne
     cases c <;> first | exact absurd rfl hne | exact this
 
-/-- **Margin refines the protocol**, under A4, with only the checks the proof needs: an
+/-- **Margin refines the protocol**, under A6, with only the checks the proof needs: an
 image that runs them, and a verifier that runs them. -/
 noncomputable def marginNeeded (X : Setting σ) (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) :
     Refinement (guestWith X.P X.Good Check.Needed) X.Good X.KP X.Ap (kernels X.P) TrustLists where
@@ -195,7 +195,7 @@ noncomputable def marginNeeded (X : Setting σ) (lists : TrustedLists X.KP X.Ap 
   proof_free hG hr hr' hs := margin_proof_free hG hr hr' hs
   sealed_blind hG hr hr' hs := margin_sealed_blind hG hr hr' hs
 
-/-- **Margin refines the protocol**, under A4, with every check: Margin's image (`guest`)
+/-- **Margin refines the protocol**, under A6, with every check: Margin's image (`guest`)
 runs only as one with the needed checks does, and its verifier (`VAccepts`) accepts only
 what one with the needed checks accepts. -/
 noncomputable def margin (X : Setting σ) (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) :
@@ -228,7 +228,7 @@ variable {B : Bundle Strand}
 and a verifier that runs at least the needed ones: if a verifier accepts, the shown
 statements are true. Layer 1's soundness says each was checked by every kernel the
 journal lists; the policy makes one of them sound (A7, `kernels_sound`); the base is
-true (A4, `envBase_true`); so layer 1's truth (`Refinement.truth`) applies. -/
+true (A6, `envBase_true`); so layer 1's truth (`Refinement.truth`) applies. -/
 theorem shown_true_needed (X : Setting σ)
     (hE : Execution (guestWith X.P X.Good Check.Needed) X.Good X.KP X.Ap B) {L : TrustLists}
     {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)} (received : Received B sigs i J)

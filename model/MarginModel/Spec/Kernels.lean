@@ -16,7 +16,7 @@ every kernel the receipt lists. Here is what that means for Margin:
 And the other parameters of layer 1 that are about inputs and journals: inputs that
 differ only in proofs (`SameShape`); inputs sealed under a leaf's key (`Sealed`: they
 differ only in that leaf of a module run); and what a journal shows to someone without
-that key (`blind`: the journal, with that leaf taken out of its root; A2h).
+that key (`blind`: the journal, with that leaf taken out of its root; A3).
 
 `Proofs/Checked.lean` proves that runs of Margin's guest claim only checked statements,
 and that checked statements are true under the assumptions (`checked_true`).
@@ -135,7 +135,7 @@ noncomputable def leavesOf (P : Params σ) (J : Journal) : List (Leaf σ) :=
   open Classical in
   if h : ∃ ls : List (Leaf σ), P.C.commit ls = J.iface then h.choose else []
 
-/-- **What someone without the key `leafSalt m k` learns from journal `J`** (A2h): `J`
+/-- **What someone without the key `leafSalt m k` learns from journal `J`** (A3): `J`
 with leaf `k` taken out of its root, if that leaf is salted with that key. -/
 noncomputable def blind (P : Params σ) (m k : ℕ) (J : Journal) : Journal :=
   open Classical in

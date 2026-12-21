@@ -11,11 +11,11 @@ the laws of `DeclForm`. The bytes of CE are fixed with `margin-core`, as version
 the formats: CE bytes that change make a new version, with new domains (`ce2/…`), so that
 no hash of one version equals a hash of another unless their inputs collide.
 
-**A2, reduced.** The model assumes (A2) that interface hashes are injective and that
+**A5, reduced.** The model assumes (A5) that interface hashes are injective and that
 hashes of different kinds never coincide. No function from unbounded bytes to 32 bytes
-is injective, so the formats cannot meet A2 as stated; instead each law holds for them
+is injective, so the formats cannot meet A5 as stated; instead each law holds for them
 unless two of the inputs of the hashes involved collide (`CollisionIn sha S`, for an
-explicit, finite `S`): a SHA-256 collision one could exhibit. So A2 is "the inputs the
+explicit, finite `S`): a SHA-256 collision one could exhibit. So A5 is "the inputs the
 protocol hashes do not collide": the encodings add no assumption of their own. The
 theorems carry the names of the fields of `HashLaws`, which the model's `HashFn`
 extends: `leaf_inj`, `node_inj`, `leaf_ne_node`, `empty_ne_node`, `empty_ne_leaf`.
@@ -63,7 +63,7 @@ declarations `D` that read back one way (`Codec N`, `Codec D`); `E` are expressi
   (an inductive block: its types, their constructors, their recursors); `key(d)`, the
   first. The guest computes it for what it may get as a module declaration or a
   dependency's entry; for a nested environment block (whose auxiliary recursors depend on
-  the kernel's analysis) it takes the list the declaration leaf commits (A4);
+  the kernel's analysis) it takes the list the declaration leaf commits (A6);
 * `refs(d)`: the names `d` mentions (`const` names, `proj` structure names, the types of
   literals), in its type, value and proof; for an inductive block, without the names it
   defines (normative: `Draft.Decl.refs`);
@@ -450,11 +450,11 @@ def EnvOpening.inputs : EnvOpening N D → Set Bytes
       hashIn "ce1/name" (enc (key h)), hashIn "ce1/decl" (enc h),
       hashIn "ce1/axioms" (enc A), hashIn "ce1/names" (enc ns)}
 
-/-! ## A2, reduced to collisions among named inputs
+/-! ## A5, reduced to collisions among named inputs
 
-The model's `HashLaws` (A2) asks for injectivity on all inputs, which no function from
+The model's `HashLaws` (A5) asks for injectivity on all inputs, which no function from
 unbounded bytes to 32 bytes has. Instead, each law is proved for the formats up to a
-collision among the inputs of the hashes involved: A2 is "nobody finds a SHA-256
+collision among the inputs of the hashes involved: A5 is "nobody finds a SHA-256
 collision", read as "the inputs the protocol hashes do not collide". -/
 
 variable {sha}

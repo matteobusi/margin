@@ -331,7 +331,7 @@ theorem sorted_lt {ks : List Digest} (hs : ks.Pairwise Digest.lt) {i j : ℕ} (h
 
 /-- **Absence proofs are sound:** an absence proof of name hash `h`, checked against the
 root and size of a name tree whose name hashes are strictly sorted, proves that no leaf
-has name hash `h`, unless the inputs of the tree and of the proof collide. (A4: the name
+has name hash `h`, unless the inputs of the tree and of the proof collide. (A6: the name
 tree of a listed environment is strictly sorted and lists exactly the names it defines.) -/
 theorem absent_sound {ls : List (Digest × Digest)} (hs : (ls.map Prod.fst).Pairwise Digest.lt)
     {h : Digest} {lo hi : Option NameLeaf}

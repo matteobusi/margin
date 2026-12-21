@@ -1,8 +1,8 @@
 /-
 # Layer 2, part 4: what checked statements mean
 
-What a statement says (A8); the assumption about kernels: they are sound (A7, with
-statement-only openings: A9); correct environments (A4). The setting of the properties and their assumptions, bundled (`Setting`, `Assumptions`). Then what
+What a statement says (A8); the assumption about kernels: they are sound (A7,
+statement-only openings included); correct environments (A6). The setting of the properties and their assumptions, bundled (`Setting`, `Assumptions`). Then what
 an accepted receipt gives (`Accepted`): the conclusion of the properties.
 -/
 module
@@ -61,7 +61,7 @@ every context name with allowed axioms holds. If the module is safe and has no a
 mentions, all allowed, holds in `M`. (K4 lets a kernel that accepts axioms in a module be
 sound.)
 
-Reading over every completion is A9: a statement-only opening says no more than the
+Reading over every completion is A7's part about statement-only openings: a statement-only opening says no more than the
 declaration it comes from, so what is proved from the statement holds of any value that
 satisfies it. With no statement-only openings, `M` is the kernel's own reading, or reads
 more names. -/
@@ -77,12 +77,12 @@ sound kernels, so every journal it accepts lists a sound kernel. -/
 def SoundPolicy (V : Policy) (Sound : Kernel → Prop) : Prop :=
   ∃ c ∈ V.require, ∀ k ∈ c, Sound k
 
-/-- Correct environments are closed (part of A4): their declarations mention only their
+/-- Correct environments are closed (part of A6): their declarations mention only their
 own names. -/
 def EnvsClosed (P : Params σ) (GoodEnv : Hash → Prop) : Prop :=
   ∀ e n d, GoodEnv e → P.envDecl e n = some d → ∀ m ∈ (meaning d).refs, P.envDecl e m ≠ none
 
-/-- What correct environments are (part of A4). -/
+/-- What correct environments are (part of A6). -/
 structure EnvsCorrect (P : Params σ) (S : Semantics σ) (GoodEnv : Hash → Prop) : Prop where
   /-- Every safe declaration with allowed axioms holds, its names read as the
   environment's. (An environment may have an axiom that states `False`; it is not
@@ -113,11 +113,11 @@ structure Setting (σ : Syntax) where
 /-- **The assumptions** about setting `X` that the properties need, for a semantics `S` of
 statements and the kernels in `Sound`. Each property takes only those it uses. -/
 structure Assumptions (X : Setting σ) (S : Semantics σ) (Sound : Kernel → Prop) : Prop where
-  /-- A4: the trust lists the verifier relies on are correct. -/
+  /-- A6: the trust lists the verifier relies on are correct. -/
   lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V
-  /-- A4: correct environments are what they claim. -/
+  /-- A6: correct environments are what they claim. -/
   envs_correct : EnvsCorrect X.P S X.GoodEnv
-  /-- A7 and A9: the kernels in `Sound` are sound. -/
+  /-- A7: the kernels in `Sound` are sound. -/
   kernels_sound : KernelsSound X.P S Sound
   /-- A7, the verifier's part: some clause of its policy has only kernels in `Sound`. -/
   sound_policy : SoundPolicy X.V Sound

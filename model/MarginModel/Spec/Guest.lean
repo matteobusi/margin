@@ -2,7 +2,7 @@
 # Layer 2, part 2: Margin's guest
 
 What Margin's image checks, one check at a time (`Check.holds`), and the guest that
-runs the checks (`guest`, assumption A5).
+runs the checks (`guest`, assumption A4).
 
 Then the invariant the guest keeps (`GoodTree`: the journal was committed by a good tree
 of runs, `RunOK`). It is how layer 2 proves layer 1's goal, not part of the goal:
@@ -31,13 +31,13 @@ variable {σ : Syntax}
 * `builtins`: the standard declarations of the names kernels compute on without reading
   their declarations, for every kernel.
 * `envDecl e n`: the declaration of the environment with root `e` that defines `n`, if
-  any. That it is a function is part of A4: in a correct environment a name has at most
+  any. That it is a function is part of A6: in a correct environment a name has at most
   one declaration, and a run can show that a name has none (`fresh`).
-* `C`: the commitment to interface leaves (A2).
+* `C`: the commitment to interface leaves (A5).
 * `leafSalt m k`: the salt of leaf `k` of a private interface whose run has salt `m`.
 
 The parameters are the same for every image in `Good`: they are fixed by the protocol
-version, and a verifier accepts an image and an environment only of its version (A4). -/
+version, and a verifier accepts an image and an environment only of its version (A6). -/
 structure Params (σ : Syntax) where
   Accepts : Kernel → List (Entry σ) → List (Decl σ) → Prop
   Ax : List σ.Name
@@ -74,7 +74,7 @@ structure Input (P : Params σ) where
   /-- The environment declarations given to the kernels. -/
   envOpened : List (Decl σ)
   /-- The names of those given as statements only: the kernels do not see their values
-  (A9). -/
+  (A7). -/
   stmtOnly : List σ.Name := []
   deps : List Journal
   opened : List (Opening P)
@@ -159,7 +159,7 @@ inductive Check where
 
 /-- What each check requires of input `inp`, on witness `w`. -/
 def Check.holds (P : Params σ) (w : Msg) (inp : Input P) : Check → Prop
-  -- 1. The environment openings are safe and on `env_root`, in dependency order. (A4
+  -- 1. The environment openings are safe and on `env_root`, in dependency order. (A6
   -- vouches only for safe declarations.)
   | .envOpened => ∀ d ∈ inp.envOpened, d.safe = true ∧ ∀ n ∈ d.names, P.envDecl inp.env n = some d
   | .envClosed => InOrder (inp.envOpened.map inp.envEntry)
@@ -218,7 +218,7 @@ def guestWith (P : Params σ) (Good : Image → Prop) (run : Check → Prop) : G
   deps inp := inp.deps
   run_plain h := h.1
 
-/-- **Assumption A5 (the guest is correct).** An image in `Good` (a build of Margin's
+/-- **Assumption A4 (the guest is correct).** An image in `Good` (a build of Margin's
 guest) runs every check. -/
 def guest (P : Params σ) (Good : Image → Prop) : Guest (Input P) := guestWith P Good fun _ ↦ True
 

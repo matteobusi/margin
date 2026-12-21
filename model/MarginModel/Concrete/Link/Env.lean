@@ -4,7 +4,7 @@
 Layer 2 knows an environment only through `envDecl e n`, the declaration that defines `n`.
 Here it is read off an environment's bytes: its declarations `E`, each with its axiom
 set, committed by the declaration tree (`envDeclLeaf`), and its name tree, the pairs
-`(name_hash(n), name_hash(key d))` of the names it defines, sorted (A4).
+`(name_hash(n), name_hash(key d))` of the names it defines, sorted (A6).
 
 * `envOpening_link`: an environment opening that verifies against the declaration tree
   gives the kernels a declaration of `E` (or its header), with its axiom set and its
@@ -67,7 +67,7 @@ theorem envOpening_link {E : List (D × List N)} {o : EnvOpening N D}
     · exact .inr (by simpa [declLeaves] using hz)
 
 /-- **The opened declaration is the one layer 2's `envOpened` names:** if no two
-declarations of `E` define the same name (A4), each name of `d` resolves to `d`. -/
+declarations of `E` define the same name (A6), each name of `d` resolves to `d`. -/
 theorem envDecl_link {E : List (D × List N)}
     (hu : (E.flatMap fun p ↦ (DeclForm.names p.1).map ι).Nodup) {d : D} {A : List N}
     (hd : (d, A) ∈ E) : ∀ n ∈ (DeclForm.names d).map ι, envDeclOf ι E n = some (declOf ι d A) := by
@@ -88,7 +88,7 @@ theorem envDecl_link {E : List (D × List N)}
       exact this
 
 /-- **Absence proofs show freshness:** if `E`'s name tree lists every name `E` defines
-(A4: sorted, exactly its names) and `ι` is injective, an absence proof of `n` against it
+(A6: sorted, exactly its names) and `ι` is injective, an absence proof of `n` against it
 shows layer 2's `envDecl` is `none` for `n`, unless the inputs of the name tree and of
 the proof collide. -/
 theorem fresh_link {E : List (D × List N)} {ls : List (Digest × Digest)}

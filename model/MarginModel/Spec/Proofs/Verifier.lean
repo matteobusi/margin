@@ -16,7 +16,7 @@ variable {P : Params σ} {S : Semantics σ} {Good : Image → Prop} {GoodEnv : H
   {Ap : Principal → Msg → Prop}
   {B : Bundle Strand} {run : Check → Prop}
 
-/-- The entries a verifier trusts are correct: its pinned ones by A4, and the manifest's,
+/-- The entries a verifier trusts are correct: its pinned ones by A6, and the manifest's,
 if it uses it, because Margin's uncompromised list key signed it (its signatures are
 authentic). -/
 theorem trusted_ok {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
@@ -42,7 +42,7 @@ theorem trusted_ok {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
       · exact (hL ‹_›).2 e (List.mem_filter.1 he).1 hst hf
       · simp at he
 
-/-- **The verifier trusts only good images**: under A4, with
+/-- **The verifier trusts only good images**: under A6, with
 authentic signatures, an accepted receipt is of a good image. -/
 theorem accepts_good {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
     {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)}
@@ -53,7 +53,7 @@ theorem accepts_good {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
   obtain ⟨⟨c, hck, hci, hst⟩, -⟩ := hacc .imageListed (by decide)
   exact hci ▸ hok.1 _ hck hst (hfmt.1 _ hck hci)
 
-/-- **The verifier trusts only correct environments**: under A4, with authentic
+/-- **The verifier trusts only correct environments**: under A6, with authentic
 signatures, an accepted receipt's environment is correct. -/
 theorem accepts_goodEnv {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
     {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)}
@@ -90,7 +90,7 @@ theorem accepted_of_inv (hrun : ∀ c : Check, c.Needed → run c)
     shown_exact hpub hroot, ?_⟩
   exact fun hcl ↦ final_meaning hc' hpub hrunok.pool_fresh hGE hcl hroot
 
-/-- **What a verifier accepts is `Accepted`**, under A4: the signatures it received are
+/-- **What a verifier accepts is `Accepted`**, under A6: the signatures it received are
 authentic, so it trusts only a good image (`accepts_good`), whose journal keeps
 `GoodTree` (`received_inv`), which gives `Accepted` (`accepted_of_inv`). For an image
 that runs at least the needed checks and a verifier that runs at least the needed ones. -/

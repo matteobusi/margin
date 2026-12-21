@@ -2,7 +2,7 @@
 # Layer 2, part 3: the verifier
 
 What the verifier checks, one check at a time (`VCheck.holds`), and the trust lists it
-relies on (assumption A4, `TrustedLists`). Under A4, these checks trust only good images
+relies on (assumption A6, `TrustedLists`). Under A6, these checks trust only good images
 (`accepts_good`, `Proofs/Verifier.lean`).
 -/
 module
@@ -100,23 +100,23 @@ def VAccepts (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : Ima
 /-- The verifier checks the properties need. The others (`configOK`, `listsOK`, `recent`,
 `kernelsListed`) are not needed: `Properties.lean` proves the properties for a verifier
 that skips them. (`configOK` makes the policies meaningful. `listsOK` makes a revocation mean one thing to every verifier: with
-an image listed twice, `accepted` and `revoked`, soundness still rests on A4.) -/
+an image listed twice, `accepted` and `revoked`, soundness still rests on A6.) -/
 abbrev VCheck.Needed (c : VCheck) : Prop :=
   c ∉ [VCheck.configOK, .listsOK, .recent, .kernelsListed]
 
-/-- **Assumption A4 (correct lists),** as a verifier of format version `f` relies on it:
+/-- **Assumption A6 (correct lists),** as a verifier of format version `f` relies on it:
 every image listed for `f` and not revoked is a build of Margin's guest, and every
 environment root listed for `f` and not revoked is a correct environment.
 
 The model is the part of the protocol of one version: `P`, `Good` and `GoodEnv` are those
 of version `f`. Entries of other versions are correct for their own version, which this
-version's guest does not implement: A4 tells a verifier of `f` nothing about them, and
+version's guest does not implement: A6 tells a verifier of `f` nothing about them, and
 `formats` refuses them. -/
 def ListOK (Good : Image → Prop) (GoodEnv : Hash → Prop) (f : ℕ) (L : TrustLists) : Prop :=
   (∀ c ∈ L.checkers, c.status ≠ .revoked → c.format = f → Good c.image) ∧
   ∀ e ∈ L.envs, e.status ≠ .revoked → e.format = f → GoodEnv e.root
 
-/-- **Assumption A4 (trust lists),** for verifier configuration `V`: its pinned entries
+/-- **Assumption A6 (trust lists),** for verifier configuration `V`: its pinned entries
 are correct (its operator recomputed them); and, if it uses the manifest, Margin's list
 key is not compromised and signs only correct lists. -/
 def TrustedLists (KP : Principal → Prop) (Ap : Principal → Msg → Prop) (Good : Image → Prop)

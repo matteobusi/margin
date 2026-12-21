@@ -6,9 +6,9 @@ Not guarantees: those are all layer 1's, which hold for Margin because `margin`
 For a setting `X` (`Setting`):
 
 * `Steps`: what an accepted receipt gives in Margin's terms (`verifier_sound`:
-  `Accepted`, under A4 only), that each published leaf was declared by a named owner
+  `Accepted`, under A6 only), that each published leaf was declared by a named owner
   (`published_attributed`), and that entries carry no proof (`entries_proof_free`);
-* `Design`: A4 can hold (`lists_satisfiable`), and the checks the proofs do not need are
+* `Design`: A6 can hold (`lists_satisfiable`), and the checks the proofs do not need are
   not needed (`verifier_sound_needed_only`).
 
 Where the assumptions are: A1–A4 in `Abstract/Protocol.lean` (A3 is `blind` for Margin,
@@ -40,11 +40,11 @@ theorem entries_proof_free (d : Decl σ) (hthm : d.isThm = true) :
 
 /-! ## Margin: end to end -/
 
-/-- **Where an accepted receipt comes from.** In setting `X`, under A4, if a verifier in an execution
+/-- **Where an accepted receipt comes from.** In setting `X`, under A6, if a verifier in an execution
 received the receipt `zk i (jr J)` and accepted it, with lists `L` and published leaves
 `shown`, then everything in `Accepted` holds: a good image and environment, the approvals
 of the owner and of every other owner whose modules were used, a good tree of runs for
-every kernel `J` lists, with every other owner in it listed in `uses` (P2), leaves that
+every kernel `J` lists, with every other owner in it listed in `uses` (P4), leaves that
 are exactly the final interface, and (if correct environments are closed) leaves that
 mean what the kernels checked. -/
 theorem verifier_sound (X : Setting σ) (hE : Execution (guest X.P X.Good) X.Good X.KP X.Ap B)
@@ -82,10 +82,10 @@ open MarginModel StrandsLean
 
 variable {σ : Syntax} {B : Bundle Strand}
 
-/-! ## A4 can hold
+/-! ## A6 can hold
 
 A property is worthless if its assumptions cannot hold. For every verifier configuration
-and every manifest whose entries, and the pinned ones, are correct, A4 holds with nobody
+and every manifest whose entries, and the pinned ones, are correct, A6 holds with nobody
 compromised and Margin's list key signing that manifest. -/
 
 theorem lists_satisfiable (V : Policy) (L : TrustLists) (Good : Image → Prop) (GoodEnv : Hash → Prop)
