@@ -8,37 +8,54 @@ A machine-checked model of Margin's protocol (`docs/protocol.md` on branch
 
 The protocol is modelled as a *strand space*: every participant, the attacker included,
 is a list of messages it sends and receives, and an *execution* is any way of putting
-them together in which every message received was sent. The model proves the protocol's
-goal for every execution:
+them together in which every message received was sent. For every execution:
 
-> if a verifier accepts a receipt that it received, the statements it is shown are true.
+> **Soundness.** If a verifier accepts a receipt that it received, each statement it is
+> shown was checked by every kernel the receipt lists: a finite tree of kernel
+> acceptances leads down to the environment.
+>
+> **Zero knowledge.** An honest prover sends the same message whatever proofs it used:
+> a receipt's journal does not depend on them.
+
+Both are stated in layer 1, over abstract kernels, and hold for every layer below, as a
+more concrete layer keeps them. For Margin (layer 2), if the kernels are sound, checked
+statements are true: the shown statements hold, read as a reader reads them.
 
 The attacker controls the network, has the keys of compromised principals and runs any
-image except Margin's builds. It cannot break signatures or zero-knowledge proofs (A1,
-A3).
+image except Margin's builds, on any proofs it knows. It cannot break signatures or
+zero-knowledge proofs (A1, A3).
 
 ## How to check it
 
 Lean checks every proof. A reader checks only what the theorems say:
 
-1. **`MarginModel/Abstract/Protocol.lean`**, the contract (one file): the participants,
-   the attacker, and the goal (`Refinement`).
-2. **What "true" means**: `ShownTrue` (`Spec/Refinement.lean`) and the definitions it
-   uses: `Assumptions` and `readerMeaning` (`Spec/Meaning.lean`). The assumptions are the
-   trust base; the table "Assumptions" below says who guarantees each.
-3. **That each layer gives a `Refinement`**, by its type:
+1. **The contract**: `MarginModel/Abstract/Protocol.lean` (the participants, the
+   attacker, the kernels, and what a layer must give: `Refinement`), and the goal at the
+   top of `Abstract/Properties.lean` (`Refinement.sound`, `Refinement.zero_knowledge`,
+   `Refinement.restrict`).
+2. **What layer 2 fills in**: `Spec/Refinement.lean` (`margin`) and the definitions it
+   uses in `Spec/Kernels.lean`: what a kernel accepts (`kernels`), the base (`envBase`),
+   what a receipt claims (`claims`), and inputs that differ only in proofs
+   (`SameShape`). A layer that set the base to every statement, or let every input have
+   the same shape, would make the goal trivial: these definitions are what it means
+   for Margin.
+3. **What "true" means**: `ShownTrue` and `shown_true` (`Spec/Refinement.lean`), and
+   the assumptions they use (`Assumptions`, `Spec/Meaning.lean`). The assumptions are
+   the trust base; the table "Assumptions" below says who guarantees each.
+4. **That each layer gives a `Refinement`**, by its type:
 
    ```lean
-   margin X : Refinement (guest X.P X.Good) X.Good X.KP X.Ap (ShownTrue X) TrustLists
-   Algorithms.implementation X K nh :
-     Refinement (image X.P K nh X.Good) X.Good X.KP X.Ap (ShownTrue X) AInput
+   margin X lists : Refinement (guest X.P X.Good) X.Good X.KP X.Ap (kernels X.P) TrustLists
+   Algorithms.implementation X K nh lists :
+     Refinement (image X.P K nh X.Good) X.Good X.KP X.Ap (kernels X.P) AInput
    ```
 
-   for every setting `X`. Two things in these types are not checked by Lean: that the
-   verifier they use (`VAccepts`, `verify`) is the one `docs/protocol.md` specifies, and
-   accepts honest runs (`Sanity.honest_accepted`); and that the good images run the guest
-   (A5: in Phase 2, the Rust code is to refine `image`, through Aeneas).
-4. **`lake env lean Axioms.lean`**: no `sorry`, and only Lean's standard axioms
+   for every setting `X` with correct trust lists (`lists`, A4). Two things in these
+   types are not checked by Lean: that the verifier they use (`VAccepts`, `verify`) is
+   the one `docs/protocol.md` specifies, and accepts honest runs
+   (`Sanity.honest_accepted`); and that the good images run the guest (A5: in Phase 2,
+   the Rust code is to refine `image`, through Aeneas).
+5. **`lake env lean Axioms.lean`**: no `sorry`, and only Lean's standard axioms
    (`propext`, `Classical.choice`, `Quot.sound`).
 
 Also trusted: Lean, and the StrandsLean definitions the contract uses ("What else is
@@ -48,26 +65,39 @@ trusted").
 
 | Layer | What it says | Files |
 |---|---|---|
-| 1, the contract | the participants, the attacker and the goal, over abstract journals, trust lists and statements; other properties of every execution | `Abstract/` |
-| 2, Margin's protocol | the data, Margin's guest and its checks, the verifier and its checks, what statements mean; the refinement of layer 1 (`margin`) | `Spec/` |
+| 1, the contract | the participants, the attacker, abstract kernels, what a layer must give, and the goal: soundness and zero knowledge, kept by refinement; other properties of every execution | `Abstract/` |
+| 2, Margin's protocol | the data, Margin's guest and its checks, the verifier and its checks, kernels and claims, what statements mean; the refinement of layer 1 (`margin`) | `Spec/` |
 | 3, concrete | each role as a function that runs (`Algorithms/`), the bytes (`Formats/`), links between them (`Link/`); the refinement (`Algorithms.implementation`) | `Concrete/` |
 
-A layer fixes layer 1's parameters (what journals are, which images are good, what
-"true" means, what the verifier checks) and proves the goal. It cannot weaken the goal,
-which layer 1 states. Layer 2 proves it with an invariant of its guest (`GoodTree`: an
-accepted journal comes from a good tree of runs); the invariant is a proof device, not
-part of the contract. Layer 3 refines layer 2 (`Refinement.restrict`): its image runs
-only as layer 2's guest does (`image_refines`), and `verify` accepts only what layer 2's
-verifier accepts (`verify_sound`). In the other direction, `Algorithms.run_complete`: an
-honest input is committed. The Rust code (`margin-core`, through Aeneas) is to refine
+A layer fixes layer 1's parameters (journals, private inputs, kernels, what receipts
+claim, what the verifier accepts, which inputs differ only in proofs) and proves three
+facts, each about one role alone: the verifier accepts only what receipts of good images
+claim; a tree of runs of a good image claims only checked statements; a good image's
+journal does not depend on proofs. Layer 1 proves the goal from them, for every
+execution. Layer 2 proves the second with an invariant of its guest (`GoodTree`: a
+journal comes from a good tree of runs); the invariant is a proof device, not part of
+the contract. Layer 3 refines layer 2 (`Refinement.restrict`): its image runs only as
+layer 2's guest does (`image_refines`), and `verify` accepts only what layer 2's verifier
+accepts (`verify_sound`); zero knowledge carries over because a guest with fewer runs
+has fewer pairs of runs to compare. In the other direction, `Algorithms.run_complete`:
+an honest input is committed. The Rust code (`margin-core`, through Aeneas) is to refine
 layer 3.
 
 `MarginModel/Sanity/` shows that the properties are not vacuous: an honest execution
-that meets every hypothesis, and an attack for each check the properties need.
+that meets every hypothesis, two runs that differ only in their proofs
+(`Sanity.honest_zk`), and an attack for each check the properties need.
 
 ## Properties
 
-Layer 1, in every execution, whatever the layer (`Abstract.Properties`):
+Layer 1, the goal, for every refinement (`Abstract.Refinement`):
+
+| Property | Statement |
+|---|---|
+| `sound` | in every execution, a statement a verifier accepts was checked by every kernel the receipt lists, from the receipt's base |
+| `zero_knowledge` | an honest prover of a good image sends the same message for inputs that differ only in their proofs |
+| `restrict` | a guest with fewer runs and a verifier with fewer acceptances give a refinement, with the same claims, kernels and shapes |
+
+Layer 1, other properties of every execution, whatever the layer (`Abstract.Properties`):
 
 | Property | Statement |
 |---|---|
@@ -75,26 +105,30 @@ Layer 1, in every execution, whatever the layer (`Abstract.Properties`):
 | `signatures_authentic` | a seen signature of an uncompromised principal was approved by it |
 | `receipts_valid` (the basis of P4) | every seen receipt is valid, for any image: a run made it, its approvals are genuine, its dependency receipts are valid; or the image is not good (the attacker's). P1 and P2 for an accepted receipt are `verifier_sound` |
 | `received_authentic` | the signatures a verifier receives are authentic |
-| `proofs_not_transmitted` | the proofs a prover keeps are never sent (by construction of the roles; weaker than P3, indistinguishability, which is not proved) |
 | `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened, given a fresh salt per run (by construction of the roles; that roots and proofs hide the other leaves is not modelled) |
 
-Layer 2, for Margin (`Properties`). `published_true` is the goal, for `margin`; `verifier_sound` is the step to it that needs only A4:
+Layer 2, for Margin. `margin` is the refinement; `shown_true` is what soundness gives a
+reader:
 
 | Property | Statement |
 |---|---|
-| `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment of the verifier's version; the approvals of the owner and of every other owner whose modules were used; leaves with allowed axioms; a good tree of runs for every kernel the journal lists, every other owner in it listed in `uses` (P2); leaves that are exactly the final interface; and, if a clause of the policy has only kernels that resolve names (A6), leaves whose names all resolve and that mean what the kernels checked |
-| `published_true` | for any semantics of statements in which meaning is local (A8): under A4, A6, A7 with A9 (for the kernels of one policy clause) and correct, closed environments, every published leaf holds, read as a reader reads it |
+| `runs_checked` | a valid receipt of a good image claims only statements that every kernel its journal lists checked, from its environment |
+| `guest_proof_free` | two runs of a good image on inputs of the same shape commit the same journal |
+| `checked_true` | under A4, A7 with A9, and A8, a statement a sound kernel checked from a correct environment's base is true |
+| `published_true` (`shown_true`) | for any semantics of statements in which meaning is local (A8): under A4, A7 with A9 (for the kernels of one policy clause) and correct, closed environments, every published leaf holds, read as a reader reads it |
+| `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment of the verifier's version; the approvals of the owner and of every other owner whose modules were used; leaves with allowed axioms; a good tree of runs for every kernel the journal lists, every other owner in it listed in `uses` (P2); leaves that are exactly the final interface; and, if correct environments are closed, leaves whose names all resolve and that mean what the kernels checked |
 | `…_needed_only` | the two above, for an image and a verifier that skip the checks not needed |
 | `published_attributed` | every published leaf was declared by a run of the tree whose owner is the journal's or is listed in `uses` |
 | `entries_proof_free` | entries, which leaves commit and openings show, carry no proof |
 | `lists_satisfiable` | for every verifier configuration whose pinned entries are correct, A4 can hold, with Margin's list key honest |
 
-Layer 3 (`Algorithms`): `system_sound` and `system_true` are `verifier_sound` and
-`published_true` for the algorithms (`system_true` is the goal for `implementation`).
+Layer 3 (`Algorithms`): `implementation` is the refinement; `system_sound` and
+`system_true` are `verifier_sound` and `published_true` for the algorithms.
 
 | Property | Statement |
 |---|---|
 | `Algorithms.openLeaf_ok`, `Algorithms.receipt_checks` | honest roles agree: an owner's opening passes the citer's `openedOnRoot`; a public journal of `run` passes the verifier's checks on the receipt (count, strict order and root of the leaves) |
+| `Algorithms.withCone_sameShape` | inputs of the same shape keep it once the guest computes their interface |
 | `Algorithms.journal_proof_free`, `Formats.DeclForm.entry_proof_free` | the journal, and a theorem's entry, are the same whatever the proofs, given the same axiom sets (a leaf commits `ax(d)`, which depends on the proof) |
 
 ## Assumptions: who guarantees them
@@ -103,7 +137,7 @@ Every hypothesis of the properties, and why the verifier does not check it. A hy
 the verifier could check would be a check instead (as `configOK` is). The properties of
 Margin are stated for a `Setting` (parameters, `Good`, `GoodEnv`, `KP`, `Ap`, the
 verifier's configuration); `published_true` takes the assumptions bundled
-(`Assumptions`: A4, A6–A9, correct environments), `verifier_sound` only A4 (`lists`).
+(`Assumptions`: A4, A7–A9, correct environments), `verifier_sound` only A4 (`lists`).
 `Sanity.toy_assumptions` shows that all of them hold together.
 
 | Hypothesis | About | Guaranteed by | Can the verifier check it? |
@@ -111,7 +145,7 @@ verifier's configuration); `published_true` takes the assumptions bundled
 | `Execution` | what principals can do (A1, A3) | cryptography, the roles | no |
 | `TrustedLists` (A4) | Margin's list key and what it signs; the verifier's pinned entries | Margin (key kept secret, correct lists), or the verifier's operator, who recomputed the pinned entries (`--recheck`); non-vacuous (`lists_satisfiable`) | no: it can only recompute entries, which is pinning |
 | `SoundPolicy` (A7) | which kernels are sound | the verifier's choice of policy | no: trust in kernels |
-| `KernelsResolve`, `KernelsSound` (A6, A7, A9) | kernels | kernel authors, reviews | no |
+| `KernelsSound` (A7, A9) | kernels | kernel authors, reviews | no |
 | `Link/`: `ι` injective; no two declarations define a name (`hu`); the name tree lists every name (`hall`) and is strictly sorted (`hs`); a declaration defines a name | reading layer 2 off the bytes | CE (names are countable); A4 (for environment declarations, including a block with no types); the guest refuses a user block with no types | no: the guest checks only that an absence proof's neighbours are adjacent and bracket the name, not the tree's order or completeness |
 | `EnvsCorrect`, `EnvsClosed` (A4) | trusted environments | Lean's kernel on the export, Margin or the operator who computed the environment again | no |
 | `Semantics.Local` (A8) | Lean's meaning | Lean | no |
@@ -158,7 +192,8 @@ Not needed (`…_needed_only`):
 - `exportsIn`: that exports are the module's own names, and published; with `ifaceCone`
   it makes the interface exactly the cone of the exports, so the guest's computation is
   determined. It is not consent: a citer's `def w := L` puts a cited `L` in its cone;
-- `coneEnv`: implied by A6;
+- `coneEnv`: implied by `coneClosed`, `axiomsOK` (every name a declaration mentions
+  resolves) and `openedClosed`;
 - `kernelsNonempty`: implied by a sound policy (A7); the guest fails early with it;
 - verifier `kernelsListed`: implied by `imageListed`, A4 and A5;
 - verifier `recent`: the model has no time.
@@ -176,11 +211,11 @@ Not needed (`…_needed_only`):
   its statement. `Sanity/`
   uses a toy syntax (numbers, names and sums) and evaluates equations (`toySem`, local
   by `toy_local`). There is no semantics for Lean itself: that Lean's meets A8 and that
-  its kernels meet A6 and A7 are assumptions.
+  its kernels meet A7 are assumptions.
 - **Inductive blocks.** A declaration defines several names (`Decl.names`: its key, then
   `aux`), so a block is one declaration, opened, resolved and checked as a whole; every
   check is per name (`Sanity/Owners.lean` cites a block). How a kernel names a block's
-  recursors is not modelled: A6 assumes each kernel adds exactly `names(d)`.
+  recursors is not modelled: A7 reads each kernel as adding exactly `names(d)`.
 - **Openings.** A dependency opening is an entry (`entry(d)`: a theorem's statement,
   anything else in full, with its kind), which is what its leaf commits: the kind cannot
   be changed, a definition cannot be opened without its body, and no leaf commits to a
@@ -231,8 +266,10 @@ Not needed (`…_needed_only`):
   bytes by name hash: any strict order on names does for the proofs, and the link's
   injective `ι` cannot follow hash order on all names). That a salted leaf hides its entry from whoever lacks its salt is not
   modelled, only who gets which salt. The trust lists' JSON is not in `Formats/`.
-- **The rest.** `note`; time, list expiry and rollback; revocation of
-  owner keys; P3 as indistinguishability.
+- **Zero knowledge.** Proofs are in the private input, never in a message, and the goal
+  says a good image's journal does not depend on them. That a receipt shows only its
+  journal is A1. That roots and opening proofs hide the other leaves is not modelled.
+- **The rest.** `note`; time, list expiry and rollback; revocation of owner keys.
 
 ## What else is trusted
 
@@ -311,6 +348,11 @@ author chose (commits, toolchain, any package revision), took its kernel policy 
 unsigned lists, and trusted a package build that can skip Lean's kernel (now the
 verifier release names the sources, and Lean's kernel checks the export again); and
 pairs of a pinned and another entry that nobody tested for nested blocks.
+
+Stating soundness against abstract kernels, with statements read in their environment,
+showed that A6 (kernels resolve names) is not needed: the guest's own checks give the
+name resolution the proofs used it for. The fail-closed part of `axiomsOK` (every name a
+declaration mentions resolves) is now load-bearing, not defence in depth.
 
 ## Build
 

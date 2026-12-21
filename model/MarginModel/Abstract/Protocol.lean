@@ -1,8 +1,9 @@
 /-
-# The contract: Margin's protocol and its goal
+# The contract: Margin's protocol, and what a layer must give
 
-**This file is the only one to read to know what the model proves.** The other files fill
-in its parameters (layers 2 and 3) or are proofs, which Lean checks.
+**This file, and the goal at the top of `Properties.lean`, are all there is to read to
+know what the model proves.** The other files fill in the parameters (layers 2 and 3) or
+are proofs, which Lean checks.
 
 **How the protocol is modelled.** As a strand space, with the StrandsLean library. Each
 participant's run is a *strand*: the list of messages it sends (`⊕`) and receives (`⊖`),
@@ -15,24 +16,41 @@ the attacker can make.
 **The participants.**
 
 * An *owner* approves a journal by signing it.
-* A *prover* runs an image (a program) on a witness, and publishes a *receipt*
-  `zk i j`: "image `i` ran, and its output is journal `j`".
+* A *prover* runs an image (a program) on a witness (receipts and signatures) and a
+  private input (its proofs), and publishes a *receipt* `zk i j`: "image `i` ran, and
+  its output is journal `j`". It never sends its private input.
 * Margin signs *trust lists* with its list key.
 * A *verifier* receives signatures and a receipt, and accepts it or not.
 * An owner *opens* one leaf of a run to someone, by sending the leaf's salt.
 * The *attacker* controls the network, has the keys of the compromised principals, and
   runs images of its own.
 
+**Kernels.** A kernel accepts or not a proof of a statement, in a context of statements
+it takes as given. A statement is *checked* by a kernel, from a base, if a finite tree
+of its acceptances leads down to statements of the base (`Checked`).
+
 **The assumptions.** A1 (zero-knowledge proofs): a receipt shows only its journal
 (`Subterm`), and only a run makes a receipt of a good image (`Pen.prove`). A3
-(signatures): only the holder of a key signs with it (`Pen.key`, `Pen.sign`).
+(signatures): only the holder of a key signs with it (`Pen.key`, `Pen.sign`). A5: the
+*good* images run the guest; every other image is the attacker's (`Pen.forge`).
 
-**The goal** (`Refinement`, at the end): in every execution, if a verifier accepts a
-receipt that it received, the statements it is shown hold. Four things are left open, and
-a lower layer fixes them: what journals and trust lists are (`J`, `L`); which images are
-*good*, that is, run the layer's program (`Good`); what it means for statements to hold
-(`Holds`); and what the verifier checks (`Accepts`). The layer must then prove the goal.
-It cannot weaken it: the goal is stated here.
+**What a layer gives** (`Refinement`): what journals, trust lists, private inputs and
+kernels are; what a receipt claims; what the verifier accepts; when two private inputs
+differ only in their proofs. And three facts, each about one role alone, with no
+attacker: the verifier accepts only what receipts of good images claim; a tree of runs
+of a good image claims only checked statements; a good image's journal does not depend
+on its proofs.
+
+**The goal** (`Properties.lean`), for every layer and every execution:
+
+* *soundness*: if a verifier accepts a receipt that it received, each statement it is
+  shown was checked by every kernel the receipt lists, from the receipt's base;
+* *zero knowledge*: an honest prover sends the same message whatever proofs it used, so
+  no participant can tell them apart;
+* a more concrete layer, with fewer runs and fewer acceptances, keeps both.
+
+That checked statements are true follows from the kernels being sound: layer 2 proves
+it, under that assumption.
 -/
 module
 

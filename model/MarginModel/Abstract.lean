@@ -1,10 +1,12 @@
 /-
 # Layer 1: the contract
 
-`Abstract/Protocol.lean`: the protocol and the goal that every lower layer must prove.
-It is the only file to read to know what the model proves.
-`Abstract/Properties.lean`: other properties of every execution, whatever the layer.
-`Abstract/Proofs.lean`: their proofs.
+`Abstract/Protocol.lean`: the protocol, and what a lower layer must give.
+`Abstract/Properties.lean`: the goal (soundness, zero knowledge, and that refinement
+keeps them), then other properties of every execution, whatever the layer.
+`Abstract/Proofs.lean`: the strand-space proofs.
+
+To know what the model proves, read `Protocol.lean` and the goal in `Properties.lean`.
 
 This layer imports nothing of Margin's: no journal, statement, check or format.
 -/

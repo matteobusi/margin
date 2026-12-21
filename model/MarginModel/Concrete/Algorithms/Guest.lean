@@ -97,8 +97,8 @@ def gcheck (P : Params σ) (K : Kernels P) (w : Msg) (inp : Input P) : Check →
   | .kernelsAccept => inp.kernels.all fun k ↦ K.check k inp.context inp.user
   -- 6. Each declaration records its axioms, all allowed (with names resolved over the
   -- whole module, as layer 2; the spec resolves over earlier declarations only). A name
-  -- that resolves to nothing refuses the run: defence in depth, since sound kernels
-  -- (A6) already refuse such a declaration.
+  -- that resolves to nothing refuses the run: the proofs rely on it, not on the kernels
+  -- refusing such a declaration.
   | .axiomsOK => inp.user.all fun d ↦
       let M := resolve (inp.context ++ inp.user.map meaning)
       let A := axiomsOf M d

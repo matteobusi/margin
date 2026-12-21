@@ -1,11 +1,12 @@
 /-
 # Layer 2: Margin's protocol
 
-Layer 1's parameters, filled in for Margin, and the proof of layer 1's goal.
+Layer 1's parameters, filled in for Margin, and the proofs of its three facts.
 
-**To trust the goal**, read only `ShownTrue` (`Spec/Refinement.lean`: what "the shown
-statements hold" means) and the definitions it uses (`Spec/Meaning.lean`), then check
-the type of `margin`. The rest is how the goal is proved, and other properties.
+**To trust the result**, read `Spec/Refinement.lean`: what Margin's kernels, claims,
+verifier and shapes are (`margin`), and what soundness then gives a reader
+(`ShownTrue`, `shown_true`). Then the definitions they use: the kernels and claims
+(`Spec/Kernels.lean`), and the assumptions (`Spec/Meaning.lean`).
 
 To read all of layer 2, in this order:
 
@@ -15,21 +16,23 @@ To read all of layer 2, in this order:
    invariant it keeps (`GoodTree`: a good tree of runs).
 3. `Spec/Verifier.lean`: what the verifier checks (`VCheck.holds`), and the trust
    lists (A4).
-4. `Spec/Meaning.lean`: what statements mean (A8), kernels (A6, A7, A9), correct
+4. `Spec/Meaning.lean`: what statements mean (A8), kernels (A7, A9), correct
    environments, and what an accepted receipt gives (`Accepted`).
-5. `Spec/Refinement.lean`: **the link to layer 1**: what "the shown statements hold"
-   means here (`ShownTrue`), and these choices as a `Refinement` for it (`margin`).
-6. `Spec/Properties.lean`: the properties, with their complete statements.
+5. `Spec/Kernels.lean`: layer 1's kernels for Margin: statements read in an
+   environment, what a kernel accepts, the base, what a receipt claims, inputs of the
+   same shape.
+6. `Spec/Refinement.lean`: **the link to layer 1** (`margin`), and what soundness gives
+   a reader (`shown_true`).
+7. `Spec/Properties.lean`: the properties, with their complete statements.
 
-The proof of layer 1's goal (`Spec/Proofs/`) uses an invariant of the guest:
+The proofs (`Spec/Proofs/`):
 
-* Margin's image keeps `GoodTree` (`guest_preserves`, `Proofs/Tree.lean`), so a journal
-  received from a good image has it (`received_inv`);
-* under A4, an accepted receipt is of a good image (`accepts_good`,
-  `Proofs/Verifier.lean`), and `GoodTree` gives `Accepted` (`received_accepted`);
-* under A6–A9, a good tree of runs checked only true statements (`runOK_holds`,
-  `Proofs/Truth.lean`), which mean the same to a reader (`final_meaning`,
-  `Proofs/Meaning.lean`): `accepted_true`.
+* Margin's image keeps `GoodTree` (`guest_preserves`, `Proofs/Tree.lean`);
+* so a valid receipt of a good image claims only statements that every kernel it lists
+  checked (`runs_checked`, `Proofs/Checked.lean`), and its journal is the same whatever
+  the proofs (`guest_proof_free`);
+* under A4, the verifier accepts only claims of good images (`accepts_claims`);
+* under A4 and A7–A9, checked statements are true (`checked_true`).
 
 Where `docs/protocol.md` and these files differ, these files are what is proved.
 -/
@@ -40,5 +43,6 @@ public import MarginModel.Spec.Data
 public import MarginModel.Spec.Guest
 public import MarginModel.Spec.Verifier
 public import MarginModel.Spec.Meaning
+public import MarginModel.Spec.Kernels
 public import MarginModel.Spec.Refinement
 public import MarginModel.Spec.Properties

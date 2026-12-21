@@ -4,7 +4,7 @@
 Each theorem below drops one check and exhibits a final run, with leaves the verifier's
 leaf checks accept, whose leaves do not mean what the kernels checked: a reader resolves
 some name in a statement differently from the kernels, or a definition is shown without
-its body. With every check, and kernels that resolve names (A6), `final_meaning` (in
+its body. With every check, and closed environments, `final_meaning` (in
 `Spec/Proofs/Meaning.lean`, used by `Properties.verifier_sound`) rules this out.
 
 These attacks are about the final run alone. A journal does not determine its run (two

@@ -11,7 +11,7 @@ too. Here, stated directly:
   environment, approvals, the tree of runs), under A4 only.
 
 Where the assumptions are: A1 and A3 in `Abstract/Protocol.lean`; A2 is `Commitment`
-(`Data.lean`); A5 is `guest` (`Guest.lean`); A4 and A6–A9 are `Assumptions`
+(`Data.lean`); A5 is `guest` (`Guest.lean`); A4 and A7–A9 are `Assumptions`
 (`Meaning.lean`), of which `verifier_sound` takes only A4 (`lists`). The README says who
 guarantees each.
 -/
@@ -39,13 +39,13 @@ theorem entries_proof_free (d : Decl σ) (hthm : d.isThm = true) :
 
 /-! ## Margin: end to end -/
 
-/-- **End-to-end soundness.** In setting `X`, under A4, if a verifier in an execution
+/-- **Where an accepted receipt comes from.** In setting `X`, under A4, if a verifier in an execution
 received the receipt `zk i (jr J)` and accepted it, with lists `L` and published leaves
 `shown`, then everything in `Accepted` holds: a good image and environment, the approvals
 of the owner and of every other owner whose modules were used, a good tree of runs for
 every kernel `J` lists, with every other owner in it listed in `uses` (P2), leaves that
-are exactly the final interface, and (under A6) leaves that mean what the kernels
-checked. -/
+are exactly the final interface, and (if correct environments are closed) leaves that
+mean what the kernels checked. -/
 theorem verifier_sound (X : Setting σ) (hE : Execution (guest X.P X.Good) X.Good X.KP X.Ap B)
     (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) (L : TrustLists) (sigs : Msg)
     (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)

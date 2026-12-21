@@ -5,7 +5,7 @@ A hash satisfying A2, a semantics satisfying A8, and toy parameters. Statements 
 evaluated: a kernel accepts any axiom, any declaration that is not safe, a declaration that holds, or anything if its
 context states something false, or anything proved with axiom `0` (`sorryAx`); the axiom
 policy refuses axiom `0`. Such a kernel is sound (A7, which assumes no module axioms:
-K4), and resolves names (A6).
+K4).
 
 * Image `7` is Margin's guest; image `9` is the attacker's.
 * Environment `5` is correct: `100` is `Real.pi := 3`, `101` is `Real.sin := Real.pi + 1`;
@@ -424,8 +424,8 @@ def ToyAccepts (ctx : List Entry) (user : List Decl) : Prop :=
       falseB (kview (resolve (ctx ++ user.map meaning))) y = true
 
 /-- The parameters. Like nanoda, every kernel trusts its context: given a context that
-is not well scoped, it may accept anything. Given a well-scoped one, it resolves names
-(A6) and is sound (A7). -/
+is not well scoped, it may accept anything. Given a well-scoped one, it refuses a module
+that is not well scoped, and is sound (A7). -/
 abbrev P : Params :=
   { Accepts := fun _ ctx user ↦
       WellScoped ctx → WellScoped (ctx ++ user.map meaning) ∧ ToyAccepts ctx user

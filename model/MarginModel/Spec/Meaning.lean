@@ -1,9 +1,8 @@
 /-
 # Layer 2, part 4: what checked statements mean
 
-What a statement says (A8); two assumptions about kernels: they resolve names (A6) and
-are sound (A7, with statement-only openings: A9); correct environments (A4). The setting
-of the properties and their assumptions, bundled (`Setting`, `Assumptions`). Then what
+What a statement says (A8); the assumption about kernels: they are sound (A7, with
+statement-only openings: A9); correct environments (A4). The setting of the properties and their assumptions, bundled (`Setting`, `Assumptions`). Then what
 an accepted receipt gives (`Accepted`): the conclusion of the properties.
 -/
 module
@@ -20,8 +19,8 @@ variable {σ : Syntax}
 
 /-! ## Kernels
 
-What a statement says depends on what its names mean (A8). Then two assumptions about
-kernels; the properties that need them take them as hypotheses. -/
+What a statement says depends on what its names mean (A8). Then the assumption about
+kernels; the properties that need it take it as a hypothesis. -/
 
 /-- The meaning of `x` depends on name `n`, when names mean `M n`: `x` mentions `n`, or
 mentions a name whose meaning depends on `n`. -/
@@ -170,8 +169,7 @@ structure SameMeaning (P : Params σ) (inp : Input P) (E : List (Entry σ)) : Pr
 * `J` was committed by a run with input `inp`, whose tree is good for every kernel `J`
   lists; every other owner of a run in its tree is in `uses`; the leaves are exactly its
   interface;
-* if some clause of the policy has only kernels that resolve names (A6), and correct
-  environments are closed, the leaves mean what the kernels checked. -/
+* if correct environments are closed, the leaves mean what the kernels checked. -/
 structure Accepted (X : Setting σ) (i : Image) (J : Journal) (shown : List (Entry σ)) : Prop where
   good_image : X.Good i
   good_env : X.GoodEnv J.env

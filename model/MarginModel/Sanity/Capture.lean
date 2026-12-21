@@ -4,8 +4,8 @@
 Names are unique within a run, not across runs. Each attack below opens a theorem of a
 dependency together with a name the theorem mentions, read differently from how the
 dependency read it. The kernels trust the theorem, which now states something false, and
-accept `False`. Every other check passes, kernels resolve names (A6) and are sound (A7),
-and the environment is correct.
+accept `False`. Every other check passes, the kernels are sound (A7), and the environment
+is correct.
 
 In the first, two dependencies declare `x`: `openedClosed` stops it. In the second, a
 dependency declares its own `Real.pi`, and the final run reads it as the environment's:
