@@ -383,6 +383,347 @@ theorem kernels_ok (C : Correct H W) (h : guest.kernels H j inp = ok true) :
   call at h
   simpa using has_kernel_ok C (show list.has_kernel H k d.kernels.deref = ok true from h)
 
+theorem axioms_ok_ok (C : Correct H W) (h : guest.axioms_ok H inp = ok true) (k : ℕ)
+    (y : data.Item N T) (w : data.Own N T D)
+    (hy : inp.items.val[inp.env_proofs.val.length + inp.opened.val.length + k]? = some y)
+    (hw : inp.own.val[k]? = some w) :
+    let before := inp.items.val.take (inp.env_proofs.val.length + inp.opened.val.length + k)
+    (∀ a ∈ y.axioms.val, a ∈ W.Ax) ∧
+    (∀ n ∈ w.refs.val, ∃ z ∈ before, n ∈ z.names.val ∧ ∀ a ∈ z.axioms.val, a ∈ y.axioms.val) ∧
+    ∀ a ∈ y.axioms.val, ∃ z ∈ before, a ∈ z.axioms.val ∧ ∃ n ∈ w.refs.val, n ∈ z.names.val := by
+  call at h
+  obtain ⟨ax, hax, h⟩ := h
+  have h := all_below_ok.1 h (idx k (lt_max hw).2) (by simpa using (lt_max hw).1)
+  call at h
+  obtain ⟨n, hn, m, hm, b, ⟨-, hb⟩, y', hy', w', hw', h1, h2, h3⟩ := h
+  have hmv : m.val = inp.env_proofs.val.length + inp.opened.val.length + k := by
+    rw [add_ok hm, context_len_ok hn, idx_val]
+  rw [hmv] at hy' hb
+  rw [hy, Option.some.injEq] at hy'
+  rw [idx_val, hw, Option.some.injEq] at hw'
+  subst hy' hw'
+  rw [← hb]
+  refine ⟨fun a ha ↦ ?_, fun x hx ↦ ?_, fun a ha ↦ ?_⟩
+  · rw [← C.allowed_axioms hax]
+    simpa using subset_ok C h1 a (by simpa using ha)
+  · have h := all_ok.1 h2 x (by simpa using hx)
+    call at h
+    call at h
+    obtain ⟨z, hz, h⟩ := any_true h
+    call at h
+    exact ⟨z, hz, by simpa using (mem_ok C h.1).1 rfl, fun a ha ↦ by
+      simpa using subset_ok C h.2 a (by simpa using ha)⟩
+  · have h := all_ok.1 h3 a (by simpa using ha)
+    call at h
+    call at h
+    obtain ⟨z, hz, h⟩ := any_true h
+    call at h
+    obtain ⟨h4, h5⟩ := h
+    obtain ⟨x, hx, h5⟩ := any_true h5
+    call at h5
+    exact ⟨z, hz, by simpa using (mem_ok C h4).1 rfl, x, by simpa using hx,
+      by simpa using (mem_ok C h5).1 rfl⟩
+
+theorem in_iface_ok (C : Correct H W) {n : N} (h : guest.in_iface H inp n = ok true) :
+    ∃ p ∈ inp.iface.val, ∃ z, inp.items.val[p.val]? = some z ∧ n ∈ z.names.val := by
+  call at h
+  obtain ⟨p, hp, h⟩ := any_true h
+  call at h
+  obtain ⟨z, hz, h⟩ := h
+  exact ⟨p, by simpa using hp, z, hz, by simpa using (mem_ok C h).1 rfl⟩
+
+theorem exports_in_ok (C : Correct H W) (h : guest.exports_in H inp = ok true) :
+    ∀ n ∈ inp.exports.val,
+      (∃ y ∈ inp.items.val.drop (inp.env_proofs.val.length + inp.opened.val.length), n ∈ y.names.val) ∧
+      ∃ p ∈ inp.iface.val, ∃ z, inp.items.val[p.val]? = some z ∧ n ∈ z.names.val := by
+  call at h
+  intro n hn
+  have h := all_ok.1 h n (by simpa using hn)
+  call at h
+  obtain ⟨m, hm, s, ⟨-, hs⟩, h1, h2⟩ := h
+  rw [context_len_ok hm] at hs
+  exact ⟨hs ▸ (defined_ok C h1).1 rfl, in_iface_ok C h2⟩
+
+/-- Each position in `cone` is of an item that defines an export, or a name that an item
+at an earlier position mentions; and every item of the interface has a position. -/
+theorem iface_cone_ok (C : Correct H W) (h : guest.iface_cone H inp = ok true) :
+    (∀ k (i : Usize), inp.cone.val[k]? = some i → ∃ p z, inp.iface.val[i.val]? = some p ∧
+      inp.items.val[p.val]? = some z ∧ ∃ n ∈ z.names.val, n ∈ inp.exports.val ∨
+        ∃ b ∈ inp.cone.val.take k, ∃ p' z', inp.iface.val[b.val]? = some p' ∧
+          inp.items.val[p'.val]? = some z' ∧ n ∈ z'.refs.val) ∧
+    ∀ i < inp.iface.val.length, ∃ c ∈ inp.cone.val, c.val = i := by
+  call at h
+  obtain ⟨h1, h2⟩ := h
+  refine ⟨fun k i hi ↦ ?_, fun i hi ↦ ?_⟩
+  · obtain ⟨b, hb, h⟩ := all_prefix_ok h1 k i (by simpa using hi)
+    call at h
+    obtain ⟨p, hp, z, hz, h⟩ := h
+    obtain ⟨n, hn, h⟩ := any_true h
+    call at h
+    refine ⟨p, z, hp, hz, n, by simpa using hn, ?_⟩
+    rcases h with ⟨-, h⟩ | h
+    · right
+      obtain ⟨c, hc, h⟩ := any_true h
+      call at h
+      obtain ⟨p', hp', z', hz', h⟩ := h
+      exact ⟨c, by simpa [hb] using hc, p', z', hp', hz', by simpa using (mem_ok C h).1 rfl⟩
+    · exact .inl (by simpa using (mem_ok C h).1 rfl)
+  · have hm : i ≤ Usize.max := by have := inp.iface.property; omega
+    have h := all_below_ok.1 h2 (idx i hm) (by simpa using hi)
+    call at h
+    obtain ⟨c, hc, h⟩ := any_true h
+    call at h
+    exact ⟨c, by simpa using hc, by rw [show c = idx i hm by simpa using h, idx_val]⟩
+
+theorem cone_closed_ok (C : Correct H W) (h : guest.cone_closed H inp = ok true) :
+    ∀ p ∈ inp.iface.val, ∃ z, inp.items.val[p.val]? = some z ∧ ∀ n ∈ z.refs.val,
+      (∃ p ∈ inp.iface.val, ∃ z, inp.items.val[p.val]? = some z ∧ n ∈ z.names.val) ∨
+      ∃ y ∈ inp.items.val.take inp.env_proofs.val.length, n ∈ y.names.val := by
+  call at h
+  intro p hp
+  have h := all_ok.1 h p (by simpa using hp)
+  call at h
+  obtain ⟨z, hz, h⟩ := h
+  refine ⟨z, hz, fun n hn ↦ ?_⟩
+  have h := all_ok.1 h n (by simpa using hn)
+  call at h
+  rcases h with ⟨-, m, hm, s, ⟨-, hs⟩, h⟩ | h
+  · rw [env_len_ok hm] at hs
+    exact .inr (hs ▸ (defined_ok C h).1 rfl)
+  · exact .inl (in_iface_ok C h)
+
+/-- `commits`: the journal's root and size are those of the leaves. -/
+theorem commits_ok (C : Correct H W) {l o : Slice D} (h : guest.commits H j l o = ok true) :
+    j.size.val = l.val.length ∧ W.digest j.iface = treeRoot W (l.val.map W.digest) := by
+  call at h
+  obtain ⟨h1, -, r, hr, h⟩ := h
+  refine ⟨by rw [h1]; simp, ?_⟩
+  rw [← (C.digest_eq h).1 rfl]; exact root_ok C hr
+
+/-- `map` over positions of the interface, as a list. -/
+theorem map_items {F : Type} {I : core.ops.function.Fn F (Usize × Usize) D} {f : F}
+    {v : alloc.vec.Vec D} {g : ℕ → data.Item N T → Hash} (h : list.map I inp.iface.deref f = ok v)
+    (hf : ∀ i, ∀ p ∈ inp.iface.val, ∀ d, I.call f (i, p) = ok d → ∃ z, inp.items.val[p.val]? = some z ∧ W.digest d = g i.val z) :
+    v.val.map W.digest = (inp.iface.val.filterMap fun p ↦ inp.items.val[p.val]?).mapIdx g ∧
+      v.val.length = inp.iface.val.length ∧
+      (∀ p ∈ inp.iface.val, ∃ z, inp.items.val[p.val]? = some z) := by
+  obtain ⟨hl, h⟩ := map_ok.1 h
+  simp only [deref_val] at hl h
+  have hall : ∀ p ∈ inp.iface.val, ∃ z, inp.items.val[p.val]? = some z := by
+    intro p hp
+    obtain ⟨i, hi⟩ := List.getElem?_of_mem hp
+    obtain ⟨d, -, hd⟩ := h (idx i (lt_max hi).2) p (by simpa using hi)
+    obtain ⟨z, hz, -⟩ := hf _ _ hp _ hd
+    exact ⟨z, hz⟩
+  refine ⟨?_, hl, hall⟩
+  have hget : ∀ (l : List Usize), (∀ p ∈ l, ∃ z, inp.items.val[p.val]? = some z) → ∀ i : ℕ,
+      (l.filterMap fun p ↦ inp.items.val[p.val]?)[i]? = l[i]?.bind fun p ↦ inp.items.val[p.val]? := by
+    intro l
+    induction l with
+    | nil => simp
+    | cons a l ih =>
+      intro hl i
+      obtain ⟨z, hz⟩ := hl a (by simp)
+      rw [List.filterMap_cons_some (f := fun p : Usize ↦ inp.items.val[p.val]?) hz]
+      cases i with
+      | zero => simp [hz]
+      | succ i => simpa using ih (fun p hp ↦ hl p (by simp [hp])) i
+  refine List.ext_getElem? fun i ↦ ?_
+  rw [List.getElem?_map, List.getElem?_mapIdx, hget _ hall]
+  cases hp : inp.iface.val[i]? with
+  | none =>
+    have : v.val[i]? = none := by rw [List.getElem?_eq_none_iff] at hp ⊢; omega
+    simp [this]
+  | some p =>
+    obtain ⟨d, hd, hc⟩ := h (idx i (lt_max hp).2) p (by simpa using hp)
+    obtain ⟨z, hz, hg⟩ := hf _ _ (List.mem_of_getElem? hp) _ hc
+    simp only [idx_val] at hd hg
+    simp [hd, hz, hg]
+
+/-- The hash of an interface leaf. -/
+noncomputable def leafOf (W : Ideal N E T D K M) (pub : Bool) (salt : D) (i : ℕ) (z : data.Item N T) :
+    Leaf (syn N E T) :=
+  if pub then .pub (entryOf z.decl z.axioms.val)
+  else .priv (W.leafSalt (W.digest salt) i) (entryOf z.decl z.axioms.val)
+
+theorem iface_ok (C : Correct H W) (h : guest.iface H j inp = ok true)
+    (hentry : ∀ p ∈ inp.iface.val, ∀ z, inp.items.val[p.val]? = some z → DeclForm.entry z.decl = z.decl) :
+    j.size.val = inp.iface.val.length ∧
+    (∀ p ∈ inp.iface.val, ∃ z, inp.items.val[p.val]? = some z) ∧
+    W.digest j.iface = (merkle W.tree).commit
+      ((inp.iface.val.filterMap fun p ↦ inp.items.val[p.val]?).mapIdx
+        (leafOf W j.is_public inp.salt)) := by
+  have key : ∀ {l o : alloc.vec.Vec D}, guest.commits H j l.deref o.deref = ok true →
+      ∀ {F : Type} {I : core.ops.function.Fn F (Usize × Usize) D} {f : F},
+      list.map I inp.iface.deref f = ok l →
+      (∀ i p d, I.call f (i, p) = ok d → ∃ z, inp.items.val[p.val]? = some z ∧
+        (DeclForm.entry z.decl = z.decl →
+          W.digest d = W.tree.leaf (leafOf W j.is_public inp.salt i.val z))) →
+      j.size.val = inp.iface.val.length ∧
+      (∀ p ∈ inp.iface.val, ∃ z, inp.items.val[p.val]? = some z) ∧
+      W.digest j.iface = (merkle W.tree).commit
+        ((inp.iface.val.filterMap fun p ↦ inp.items.val[p.val]?).mapIdx
+          (leafOf W j.is_public inp.salt)) := by
+    intro l o hc F I f hm hf
+    obtain ⟨h1, h2, h3⟩ := map_items (W := W) (inp := inp)
+      (g := fun i z ↦ W.tree.leaf (leafOf W j.is_public inp.salt i z)) hm fun i p hp d hd ↦ by
+        obtain ⟨z, hz, h⟩ := hf i p d hd
+        exact ⟨z, hz, h (hentry p hp z hz)⟩
+    obtain ⟨hs, hr⟩ := commits_ok C hc
+    refine ⟨by simpa [h2] using hs, h3, ?_⟩
+    rw [hr, treeRoot_leaves, deref_val, h1]
+    congr 1
+    exact List.ext_getElem? fun i ↦ by simp [List.getElem?_mapIdx, Function.comp_def]
+  call at h
+  split at h
+  · next hp =>
+    steps at h
+    obtain ⟨l, hl, o, -, h⟩ := h
+    refine key h hl fun i p d hd ↦ ?_
+    call at hd
+    obtain ⟨z, hz, hd⟩ := hd
+    call at hd
+    exact ⟨z, hz, fun he ↦ by simpa [leafOf, hp] using C.hash_public_leaf hd he⟩
+  · next hp =>
+    steps at h
+    obtain ⟨l, hl, o, -, h⟩ := h
+    refine key h hl fun i p d hd ↦ ?_
+    call at hd
+    obtain ⟨z, hz, t, ht, hd⟩ := hd
+    exact ⟨z, hz, fun he ↦ by simpa [leafOf, hp, C.hash_leaf_salt ht] using C.hash_private_leaf hd he⟩
+
+theorem same_use_ok (C : Correct H W) {u v : data.Use D M} (h : guest.same_use H u v = ok true) :
+    u = v := by
+  call at h
+  obtain ⟨h1, h2, h3⟩ := h
+  have h1 := (C.digest_eq h1).1 rfl
+  have h2 := (C.module_eq h2).1 rfl
+  have h3 := (C.digest_eq h3).1 rfl
+  cases u; cases v; simp_all
+
+/-- A dependency, as an item of `uses`. -/
+def depUse (d : data.Journal D K M) : data.Use D M := ⟨d.iface, d.module, d.owner⟩
+
+theorem is_dep_ok (C : Correct H W) {u : data.Use D M} {d : data.Journal D K M}
+    (h : guest.is_dep H u d = ok true) : u = depUse d := by
+  call at h
+  obtain ⟨h1, h2, h3⟩ := h
+  have h1 := (C.digest_eq h1).1 rfl
+  have h2 := (C.module_eq h2).1 rfl
+  have h3 := (C.digest_eq h3).1 rfl
+  cases u; simp_all [depUse]
+
+theorem uses_ok (C : Correct H W) (h : guest.uses H j inp = ok true) :
+    (j.uses.val.map W.use).Pairwise W.useLt ∧
+    (∀ u ∈ j.uses.val, u.owner ≠ j.owner ∧ ∃ d ∈ inp.deps.val, u = depUse d ∨ u ∈ d.uses.val) ∧
+    ∀ d ∈ inp.deps.val, (d.owner = j.owner ∨ depUse d ∈ j.uses.val) ∧
+      ∀ u ∈ d.uses.val, u.owner = j.owner ∨ u ∈ j.uses.val := by
+  call at h
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  refine ⟨?_, fun u hu ↦ ?_, fun d hd ↦ ⟨?_, ?_⟩⟩
+  · rw [List.pairwise_map]
+    refine List.pairwise_iff_getElem.2 fun i i' hi hi' hlt ↦ ?_
+    obtain ⟨t, ht, h⟩ := all_prefix_ok h1 i' _ (List.getElem?_eq_getElem (by simpa using hi'))
+    call at h
+    have h := all_ok.1 h j.uses.val[i] (by
+      rw [ht]; exact List.mem_take_iff_getElem.2 ⟨i, by simpa using ⟨hlt, hi⟩, by simp⟩)
+    exact C.use_lt h
+  · have h := all_ok.1 h2 u (by simpa using hu)
+    call at h
+    obtain ⟨ho, h⟩ := h
+    refine ⟨fun he ↦ absurd ((C.digest_eq ho).2 he) (by simp), ?_⟩
+    obtain ⟨d, hd, h⟩ := any_true h
+    refine ⟨d, by simpa using hd, ?_⟩
+    call at h
+    call at h
+    rcases h with ⟨-, h⟩ | h
+    · obtain ⟨v, hv, h⟩ := any_true h
+      call at h
+      exact .inr (same_use_ok C h ▸ (by simpa using hv))
+    · exact .inl (is_dep_ok C h)
+  · have h := all_ok.1 h3 d (by simpa using hd)
+    call at h
+    call at h
+    rcases h with ⟨-, h⟩ | h
+    · obtain ⟨u, hu, h⟩ := any_true h
+      call at h
+      exact .inr (is_dep_ok C h ▸ (by simpa using hu))
+    · exact .inl ((C.digest_eq h).1 rfl)
+  · have h := all_ok.1 h4 d (by simpa using hd)
+    call at h
+    call at h
+    intro v hv
+    have h := all_ok.1 h v (by simpa using hv)
+    call at h
+    rcases h with ⟨-, h⟩ | h
+    · obtain ⟨u, hu, h⟩ := any_true h
+      call at h
+      exact .inr (same_use_ok C h ▸ (by simpa using hu))
+    · exact .inl ((C.digest_eq h).1 rfl)
+
+theorem dep_approvals_ok (C : Correct H W) {h₀ : S} (h : guest.dep_approvals H h₀ j inp = ok true) :
+    ∀ d ∈ inp.deps.val, d.owner = j.owner ∨ H.approved h₀ d.owner .Cite d = ok true := by
+  call at h
+  intro d hd
+  have h := all_ok.1 h d (by simpa using hd)
+  call at h
+  rcases h with ⟨-, h⟩ | h
+  · exact .inr h
+  · exact .inl ((C.digest_eq h).1 rfl)
+
+theorem final_approval_ok {h₀ : S} (h : guest.final_approval H h₀ j = ok true)
+    (hp : j.is_public = true) : H.approved h₀ j.owner .Publish j = ok true := by
+  unfold guest.final_approval at h
+  simpa [hp] using h
+
+/-- Every check of the guest passes. -/
+structure Passed (H : host.Host S N T D K M) (h₀ : S) (j : data.Journal D K M)
+    (inp : data.Input N T D K M) : Prop where
+  shape : guest.shape H inp = ok true
+  env_root : guest.env_root H j inp = ok true
+  env_opened : guest.env_opened H inp = ok true
+  env_closed : guest.env_closed H inp = ok true
+  dep_receipts : guest.dep_receipts H h₀ inp = ok true
+  deps_same_image : guest.deps_same_image H j inp = ok true
+  deps_same_env : guest.deps_same_env H j inp = ok true
+  deps_private : guest.deps_private H inp = ok true
+  opened_on_root : guest.opened_on_root H inp = ok true
+  opened_closed : guest.opened_closed H inp = ok true
+  deps_used : guest.deps_used H inp = ok true
+  own_entries : guest.own_entries H inp = ok true
+  fresh : guest.fresh H inp = ok true
+  not_reserved : guest.not_reserved H inp = ok true
+  names_unique : guest.names_unique H inp = ok true
+  user_kinds : guest.user_kinds H inp = ok true
+  kernels_accept : guest.kernels_accept H j inp = ok true
+  axioms_ok : guest.axioms_ok H inp = ok true
+  exports_in : guest.exports_in H inp = ok true
+  iface_cone : guest.iface_cone H inp = ok true
+  cone_closed : guest.cone_closed H inp = ok true
+  iface : guest.iface H j inp = ok true
+  kernels : guest.kernels H j inp = ok true
+  uses : guest.uses H j inp = ok true
+  dep_approvals : guest.dep_approvals H h₀ j inp = ok true
+  final_approval : guest.final_approval H h₀ j = ok true
+  kernels_nonempty : j.kernels.val ≠ []
+
+theorem step_ok {b : Result Bool} {r : Result (core.result.Result Unit guest.Check)} {e : guest.Check} :
+    (do let x ← b; if x then r else ok (core.result.Result.Err e)) = ok (.Ok ()) ↔ b = ok true ∧ r = ok (.Ok ()) := by
+  rw [bind_eq_ok]
+  constructor
+  · rintro ⟨x, hx, h⟩; cases x <;> simp at h; exact ⟨hx, h⟩
+  · rintro ⟨hx, h⟩; exact ⟨true, hx, by simpa using h⟩
+
+/-- **`guest::check` runs every check.** -/
+theorem check_ok {h₀ : S} (h : guest.check H h₀ j inp = ok (.Ok ())) : Passed H h₀ j inp := by
+  unfold guest.check at h
+  simp only [step_ok] at h
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, h25, h⟩ := h
+  refine ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, h25, fun h0 ↦ ?_⟩
+  split at h
+  · simp at h
+  · next hn => exact hn (usize_ext (by simp [h0]))
+
 end
 
 end MarginCore

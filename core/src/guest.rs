@@ -324,36 +324,44 @@ fn iface<H: Host>(j: &Jr<H>, inp: &In<H>) -> bool {
 
 // 8. Journal.
 
-/// What dependency `d` adds to the `uses` of a run of `owner` is in `uses`.
-fn lists_uses<H: Host>(owner: H::Digest, uses: &[Us<H>], d: &Jr<H>) -> bool {
-    (H::digest_eq(d.owner, owner)
-        || any(uses, |u| {
-            H::digest_eq(u.iface, d.iface)
-                && H::module_eq(&u.module, &d.module)
-                && H::digest_eq(u.owner, d.owner)
-        }))
-        && all(&d.uses, |v| H::digest_eq(v.owner, owner) || any(uses, |u| same_use::<H>(u, v)))
-}
-
 fn same_use<H: Host>(u: &Us<H>, v: &Us<H>) -> bool {
     H::digest_eq(u.iface, v.iface)
         && H::module_eq(&u.module, &v.module)
         && H::digest_eq(u.owner, v.owner)
 }
 
-/// Whether `u` is dependency `d`, or one of its `uses`.
-fn is_from<H: Host>(u: &Us<H>, d: &Jr<H>) -> bool {
-    (H::digest_eq(u.iface, d.iface)
+/// Whether `u` is dependency `d`.
+fn is_dep<H: Host>(u: &Us<H>, d: &Jr<H>) -> bool {
+    H::digest_eq(u.iface, d.iface)
         && H::module_eq(&u.module, &d.module)
-        && H::digest_eq(u.owner, d.owner))
-        || any(&d.uses, |v| same_use::<H>(u, v))
+        && H::digest_eq(u.owner, d.owner)
 }
 
+/// Whether `u` is dependency `d`, or one of its `uses`.
+fn is_from<H: Host>(u: &Us<H>, d: &Jr<H>) -> bool {
+    is_dep::<H>(u, d) || any(&d.uses, |v| same_use::<H>(u, v))
+}
+
+/// Whether `uses` has `d`, unless `owner` owns it.
+fn lists_dep<H: Host>(owner: H::Digest, uses: &[Us<H>], d: &Jr<H>) -> bool {
+    H::digest_eq(d.owner, owner) || any(uses, |u| is_dep::<H>(u, d))
+}
+
+/// Whether `uses` has the `uses` of `d`, but for the modules of `owner`.
+fn lists_uses<H: Host>(owner: H::Digest, uses: &[Us<H>], d: &Jr<H>) -> bool {
+    all(&d.uses, |v| {
+        H::digest_eq(v.owner, owner) || any(uses, |u| same_use::<H>(u, v))
+    })
+}
+
+/// `uses` is in order, and lists the dependencies and their `uses`, but for the modules of
+/// the run's owner.
 fn uses<H: Host>(j: &Jr<H>, inp: &In<H>) -> bool {
     all_prefix(&j.uses, |before, u| all(before, |v| H::use_lt(v, u)))
         && all(&j.uses, |u| {
             !H::digest_eq(u.owner, j.owner) && any(&inp.deps, |d| is_from::<H>(u, d))
         })
+        && all(&inp.deps, |d| lists_dep::<H>(j.owner, &j.uses, d))
         && all(&inp.deps, |d| lists_uses::<H>(j.owner, &j.uses, d))
 }
 
