@@ -26,7 +26,7 @@ theorem mem_usesOf {owner : Principal} {d : Journal} {u : Hash × Module × Prin
 
 theorem mem_out_uses {inp : Input P} {u : Hash × Module × Principal} :
     u ∈ (out P inp).uses ↔ ∃ d ∈ inp.deps, u ∈ usesOf inp.owner d := by
-  simp [out, List.mem_dedup, List.mem_flatMap]
+  simp [out, P.mem_arrange, List.mem_flatMap]
 
 /-- **Every other owner in the tree is in `uses`** (P4): `out` keeps, for
 each dependency, its own triple and its `uses`, less the run's owner. -/

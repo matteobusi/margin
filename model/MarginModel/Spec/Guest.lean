@@ -38,6 +38,7 @@ variable {σ : Syntax}
   root shows nothing.
 * `C`: the commitment to interface leaves (A5).
 * `leafSalt m k`: the salt of leaf `k` of a private interface whose run has salt `m`.
+* `arrange l`: the members of `l`, in the order in which a journal lists its `uses`.
 
 The parameters are the same for every image in `Good`: they are fixed by the protocol
 version, and a verifier accepts an image and an environment only of its version (A6). -/
@@ -49,6 +50,8 @@ structure Params (σ : Syntax) where
   envDecl : Hash → σ.Name → Option (Decl σ)
   C : Commitment σ
   leafSalt : ℕ → ℕ → Hash
+  arrange : List (Hash × Module × Principal) → List (Hash × Module × Principal)
+  mem_arrange : ∀ {l u}, u ∈ arrange l ↔ u ∈ l
 
 /-- The names kernels compute on without reading their declarations. -/
 def Params.builtinNames (P : Params σ) : List σ.Name := P.builtins.flatMap (·.names)
@@ -126,13 +129,13 @@ def usesOf (owner : Principal) (d : Journal) : List (Hash × Module × Principal
   ((d.iface, d.module, d.owner) :: d.uses).filter (·.2.2 != owner)
 
 /-- The journal a run commits (steps 7 and 8). `kernels` is the chosen kernels intersected
-with those of every dependency; `uses` has no duplicates. -/
+with those of every dependency; `uses` is in the order of the formats (`arrange`). -/
 def out (P : Params σ) (inp : Input P) : Journal where
   self := inp.self
   kernels := inp.kernels.filter fun k ↦ inp.deps.all fun d ↦ decide (k ∈ d.kernels)
   env := inp.env
   owner := inp.owner
-  uses := (inp.deps.flatMap (usesOf inp.owner)).dedup
+  uses := P.arrange (inp.deps.flatMap (usesOf inp.owner))
   module := inp.module
   isPublic := inp.isPublic
   iface := P.C.commit (ifaceLeaves P inp)

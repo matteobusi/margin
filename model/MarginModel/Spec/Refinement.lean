@@ -69,7 +69,7 @@ theorem margin_run_names_deps {P : Params σ} (inp : Input P) {d : Journal} (hd 
   by_cases ho : a = inp.owner
   · exact ho ▸ List.mem_cons_self
   refine List.mem_cons_of_mem _ (List.mem_map.2 ?_)
-  simp only [out, List.mem_dedup, List.mem_flatMap, usesOf, List.mem_filter]
+  simp only [out, P.mem_arrange, List.mem_flatMap, usesOf, List.mem_filter]
   rcases List.mem_cons.1 ha with rfl | ha
   · exact ⟨_, ⟨d, hd, List.mem_cons_self, by simpa using ho⟩, rfl⟩
   · obtain ⟨u, hu, rfl⟩ := List.mem_map.1 ha

@@ -473,6 +473,12 @@ instance : DeclForm Name Expr Decl where
     | _ => simp_all [Decl.refs, Decl.type, Decl.body, Expr.refs]
   assumed_stmt d h := by cases d <;> simp_all [Decl.isStmt, Decl.assumed]
   assumed_kind d h := by cases d <;> simp_all [Decl.isStmt, Decl.assumed, Decl.kind]
+  safe_header d := by
+    cases d with
+    | defn c v h s all => cases s <;> rfl
+    | «opaque» c v u all => cases u <;> rfl
+    | thm c v all => rfl
+    | _ => rfl
   names_key d := by
     unfold Decl.key
     cases h : Decl.names d with

@@ -49,9 +49,11 @@ pub enum Check {
     FinalApproval,
 }
 
-/// Whether `x.names` and `x.refs` are those of `x.decl`, and `x` defines a name.
+/// Whether `x.decl` is an entry (no theorem with its proof), and `x.names` and `x.refs` are
+/// what it defines and mentions.
 pub fn is_read<H: Host>(x: &It<H>) -> bool {
-    x.names.len() > 0
+    H::is_entry(&x.decl, &x.decl)
+        && x.names.len() > 0
         && same::<H>(&H::names(&x.decl), &x.names)
         && same::<H>(&H::refs(&x.decl), &x.refs)
 }

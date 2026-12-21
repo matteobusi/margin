@@ -437,7 +437,9 @@ abbrev P : Params :=
     GoodEnv := GoodEnv0
     envDecl := envDecl
     C := merkle hash
-    leafSalt := fun a b ↦ ⟨Nat.pair a b⟩ }
+    leafSalt := fun a b ↦ ⟨Nat.pair a b⟩
+    arrange := List.dedup
+    mem_arrange := List.mem_dedup }
 
 abbrev Opening := MarginModel.Opening P
 abbrev Input := MarginModel.Input P

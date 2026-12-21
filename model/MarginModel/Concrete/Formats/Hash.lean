@@ -82,7 +82,7 @@ declarations `D` that read back one way (`Codec N`, `Codec D`); `E` are expressi
 * `safe d`: whether `d` is safe: a definition whose safety is `safe`, or any other
   declaration not marked `unsafe`. Normative as the draft's `Decl.safe`.
 
-The laws: `header` and `entry` keep the key, the names and the kind; **a statement form is
+The laws: `header` and `entry` keep the key, the names and the kind, and `header` whether `d` is safe; **a statement form is
 determined by the key, universe parameters, type and kind** (`header_det`), has no body,
 and a theorem's type does not depend on its proof (`thm_any_proof`): so no statement form
 holds a proof (`header_proof_free`); it is its own header and entry, and is never a full
@@ -127,6 +127,7 @@ class DeclForm (N E : outParam Type) (D : Type) where
   refs_complete : ∀ d, ∀ n ∈ (type d :: body d).flatMap exprRefs, n ∉ names d → n ∈ refs d
   assumed_stmt : ∀ d, isStmt d = true → assumed d = true
   assumed_kind : ∀ d, assumed d = true → kind d = .other ∨ isStmt d = true
+  safe_header : ∀ d, safe (header d) = safe d
   names_key : ∀ d, names d = [] ∨ names d = key d :: (names d).tail
 
 /-- A theorem's statement form is the same whatever its proof: it holds none. -/
