@@ -225,8 +225,9 @@ list of leaves (`commit_inj`), and a proof that verifies against the root of a l
 a leaf of that list (`verify_sound`). Honest owners can open every leaf (`prove_ok`); only
 honest completeness uses this.
 
-The commitment need not hide anything: no property assumes that a root or a proof hides
-the other leaves. (That they do is part of P3, which the model leaves out.) -/
+Binding is all the proofs use. Hiding (A2h: a root, and the proofs of other leaves, show
+nothing about a leaf whose salt one does not have) is not a field: a symbolic model can
+only assume it. `Properties.leaf_hidden` states what it gives. -/
 structure Commitment (σ : Syntax) where
   /-- A proof that a leaf is in a committed list. -/
   Proof : Type

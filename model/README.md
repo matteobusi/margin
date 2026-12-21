@@ -105,7 +105,7 @@ Layer 1, other properties of every execution, whatever the layer (`Abstract.Prop
 | `signatures_authentic` | a seen signature of an uncompromised principal was approved by it |
 | `receipts_valid` (the basis of P4) | every seen receipt is valid, for any image: a run made it, its approvals are genuine, its dependency receipts are valid; or the image is not good (the attacker's). P1 and P2 for an accepted receipt are `verifier_sound` |
 | `received_authentic` | the signatures a verifier receives are authentic |
-| `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened, given a fresh salt per run (by construction of the roles; that roots and proofs hide the other leaves is not modelled) |
+| `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened, given a fresh salt per run (by construction of the roles) |
 
 Layer 2, for Margin. `margin` is the refinement; `shown_true` is what soundness gives a
 reader:
@@ -118,6 +118,7 @@ reader:
 | `published_true` (`shown_true`) | for any semantics of statements in which meaning is local (A8): under A4, A7 with A9 (for the kernels of one policy clause) and correct, closed environments, every published leaf holds, read as a reader reads it |
 | `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment of the verifier's version; the approvals of the owner and of every other owner whose modules were used; leaves with allowed axioms; a good tree of runs for every kernel the journal lists, every other owner in it listed in `uses` (P2); leaves that are exactly the final interface; and, if correct environments are closed, leaves whose names all resolve and that mean what the kernels checked |
 | `…_needed_only` | the two above, for an image and a verifier that skip the checks not needed |
+| `leaf_hidden` | two module runs whose inputs differ only in leaf `k` commit journals equal except for the root, whose leaves differ only at `k`, salted with the same leaf salt; in an execution where leaf `k` was never opened, nobody sees that salt. With A2h (a root hides a leaf whose salt one lacks), the two runs look the same to everyone who did not get the opening |
 | `published_attributed` | every published leaf was declared by a run of the tree whose owner is the journal's or is listed in `uses` |
 | `entries_proof_free` | entries, which leaves commit and openings show, carry no proof |
 | `lists_satisfiable` | for every verifier configuration whose pinned entries are correct, A4 can hold, with Margin's list key honest |
@@ -143,6 +144,7 @@ verifier's configuration); `published_true` takes the assumptions bundled
 | Hypothesis | About | Guaranteed by | Can the verifier check it? |
 |---|---|---|---|
 | `Execution` | what principals can do (A1, A3) | cryptography, the roles | no |
+| A2h, hiding (only for `leaf_hidden`; not a Lean hypothesis) | a root and audit paths show nothing of a leaf whose salt one lacks | the hash, salts of 32 random bytes, fresh for each run | no |
 | `TrustedLists` (A4) | Margin's list key and what it signs; the verifier's pinned entries | Margin (key kept secret, correct lists), or the verifier's operator, who recomputed the pinned entries (`--recheck`); non-vacuous (`lists_satisfiable`) | no: it can only recompute entries, which is pinning |
 | `SoundPolicy` (A7) | which kernels are sound | the verifier's choice of policy | no: trust in kernels |
 | `KernelsSound` (A7, A9) | kernels | kernel authors, reviews | no |
@@ -264,11 +266,15 @@ Not needed (`…_needed_only`):
   the size of each named input set (a tree of more than `2^256` leaves collides by
   pigeonhole: `root_inj` is meaningful for real sizes only); and leaf order (layer 3 sorts by name, the
   bytes by name hash: any strict order on names does for the proofs, and the link's
-  injective `ι` cannot follow hash order on all names). That a salted leaf hides its entry from whoever lacks its salt is not
-  modelled, only who gets which salt. The trust lists' JSON is not in `Formats/`.
+  injective `ι` cannot follow hash order on all names). The trust lists' JSON is not in
+  `Formats/`.
 - **Zero knowledge.** Proofs are in the private input, never in a message, and the goal
   says a good image's journal does not depend on them. That a receipt shows only its
-  journal is A1. That roots and opening proofs hide the other leaves is not modelled.
+  journal is A1.
+- **Hiding leaves.** That a root and its audit paths hide every leaf whose salt one
+  lacks is A2h, an assumption on the hash, as A1 is on the proofs. A symbolic model can
+  only assume it. `leaf_hidden` proves the rest: the leaf is the only difference, and
+  its salt reaches only those it was opened to.
 - **The rest.** `note`; time, list expiry and rollback; revocation of owner keys.
 
 ## What else is trusted
