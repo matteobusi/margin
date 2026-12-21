@@ -98,4 +98,50 @@ theorem receipt_checks (hH : Function.Injective nh) {P : Params σ} {K : Kernels
     refine ⟨rfl, hsort, ?_⟩
     simp [out, ifaceLeaves, Input.withCone, hpub]
 
+/-! ## The refinement -/
+
+/-- What `verify` works on besides what it receives and the published leaves: the time
+`now`, the manifest `L`, and the signature file `sigs` (received as one message,
+`sigsMsg sigs`). -/
+structure AInput where
+  now : ℕ
+  L : TrustLists
+  sigs : List Msg
+
+/-- **The algorithms refine the protocol**, under A4: the image `image` (runs of a good
+image are runs of `guest`: `image_refines`) and `verify` (it accepts only what `VAccepts`
+accepts: `verify_sound`) refine layer 2's `margin`. `verify` admits a receipt if every
+check but `allLeaves` passes, and then accepts it shown the run's interface
+(`receipt_checks`, which needs the hash of names injective, A2). So layer 1's goal holds
+for them. -/
+noncomputable def implementation (X : Setting σ) (K : Kernels X.P) (nh : σ.Name → Hash)
+    (hH : Function.Injective nh) (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) :
+    Refinement (image X.P K nh X.Good) X.Good X.KP X.Ap (kernels X.P) AInput :=
+  (margin X lists).restrict (·.withCone nh) (fun a ↦ a.L)
+    (fun a stmts m i J ↦ m = sigsMsg a.sigs ∧ ∃ shown, stmts = shownStmts X.P J.env shown ∧
+      verify X.P nh X.V a.now a.L a.sigs i J shown = none)
+    (fun _ _ _ _ h ↦ image_refines h)
+    (fun _ _ _ _ _ ⟨hm, shown, hs, h⟩ ↦ ⟨shown, hs, hm ▸ verify_sound h⟩)
+    (fun a m i J ↦ m = sigsMsg a.sigs ∧
+      ∀ c, c ≠ .allLeaves → vcheck X.P nh X.V a.now a.L a.sigs i J [] c = true)
+    (fun {a m i w inp J} hG hr hadm ↦ by
+      obtain ⟨J', hrun, hj⟩ := hr.2 hG
+      obtain rfl : J = J' := by injection hj
+      obtain ⟨hm, hadm⟩ := hadm
+      have hJ := (run_sound hrun).1
+      have hp : (inp.withCone nh).isPublic = true := by
+        have := hadm .isPublic (by decide)
+        simpa [vcheck, hJ, out] using this
+      have hs : J.self = i := by simpa [vcheck] using hadm .selfId (by decide)
+      have hs' : inp.self = i := by rw [← hs, hJ]; rfl
+      refine ⟨hm, (inp.withCone nh).iface, by rw [hJ] at hs ⊢; exact claims_out hp hs, ?_⟩
+      refine List.find?_eq_none.2 fun c _ ↦ ?_
+      simp only [Bool.not_eq_eq_eq_not, Bool.not_true, Bool.not_eq_false]
+      by_cases hne : c = .allLeaves
+      · subst hne
+        rw [← hs']
+        exact receipt_checks hH hrun hp _ _ _ _ _ (by simp)
+      · have := hadm c hne
+        cases c <;> first | exact absurd rfl hne | exact this)
+
 end MarginModel.Algorithms

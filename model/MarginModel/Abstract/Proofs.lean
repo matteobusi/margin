@@ -276,6 +276,13 @@ theorem Valid.mono (runs : ∀ i w x j, G'.Run i w x j → G.Run i w (g x) j)
   | mk w x j hr ha _ ih => exact .mk w (g x) j (runs _ _ _ _ hr) ha ih
   | forged j hg hj => exact .forged j hg hj
 
+/-- A statement checked by a sound kernel, from a true base, is true. -/
+theorem Checked.holds {K : Kernels} {k : K.Id} {Base Holds : K.Stmt → Prop} {s : K.Stmt}
+    (h : Checked K k Base s) (hk : K.Sound Holds k) (hb : ∀ b, Base b → Holds b) : Holds s := by
+  induction h with
+  | base s hs => exact hb s hs
+  | step ctx s p hacc _ ih => exact hk ctx s p hacc ih
+
 end MarginModel.Abstract
 
 namespace MarginModel

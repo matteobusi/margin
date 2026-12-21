@@ -35,22 +35,25 @@ of its acceptances leads down to statements of the base (`Checked`).
 *good* images run the guest; every other image is the attacker's (`Pen.forge`).
 
 **What a layer gives** (`Refinement`): what journals, trust lists, private inputs and
-kernels are; what a receipt claims; what the verifier accepts; when two private inputs
-differ only in their proofs. And three facts, each about one role alone, with no
-attacker: the verifier accepts only what receipts of good images claim; a tree of runs
-of a good image claims only checked statements; a good image's journal does not depend
-on its proofs.
+kernels are; what a receipt claims; what the verifier accepts, and which receipts it
+admits; when two private inputs differ only in their proofs. And four facts, each about
+one role alone, with no attacker: the verifier accepts only what receipts of good images
+claim; it accepts every receipt of a good image that it admits, with all its claims; a
+tree of runs of a good image claims only checked statements; a good image's journal does
+not depend on its proofs.
 
 **The goal** (`Properties.lean`), for every layer and every execution:
 
 * *soundness*: if a verifier accepts a receipt that it received, each statement it is
   shown was checked by every kernel the receipt lists, from the receipt's base;
+* *truth*: so, if one of these kernels is sound and the base is true, each statement it
+  is shown is true, for any notion of truth;
+* *completeness*: a verifier accepts every receipt of a run of a good image that it
+  admits, shown all the receipt claims. So soundness is not had by accepting nothing;
 * *zero knowledge*: an honest prover sends the same message whatever proofs it used, so
   no participant can tell them apart;
-* a more concrete layer, with fewer runs and fewer acceptances, keeps both.
-
-That checked statements are true follows from the kernels being sound: layer 2 proves
-it, under that assumption.
+* a more concrete layer, with fewer runs and fewer acceptances, that stays complete,
+  keeps all of these.
 -/
 module
 
@@ -180,6 +183,11 @@ inductive Checked (K : Kernels) (k : K.Id) (Base : K.Stmt → Prop) : K.Stmt →
   | step (ctx : List K.Stmt) (s : K.Stmt) (p : K.Proof) : K.Accepts k ctx s p →
       (∀ c ∈ ctx, Checked K k Base c) → Checked K k Base s
 
+/-- **Kernel `k` is sound**, for a notion of truth `Holds`: it accepts a proof of a
+statement only if the statement holds whenever its context does. -/
+def Kernels.Sound (K : Kernels) (Holds : K.Stmt → Prop) (k : K.Id) : Prop :=
+  ∀ ctx s p, K.Accepts k ctx s p → (∀ c ∈ ctx, Holds c) → Holds s
+
 /-! ## Guests and good images
 
 A *guest* says what images do: `Run i w x j` means "image `i`, run on witness `w` and
@@ -305,12 +313,17 @@ the layer fixes:
   checked by kernels `kernels j`;
 * what a verifier accepts: `Accepts a shown sigs i j`, on its own inputs `a`, the
   statements it is shown `shown`, the signatures `sigs` and the receipt `zk i (jr j)`;
+* `Admits a sigs i j`: the verifier's inputs and signatures trust image `i` and what
+  journal `j` says of itself (its base, its kernels, that it is meant for verifiers).
+  It does not look at the statements;
 * `SameShape x x'`: private inputs `x` and `x'` differ only in their proofs.
 
 It proves:
 
 * `accepts`: on authentic signatures, a verifier accepts only a receipt of a good image,
   and only statements it claims;
+* `complete`: a verifier that admits a receipt of a run of a good image accepts it,
+  shown every statement it claims;
 * `checked`: a valid receipt of a good image claims only statements that each kernel it
   lists checked, from its base;
 * `proof_free`: two runs of a good image on the same witness, with private inputs of the
@@ -321,9 +334,12 @@ structure Refinement (G : Guest J L I) (Good : Image → Prop) (KP : Principal �
   base : J → K.Stmt → Prop
   kernels : J → List K.Id
   Accepts : A → List K.Stmt → Msg J L → Image → J → Prop
+  Admits : A → Msg J L → Image → J → Prop
   SameShape : I → I → Prop
   accepts : ∀ {a shown sigs i j}, Authentic KP Ap sigs → Accepts a shown sigs i j →
     Good i ∧ ∀ s ∈ shown, s ∈ claims i j
+  complete : ∀ {a sigs i w x j}, Good i → G.Run i w x (.jr j) → Admits a sigs i j →
+    Accepts a (claims i j) sigs i j
   checked : ∀ {i j}, Good i → Valid G Good KP Ap i (.jr j) →
     ∀ s ∈ claims i j, ∀ k ∈ kernels j, Checked K k (base j) s
   proof_free : ∀ {i w x x' j j'}, Good i → G.Run i w x j → G.Run i w x' j' → SameShape x x' →

@@ -6,12 +6,16 @@ The goal, for every refinement (`Refinement`, in `Protocol.lean`) and every exec
 * **Soundness** (`Refinement.sound`): if a verifier accepts a receipt it received, every
   statement it is shown was checked by every kernel the receipt lists, from the
   receipt's base.
+* **Truth** (`Refinement.true`): so, if one of these kernels is sound and the base is
+  true, every statement shown is true, for any notion of truth.
+* **Completeness** (`Refinement.complete`, a fact the layer proves): a verifier accepts
+  every receipt of a run of a good image that it admits, shown all it claims.
 * **Zero knowledge** (`Refinement.zero_knowledge`): a good image's journal does not
   depend on the proofs in its private input. So an honest prover sends the same message
   whatever proofs it used: no execution can tell them apart.
-* **Refinement keeps both** (`Refinement.restrict`): a layer with fewer runs and fewer
-  acceptances than a refinement is a refinement, with the same claims, kernels and
-  shapes; so soundness and zero knowledge hold for it too.
+* **Refinement keeps them** (`Refinement.restrict`): a layer with fewer runs and fewer
+  acceptances than a refinement, which accepts what it admits, is a refinement, with the
+  same claims, kernels and shapes; so all of the above hold for it too.
 
 Then the other properties, of every execution whatever the layer, which the proofs use.
 They use only A1 and A3 (proofs in `Proofs.lean`).
@@ -49,6 +53,17 @@ theorem Refinement.sound (R : Refinement G Good KP Ap K A) (hE : Execution G Goo
   have hv := receipt_valid hE.1 hE.2 i _ hn (.jr j) (sub_refl _)
   exact fun s hs ↦ R.checked hG hv s (hclaims s hs)
 
+/-- **Truth.** In every execution, if a verifier accepts a receipt it received, every
+statement it is shown holds, for any notion of truth `Holds` for which one kernel the
+receipt lists is sound and the receipt's base is true. -/
+theorem Refinement.true (R : Refinement G Good KP Ap K A) (hE : Execution G Good KP Ap B)
+    {a : A} {shown : List K.Stmt} {sigs : Msg J L} {i : Image} {j : J}
+    (received : Received B sigs i j) (hacc : R.Accepts a shown sigs i j) {Holds : K.Stmt → Prop}
+    (hk : ∃ k ∈ R.kernels j, K.Sound Holds k) (hb : ∀ b, R.base j b → Holds b) :
+    ∀ s ∈ shown, Holds s := by
+  obtain ⟨k, hkj, hks⟩ := hk
+  exact fun s hs ↦ (R.sound hE received hacc s hs k hkj).holds hks hb
+
 /-- **Zero knowledge.** An honest prover that runs a good image sends the same strand
 for private inputs of the same shape: inputs that differ only in their proofs. So every
 execution with one is an execution with the other, and no participant, the attacker
@@ -64,22 +79,30 @@ theorem Refinement.zero_knowledge (R : Refinement G Good KP Ap K A) {img : Image
 
 /-- **Refinement keeps the goal.** A guest `G'` that runs only as `G` does (its private
 inputs read by `g`), and a verifier `Accepts'` that accepts only what `R`'s does (its
-inputs read by `f`), give a refinement, with the same claims and kernels, and the same
-shapes (through `g`). So soundness and zero knowledge hold for them.
+inputs read by `f`), and accepts what it admits (`Admits'`), give a refinement, with the
+same claims and kernels, and the same shapes (through `g`). So soundness, truth,
+completeness and zero knowledge hold for them.
+
+Completeness is the one fact a lower layer proves again: its verifier is new.
 
 Zero knowledge carries over because it compares two runs of the same guest: a guest
 with fewer runs has fewer pairs to compare. -/
 def Refinement.restrict (R : Refinement G Good KP Ap K A) {I' : Type} {G' : Guest J L I'}
     {A' : Type} (g : I' → I) (f : A' → A) (Accepts' : A' → List K.Stmt → Msg J L → Image → J → Prop)
     (runs : ∀ i w x j, G'.Run i w x j → G.Run i w (g x) j)
-    (accepts : ∀ a shown sigs i j, Accepts' a shown sigs i j → R.Accepts (f a) shown sigs i j) :
+    (accepts : ∀ a shown sigs i j, Accepts' a shown sigs i j → R.Accepts (f a) shown sigs i j)
+    (Admits' : A' → Msg J L → Image → J → Prop)
+    (complete : ∀ {a sigs i w x j}, Good i → G'.Run i w x (.jr j) → Admits' a sigs i j →
+      Accepts' a (R.claims i j) sigs i j) :
     Refinement G' Good KP Ap K A' where
   claims := R.claims
   base := R.base
   kernels := R.kernels
   Accepts := Accepts'
+  Admits := Admits'
   SameShape x x' := R.SameShape (g x) (g x')
   accepts ha hacc := R.accepts ha (accepts _ _ _ _ _ hacc)
+  complete := complete
   checked hG hv := R.checked hG (hv.mono runs)
   proof_free hG hr hr' hs := R.proof_free hG (runs _ _ _ _ hr) (runs _ _ _ _ hr') hs
 

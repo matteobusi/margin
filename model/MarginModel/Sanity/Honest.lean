@@ -134,6 +134,15 @@ theorem honest_leaf_hidden : Properties.LeafOnly 0 inpM inpM' âˆ§ meaning thm1 â
     | n + 1, _ => rfl
   all_goals run_checks
 
+/-- **Completeness is not vacuous**: the honest receipt is admitted (every check but
+`allLeaves` holds), so `margin`'s completeness accepts it, shown all it claims. -/
+theorem honest_admitted :
+    (margin (toySetting apH V0) (lists_trusted V0 rfl rfl rfl rfl (by simp [apH]))).Admits
+      L0 (.sig 2 (.lists L0)) 7 JH := by
+  intro c hc
+  have := acceptsH c
+  cases c <;> first | exact absurd rfl hc | exact this
+
 /-- **`verifier_sound` is not vacuous.** -/
 theorem honest_accepted : Accepted (toySetting apH V0) 7 JH (shown1 thm1) :=
   Properties.verifier_sound (toySetting apH V0) execH

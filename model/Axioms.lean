@@ -3,6 +3,7 @@ import MarginModel
 open MarginModel
 #print axioms Abstract.Refinement.sound
 #print axioms Abstract.Refinement.zero_knowledge
+#print axioms Abstract.Refinement.true
 #print axioms Abstract.Properties.keys_secret
 #print axioms Abstract.Properties.signatures_authentic
 #print axioms Abstract.Properties.receipts_valid
@@ -14,6 +15,9 @@ open MarginModel
 #print axioms MarginModel.margin
 #print axioms MarginModel.runs_checked
 #print axioms MarginModel.checked_true
+#print axioms MarginModel.kernels_sound
+#print axioms MarginModel.envBase_true
+#print axioms MarginModel.accepts_complete
 #print axioms MarginModel.shown_true
 #print axioms MarginModel.Algorithms.implementation
 #print axioms MarginModel.Algorithms.system_true
@@ -27,6 +31,7 @@ open MarginModel
 #print axioms Sanity.honest_accepted_recheck
 #print axioms Sanity.honest_true
 #print axioms Sanity.honest_zk
+#print axioms Sanity.honest_admitted
 #print axioms Sanity.honest_leaf_hidden
 #print axioms Sanity.toy_assumptions
 #print axioms Sanity.no_false

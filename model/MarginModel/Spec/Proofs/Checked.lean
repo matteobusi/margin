@@ -112,44 +112,62 @@ end Closed
 
 /-! ### Checked statements are true -/
 
+/-- A statement of environment `e` holds: layer 1's notion of truth, for Margin. -/
+def HoldsIn (P : Params σ) (S : Semantics σ) (e : Hash) (s : (kernels P).Stmt) : Prop :=
+  Stmt.env s = e → Stmt.Holds P S s
+
+variable {S : Semantics σ} {GoodEnv : Hash → Prop}
+
+/-- **The base is true**: under A4 and A8, the safe declarations of a correct
+environment, with allowed axioms, hold. -/
+theorem envBase_true (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv) {e : Hash}
+    (hge : GoodEnv e) {s : (kernels P).Stmt} (hb : envBase P e s) : HoldsIn P S e s := by
+  intro hs
+  obtain ⟨-, n, d, hd, hsafe, hax, hent⟩ := hb
+  unfold Stmt.Holds
+  rw [hent]
+  refine hloc _ _ _ (fun m hm ↦ ?_) (henv.holds e n d hge hd hsafe hax)
+  have : P.envDecl e m ≠ none := by
+    induction hm with
+    | ref m hm => exact henv.closed e n d hge hd m hm
+    | step m' m y _ hy hm ih =>
+      obtain ⟨d', hd'⟩ := Option.ne_none_iff_exists'.1 ih
+      simp only [envMeaning, hd', Option.map_some, Option.some.injEq] at hy
+      subst hy
+      exact henv.closed e m' d' hge hd' m hm
+  obtain ⟨d', hd'⟩ := Option.ne_none_iff_exists'.1 this
+  simp [Stmt.read, envMeaning, hs, hd']
+
+/-- **Margin's sound kernels are sound in layer 1's sense**: if kernel `k` is sound
+(A7), meaning is local (A8) and environment `e` is correct (A4), `k` accepts a statement
+of `e` only if it holds whenever its context does. -/
+theorem kernels_sound {Sound : Kernel → Prop} (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv)
+    (hsound : KernelsSound P S Sound) {e : Hash} (hge : GoodEnv e) {k : Kernel} (hk : Sound k) :
+    (kernels P).Sound (HoldsIn P S e) k := by
+  intro ctx s p hacc ih hs
+  obtain ⟨cx, user, M, d, hk', hd, hseq, -, hcomp, hM, hb, hws, hkinds, hax1, hax2, hctx⟩ := hacc
+  rw [hs] at hseq hM hb hctx
+  have hstd : BuiltinsStd P M := fun n y hy hbn ↦ by
+    obtain ⟨d', hd'⟩ := Option.ne_none_iff_exists'.1 (hb n y hy hbn)
+    rw [hM n d' hd'] at hy
+    cases hy
+    exact ⟨d', henv.builtins e n d' hge hd' hbn, rfl⟩
+  have hctxH : ∀ y ∈ cx, ∀ y', M y.name = some y' → y'.axioms ⊆ P.Ax → S.Holds M y' := by
+    intro y hy y' hy' hax
+    exact hloc _ _ _ (agree_close' henv.closed hge hM) (ih _ (hctx y hy y' hy' hax) rfl)
+  have := hsound k cx user hk hk' hws M hcomp hstd hctxH (fun d hd ↦ (hkinds d hd).1)
+    (fun d hd ↦ (hkinds d hd).2) d hd hax1 hax2
+  rw [hseq]
+  exact hloc _ _ _ (agree_close henv.closed hge hM) this
+
 /-- **Checked statements are true**: if kernel `k` is sound (A7), meaning is local (A8)
 and environment `e` is correct (A4), every statement in `e` that `k` checked from `e`'s
 base holds. -/
-theorem checked_true {S : Semantics σ} {GoodEnv : Hash → Prop} {Sound : Kernel → Prop}
-    (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv) (hsound : KernelsSound P S Sound)
-    {e : Hash} (hge : GoodEnv e) {k : Kernel} (hk : Sound k) {s : (kernels P).Stmt}
-    (h : Checked (kernels P) k (envBase P e) s) (hs : Stmt.env s = e) : Stmt.Holds P S s := by
-  induction h with
-  | base s hb =>
-    obtain ⟨-, n, d, hd, hsafe, hax, hent⟩ := hb
-    unfold Stmt.Holds
-    rw [hent]
-    refine hloc _ _ _ (fun m hm ↦ ?_) (henv.holds e n d hge hd hsafe hax)
-    have : P.envDecl e m ≠ none := by
-      induction hm with
-      | ref m hm => exact henv.closed e n d hge hd m hm
-      | step m' m y _ hy hm ih =>
-        obtain ⟨d', hd'⟩ := Option.ne_none_iff_exists'.1 ih
-        simp only [envMeaning, hd', Option.map_some, Option.some.injEq] at hy
-        subst hy
-        exact henv.closed e m' d' hge hd' m hm
-    obtain ⟨d', hd'⟩ := Option.ne_none_iff_exists'.1 this
-    simp [Stmt.read, envMeaning, hs, hd']
-  | step ctx s p hacc _ ih =>
-    obtain ⟨cx, user, M, d, hk', hd, hseq, -, hcomp, hM, hb, hws, hkinds, hax1, hax2, hctx⟩ := hacc
-    rw [hs] at hseq hM hb hctx
-    have hstd : BuiltinsStd P M := fun n y hy hbn ↦ by
-      obtain ⟨d', hd'⟩ := Option.ne_none_iff_exists'.1 (hb n y hy hbn)
-      rw [hM n d' hd'] at hy
-      cases hy
-      exact ⟨d', henv.builtins e n d' hge hd' hbn, rfl⟩
-    have hctxH : ∀ y ∈ cx, ∀ y', M y.name = some y' → y'.axioms ⊆ P.Ax → S.Holds M y' := by
-      intro y hy y' hy' hax
-      exact hloc _ _ _ (agree_close' henv.closed hge hM) (ih _ (hctx y hy y' hy' hax) rfl)
-    have := hsound k cx user hk hk' hws M hcomp hstd hctxH (fun d hd ↦ (hkinds d hd).1)
-      (fun d hd ↦ (hkinds d hd).2) d hd hax1 hax2
-    rw [hseq]
-    exact hloc _ _ _ (agree_close henv.closed hge hM) this
+theorem checked_true {Sound : Kernel → Prop} (hloc : S.Local) (henv : EnvsCorrect P S GoodEnv)
+    (hsound : KernelsSound P S Sound) {e : Hash} (hge : GoodEnv e) {k : Kernel} (hk : Sound k)
+    {s : (kernels P).Stmt} (h : Checked (kernels P) k (envBase P e) s) (hs : Stmt.env s = e) :
+    Stmt.Holds P S s :=
+  h.holds (kernels_sound hloc henv hsound hge hk) (fun _ ↦ envBase_true hloc henv hge) hs
 
 /-- A shown entry, read as a reader reads it, holds if its statement does. -/
 theorem shown_holds {S : Semantics σ} {GoodEnv : Hash → Prop} (hloc : S.Local)

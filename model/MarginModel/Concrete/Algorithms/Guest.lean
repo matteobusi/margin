@@ -289,27 +289,6 @@ theorem image_refines {P : Params σ} {K : Kernels P} {Good : Image → Prop} {i
   obtain ⟨rfl, hc⟩ := run_sound hr
   exact ⟨rfl, fun c _ ↦ hc c⟩
 
-/-- What `verify` works on besides what it receives and the published leaves: the time
-`now`, the manifest `L`, and the signature file `sigs` (received as one message,
-`sigsMsg sigs`). -/
-structure AInput where
-  now : ℕ
-  L : TrustLists
-  sigs : List Msg
-
-/-- **The algorithms refine the protocol**, under A4: the image `image` (runs of a good
-image are runs of `guest`: `image_refines`) and `verify` (it accepts only what `VAccepts`
-accepts: `verify_sound`) refine layer 2's `margin`. So layer 1's soundness and zero
-knowledge hold for them. -/
-noncomputable def implementation (X : Setting σ) (K : Kernels X.P) (nh : σ.Name → Hash)
-    (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) :
-    Refinement (image X.P K nh X.Good) X.Good X.KP X.Ap (kernels X.P) AInput :=
-  (margin X lists).restrict (·.withCone nh) (fun a ↦ a.L)
-    (fun a stmts m i J ↦ m = sigsMsg a.sigs ∧ ∃ shown, stmts = shownStmts X.P J.env shown ∧
-      verify X.P nh X.V a.now a.L a.sigs i J shown = none)
-    (fun _ _ _ _ h ↦ image_refines h)
-    (fun _ _ _ _ _ ⟨hm, shown, hs, h⟩ ↦ ⟨shown, hs, hm ▸ verify_sound h⟩)
-
 /-- Inputs of the same shape keep it once the guest computes their interface: so, for
 the implementation, inputs that differ only in proofs commit the same journal. -/
 theorem withCone_sameShape {inp inp' : Input P} (h : SameShape inp inp') :
