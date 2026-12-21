@@ -1,6 +1,7 @@
 /- Run `lake env lean Axioms.lean`: the axioms each property depends on. -/
 import MarginModel
 open MarginModel
+#print axioms Abstract.execution_iff
 #print axioms Abstract.Properties.keys_secret
 #print axioms Abstract.Properties.signatures_authentic
 #print axioms Abstract.Properties.receipts_valid

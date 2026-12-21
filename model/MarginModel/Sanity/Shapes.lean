@@ -143,7 +143,7 @@ variable {G : Guest} {Good : Image → Prop} {KP : Principal → Prop} {Ap : Pri
 
 theorem run1_exec (hsign : Ap a (.lists L)) (h4 : Space G Good KP Ap (sProve i J 4 (.data 0))) :
     Execution G Good KP Ap (run1 L a i J) := by
-  refine ⟨run1_bundle L a i J, fun n hn ↦ ?_⟩
+  refine .ofBundle (run1_bundle L a i J) fun n hn ↦ ?_
   simp only [Bundle.mem_def, run1, List.mem_cons, List.not_mem_nil, or_false] at hn
   rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first
@@ -154,7 +154,7 @@ theorem run2_exec (hsign : Ap a (.lists L))
     (h4 : Space G Good KP Ap (sProve i J 4 (.zk i' (.jr J'))))
     (h6 : Space G Good KP Ap (sProve i' J' 6 (.data 0))) :
     Execution G Good KP Ap (run2 L a i J i' J') := by
-  refine ⟨run2_bundle L a i J i' J', fun n hn ↦ ?_⟩
+  refine .ofBundle (run2_bundle L a i J i' J') fun n hn ↦ ?_
   simp only [Bundle.mem_def, run2, List.mem_cons, List.not_mem_nil, or_false] at hn
   rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first
@@ -166,7 +166,7 @@ theorem run3_exec (hsign : Ap a (.lists L))
     (h6 : Space G Good KP Ap (sProve i' J' 6 (.zk i'' (.jr J''))))
     (h7 : Space G Good KP Ap (sProve i'' J'' 7 (.data 0))) :
     Execution G Good KP Ap (run3 L a i J i' J' i'' J'') := by
-  refine ⟨run3_bundle L a i J i' J' i'' J'', fun n hn ↦ ?_⟩
+  refine .ofBundle (run3_bundle L a i J i' J' i'' J'') fun n hn ↦ ?_
   simp only [Bundle.mem_def, run3, List.mem_cons, List.not_mem_nil, or_false] at hn
   rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first
@@ -178,7 +178,7 @@ theorem runFork_exec (hsign : Ap a (.lists L))
     (h6 : Space G Good KP Ap (sProve i' J' 6 (.data 0)))
     (h7 : Space G Good KP Ap (sProve i'' J'' 7 (.data 0))) :
     Execution G Good KP Ap (runFork L a i J i' J' i'' J'') := by
-  refine ⟨runFork_bundle L a i J i' J' i'' J'', fun n hn ↦ ?_⟩
+  refine .ofBundle (runFork_bundle L a i J i' J' i'' J'') fun n hn ↦ ?_
   simp only [Bundle.mem_def, runFork, List.mem_cons, List.not_mem_nil, or_false] at hn
   rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl

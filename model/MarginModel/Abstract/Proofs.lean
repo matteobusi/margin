@@ -77,6 +77,52 @@ theorem exists_mpt {B : Bundle (Strand J L)} (hB : IsBundle B) (p : Msg J L → 
 
 variable {G : Guest J L} {Good : Image → Prop} {KP : Principal → Prop} {Ap : Principal → Msg J L → Prop} {B : Bundle (Strand J L)}
 
+/-! ### Executions are StrandsLean's bundles -/
+
+theorem msgAt_eq (n : Node (Strand J L)) : msgAt n = term n := rfl
+
+theorem interstrand_iff {m n : Node (Strand J L)} :
+    m ⟶ n ↔ ∃ t, msgAt m = ⊕ t ∧ msgAt n = ⊖ t := by
+  simp only [Interstrand, msgAt_eq]
+  split <;> simp_all [eq_comm]
+
+theorem isNegative_iff {n : Node (Strand J L)} : IsNegative n ↔ ∃ t, msgAt n = ⊖ t := by
+  simp only [IsNegative, msgAt_eq]
+  split <;> simp_all
+
+theorem edgeRel_edges (B : Bundle (Strand J L)) :
+    EdgeRel B.edges = fun a b ↦ (a, b) ∈ B.intra ∨ (a, b) ∈ B.inter := by
+  funext a b
+  simp [EdgeRel, edges, List.mem_union_iff]
+
+/-- **`Execution` is StrandsLean's strand-space bundle**, written out. -/
+theorem execution_iff : Execution G Good KP Ap B ↔ IsBundle B ∧ BundleInSS B (Space G Good KP Ap) := by
+  constructor
+  · intro h
+    refine ⟨⟨⟨fun m n hmn ↦ (h.intra m n hmn).2.2.symm, fun m n hmn ↦ interstrand_iff.2 (h.inter m n hmn).2.2,
+      fun n ⟨n', hn⟩ ↦ ?_, fun n ⟨n', hn⟩ ↦ ?_⟩, fun n hn hneg ↦ h.received n hn (isNegative_iff.1 hneg),
+      fun m n hm hnm ↦ h.from_start n m hm hnm.symm, fun n hc ↦ h.acyclic n ?_⟩, h.roles⟩
+    · rcases hn with hn | hn
+      · exact (h.intra _ _ hn).1
+      · exact (h.intra _ _ hn).2.1
+    · rcases hn with hn | hn
+      · exact (h.inter _ _ hn).1
+      · exact (h.inter _ _ hn).2.1
+    · simpa [BundleLt, edgeRel_edges] using hc
+  · rintro ⟨hB, hS⟩
+    refine ⟨hS, fun m n hmn ↦ ⟨hB.intra_nodes m ⟨n, .inl hmn⟩, hB.intra_nodes n ⟨m, .inr hmn⟩,
+      (hB.intra_sub m n hmn).symm⟩, fun m n hn hmn ↦ hB.intra_closed n m hn hmn.symm,
+      fun m n hmn ↦ ⟨hB.inter_nodes m ⟨n, .inl hmn⟩, hB.inter_nodes n ⟨m, .inr hmn⟩,
+      interstrand_iff.1 (hB.inter_sub m n hmn)⟩,
+      fun n hn hneg ↦ hB.inter_unique n hn (isNegative_iff.2 hneg), fun n hc ↦ hB.acyclic n ?_⟩
+    simpa [BundleLt, edgeRel_edges] using hc
+
+theorem Execution.bundle (h : Execution G Good KP Ap B) : IsBundle B := (execution_iff.1 h).1
+theorem Execution.inSS (h : Execution G Good KP Ap B) : BundleInSS B (Space G Good KP Ap) :=
+  (execution_iff.1 h).2
+theorem Execution.ofBundle (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) :
+    Execution G Good KP Ap B := execution_iff.2 ⟨hB, hS⟩
+
 /-- The first node of a strand is in the bundle with any later node. -/
 theorem first_mem (hB : IsBundle B) {s : Strand J L} {k : ℕ} (hm : (⟨s, k⟩ : Node (Strand J L)) ∈ B)
     (hk : 0 < k) : (⟨s, 0⟩ : Node (Strand J L)) ∈ B :=
@@ -269,7 +315,7 @@ theorem leafSalt_opened (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap
 theorem received_authentic (hE : Execution G Good KP Ap B) {sigs : Msg J L} {i : Image} {j : J}
     (h : Received B sigs i j) : Authentic KP Ap sigs :=
   let ⟨_, hn⟩ := h
-  fun _ _ hs hk ↦ sig_approved hE.1 hE.2 hk (first_mem hE.1 hn Nat.one_pos) hs
+  fun _ _ hs hk ↦ sig_approved hE.bundle hE.inSS hk (first_mem hE.bundle hn Nat.one_pos) hs
 
 /-! ### Refining a refinement -/
 
@@ -290,7 +336,7 @@ theorem Space.mono {G' : Guest J L} (runs : ∀ i w j, G'.Run i w j → G.Run i 
 /-- An execution with a guest that runs only as `G` does is an execution with `G`. -/
 theorem Execution.mono {G' : Guest J L} (runs : ∀ i w j, G'.Run i w j → G.Run i w j)
     (hE : Execution G' Good KP Ap B) : Execution G Good KP Ap B :=
-  ⟨hE.1, fun n hn ↦ Space.mono runs (hE.2 n hn)⟩
+  { hE with roles := fun n hn ↦ Space.mono runs (hE.roles n hn) }
 
 /-- **Refining a refinement**: a guest `G'` that runs only as `G` does, and a verifier
 `Accepts'` that accepts only what `R`'s accepts (its inputs read by `f`), refine the
