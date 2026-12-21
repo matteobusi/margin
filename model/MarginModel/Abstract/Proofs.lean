@@ -187,31 +187,37 @@ theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap))
 
 /-! ### Seeds and keys of sealed parts -/
 
-/-- No run's seed is ever sent: its owner keeps it, and a receipt does not show its
-witness (A1). -/
-theorem seed_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) (m : ℕ) :
-    ∀ n ∈ B, ¬ Msg.seed m ⊏ unsTerm n := by
-  intro n hn hy
+/-- A run's seed that occurs in a bundle was stolen: its owner keeps it, and a receipt does
+not show its witness (A1). -/
+theorem seed_stolen (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) {m : ℕ}
+    {n : Node (Strand J L)} (hn : n ∈ B) (hy : Msg.seed m ⊏ unsTerm n) :
+    ∃ i, (⟨(i, [⊕ .seed m]), 0⟩ : Node (Strand J L)) ∈ B := by
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.seed m ⊏ ·) hn hy
   rcases hS _ hm with hpen | hhon
   · cases hpen with
     | prove _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
-      exact (G.run_plain hr).not_seed hmpt.2.1
+      exact absurd hmpt.2.1 (G.run_plain hr).not_seed
     | forge _ _ _ _ _ hj =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
-      exact hj.not_seed hmpt.2.1
+      exact absurd hmpt.2.1 hj.not_seed
+    | steal m' i' =>
+      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
+      obtain ⟨rfl, rfl⟩ := hmpt
+      exact ⟨i', hm⟩
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
   · cases hhon with
     | prover _ _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
-      exact (G.run_plain hr).not_seed hmpt.2.1
+      exact absurd hmpt.2.1 (G.run_plain hr).not_seed
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
 
-/-- A part's key that occurs in a bundle was sent by an opening of that part. -/
+/-- A part's key that occurs in a bundle was sent by an opening of that part, or the seed
+of its run was stolen. -/
 theorem sealKey_opened (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) {m k : ℕ}
     {n : Node (Strand J L)} (hn : n ∈ B) (hy : Msg.sealKey m k ⊏ unsTerm n) :
-    ∃ i, (⟨(i, [⊕ .sealKey m k]), 0⟩ : Node (Strand J L)) ∈ B := by
+    (∃ i, (⟨(i, [⊕ .sealKey m k]), 0⟩ : Node (Strand J L)) ∈ B) ∨
+      ∃ i, (⟨(i, [⊕ .seed m]), 0⟩ : Node (Strand J L)) ∈ B := by
   obtain ⟨⟨s, j⟩, hm, hmpt⟩ := exists_mpt hB (Msg.sealKey m k ⊏ ·) hn hy
   rcases hS _ hm with hpen | hhon
   · cases hpen with
@@ -223,9 +229,9 @@ theorem sealKey_opened (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)
       exact absurd hmpt.2.1 hj.not_sealKey
     | derive m' k' i' =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
-      obtain ⟨-, -, rfl⟩ := hmpt
-      exact absurd (sub_refl (Msg.seed m')) <|
-        seed_not_sent hB hS m' _ (mem_of_mem_of_index_lt (i := 0) hB hm (by omega))
+      obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hmpt
+      exact .inr <| seed_stolen hB hS (mem_of_mem_of_index_lt (i := 0) hB hm (by omega))
+        (sub_refl _)
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
   · cases hhon with
     | prover _ _ _ _ _ _ hr =>
@@ -234,7 +240,7 @@ theorem sealKey_opened (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)
     | opening m' k' i' =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hmpt
-      exact ⟨i', hm⟩
+      exact .inl ⟨i', hm⟩
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
 
 /-! ### What a verifier receives -/
@@ -289,6 +295,6 @@ namespace MarginModel
 
 export Abstract (sub_τ sub_data sub_jr sub_lists sub_seed sub_sealKey sub_priv sub_sig
   sub_pair sub_zk τ_eq sub_refl exists_mpt first_mem key_secret sig_approved receipt_valid
-  seed_not_sent sealKey_opened received_authentic)
+  seed_stolen sealKey_opened received_authentic)
 
 end MarginModel

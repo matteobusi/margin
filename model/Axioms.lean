@@ -44,6 +44,7 @@ open MarginModel
 #print axioms Sanity.honest_admitted
 #print axioms Sanity.honest_sealed
 #print axioms Sanity.honest_blind
+#print axioms Sanity.stolen_seed
 #print axioms Sanity.toy_assumptions
 #print axioms Sanity.no_false
 #print axioms Sanity.kernelsAccept_needed

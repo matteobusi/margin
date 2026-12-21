@@ -23,7 +23,8 @@ the attacker can make.
 * A *verifier* receives signatures and a receipt, and accepts it or not.
 * An owner *opens* one sealed part of a run to someone, by sending the part's key.
 * The *attacker* controls the network, has the keys of the compromised principals, runs
-  any image, good ones included, on any private input, and makes images of its own.
+  any image, good ones included, on any private input, makes images of its own, and may
+  steal the seeds of runs.
 
 **Kernels.** A kernel accepts or not a proof of a statement, in a context of statements
 it takes as given. A statement is *checked* by a kernel, from a base, if a finite tree
@@ -219,8 +220,9 @@ inductive Pen (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Prop
   /-- Use the key of a compromised principal; sign with any key it has. -/
   | key (a : Principal) (i : ℕ) : KP a → Pen G Good KP (i, [⊕ .priv a])
   | sign (a : Principal) (m : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ .priv a, ⊖ m, ⊕ .sig a m])
-  /-- Compute the key of any part from a run's seed. (No role sends a seed, so this never
-  applies: a stolen or reused seed is outside the model.) -/
+  /-- Steal the seed of a run. Only this step sends a seed. -/
+  | steal (m i : ℕ) : Pen G Good KP (i, [⊕ .seed m])
+  /-- Compute the key of any part of a run from its seed. -/
   | derive (m k i : ℕ) : Pen G Good KP (i, [⊖ .seed m, ⊕ .sealKey m k])
   /-- Read the message of a signature, the journal of a receipt. -/
   | unsign (a : Principal) (m : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ .sig a m, ⊕ m])
@@ -394,13 +396,13 @@ def Seen (B : Bundle (Strand J L)) (t : Msg J L) : Prop :=
 
 /-- **Assumption A3 (hiding)**, in execution `B`, for a relation `LooksSame` on journals
 ("nobody in `B` can tell them apart"): two journals look the same if they are equal
-without some keys (`blind`) that nobody in `B` sees. The model cannot say what someone
+without some keys (`blind`), and nobody in `B` sees those keys or the seed they come from. The model cannot say what someone
 deduces from a journal, so `LooksSame` is any relation of which this is true. A `blind`
 that forgets too much makes it plainly false. -/
 def Refinement.KeysHide {G : Guest J L I} {Good : Image → Prop} {KP : Principal → Prop}
     {Ap : Principal → Msg J L → Prop} {K : Kernels} {A : Type} (R : Refinement G Good KP Ap K A)
     (B : Bundle (Strand J L)) (LooksSame : J → J → Prop) : Prop :=
-  ∀ m ks j j', (∀ k ∈ ks, ¬ Seen B (.sealKey m k)) → R.blind m ks j = R.blind m ks j' →
+  ∀ m ks j j', ¬ Seen B (.seed m) → (∀ k ∈ ks, ¬ Seen B (.sealKey m k)) → R.blind m ks j = R.blind m ks j' →
     LooksSame j j'
 
 end MarginModel.Abstract

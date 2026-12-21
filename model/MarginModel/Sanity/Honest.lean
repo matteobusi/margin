@@ -150,6 +150,27 @@ theorem honest_blind (m : ℕ) (ks : List ℕ) :
   have h := P.C.commit_inj h
   simp [unsealed, ifaceLeaves, inpH, base, meaning, thm1, thmB, thm] at h
 
+/-- The attacker steals the seed `42` and computes the key of part `0`. -/
+def stealing : Bundle Strand where
+  nodes := [⟨(2, [⊖ .seed 42, ⊕ .sealKey 42 0]), 1⟩, ⟨(2, [⊖ .seed 42, ⊕ .sealKey 42 0]), 0⟩,
+    ⟨(1, [⊕ .seed 42]), 0⟩]
+  intra := [(⟨(2, [⊖ .seed 42, ⊕ .sealKey 42 0]), 0⟩, ⟨(2, [⊖ .seed 42, ⊕ .sealKey 42 0]), 1⟩)]
+  inter := [(⟨(1, [⊕ .seed 42]), 0⟩, ⟨(2, [⊖ .seed 42, ⊕ .sealKey 42 0]), 0⟩)]
+
+/-- **P7 needs the seed kept**: in an execution of Margin's protocol in which the seed `42`
+is stolen, a sealed leaf's key is seen though no owner opened anything. -/
+theorem stolen_seed : Execution (guest P Good0) Good0 KP0 (Ap apH) stealing ∧
+    Abstract.Seen stealing (.sealKey 42 0) ∧
+    ∀ n, (⟨(n, [⊕ .sealKey 42 0]), 0⟩ : Node Strand) ∉ stealing := by
+  refine ⟨⟨by unfold stealing; pbundle, fun n hn ↦ ?_⟩, ⟨_, List.mem_cons_self, rfl⟩, ?_⟩
+  · simp only [Bundle.mem_def, stealing, List.mem_cons, List.not_mem_nil, or_false] at hn
+    rcases hn with rfl | rfl | rfl
+    · exact .inl (.derive _ _ _)
+    · exact .inl (.derive _ _ _)
+    · exact .inl (.steal _ _)
+  · intro n hn
+    simp [Bundle.mem_def, stealing] at hn
+
 /-- **Completeness is not vacuous**: the honest receipt is admitted (every check but
 `allLeaves` holds), so `margin`'s completeness accepts it, shown all it claims. -/
 theorem honest_admitted :

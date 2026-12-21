@@ -33,8 +33,8 @@ them together in which every message received was sent. For every execution:
 > not its proofs, its private lemmas, or what it opened of the environment.
 >
 > **Hiding.** Two runs that agree but for some private leaves, whatever these say, commit
-> journals that look the same, if nobody opened those leaves. (This assumes A3, a hiding
-> hash.)
+> journals that look the same, if nobody opened those leaves or stole the run's salt.
+> (This assumes A3, a hiding hash.)
 
 All are stated in layer 1, over abstract kernels and journals, and hold for every layer
 below, as a more concrete layer keeps them. For Margin (layer 2), under its assumptions,
@@ -42,7 +42,8 @@ below, as a more concrete layer keeps them. For Margin (layer 2), under its assu
 reader reads them.
 
 The attacker controls the network, has the keys of compromised principals, runs any image,
-Margin's included, on any private input, and makes receipts of its own images at will. It cannot break signatures or
+Margin's included, on any private input, and makes receipts of its own images at
+will, and may steal the salts of runs. It cannot break signatures or
 zero-knowledge proofs (A1, A2).
 
 ## How to check it
@@ -134,14 +135,14 @@ how they meet layer 1's obligations, checks of the design, and steps of proofs.
 | P4 | `attribution` | every owner whose journal is in the receipt's tree of runs is named by the receipt |
 | P5 | `completeness` | a verifier accepts every receipt of a run of a good image that it admits, shown all it claims |
 | P6 | `zero_knowledge` | an honest prover of a good image sends the same message for inputs with the same view: whatever its proofs and what else is private |
-| P7 | `hiding` | two runs on inputs that agree but for parts sealed under keys that nobody opens commit journals that look the same, for any notion of looking the same that satisfies A3 |
+| P7 | `hiding` | two runs on inputs that agree but for parts sealed under keys that nobody opens, of a run whose seed is not stolen, commit journals that look the same, for any notion of looking the same that satisfies A3 |
 | P8 | `Properties.receipts_valid` | every seen receipt of a good image was made by a tree of runs (composition) |
 | | `restrict` | a guest with fewer runs and a verifier with fewer acceptances, which accepts what it admits, give a refinement with the same claims, kernels, owners, views and seals: P1–P7 carry over |
 
 Layer 1 also proves, of every execution, the facts the guarantees rest on:
 `keys_secret`, `signatures_authentic`, `received_authentic` and
-`openings_show_one_part` (a part's key is seen only if its owner opened it, given a
-fresh seed per run).
+`openings_show_one_part` (a part's key is seen only if its owner opened it or the seed of
+its run was stolen, given a fresh seed per run).
 
 **How each layer meets layer 1** (the obligations of `Refinement`):
 
@@ -322,8 +323,9 @@ Not needed (`…_needed_only`):
 - **Hiding leaves.** That a root, and the audit paths, places and salts of other leaves,
   hide every leaf whose salt one lacks is A3, an assumption on the hash, as A1 is on the
   proofs. A symbolic model can only assume it. `hiding` proves the rest: the sealed leaves
-  are the only difference, and a salt nobody opens is never seen. Not covered: a leaf
-  opened to some but not to others; a stolen or reused salt; and, in layer 3, whose
+  are the only difference, and a salt nobody opens is never seen, unless the run's salt is
+  stolen (`Pen.steal`; `Sanity.stolen_seed`), which exposes the runs with that salt only. Not covered: a leaf
+  opened to some but not to others, and, in layer 3, whose
   guest sorts private leaves by a salted hash, how a leaf's place changes with its name
   (two runs are `Sealed` only if their leaves have the same places; that places show
   nothing is A3).

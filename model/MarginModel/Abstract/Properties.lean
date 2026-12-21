@@ -25,8 +25,9 @@ For every refinement (`Refinement`, in `Protocol.lean`) and every execution:
   execution can tell them apart.
 * **P7 Hiding** (`Refinement.hiding`): two runs that agree but for parts sealed under keys
   that nobody opens commit journals that look the same, for any notion of looking the
-  same that satisfies A3 (`Refinement.KeysHide`). (It says nothing about hiding a part
-  from some, once it is opened to others.)
+  same that satisfies A3 (`Refinement.KeysHide`), if nobody stole the run's seed. A
+  stolen seed exposes the runs with that seed, and no others. (P7 says nothing about
+  hiding a part from some, once it is opened to others.)
 * **Refinement keeps P1–P7** (`Refinement.restrict`): a layer with fewer runs and fewer
   acceptances than a refinement, which accepts what it admits, is a refinement, with the
   same claims, kernels, owners, views and seals; so all of the above hold for it too.
@@ -116,8 +117,9 @@ theorem Refinement.attribution (R : Refinement G Good KP Ap K A) {i : Image} (hG
   | dep hr hd => exact R.run_names_deps hG hr _ hd
   | step _ _ ih ih' => exact fun a ha ↦ ih (ih' ha)
 
-/-- **P7 Hiding.** In an execution in which no owner opens the keys `sealKey m k`, `k ∈ ks`:
-two runs of a good image, with private inputs that agree but for parts sealed under
+/-- **P7 Hiding.** In an execution in which no owner opens the keys `sealKey m k`, `k ∈ ks`,
+and the attacker does not steal seed `m` (other seeds may be stolen, and other parts
+opened): two runs of a good image, with private inputs that agree but for parts sealed under
 those keys, commit journals that look the same, for any notion of looking the same
 (`LooksSame`) that satisfies A3 (`KeysHide`).
 
@@ -129,10 +131,14 @@ theorem Refinement.hiding (R : Refinement G Good KP Ap K A) (hE : Execution G Go
     {img : Image} (hG : Good img) {w w' : Msg J L} {inp inp' : I} {j j' : J} {m : ℕ} {ks : List ℕ}
     (hr : G.Run img w inp (.jr j)) (hr' : G.Run img w' inp' (.jr j'))
     (hs : R.Sealed m ks inp inp')
-    (hclosed : ∀ k ∈ ks, ∀ n, (⟨(n, [⊕ .sealKey m k]), 0⟩ : Node (Strand J L)) ∉ B) :
+    (hclosed : ∀ k ∈ ks, ∀ n, (⟨(n, [⊕ .sealKey m k]), 0⟩ : Node (Strand J L)) ∉ B)
+    (hkept : ∀ n, (⟨(n, [⊕ .seed m]), 0⟩ : Node (Strand J L)) ∉ B) :
     LooksSame j j' :=
-  a3 m ks j j' (fun k hk ⟨_, hn, h⟩ ↦
-    let ⟨n, hn'⟩ := sealKey_opened hE.1 hE.2 hn h; hclosed k hk n hn') (R.sealed_blind hG hr hr' hs)
+  a3 m ks j j'
+    (fun ⟨_, hn, h⟩ ↦ let ⟨n, hn'⟩ := seed_stolen hE.1 hE.2 hn h; hkept n hn')
+    (fun k hk ⟨_, hn, h⟩ ↦ (sealKey_opened hE.1 hE.2 hn h).elim
+      (fun ⟨n, hn'⟩ ↦ hclosed k hk n hn') (fun ⟨n, hn'⟩ ↦ hkept n hn'))
+    (R.sealed_blind hG hr hr' hs)
 
 /-- **P6 Zero knowledge.** An honest prover that runs a good image, having received `r`,
 is the same strand for private inputs with the same view (`SameView`), whatever proofs
@@ -216,17 +222,19 @@ theorem receipts_valid (hE : Execution G Good KP Ap B) (i : Image) (j : Msg J L)
     (hs : Seen B (.zk i j)) : Valid G Good KP Ap i j :=
   let ⟨n, hn, h⟩ := hs; receipt_valid hE.1 hE.2 i n hn j h
 
-/-- **An opening shows one part** (by construction of the roles). A run's seed is never
-seen, and the key of part `k` of the run with seed `m` is seen only if an honest owner
-opened that part.
+/-- **An opening shows one part, and a stolen seed one run** (by construction of the roles).
+A run's seed is seen only if it was stolen. The key of part `k` of the run with seed `m`
+is seen only if an honest owner opened that part, or seed `m` was stolen.
 
 `(m, k)` names one part only if no two runs share a seed: **each run needs a fresh
 seed.** With a seed reused, part `k` of a later run has the key of part `k` of an
 earlier one, and whoever had the earlier opening can confirm guesses about it. -/
 theorem openings_show_one_part (hE : Execution G Good KP Ap B) :
-    (∀ m, ¬ Seen B (.seed m)) ∧
-    ∀ m k, Seen B (.sealKey m k) → ∃ i, (⟨(i, [⊕ .sealKey m k]), 0⟩ : Node (Strand J L)) ∈ B :=
-  ⟨fun m ⟨n, hn, h⟩ ↦ seed_not_sent hE.1 hE.2 m n hn h,
+    (∀ m, Seen B (.seed m) → ∃ i, (⟨(i, [⊕ .seed m]), 0⟩ : Node (Strand J L)) ∈ B) ∧
+    ∀ m k, Seen B (.sealKey m k) →
+      (∃ i, (⟨(i, [⊕ .sealKey m k]), 0⟩ : Node (Strand J L)) ∈ B) ∨
+        ∃ i, (⟨(i, [⊕ .seed m]), 0⟩ : Node (Strand J L)) ∈ B :=
+  ⟨fun _ ⟨_, hn, h⟩ ↦ seed_stolen hE.1 hE.2 hn h,
     fun _ _ ⟨_, hn, h⟩ ↦ sealKey_opened hE.1 hE.2 hn h⟩
 
 end Properties
