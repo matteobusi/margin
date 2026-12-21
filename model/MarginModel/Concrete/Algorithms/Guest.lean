@@ -18,9 +18,9 @@ What differs from layer 2:
 Results:
 * `run_sound`: whatever `run` commits, layer 2's guest may commit;
 * `implementation`: so the image and `verify` refine layer 2's refinement `margin`
-  (`Refinement.restrict`), and layer 1's `accepted_goal` gives the properties:
-  `system_sound` (as `Properties.verifier_sound`) and `system_true` (as
-  `Properties.published_true`);
+  (`Refinement.restrict`): they prove layer 1's goal for the same `ShownTrue`
+  (`system_true`, as `Properties.published_true`), and `Accepted` (`system_sound`, as
+  `Properties.verifier_sound`);
 * `run_complete`: an honest input, one that passes layer 2's checks with its kernels
   accepting, is committed (the cone needs no check from the prover).
 -/
@@ -286,25 +286,23 @@ theorem image_refines {P : Params σ} {K : Kernels P} {Good : Image → Prop} {i
   obtain ⟨rfl, hc⟩ := run_sound hr
   exact ⟨_, rfl, _, rfl, fun c _ ↦ hc c⟩
 
-/-- What `verify` works on besides what it receives: the time `now`, the manifest `L`,
-the signature file `sigs` (received as one message, `sigsMsg sigs`) and the published
-leaves `shown`. -/
-structure AInput (σ : Syntax) where
+/-- What `verify` works on besides what it receives and the published leaves: the time
+`now`, the manifest `L`, and the signature file `sigs` (received as one message,
+`sigsMsg sigs`). -/
+structure AInput where
   now : ℕ
   L : TrustLists
   sigs : List Msg
-  shown : List (Entry σ)
 
 /-- **The algorithms refine the protocol**: the image `image` (runs of a good image are
 runs of `guest`: `image_refines`) and `verify` (it accepts only what `VAccepts` accepts:
-`verify_sound`) refine layer 2's `margin`, with its goal. -/
-def implementation (X : Setting σ) (K : Kernels X.P) (nh : σ.Name → Hash)
-    (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) :
-    Refinement (image X.P K nh X.Good) X.KP X.Ap (AInput σ) :=
-  (margin X lists).restrict (fun a ↦ ⟨a.L, a.shown⟩)
-    (fun a m i J ↦ m = sigsMsg a.sigs ∧ verify X.P nh X.V a.now a.L a.sigs i J a.shown = none)
-    (fun _ _ _ _ h ↦ image_refines h)
-    (fun _ _ _ _ ⟨hm, h⟩ ↦ hm ▸ verify_sound h)
+`verify_sound`) refine layer 2's `margin`: they prove layer 1's goal for `ShownTrue`. -/
+def implementation (X : Setting σ) (K : Kernels X.P) (nh : σ.Name → Hash) :
+    Refinement (image X.P K nh X.Good) X.KP X.Ap (ShownTrue X) AInput :=
+  (margin X).restrict (fun a ↦ a.L)
+    (fun a shown m i J ↦ m = sigsMsg a.sigs ∧ verify X.P nh X.V a.now a.L a.sigs i J shown = none)
+    (fun _ _ _ h ↦ image_refines h)
+    (fun _ _ _ _ _ ⟨hm, h⟩ ↦ hm ▸ verify_sound h)
 
 /-- **The system is sound**: if Margin's images run `run` and a verifier running `verify`
 accepts, every property of `Properties.verifier_sound` holds. -/
@@ -314,8 +312,8 @@ theorem system_sound (X : Setting σ) (K : Kernels X.P) {B : Bundle Strand}
     (sigs : List Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
     (received : Received B (sigsMsg sigs) i J) (h : verify X.P nh X.V now L sigs i J shown = none) :
     Accepted X i J shown :=
-  (Abstract.Properties.accepted_goal (implementation X K nh lists) hE ⟨now, L, sigs, shown⟩ _ i J
-    received ⟨rfl, h⟩).1
+  Properties.verifier_sound X (hE.mono fun _ _ _ h ↦ image_refines h) lists L _ i J shown
+    received (verify_sound h)
 
 /-- **Published theorems are true** when Margin's images run `run` and the verifier runs
 `verify`, under the assumptions of `Properties.published_true`. -/
@@ -325,8 +323,7 @@ theorem system_true (X : Setting σ) (K : Kernels X.P) (S : Semantics σ) (Sound
     (sigs : List Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
     (received : Received B (sigsMsg sigs) i J) (h : verify X.P nh X.V now L sigs i J shown = none) :
     ∀ e ∈ shown, S.Holds (readerMeaning X.P J.env shown) e :=
-  (Abstract.Properties.accepted_goal (implementation X K nh A.lists) hE ⟨now, L, sigs, shown⟩ _ i
-    J received ⟨rfl, h⟩).2 S Sound A
+  (implementation X K nh).sound hE ⟨now, L, sigs⟩ shown _ i J received ⟨rfl, h⟩ S Sound A
 
 /-- **The journal does not depend on proofs.** Two inputs whose module declarations mean the
 same (`meaning` drops a theorem's proof) commit the same journal: the interface, its

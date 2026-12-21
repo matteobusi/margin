@@ -2,8 +2,8 @@
 # Layer 2, part 3: the verifier
 
 What the verifier checks, one check at a time (`VCheck.holds`), and the trust lists it
-relies on (assumption A4, `TrustedLists`). The refinement's obligation `trusts`: under
-A4, these checks trust only good images (`accepts_good`, `Proofs/Verifier.lean`).
+relies on (assumption A4, `TrustedLists`). Under A4, these checks trust only good images
+(`accepts_good`, `Proofs/Verifier.lean`).
 -/
 module
 

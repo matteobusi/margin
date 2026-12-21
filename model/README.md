@@ -8,25 +8,25 @@ the copy on this branch is an older draft) as a strand space, on top of
 
 | Layer | What it says | Files |
 |---|---|---|
-| 1, abstract protocol | roles, messages, the attacker, over abstract journals and trust lists; what a refinement must prove (`Refinement`); the properties of every refinement | `Abstract/` |
-| 2, Margin's protocol | the data; Margin's guest and the invariant it keeps; the verifier; meaning; the refinement of layer 1 (`margin`) | `Spec/` |
+| 1, abstract protocol | roles, messages, the attacker, over abstract journals, trust lists and statements; the goal a refinement must prove (`Refinement`); the properties of every guest | `Abstract/` |
+| 2, Margin's protocol | the data; Margin's guest; the verifier; meaning; what "the statements hold" means (`ShownTrue`); the refinement of layer 1 (`margin`) | `Spec/` |
 | 3, concrete | each role as a function that runs (`Algorithms/`), the bytes (`Formats/`), links between them (`Link/`); the refinement of layer 2 (`Algorithms.implementation`) | `Concrete/` |
 
-**Layer 1 is the contract.** It proves, once, for any guest and any `Refinement`, that a
-receipt a verifier accepts gives the refinement's goal (`accepted_goal`). A refinement
-chooses the good images, their invariant, the verifier's decision and the goal, and
-proves three obligations: good images keep the invariant (`guest`, A5), the verifier
-trusts only good images (`trusts`), and the invariant gives the goal (`goal`).
+**Layer 1 is the contract.** Its goal: in every execution, if a verifier accepts a
+receipt it received, the statements it is shown hold. What statements are and what
+"hold" means (`Holds`) are parameters of the contract, not choices of a layer. A
+`Refinement` for `Holds` chooses the verifier's decision (`Accepts`) and proves the goal
+(`sound`).
 
-**Each lower layer is a refinement, and gets its properties only from layer 1.** Layer 2
-gives `margin` (`Spec/Refinement.lean`): `GoodTree` as invariant, `VCheck` as decision,
-`Accepted` and "published statements are true, under the assumptions" as goal. Its
-end-to-end properties (`verifier_sound`, `published_true`) are `accepted_goal` for
-`margin`. Layer 3 gives `implementation`: `margin` restricted (`Refinement.restrict`) to
-the algorithms, from `run_sound`, `image_refines` and `verify_sound`; `system_sound` and
-`system_true` are `accepted_goal` for it. A layer that breaks the protocol cannot prove
-its obligations, and so has no properties. Layer 1's other properties (keys, signatures,
-valid receipts, privacy) hold for every guest, so for every layer.
+**Each lower layer is a refinement for the same `Holds`.** Layer 2 fixes `Holds` as
+`ShownTrue` (`Spec/Refinement.lean`: true in every semantics, and for every set of
+sound kernels, for which the assumptions hold) and gives `margin`, with `VCheck` as
+decision. It proves the goal with an invariant of its guest (`GoodTree`), which is a
+proof device of layer 2, not part of the contract. Layer 3 gives `implementation`:
+`margin` restricted (`Refinement.restrict`) to the algorithms, from `image_refines` and
+`verify_sound`. A layer that breaks the protocol cannot prove the goal. Layer 1's other
+properties (keys, signatures, valid receipts, privacy) hold for every guest, so for
+every layer.
 
 The attacker is only in layer 1: lower layers make the honest roles concrete, which keeps
 the properties. In the other direction, `Algorithms.run_complete`: an honest input is
@@ -44,10 +44,13 @@ not yet composed into a refinement (see "What is not modelled"). The code
 ## How to audit
 
 1. **`MarginModel/Abstract.lean`** (layer 1): `Abstract/Protocol.lean`, the protocol in
-   one page, ending with `Refinement`; then `Abstract/Properties.lean`. Assumptions A1,
-   A3 and A5 are marked where they enter. Layer 1 imports nothing of Margin's.
-2. **`MarginModel/Spec.lean`** (layer 2): the reading order of `Spec/`. Read the
-   definitions, then **`Spec/Refinement.lean`** (the link to layer 1, and the goal) and
+   one page, ending with the goal (`Refinement`); then `Abstract/Properties.lean`.
+   Assumptions A1 and A3 are marked where they enter. Layer 1 imports nothing of
+   Margin's.
+2. **`MarginModel/Spec.lean`** (layer 2): the reading order of `Spec/`. To trust the
+   goal, read **`ShownTrue`** (`Spec/Refinement.lean`) and what it uses: `Assumptions`
+   and `readerMeaning` (`Spec/Meaning.lean`). The rest of layer 2 is how the goal is
+   proved. For the other properties, read the definitions, then
    **`Spec/Properties.lean`** (every property, with its complete statement). If a
    statement differed from what is proved, the file would not build. Assumptions A2,
    A4 and A6–A9 are marked where they enter.
@@ -73,12 +76,11 @@ Layer 1, for any guest (`Abstract.Properties`):
 | `keys_secret` | the key of an uncompromised principal is never seen |
 | `signatures_authentic` | a seen signature of an uncompromised principal was approved by it |
 | `receipts_valid` (the basis of P4) | every seen receipt is valid, for any image: a run made it, its approvals are genuine, its dependency receipts are valid. P1 and P2 for an accepted receipt are `verifier_sound` |
-| `received_inv` | for any guest whose good images keep an invariant, a journal a verifier receives from a good image keeps it |
-| `accepted_goal` | for any refinement, a receipt a verifier receives and accepts gives the refinement's goal |
+| `received_authentic` | the signatures a verifier receives are authentic |
 | `proofs_not_transmitted` | the proofs a prover keeps are never sent (by construction of the roles; weaker than P3, indistinguishability, which is not proved) |
 | `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened, given a fresh salt per run (by construction of the roles; that roots and proofs hide the other leaves is not modelled) |
 
-Layer 2, for Margin (`Properties`). `verifier_sound`, `published_true` and the `…_needed_only` ones are `accepted_goal` for `margin` (or `marginNeeded`):
+Layer 2, for Margin (`Properties`). `published_true` is layer 1's goal for `margin` (`…_needed_only`: for `marginNeeded`); `verifier_sound` is the step on the way that needs only A4:
 
 | Property | Statement |
 |---|---|
@@ -90,7 +92,7 @@ Layer 2, for Margin (`Properties`). `verifier_sound`, `published_true` and the `
 | `lists_satisfiable` | for every verifier configuration whose pinned entries are correct, A4 can hold, with Margin's list key honest |
 
 Layer 3 (`Algorithms`): `system_sound` and `system_true` are `verifier_sound` and
-`published_true` for the algorithms (`accepted_goal` for `implementation`).
+`published_true` for the algorithms (`system_true` is the goal for `implementation`).
 
 | Property | Statement |
 |---|---|

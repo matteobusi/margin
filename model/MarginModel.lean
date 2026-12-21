@@ -1,6 +1,6 @@
 /- Margin protocol model, in three layers; see `README.md`.
 
-1. `MarginModel/Abstract.lean`: the abstract protocol, its properties, and what a
+1. `MarginModel/Abstract.lean`: the abstract protocol, its properties, and the goal a
    refinement must prove.
 2. `MarginModel/Spec.lean`: Margin's protocol, a refinement of layer 1.
 3. `MarginModel/Concrete.lean`: algorithms and formats, a refinement of layer 2.

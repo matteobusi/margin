@@ -3,12 +3,11 @@
 
 The properties of the abstract protocol, with their complete statements (proofs in
 `Proofs.lean`). They hold for any journals `J`, trust lists `L` and guest `G`, so every
-layer below has them. The last one, `accepted_goal`, is the one each layer below
-instantiates with its own `Refinement`: its properties are `accepted_goal` for that
-refinement.
+layer below has them. The goal itself is not here: it is what each layer below proves
+(`Refinement.sound`, in `Protocol.lean`).
 
-The assumptions are those of `Protocol.lean`: A1 (`Subterm`, `Pen.prove`), A3 (`Pen.key`,
-`Pen.sign`), and A5 abstractly (`Refinement.guest`).
+The assumptions are those of `Protocol.lean`: A1 (`Subterm`, `Pen.prove`) and A3
+(`Pen.key`, `Pen.sign`).
 -/
 module
 
@@ -44,21 +43,12 @@ theorem receipts_valid (hE : Execution G KP Ap B) (i : Image) (j : Msg J L)
     (hs : Seen B (.zk i j)) : Valid G KP Ap i j :=
   let ⟨n, hn, h⟩ := hs; receipt_valid hE.1 hE.2 i n hn j h
 
-/-- **What a verifier receives from a good image keeps the guest's invariant.** For any
-guest whose good images keep `Inv` (`Preserves`): a journal that a verifier in an
-execution received from a good image keeps `Inv`. -/
-theorem received_inv (hE : Execution G KP Ap B) {Good : Image → Prop}
-    {Inv : Image → Msg J L → Prop} (guest_contract : Preserves G Good KP Ap Inv) (sigs : Msg J L)
-    (i : Image) (j : J) (good : Good i) (received : Received B sigs i j) : Inv i (.jr j) :=
-  accepted_inv hE guest_contract good received
-
-/-- **What a verifier accepts gives the refinement's goal.** For any refinement `R` (a
-layer below): if a verifier in an execution received signatures `sigs` and the receipt
-`zk i (jr j)`, and accepts them with local inputs `a`, then `R.Goal a i j`. -/
-theorem accepted_goal {A : Type} (R : Refinement G KP Ap A) (hE : Execution G KP Ap B)
-    (a : A) (sigs : Msg J L) (i : Image) (j : J) (received : Received B sigs i j)
-    (accepts : R.Accepts a sigs i j) : R.Goal a i j :=
-  refinement_sound R hE received accepts
+/-- **What a verifier receives is authentic.** The signatures a verifier in an execution
+received are authentic: each signature in them by an uncompromised principal was
+approved by that principal. -/
+theorem received_authentic (hE : Execution G KP Ap B) (sigs : Msg J L) (i : Image) (j : J)
+    (received : Received B sigs i j) : Authentic KP Ap sigs :=
+  Abstract.received_authentic hE received
 
 /-! ## P3: privacy (partly) -/
 

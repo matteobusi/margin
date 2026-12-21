@@ -4,11 +4,12 @@ open MarginModel
 #print axioms Abstract.Properties.keys_secret
 #print axioms Abstract.Properties.signatures_authentic
 #print axioms Abstract.Properties.receipts_valid
-#print axioms Abstract.Properties.received_inv
-#print axioms Abstract.Properties.accepted_goal
+#print axioms Abstract.Properties.received_authentic
+#print axioms Abstract.Refinement.restrict
 #print axioms Abstract.Properties.proofs_not_transmitted
 #print axioms Abstract.Properties.openings_show_one_leaf
 #print axioms Properties.entries_proof_free
+#print axioms MarginModel.marginNeeded
 #print axioms MarginModel.margin
 #print axioms Properties.verifier_sound
 #print axioms Properties.published_true

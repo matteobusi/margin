@@ -249,6 +249,6 @@ abbrev Strand : Type := Abstract.Strand Journal TrustLists
 abbrev Guest : Type := Abstract.Guest Journal TrustLists
 
 export Abstract (Subterm Plain Purpose approval Pen Honest Space Execution Seen Received Valid
-  Preserves Authentic Refinement)
+  Authentic Refinement)
 
 end MarginModel

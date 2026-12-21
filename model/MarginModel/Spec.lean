@@ -11,18 +11,19 @@ Layer 1 (`Abstract.lean`) with its abstract parts filled in. Read in this order:
    lists (A4).
 4. `Spec/Meaning.lean`: what statements mean (A8), kernels (A6, A7, A9), correct
    environments, and what an accepted receipt gives (`Accepted`).
-5. `Spec/Refinement.lean`: **the link to layer 1**: these choices as a `Refinement`
-   (`margin`), and the layer's goal (`Goal`).
-6. `Spec/Properties.lean`: the properties, each layer 1's `accepted_goal` for `margin`.
+5. `Spec/Refinement.lean`: **the link to layer 1**: what "the shown statements hold"
+   means here (`ShownTrue`), and these choices as a `Refinement` for it (`margin`).
+6. `Spec/Properties.lean`: the properties.
 
-The obligations of the refinement are proved in `Spec/Proofs/`:
+The proof of layer 1's goal, in `Spec/Proofs/`, uses an invariant of the guest:
 
-* `guest`: Margin's image keeps `GoodTree` (`guest_preserves`, `Proofs/Tree.lean`);
-* `trusts`: under A4, an accepted receipt is of a good image (`accepts_good`,
-  `Proofs/Verifier.lean`);
-* `goal`: `GoodTree` gives `Accepted` (`accepted_of_inv`), and, under A6–A9, a good
-  tree of runs checked only true statements (`runOK_holds`, `Proofs/Truth.lean`), which
-  mean the same to a reader (`final_meaning`, `Proofs/Meaning.lean`): `accepted_true`.
+* Margin's image keeps `GoodTree` (`guest_preserves`, `Proofs/Tree.lean`), so a journal
+  received from a good image has it (`received_inv`);
+* under A4, an accepted receipt is of a good image (`accepts_good`,
+  `Proofs/Verifier.lean`), and `GoodTree` gives `Accepted` (`received_accepted`);
+* under A6–A9, a good tree of runs checked only true statements (`runOK_holds`,
+  `Proofs/Truth.lean`), which mean the same to a reader (`final_meaning`,
+  `Proofs/Meaning.lean`): `accepted_true`.
 
 Where `docs/protocol.md` and these files differ, these files are what is proved.
 -/

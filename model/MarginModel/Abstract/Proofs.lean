@@ -241,33 +241,46 @@ theorem leafSalt_opened (hB : IsBundle B) (hS : BundleInSS B (Space G KP Ap)) {m
       exact ⟨i', hm⟩
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
 
-/-! ### What a verifier receives from a good image -/
+/-! ### What a verifier receives -/
 
-/-- A valid message of a good image keeps the invariant that good images keep. -/
-theorem Valid.inv {Good : Image → Prop} {Inv : Image → Msg J L → Prop} {i : Image} {j : Msg J L}
-    (hP : Preserves G Good KP Ap Inv) (hG : Good i) (hv : Valid G KP Ap i j) : Inv i j := by
-  induction hv with
-  | mk w j hr hsig _ ih => exact hP i w j hG hr hsig ih
-
-/-- **The abstract property.** A journal that a verifier receives from a good image keeps
-the invariant that good images keep. -/
-theorem accepted_inv {Good : Image → Prop} {Inv : Image → Msg J L → Prop} {sigs : Msg J L} {i : Image}
-    {j : J} (hE : Execution G KP Ap B) (hP : Preserves G Good KP Ap Inv) (hG : Good i)
-    (h : Received B sigs i j) : Inv i (.jr j) :=
+/-- The signatures a verifier receives are authentic: they occur in the bundle. -/
+theorem received_authentic (hE : Execution G KP Ap B) {sigs : Msg J L} {i : Image} {j : J}
+    (h : Received B sigs i j) : Authentic KP Ap sigs :=
   let ⟨_, hn⟩ := h
-  (receipt_valid hE.1 hE.2 i _ hn (.jr j) (sub_refl _)).inv hP hG
+  fun _ _ hs hk ↦ sig_approved hE.1 hE.2 hk (first_mem hE.1 hn Nat.one_pos) hs
 
-/-- **A refinement is sound.** A receipt that a verifier in an execution received and
-accepts gives the refinement's goal: its signatures are authentic (they occur in the
-bundle), so it trusts only a good image, whose journal keeps the invariant. -/
-theorem refinement_sound {A : Type} (R : Refinement G KP Ap A) {sigs : Msg J L} {i : Image} {j : J}
-    {a : A} (hE : Execution G KP Ap B) (h : Received B sigs i j) (hacc : R.Accepts a sigs i j) :
-    R.Goal a i j := by
-  obtain ⟨n0, hn⟩ := h
-  have hauth : Authentic KP Ap sigs := fun _ _ hs hk ↦
-    sig_approved hE.1 hE.2 hk (first_mem hE.1 hn Nat.one_pos) hs
-  exact R.goal a sigs i j hacc hauth
-    (accepted_inv hE R.guest (R.trusts a sigs i j hacc hauth) ⟨n0, hn⟩)
+/-! ### Refining a refinement -/
+
+/-- A guest that runs only as `G` does has no more strands than `G`. -/
+theorem Space.mono {G' : Guest J L} (runs : ∀ i w j, G'.Run i w j → G.Run i w j)
+    {s : Strand J L} (h : Space G' KP Ap s) : Space G KP Ap s := by
+  rcases h with h | h
+  · refine .inl ?_
+    cases h with
+    | prove img w j i hr => exact .prove img w j i (runs _ _ _ hr)
+    | _ => constructor <;> assumption
+  · refine .inr ?_
+    cases h with
+    | prover img r x j i hr h1 h2 => exact .prover img r x j i (runs _ _ _ hr) h1 h2
+    | _ => constructor <;> assumption
+
+/-- An execution with a guest that runs only as `G` does is an execution with `G`. -/
+theorem Execution.mono {G' : Guest J L} (runs : ∀ i w j, G'.Run i w j → G.Run i w j)
+    (hE : Execution G' KP Ap B) : Execution G KP Ap B :=
+  ⟨hE.1, fun n hn ↦ Space.mono runs (hE.2 n hn)⟩
+
+/-- **Refining a refinement**: a guest `G'` that runs only as `G` does, and a verifier
+`Accepts'` that accepts only what `R`'s accepts (its inputs read by `f`), refine the
+protocol for the same `Holds`. -/
+def Refinement.restrict {Stmt : Type} {Holds : J → List Stmt → Prop} {A : Type}
+    (R : Refinement G KP Ap Holds A) {G' : Guest J L} {A' : Type} (f : A' → A)
+    (Accepts' : A' → List Stmt → Msg J L → Image → J → Prop)
+    (runs : ∀ i w j, G'.Run i w j → G.Run i w j)
+    (accepts : ∀ a shown sigs i j, Accepts' a shown sigs i j → R.Accepts (f a) shown sigs i j) :
+    Refinement G' KP Ap Holds A' where
+  Accepts := Accepts'
+  sound hE a shown sigs i j hr ha :=
+    R.sound (hE.mono runs) (f a) shown sigs i j hr (accepts a shown sigs i j ha)
 
 end MarginModel.Abstract
 
@@ -275,6 +288,6 @@ namespace MarginModel
 
 export Abstract (sub_τ sub_data sub_jr sub_lists sub_sec sub_salt sub_leafSalt sub_priv sub_sig
   sub_pair sub_zk τ_eq sub_refl exists_mpt first_mem key_secret sig_approved receipt_valid
-  proofs_not_sent salt_not_sent leafSalt_opened accepted_inv refinement_sound)
+  proofs_not_sent salt_not_sent leafSalt_opened received_authentic)
 
 end MarginModel

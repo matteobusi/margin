@@ -3,9 +3,10 @@
 
 The properties of Margin's protocol, with their complete statements. Those of layer 1
 (`Abstract/Properties.lean`: keys, signatures, valid receipts, privacy) hold here as
-they hold for any guest. The end-to-end ones below are layer 1's `accepted_goal` for
-Margin's refinement (`Refinement.lean`: `margin`, `marginNeeded`): they are its `Goal`,
-split in two.
+they hold for any guest. `published_true` is layer 1's goal for Margin's refinement
+(`Refinement.lean`: `margin`). `verifier_sound` is the step on the way to it that needs
+only A4 (`Accepted`): it says which images, environments, approvals and runs an accepted
+receipt comes from.
 
 The assumptions are:
 
@@ -16,7 +17,7 @@ The assumptions are:
 * A3 (signatures): `Pen.key` and `Pen.sign`;
 * A4 (trust lists): `TrustedLists`, for the verifier's format version;
 * A5 (the guest is correct): an image in `Good` is `guest`, which runs every check;
-  it keeps `GoodTree` (`Preserves`, the obligation `guest` of the refinement);
+  it keeps `GoodTree` (`Preserves`, `guest_preserves`);
 * A6 (kernels resolve names) and A7 (kernels are sound), for the kernels in `Sound`:
   `KernelsResolve` and `KernelsSound`, under the kernel contract the guest guarantees
   (K1: `WellScoped`; K3: `BuiltinsStd`; K4: no module axioms, from `axiomsOK`, `fresh`
@@ -69,7 +70,7 @@ theorem verifier_sound (X : Setting σ) (hE : Execution (guest X.P X.Good) X.KP 
     (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : VAccepts X.P X.V L sigs i J shown) :
     Accepted X i J shown :=
-  (Abstract.Properties.accepted_goal (margin X lists) hE ⟨L, shown⟩ sigs i J received hacc).1
+  received_accepted (fun _ _ ↦ trivial) lists hE received fun c _ ↦ hacc c
 
 /-- **Every published leaf is attributed.** Each was declared by a run of the final run's
 tree whose owner is the journal's owner or an owner listed in `uses`, and so (with
@@ -101,8 +102,7 @@ theorem published_true (X : Setting σ) (S : Semantics σ) (Sound : Kernel → P
     (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : VAccepts X.P X.V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning X.P J.env shown) e :=
-  (Abstract.Properties.accepted_goal (margin X A.lists) hE ⟨L, shown⟩ sigs i J received
-    hacc).2 S Sound A
+  (margin X).sound hE L shown sigs i J received hacc S Sound A
 
 /-! ## A4 can hold
 
@@ -129,8 +129,7 @@ theorem verifier_sound_needed_only (X : Setting σ)
     (i : Image) (J : Journal) (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown) :
     Accepted X i J shown :=
-  (Abstract.Properties.accepted_goal (marginNeeded X lists) hE ⟨L, shown⟩ sigs i J received
-    hacc).1
+  received_accepted (fun _ h ↦ h) lists hE received hacc
 
 theorem published_true_needed_only (X : Setting σ) (S : Semantics σ) (Sound : Kernel → Prop)
     (A : Assumptions X S Sound) (hE : Execution (guestWith X.P X.Good Check.Needed) X.KP X.Ap B)
@@ -138,7 +137,6 @@ theorem published_true_needed_only (X : Setting σ) (S : Semantics σ) (Sound : 
     (received : Received B sigs i J)
     (hacc : ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning X.P J.env shown) e :=
-  (Abstract.Properties.accepted_goal (marginNeeded X A.lists) hE ⟨L, shown⟩ sigs i J received
-    hacc).2 S Sound A
+  (marginNeeded X).sound hE L shown sigs i J received hacc S Sound A
 
 end MarginModel.Properties

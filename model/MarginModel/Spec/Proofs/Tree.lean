@@ -41,7 +41,7 @@ theorem owners_listed {inp r : Input P} (ht : InTree P inp r) (hne : r.owner ≠
     · obtain ⟨u, hu, hou⟩ := ih ho
       exact ⟨u, mem_out_uses.mpr ⟨_, hmem, mem_usesOf.mpr ⟨.inr hu, fun h ↦ hne (hou.symm.trans h)⟩⟩, hou⟩
 
-/-- **The guest keeps its invariant** (the guest's contract, `Abstract.Preserves`). A run
+/-- **The guest keeps its invariant** (`Preserves`). A run
 of a good image whose witness has approved signatures, and receipts of the same image
 that keep `GoodTree`, commits a journal that keeps `GoodTree`: its checks make the run
 good, given that the runs below are. -/
@@ -173,5 +173,22 @@ theorem RunOK.pool_notReserved {e : Hash} {Ks : List Kernel} {inp : Input P}
       exact ih s.dep hsd _ ((hrun s.dep hsd).iface_pool hif)
     · obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hx
       exact hnr d hd
+
+/-! ## What a verifier receives from a good image -/
+
+/-- A valid message of a good image keeps an invariant that good images keep. -/
+theorem valid_inv {G : Guest} {Inv : Image → Msg → Prop} {j : Msg}
+    (hP : Preserves G Good KP Ap Inv) (hG : Good i) (hv : Valid G KP Ap i j) : Inv i j := by
+  induction hv with
+  | mk w j hr hsig _ ih => exact hP i w j hG hr hsig ih
+
+/-- **A journal that a verifier receives from a good image keeps the invariant** that good
+images keep: the receipt is valid (layer 1's `receipt_valid`), so, by induction, every
+run under it kept the invariant. -/
+theorem received_inv {G : Guest} {Inv : Image → Msg → Prop} {B : Bundle Strand} {sigs : Msg}
+    {J : Journal} (hE : Execution G KP Ap B) (hP : Preserves G Good KP Ap Inv) (hG : Good i)
+    (h : Received B sigs i J) : Inv i (.jr J) :=
+  let ⟨_, hn⟩ := h
+  valid_inv hP hG (receipt_valid hE.1 hE.2 i _ hn (.jr J) (sub_refl _))
 
 end MarginModel

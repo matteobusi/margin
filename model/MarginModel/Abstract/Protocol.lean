@@ -4,13 +4,12 @@
 The protocol as a strand space, with journals and trust lists left abstract (types `J`
 and `L`). Read this file first: it is the whole protocol at the level of who sends what.
 
-A more concrete layer is a `Refinement` (end of this file): it says what journals are,
-what good images check and keep (`Inv`), what the verifier checks (`Accepts`) and what
-an accepted receipt gives (`Goal`), and it proves three obligations. `Properties.lean`
-proves, once, that in every execution an accepted receipt gives `Goal`
-(`accepted_goal`). A layer that breaks the protocol cannot prove its obligations, and
-so cannot state its properties: layer 2 (`Spec/`) and layer 3 (`Concrete/`) get theirs
-only from `accepted_goal`.
+**The goal** (`Refinement`, end of this file): if a verifier accepts a receipt it
+received, the statements it is shown hold. What statements are and what "hold" means
+(`Holds`) are parameters; a more concrete layer is a `Refinement` for its own `Holds`: it
+chooses what the verifier checks (`Accepts`) and proves the goal for it, in every
+execution. A layer that breaks the protocol cannot prove the goal. Layer 2 (`Spec/`) and
+layer 3 (`Concrete/`) are such refinements, for the same `Holds`.
 
 **The protocol.**
 
@@ -28,16 +27,16 @@ only from `accepted_goal`.
 * A1 (zero knowledge, knowledge soundness): a receipt shows only its journal (`Subterm`),
   and is made only by running an image on a witness (`Pen.prove`, `Honest.prover`).
 * A3 (signatures): only the holder of a key signs with it (`Pen.key`, `Pen.sign`).
-* A5, abstractly: a good image keeps an invariant (`Preserves`). A refinement says
-  which images are good and which invariant they keep.
+
+A5 (the guest is correct) is not an assumption here: a refinement must prove the goal
+for its own guest `G`.
 
 **The properties at this level** (proofs in `Proofs.lean`, statements in
 `Properties.lean`): keys stay secret; signatures of honest principals were approved;
 every receipt is valid (`Valid`: a run made it, from authentic signatures and valid
-receipts); so a journal that a verifier receives from a good image keeps the invariant
-(`received_inv`), and for any refinement, a receipt that a verifier accepts gives the
-refinement's goal (`accepted_goal`); proofs and run salts are never sent; a leaf's salt
-is sent only by an opening of that leaf.
+receipts); the signatures a verifier receives are authentic; proofs and run salts are
+never sent; a leaf's salt is sent only by an opening of that leaf. They hold for every
+guest, so for every refinement.
 -/
 module
 
@@ -200,7 +199,7 @@ journal; Margin's list key signs trust lists).
   sent) comes from the network; `x` (its proofs, and approvals given to it directly) stays
   private. It holds only genuine approvals, and no receipts, in `x`.
 * `verifier`: receives signatures (on trust lists) and a receipt. What it checks is a
-  refinement's `Accepts`.
+  refinement's `Accepts`; it is also shown statements, which the goal is about.
 * `opening`: an owner opens leaf `k` of its run with salt `m` to someone: the
   leaf's entry and the proof that it is in the run's interface (plain data, which the
   attacker may have anyway) and the leaf's salt. It may be sent to anyone, compromised
@@ -252,53 +251,27 @@ inductive Valid (G : Guest J L) (KP : Principal → Prop) (Ap : Principal → Ms
   | mk (w j : Msg J L) : G.Run i w j → Authentic KP Ap w →
       (∀ d, Msg.zk i d ⊏ w → Valid G KP Ap i d) → Valid G KP Ap i j
 
-/-- **The guest's contract (A5, abstractly).** The images in `Good` keep the invariant
-`Inv`: a run of a good image `i` commits a message with `Inv i` if the signatures in its
-witness are authentic, and every receipt of `i` in its witness has `Inv i`. -/
-def Preserves (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop)
-    (Inv : Image → Msg J L → Prop) : Prop :=
-  ∀ i w j, Good i → G.Run i w j → Authentic KP Ap w →
-    (∀ d, Msg.zk i d ⊏ w → Inv i d) → Inv i j
+/-! ## The contract
 
-/-! ## Refinements -/
+What every layer below must give. A layer is given what statements are (`Stmt`) and what
+it is for statements to hold (`Holds j shown`: the statements `shown`, read in the context
+of journal `j`, are true). `Holds` is a parameter, not a choice of the layer: it is what
+the layer promises, and the layer cannot weaken it. -/
 
-/-- **A refinement of the protocol**, for guest `G`, compromised principals `KP` and
-signers' decisions `Ap`. It chooses:
+/-- **A refinement of the protocol**, for guest `G`, compromised principals `KP`, signers'
+decisions `Ap`, and meaning `Holds`. It chooses the verifier's decision
+`Accepts a shown sigs i j`: on its local inputs `a` (of type `A`), the statements `shown`
+it is shown, the signatures `sigs` it received, and the receipt `zk i (jr j)`. It proves
+the goal (`sound`): in every execution, if a verifier received `sigs` and `zk i (jr j)`
+and accepts them, the shown statements hold.
 
-* `Good`: the images a verifier may trust; `Inv`: the invariant they keep;
-* `Accepts a sigs i j`: the verifier's decision, on its local inputs `a` (of type `A`),
-  the signatures `sigs` it received, and the receipt `zk i (jr j)`;
-* `Goal a i j`: what an accepted receipt gives: the layer's property.
-
-It proves three obligations: good images keep `Inv` (A5: `guest`); the verifier trusts
-only good images, if its signatures are authentic (`trusts`); and `Inv` gives `Goal`
-for what it accepts (`goal`). -/
+How the layer proves `sound` is its own business (layer 2 uses an invariant of its
+guest). The contract says nothing about completeness: a verifier that accepts nothing
+is sound. `Sanity/` checks that honest runs are accepted. -/
 structure Refinement (G : Guest J L) (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop)
-    (A : Type) where
-  Good : Image → Prop
-  Inv : Image → Msg J L → Prop
-  Accepts : A → Msg J L → Image → J → Prop
-  Goal : A → Image → J → Prop
-  guest : Preserves G Good KP Ap Inv
-  trusts : ∀ a sigs i j, Accepts a sigs i j → Authentic KP Ap sigs → Good i
-  goal : ∀ a sigs i j, Accepts a sigs i j → Authentic KP Ap sigs → Inv i (.jr j) → Goal a i j
-
-/-- **Refining a refinement**: a guest `G'` whose good images run only as `G`'s do, and a
-verifier `Accepts'` that accepts only what `R`'s accepts (its inputs read by `f`), refine
-the protocol with `R`'s goal. A lower layer that implements `R` needs only these two
-facts. -/
-def Refinement.restrict {G : Guest J L} {KP : Principal → Prop} {Ap : Principal → Msg J L → Prop}
-    {A : Type} (R : Refinement G KP Ap A) {G' : Guest J L} {A' : Type} (f : A' → A)
-    (Accepts' : A' → Msg J L → Image → J → Prop)
-    (runs : ∀ i w j, R.Good i → G'.Run i w j → G.Run i w j)
-    (accepts : ∀ a sigs i j, Accepts' a sigs i j → R.Accepts (f a) sigs i j) :
-    Refinement G' KP Ap A' where
-  Good := R.Good
-  Inv := R.Inv
-  Accepts := Accepts'
-  Goal a := R.Goal (f a)
-  guest i w j hG hr := R.guest i w j hG (runs i w j hG hr)
-  trusts a sigs i j h := R.trusts (f a) sigs i j (accepts a sigs i j h)
-  goal a sigs i j h := R.goal (f a) sigs i j (accepts a sigs i j h)
+    {Stmt : Type} (Holds : J → List Stmt → Prop) (A : Type) where
+  Accepts : A → List Stmt → Msg J L → Image → J → Prop
+  sound : ∀ {B : Bundle (Strand J L)}, Execution G KP Ap B → ∀ a shown sigs i j,
+    Received B sigs i j → Accepts a shown sigs i j → Holds j shown
 
 end MarginModel.Abstract

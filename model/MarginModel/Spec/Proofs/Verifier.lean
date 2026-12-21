@@ -1,4 +1,5 @@
-/- Layer 2, proofs: the verifier's obligations (`trusts`, `goal`) of Margin's refinement. -/
+/- Layer 2, proofs: what a verifier accepts is `Accepted` (`received_accepted`), and what is
+`Accepted` is true (`accepted_true`): together, layer 1's goal for Margin. -/
 module
 
 public import MarginModel.Spec.Proofs.Truth
@@ -41,7 +42,7 @@ theorem trusted_ok {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
       · exact (hL ‹_›).2 e (List.mem_filter.1 he).1 hst hf
       · simp at he
 
-/-- **The verifier trusts only good images** (the obligation `trusts`): under A4, with
+/-- **The verifier trusts only good images**: under A4, with
 authentic signatures, an accepted receipt is of a good image. -/
 theorem accepts_good {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
     {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)}
@@ -52,7 +53,7 @@ theorem accepts_good {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
   obtain ⟨⟨c, hck, hci, hst⟩, -⟩ := hacc .imageListed (by decide)
   exact hci ▸ hok.1 _ hck hst (hfmt.1 _ hck hci)
 
-/-- **The invariant gives `Accepted`** (the obligation `goal`), for an image that runs at
+/-- **The invariant gives `Accepted`**, for an image that runs at
 least the needed checks and a verifier that runs at least the needed ones. -/
 theorem accepted_of_inv (hrun : ∀ c : Check, c.Needed → run c)
     {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
@@ -79,6 +80,20 @@ theorem accepted_of_inv (hrun : ∀ c : Check, c.Needed → run c)
   rintro Sound ⟨c, hc, hcs⟩ hres hcl
   obtain ⟨k, hkc, hk⟩ := hacc .policy (by decide) c hc
   exact final_meaning hc' hpub hres hk (hcs k hkc) hrunok.pool_fresh hGE hcl hroot
+
+/-- **What a verifier accepts is `Accepted`**, under A4: the signatures it received are
+authentic, so it trusts only a good image (`accepts_good`), whose journal keeps
+`GoodTree` (`received_inv`), which gives `Accepted` (`accepted_of_inv`). For an image
+that runs at least the needed checks and a verifier that runs at least the needed ones. -/
+theorem received_accepted (hrun : ∀ c : Check, c.Needed → run c) {V : Policy}
+    (lists : TrustedLists KP Ap Good GoodEnv V) (hE : Execution (guestWith P Good run) KP Ap B)
+    {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)}
+    (received : Received B sigs i J)
+    (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
+    Accepted ⟨P, Good, GoodEnv, KP, Ap, V⟩ i J shown :=
+  have hauth := received_authentic hE received
+  accepted_of_inv hrun lists hauth hacc
+    (received_inv hE (guest_preserves hrun) (accepts_good lists hauth hacc) received)
 
 /-- **What is accepted is true**: published theorems hold, read as a reader reads them,
 under the assumptions about the setting. -/

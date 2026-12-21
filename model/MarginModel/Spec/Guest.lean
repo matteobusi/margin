@@ -3,8 +3,10 @@
 
 What Margin's image checks, one check at a time (`Check.holds`), and the image that runs
 the checks (`guest`, assumption A5). The invariant it keeps (`GoodTree`): the journal was
-committed by a good tree of runs (`RunOK`). `Proofs/Tree.lean` proves that the guest keeps
-it (`guest_preserves`): the obligation `guest` of the refinement (`Refinement.lean`).
+committed by a good tree of runs (`RunOK`). The invariant is how layer 2 proves layer 1's
+goal, not part of the goal: `Proofs/Tree.lean` proves that the guest keeps it
+(`guest_preserves`), and so that every journal a verifier receives from a good image has
+it (`received_inv`).
 -/
 module
 
@@ -286,5 +288,13 @@ def GoodTree (P : Params σ) (run : Check → Prop) (KP : Principal → Prop)
     (J.isPublic = true → ¬ KP J.owner → Ap J.owner (approval .publish J)) ∧
     ∀ Ks, Ks ⊆ J.kernels → ∃ inp w, J = out P inp ∧ (∀ c, run c → c.holds P w inp) ∧
       RunOK P i KP Ap J.env Ks inp ∧ UsesApproved KP Ap J
+
+/-- **Keeping an invariant.** The images in `Good` keep `Inv`: a run of a good image `i`
+commits a message with `Inv i` if the signatures in its witness are authentic, and every
+receipt of `i` in its witness has `Inv i`. -/
+def Preserves (G : Guest) (Good : Image → Prop) (KP : Principal → Prop)
+    (Ap : Principal → Msg → Prop) (Inv : Image → Msg → Prop) : Prop :=
+  ∀ i w j, Good i → G.Run i w j → Authentic KP Ap w →
+    (∀ d, Msg.zk i d ⊏ w → Inv i d) → Inv i j
 
 end MarginModel

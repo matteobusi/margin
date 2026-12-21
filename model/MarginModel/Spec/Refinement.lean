@@ -3,15 +3,16 @@
 
 Margin's protocol (`Data`, `Guest`, `Verifier`, `Meaning`) as a `Refinement` of the
 abstract protocol (`Abstract/Protocol.lean`). This file is the whole link between the
-two layers: the choices below, and the three obligations, proved in `Proofs/`. Every
-property of `Properties.lean` is layer 1's `accepted_goal` for these refinements.
+two layers.
 
-* `Good`: the images `X.Good` (builds of Margin's guest); `Inv`: `GoodTree`.
-* `Accepts`: `VCheck.holds`, on the verifier's trust lists and published leaves (`VInput`).
-* `Goal`: `Accepted`, and, under the assumptions, published statements are true.
+* Statements are entries (`Entry σ`). They hold (`ShownTrue`) if they are true in every
+  semantics, and for every set of sound kernels, for which the assumptions hold. This is
+  the only definition here that a reader must check: layer 1's goal is about it.
+* `Accepts`: the verifier's checks (`VCheck.holds`), on its trust lists.
 
-`marginNeeded` is the refinement with only the checks the properties need; `margin`,
-with every check, refines it (`Refinement.restrict`).
+`marginNeeded` is the refinement with only the checks the proof needs; `margin`, with
+every check, refines it (`Refinement.restrict`). The assumptions can hold
+(`Sanity.toy_assumptions`), so `ShownTrue` is not true by having none.
 -/
 module
 
@@ -25,41 +26,29 @@ open Abstract
 
 variable {σ : Syntax}
 
-/-- What a layer-2 verifier works on besides what it receives: the trust lists `L`
-(the manifest) and the published leaves `shown`. -/
-structure VInput (σ : Syntax) where
-  L : TrustLists
-  shown : List (Entry σ)
-
-/-- **Layer 2's goal**: what an accepted receipt of image `i` with journal `J` and
-published leaves `shown` gives. `Accepted` (A4 only); and, for every semantics and set of
-sound kernels for which all the assumptions hold, the published statements are true. -/
-def Goal (X : Setting σ) (i : Image) (J : Journal) (shown : List (Entry σ)) : Prop :=
-  Accepted X i J shown ∧ ∀ (S : Semantics σ) (Sound : Kernel → Prop), Assumptions X S Sound →
+/-- **What it is for statements to hold, in layer 2**: for every semantics `S` and set of
+sound kernels `Sound` for which all the assumptions hold, every shown statement is true,
+its names read as a reader reads them (`readerMeaning`: as declarations of the journal's
+environment, or as other shown statements). -/
+def ShownTrue (X : Setting σ) (J : Journal) (shown : List (Entry σ)) : Prop :=
+  ∀ (S : Semantics σ) (Sound : Kernel → Prop), Assumptions X S Sound →
     ∀ e ∈ shown, S.Holds (readerMeaning X.P J.env shown) e
 
-/-- **Margin refines the protocol**, with only the checks the properties need, under A4
-(`lists`). -/
-def marginNeeded (X : Setting σ) (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) :
-    Refinement (guestWith X.P X.Good Check.Needed) X.KP X.Ap (VInput σ) where
-  Good := X.Good
-  Inv := GoodTree X.P Check.Needed X.KP X.Ap
-  Accepts v sigs i J := ∀ c : VCheck, c.Needed → c.holds X.P X.V v.L sigs i J v.shown
-  Goal v i J := Goal X i J v.shown
-  guest := guest_preserves fun _ h ↦ h
-  trusts _ _ _ _ hacc hauth := accepts_good lists hauth hacc
-  goal _ _ _ _ hacc hauth hinv :=
-    have hA := accepted_of_inv (fun _ h ↦ h) lists hauth hacc hinv
-    ⟨hA, fun _ _ A ↦ accepted_true A hA⟩
+/-- **Margin refines the protocol**, with only the checks the proof needs: an image that
+runs them, and a verifier that runs them on its trust lists. -/
+def marginNeeded (X : Setting σ) :
+    Refinement (guestWith X.P X.Good Check.Needed) X.KP X.Ap (ShownTrue X) TrustLists where
+  Accepts L shown sigs i J := ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown
+  sound hE _ _ _ _ _ received hacc _ _ A :=
+    accepted_true A (received_accepted (fun _ h ↦ h) A.lists hE received hacc)
 
 /-- **Margin refines the protocol**, with every check: Margin's image (`guest`) runs only
 as one with the needed checks does, and its verifier (`VAccepts`) accepts only what one
 with the needed checks accepts. -/
-def margin (X : Setting σ) (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) :
-    Refinement (guest X.P X.Good) X.KP X.Ap (VInput σ) :=
-  (marginNeeded X lists).restrict id (fun v sigs i J ↦ VAccepts X.P X.V v.L sigs i J v.shown)
-    (fun _ _ _ _ h ↦ ⟨h.1, fun hi ↦
+def margin (X : Setting σ) : Refinement (guest X.P X.Good) X.KP X.Ap (ShownTrue X) TrustLists :=
+  (marginNeeded X).restrict id (fun L shown sigs i J ↦ VAccepts X.P X.V L sigs i J shown)
+    (fun _ _ _ h ↦ ⟨h.1, fun hi ↦
       let ⟨J, hj, inp, hJ, hc⟩ := h.2 hi; ⟨J, hj, inp, hJ, fun c _ ↦ hc c trivial⟩⟩)
-    (fun _ _ _ _ h c _ ↦ h c)
+    (fun _ _ _ _ _ h c _ ↦ h c)
 
 end MarginModel

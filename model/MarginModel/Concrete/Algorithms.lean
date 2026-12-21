@@ -4,7 +4,7 @@
 `Spec.lean` (layer 2) states what each role checks. Here each role is a function that
 runs: what it receives, the steps in order, and what it returns. Each comes with a
 refinement theorem: whatever the function accepts, layer 2 accepts. Together they refine
-layer 2's refinement (`implementation`), so layer 1's `accepted_goal` gives them the
+layer 2's refinement (`implementation`), so they prove layer 1's goal, and have the
 properties of `Spec/Properties.lean`.
 
 * `Algorithms/Merkle.lean`: the interface commitment as a Merkle tree of RFC 9162's
