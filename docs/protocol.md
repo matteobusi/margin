@@ -1204,17 +1204,31 @@ The model is a strand space in Lean, on top of
 [StrandsLean](https://github.com/matteobusi/strandslean). It is on branch
 `model/strands`, in `model/`.
 
-**What the model proves.** These two properties are true in each execution:
+**What the model proves.** These properties are true in each execution:
 
 - **Soundness.** A verifier accepts a receipt that it received. Then each kernel that
   the receipt lists checked each statement that the verifier is shown. "Checked" means
   that a finite tree of acceptances by the kernel goes down to the environment.
+- **Truth.** If one of these kernels is sound, and the environment is true, each
+  statement that the verifier is shown is true.
+- **Approval.** The owner of the receipt approved it for publication. Each owner in
+  `uses` approved a module of its own for citing. (This is not true for a compromised
+  owner.)
+- **Completeness.** A verifier accepts each receipt of a run of a good image that it
+  admits, with all the statements that the receipt claims. "Admits" means that all
+  checks except `allLeaves` are true. Thus soundness is not true only because the
+  verifier accepts nothing.
 - **Zero knowledge.** An honest prover sends the same message for all the proofs that
   it can use. The journal of a receipt does not change when the proofs change.
 
-Layer 1 states the two properties for abstract kernels. Each lower layer keeps them.
-For Margin (layer 2), a statement that a sound kernel checked is true. Thus, under the
-assumptions, the statements that the verifier is shown are true.
+Layer 1 states these properties for abstract kernels and journals. Each lower layer
+keeps them. For Margin (layer 2), under the assumptions, a sound kernel is sound in the
+sense of layer 1, and the environment is true. Thus the statements that the verifier is
+shown are true.
+
+The second part of P2 (each other owner in the tree is in `uses`) is only in layer 2
+(`published_attributed`, `verifier_sound`). Layer 1 does not know which receipts of a
+witness a run uses.
 
 The attacker controls the network. It has the keys of the compromised principals. It
 runs each image that is not a build of Margin's guest, with all the proofs that it
@@ -1225,10 +1239,11 @@ these:
 
 1. `model/MarginModel/Abstract/Protocol.lean`, and the goal at the start of
    `Abstract/Properties.lean`: the contract. They give the participants, the attacker,
-   the kernels, what each layer must give (`Refinement`), and the two properties.
+   the kernels, what each layer must give (`Refinement`), and the properties.
 2. `margin` in `Spec/Refinement.lean`, and the definitions that it uses in
-   `Spec/Kernels.lean`: the kernels, the base, the claims of a receipt, and the inputs
-   that are different only in their proofs.
+   `Spec/Kernels.lean`: the kernels, the base, the claims of a receipt, the owner and
+   `uses`, the receipts that the verifier admits, and the inputs that are different
+   only in their proofs.
 3. `ShownTrue` and `shown_true` in `Spec/Refinement.lean`, and the definitions that
    they use in `Spec/Meaning.lean`: what "true" means, and the assumptions.
 4. The types of `margin` and `Algorithms.implementation`: each layer is a
