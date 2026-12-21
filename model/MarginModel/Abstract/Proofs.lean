@@ -269,16 +269,19 @@ theorem Execution.mono {G' : Guest J L} (runs : ∀ i w j, G'.Run i w j → G.Ru
     (hE : Execution G' KP Ap B) : Execution G KP Ap B :=
   ⟨hE.1, fun n hn ↦ Space.mono runs (hE.2 n hn)⟩
 
-/-- **Refining a refinement**: a guest `G'` that runs only as `G` does, and a verifier
-`Accepts'` that accepts only what `R`'s accepts (its inputs read by `f`), refine the
-protocol for the same `Holds`. -/
-def Refinement.restrict {Stmt : Type} {Holds : J → List Stmt → Prop} {A : Type}
-    (R : Refinement G KP Ap Holds A) {G' : Guest J L} {A' : Type} (f : A' → A)
+/-- **Refining a refinement**: a guest `G'` that runs only as `G` does, and whose images
+outside `Good` commit any plain journal, and a verifier `Accepts'` that accepts only what
+`R`'s accepts (its inputs read by `f`), refine the protocol for the same `Good` and
+`Holds`. -/
+def Refinement.restrict {Good : Image → Prop} {Stmt : Type} {Holds : J → List Stmt → Prop}
+    {A : Type} (R : Refinement G KP Ap Good Holds A) {G' : Guest J L} {A' : Type} (f : A' → A)
     (Accepts' : A' → List Stmt → Msg J L → Image → J → Prop)
     (runs : ∀ i w j, G'.Run i w j → G.Run i w j)
+    (attacker : ∀ i w j, ¬ Good i → Plain j → G'.Run i w j)
     (accepts : ∀ a shown sigs i j, Accepts' a shown sigs i j → R.Accepts (f a) shown sigs i j) :
-    Refinement G' KP Ap Holds A' where
+    Refinement G' KP Ap Good Holds A' where
   Accepts := Accepts'
+  attacker := attacker
   sound hE a shown sigs i j hr ha :=
     R.sound (hE.mono runs) (f a) shown sigs i j hr (accepts a shown sigs i j ha)
 

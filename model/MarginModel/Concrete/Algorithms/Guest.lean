@@ -298,10 +298,11 @@ structure AInput where
 runs of `guest`: `image_refines`) and `verify` (it accepts only what `VAccepts` accepts:
 `verify_sound`) refine layer 2's `margin`: they prove layer 1's goal for `ShownTrue`. -/
 def implementation (X : Setting σ) (K : Kernels X.P) (nh : σ.Name → Hash) :
-    Refinement (image X.P K nh X.Good) X.KP X.Ap (ShownTrue X) AInput :=
+    Refinement (image X.P K nh X.Good) X.KP X.Ap X.Good (ShownTrue X) AInput :=
   (margin X).restrict (fun a ↦ a.L)
     (fun a shown m i J ↦ m = sigsMsg a.sigs ∧ verify X.P nh X.V a.now a.L a.sigs i J shown = none)
     (fun _ _ _ h ↦ image_refines h)
+    (fun _ _ _ hi hj ↦ ⟨hj, fun h ↦ absurd h hi⟩)
     (fun _ _ _ _ _ ⟨hm, h⟩ ↦ hm ▸ verify_sound h)
 
 /-- **The system is sound**: if Margin's images run `run` and a verifier running `verify`

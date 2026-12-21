@@ -5,11 +5,12 @@ The protocol as a strand space, with journals and trust lists left abstract (typ
 and `L`). Read this file first: it is the whole protocol at the level of who sends what.
 
 **The goal** (`Refinement`, end of this file): if a verifier accepts a receipt it
-received, the statements it is shown hold. What statements are and what "hold" means
-(`Holds`) are parameters; a more concrete layer is a `Refinement` for its own `Holds`: it
-chooses what the verifier checks (`Accepts`) and proves the goal for it, in every
+received, the statements it is shown hold. Which images are good (`Good`), what
+statements are and what "hold" means (`Holds`) are parameters; a more concrete layer is a
+`Refinement` for them: it chooses what the verifier checks (`Accepts`), shows that every
+other image is free for the attacker (`attacker`), and proves the goal, in every
 execution. A layer that breaks the protocol cannot prove the goal. Layer 2 (`Spec/`) and
-layer 3 (`Concrete/`) are such refinements, for the same `Holds`.
+layer 3 (`Concrete/`) are such refinements, for the same `Good` and `Holds`.
 
 **The protocol.**
 
@@ -253,24 +254,33 @@ inductive Valid (G : Guest J L) (KP : Principal → Prop) (Ap : Principal → Ms
 
 /-! ## The contract
 
-What every layer below must give. A layer is given what statements are (`Stmt`) and what
-it is for statements to hold (`Holds j shown`: the statements `shown`, read in the context
-of journal `j`, are true). `Holds` is a parameter, not a choice of the layer: it is what
-the layer promises, and the layer cannot weaken it. -/
+What every layer below must give. A layer is given:
+
+* `Good`: the images that run the layer's guest (A5). Every other image is the
+  attacker's.
+* What statements are (`Stmt`), and what it is for statements to hold (`Holds j shown`:
+  the statements `shown`, read in the context of journal `j`, are true).
+
+These are parameters, not choices of the layer: the layer cannot weaken them. -/
 
 /-- **A refinement of the protocol**, for guest `G`, compromised principals `KP`, signers'
-decisions `Ap`, and meaning `Holds`. It chooses the verifier's decision
-`Accepts a shown sigs i j`: on its local inputs `a` (of type `A`), the statements `shown`
-it is shown, the signatures `sigs` it received, and the receipt `zk i (jr j)`. It proves
-the goal (`sound`): in every execution, if a verifier received `sigs` and `zk i (jr j)`
-and accepts them, the shown statements hold.
+decisions `Ap`, good images `Good`, and meaning `Holds`. It chooses the verifier's
+decision `Accepts a shown sigs i j`: on its local inputs `a` (of type `A`), the
+statements `shown` it is shown, the signatures `sigs` it received, and the receipt
+`zk i (jr j)`. It proves:
+
+* `attacker`: the guest does not weaken the attacker. An image outside `Good` commits
+  any plain journal, on any witness.
+* `sound`, the goal: in every execution, if a verifier received `sigs` and
+  `zk i (jr j)` and accepts them, the shown statements hold.
 
 How the layer proves `sound` is its own business (layer 2 uses an invariant of its
 guest). The contract says nothing about completeness: a verifier that accepts nothing
 is sound. `Sanity/` checks that honest runs are accepted. -/
 structure Refinement (G : Guest J L) (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop)
-    {Stmt : Type} (Holds : J → List Stmt → Prop) (A : Type) where
+    (Good : Image → Prop) {Stmt : Type} (Holds : J → List Stmt → Prop) (A : Type) where
   Accepts : A → List Stmt → Msg J L → Image → J → Prop
+  attacker : ∀ i w j, ¬ Good i → Plain j → G.Run i w j
   sound : ∀ {B : Bundle (Strand J L)}, Execution G KP Ap B → ∀ a shown sigs i j,
     Received B sigs i j → Accepts a shown sigs i j → Holds j shown
 

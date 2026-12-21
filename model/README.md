@@ -13,12 +13,13 @@ the copy on this branch is an older draft) as a strand space, on top of
 | 3, concrete | each role as a function that runs (`Algorithms/`), the bytes (`Formats/`), links between them (`Link/`); the refinement of layer 2 (`Algorithms.implementation`) | `Concrete/` |
 
 **Layer 1 is the contract.** Its goal: in every execution, if a verifier accepts a
-receipt it received, the statements it is shown hold. What statements are and what
-"hold" means (`Holds`) are parameters of the contract, not choices of a layer. A
-`Refinement` for `Holds` chooses the verifier's decision (`Accepts`) and proves the goal
-(`sound`).
+receipt it received, the statements it is shown hold. Which images are good (`Good`),
+what statements are and what "hold" means (`Holds`) are parameters of the contract, not
+choices of a layer. A `Refinement` for them chooses the verifier's decision (`Accepts`),
+shows that its guest does not weaken the attacker (`attacker`: an image outside `Good`
+commits any plain journal), and proves the goal (`sound`).
 
-**Each lower layer is a refinement for the same `Holds`.** Layer 2 fixes `Holds` as
+**Each lower layer is a refinement for the same `Good` and `Holds`.** Layer 2 fixes `Holds` as
 `ShownTrue` (`Spec/Refinement.lean`: true in every semantics, and for every set of
 sound kernels, for which the assumptions hold) and gives `margin`, with `VCheck` as
 decision. It proves the goal with an invariant of its guest (`GoodTree`), which is a
@@ -46,7 +47,10 @@ not yet composed into a refinement (see "What is not modelled"). The code
 1. **`MarginModel/Abstract.lean`** (layer 1): `Abstract/Protocol.lean`, the protocol in
    one page, ending with the goal (`Refinement`); then `Abstract/Properties.lean`.
    Assumptions A1 and A3 are marked where they enter. Layer 1 imports nothing of
-   Margin's.
+   Margin's. Then check that each layer gives a `Refinement`, by its type: `margin`
+   (`Spec/Refinement.lean`) and `Algorithms.implementation`
+   (`Concrete/Algorithms/Guest.lean`), each for `X.Good` and `ShownTrue X`, for every
+   setting `X`; and that neither uses `sorry` (step 5).
 2. **`MarginModel/Spec.lean`** (layer 2): the reading order of `Spec/`. To trust the
    goal, read **`ShownTrue`** (`Spec/Refinement.lean`) and what it uses: `Assumptions`
    and `readerMeaning` (`Spec/Meaning.lean`). The rest of layer 2 is how the goal is
