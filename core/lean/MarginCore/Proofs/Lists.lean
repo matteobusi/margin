@@ -7,6 +7,7 @@ says. The functions given to `all`, `any`, … come from the host, so they may f
 module
 
 public import MarginCore.Reading
+public meta import Lean.Elab.Tactic
 
 @[expose] public section
 
@@ -107,6 +108,14 @@ theorem from_ok {α : Type} {s t : Slice α} {i : Usize} :
     · rintro rfl; exact ⟨by scalar_tac, by simp⟩
     · rintro ⟨-, h⟩; exact Slice.ext _ _ (by simp [h])
   · next h => simp; intro h'; exact absurd (by scalar_tac) h
+
+theorem vec_to_ok {α : Type} {s : alloc.vec.Vec α} {t : Slice α} {i : Usize} :
+    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeToUsizeSlice α) s { «end» := i } = ok t ↔
+      i.val ≤ s.val.length ∧ t.val = s.val.take i.val := to_ok (s := s.slice)
+
+theorem vec_from_ok {α : Type} {s : alloc.vec.Vec α} {t : Slice α} {i : Usize} :
+    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeFromUsizeSlice α) s { start := i } = ok t ↔
+      i.val ≤ s.val.length ∧ t.val = s.val.drop i.val := from_ok (s := s.slice)
 
 /-! ## The loops -/
 
@@ -324,6 +333,27 @@ theorem map_ok {U : Type} {I : core.ops.function.Fn F (Usize × α) U} {l : Slic
   unfold list.map
   rw [map_loop_ok _ _ (by simp) (by simp)]
   simp
+
+/-- Read a hypothesis `f x = ok r` step by step: each call, what it returned; each test,
+its outcome. -/
+macro "steps" "at" h:ident : tactic => `(tactic| simp only [bind_eq_ok, Bool.exists_bool,
+  Bool.false_eq_true, ↓reduceIte, ite_ok, ok_eq_ok, and_false, false_and, false_or, or_false,
+  and_true, true_and, vec_index_ok, index_ok, to_ok, from_ok, vec_to_ok, vec_from_ok, deref_val] at $h:ident)
+
+open Lean Elab Tactic Meta in
+/-- In a hypothesis `f x = r`, unfold `f`; if it is a call of a closure, unfold the
+closure's body. Then read it step by step (`steps`). -/
+elab "call" "at" h:ident : tactic => withMainContext do
+  let fvar ← getFVarId h
+  let ty ← instantiateMVars (← fvar.getType)
+  let some (α, lhs, rhs) := ty.eq? | throwError "not an equation"
+  let lhs ← whnfR lhs
+  let some lhs ← unfoldDefinition? lhs | throwError "cannot unfold {lhs}"
+  let ty' ← mkEq lhs.headBeta rhs
+  let _ := α
+  let g ← (← getMainGoal).replaceLocalDeclDefEq fvar ty'
+  replaceMainGoal [g]
+  evalTactic (← `(tactic| (try dsimp only [Aeneas.Std.uncurry] at $h:ident); (try steps at $h)))
 
 /-! ## Lists of names and kernels -/
 
