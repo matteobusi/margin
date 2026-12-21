@@ -35,7 +35,7 @@ of its acceptances leads down to statements of the base (`Checked`).
 (hiding): someone without the keys of parts `ks` of a run with seed `m` learns only
 `blind m ks j` of a journal `j` (a layer's `Refinement`), also with the keys of other
 parts and what was opened with them; and a key shows neither the seed nor another key.
-A3 is not in a definition, and only P7's reading uses it: a symbolic model can only
+Only P7 uses A3, as a hypothesis (`Refinement.KeysHide`): a symbolic model can only
 assume it. A4 (a correct guest): the *good* images run the guest; every other image is
 the attacker's (`Pen.forge`). Layer 2 adds A5–A8 (hashes, trust lists, kernels, Lean).
 
@@ -391,5 +391,16 @@ structure Refinement (G : Guest J L I) (Good : Image → Prop) (KP : Principal �
 received. -/
 def Seen (B : Bundle (Strand J L)) (t : Msg J L) : Prop :=
   ∃ n ∈ B, t ⊏ Node.unsTerm n
+
+/-- **Assumption A3 (hiding)**, in execution `B`, for a relation `LooksSame` on journals
+("nobody in `B` can tell them apart"): two journals look the same if they are equal
+without some keys (`blind`) that nobody in `B` sees. The model cannot say what someone
+deduces from a journal, so `LooksSame` is any relation of which this is true. A `blind`
+that forgets too much makes it plainly false. -/
+def Refinement.KeysHide {G : Guest J L I} {Good : Image → Prop} {KP : Principal → Prop}
+    {Ap : Principal → Msg J L → Prop} {K : Kernels} {A : Type} (R : Refinement G Good KP Ap K A)
+    (B : Bundle (Strand J L)) (LooksSame : J → J → Prop) : Prop :=
+  ∀ m ks j j', (∀ k ∈ ks, ¬ Seen B (.sealKey m k)) → R.blind m ks j = R.blind m ks j' →
+    LooksSame j j'
 
 end MarginModel.Abstract

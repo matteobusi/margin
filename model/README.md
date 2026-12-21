@@ -33,8 +33,8 @@ them together in which every message received was sent. For every execution:
 > not its proofs, its private lemmas, or what it opened of the environment.
 >
 > **Hiding.** Two runs that agree but for some private leaves, whatever these say, commit
-> journals that differ only under the leaves' keys, and a key that is never opened is
-> never seen. (With A3, a hiding hash, nobody can then tell the runs apart.)
+> journals that look the same, if nobody opened those leaves. (This assumes A3, a hiding
+> hash.)
 
 All are stated in layer 1, over abstract kernels and journals, and hold for every layer
 below, as a more concrete layer keeps them. For Margin (layer 2), under its assumptions,
@@ -134,7 +134,7 @@ how they meet layer 1's obligations, checks of the design, and steps of proofs.
 | P4 | `attribution` | every owner whose journal is in the receipt's tree of runs is named by the receipt |
 | P5 | `completeness` | a verifier accepts every receipt of a run of a good image that it admits, shown all it claims |
 | P6 | `zero_knowledge` | an honest prover of a good image sends the same message for inputs with the same view: whatever its proofs and what else is private |
-| P7 | `hiding` | two runs on inputs that agree but for parts sealed under some keys commit journals equal up to `blind`; keys that are never opened are never seen. With A3, nobody can then tell the runs apart |
+| P7 | `hiding` | two runs on inputs that agree but for parts sealed under keys that nobody opens commit journals that look the same, for any notion of looking the same that satisfies A3 |
 | P8 | `Properties.receipts_valid` | every seen receipt of a good image was made by a tree of runs (composition) |
 | | `restrict` | a guest with fewer runs and a verifier with fewer acceptances, which accepts what it admits, give a refinement with the same claims, kernels, owners, views and seals: P1–P7 carry over |
 
@@ -166,7 +166,7 @@ layer 3).
 |---|---|
 | `Sanity/` attacks (table "What each check is for") | each check the guarantees need is necessary |
 | `Design.verifier_sound_needed_only`, `shown_true_needed` | the checks not needed (`depsPrivate`, `depsUsed`, `exportsIn`, `coneEnv`, `kernelsNonempty`, verifier `listsOK`, `kernelsListed`) are not needed |
-| `Sanity.honest_*`, `toy_assumptions`, `lists_satisfiable` | the hypotheses can hold: an honest execution is accepted (`honest_accepted`) and admitted (`honest_admitted`); two runs have the same view (`honest_zk`), or agree but for one sealed leaf (`honest_sealed`); all assumptions hold together; A6 can hold for every configuration with correct pinned entries |
+| `Sanity.honest_*`, `toy_assumptions`, `lists_satisfiable` | the hypotheses can hold: an honest execution is accepted (`honest_accepted`) and admitted (`honest_admitted`); two runs have the same view (`honest_zk`), or agree but for one sealed leaf (`honest_sealed`); `blind` keeps different published statements different (`honest_blind`); all assumptions hold together; A6 can hold for every configuration with correct pinned entries |
 | `Algorithms.openLeaf_ok` | an owner's opening passes the citer's `openedOnRoot` |
 
 **Steps of proofs**, kept because they are useful to read: `verifier_sound` (what an
@@ -187,7 +187,7 @@ verifier's configuration); `shown_true` takes the assumptions bundled
 | Hypothesis | About | Guaranteed by | Can the verifier check it? |
 |---|---|---|---|
 | `Execution` | what principals can do (A1, A2) | cryptography, the roles | no |
-| A3, hiding (only for P7; not a Lean hypothesis) | someone without the keys `sealKey m k`, `k ∈ ks`, learns only `blind m ks j` of a journal `j`, and a key shows neither the seed nor another key; for Margin, a root, the audit paths and places of other leaves, and their salts show nothing of a leaf whose salt one lacks | the hash, salts of 32 random bytes, fresh for each run | no |
+| `Refinement.KeysHide` (A3, only for P7) | someone without the keys `sealKey m k`, `k ∈ ks`, learns only `blind m ks j` of a journal `j`, and a key shows neither the seed nor another key; for Margin, a root, the audit paths and places of other leaves, and their salts show nothing of a leaf whose salt one lacks | the hash, salts of 32 random bytes, fresh for each run | no |
 | A4, good images run the guest (`guest`, `image`) | Margin's image | Phase 2: the Rust code refines `image`, through Aeneas | no |
 | `Commitment` (A5), `HashLaws` (layer 3) | roots bind their leaves | SHA-256, with the domains of `Formats/` | no |
 | `TrustedLists` (A6) | Margin's list key and the lists it signs, from the verifier's `minSeq` on (older ones may be wrong); the verifier's pinned entries | Margin (key kept secret, correct lists), or the verifier's operator, who recomputed the pinned entries (`--recheck`); non-vacuous (`lists_satisfiable`) | no: it can only recompute entries, which is pinning |

@@ -23,10 +23,10 @@ For every refinement (`Refinement`, in `Protocol.lean`) and every execution:
 * **P6 Zero knowledge** (`Refinement.zero_knowledge`): an honest prover sends the same
   message for all private inputs with the same view (`SameView`): whatever its proofs, no
   execution can tell them apart.
-* **P7 Hiding** (`Refinement.hiding`): two runs that agree but for parts sealed under some
-  keys commit journals that are the same without those keys (`blind`); and a key that is
-  never opened is never seen. That the runs then look the same to everyone is A3. (It
-  says nothing about hiding a part from some, once it is opened to others.)
+* **P7 Hiding** (`Refinement.hiding`): two runs that agree but for parts sealed under keys
+  that nobody opens commit journals that look the same, for any notion of looking the
+  same that satisfies A3 (`Refinement.KeysHide`). (It says nothing about hiding a part
+  from some, once it is opened to others.)
 * **Refinement keeps P1–P7** (`Refinement.restrict`): a layer with fewer runs and fewer
   acceptances than a refinement, which accepts what it admits, is a refinement, with the
   same claims, kernels, owners, views and seals; so all of the above hold for it too.
@@ -116,21 +116,23 @@ theorem Refinement.attribution (R : Refinement G Good KP Ap K A) {i : Image} (hG
   | dep hr hd => exact R.run_names_deps hG hr _ hd
   | step _ _ ih ih' => exact fun a ha ↦ ih (ih' ha)
 
-/-- **P7 Hiding.** Two facts. Two runs of a good image, with private inputs that agree but
-for parts sealed under the keys `sealKey m k`, `k ∈ ks`, commit journals with the same
-`blind m ks`. And in an execution in which no owner opens those keys, nobody sees them.
+/-- **P7 Hiding.** In an execution in which no owner opens the keys `sealKey m k`, `k ∈ ks`:
+two runs of a good image, with private inputs that agree but for parts sealed under
+those keys, commit journals that look the same, for any notion of looking the same
+(`LooksSame`) that satisfies A3 (`KeysHide`).
 
-With A3 (without the keys, a journal shows only its `blind`), the two runs look the
-same to everyone in such an execution, the attacker included. The witnesses may differ:
-the runs may use different receipts. -/
+Why: nobody sees the keys (`openings_show_one_part`), and without them the two journals
+are equal (`sealed_blind`). The witnesses may differ: the runs may use different
+receipts. -/
 theorem Refinement.hiding (R : Refinement G Good KP Ap K A) (hE : Execution G Good KP Ap B)
+    {LooksSame : J → J → Prop} (a3 : R.KeysHide B LooksSame)
     {img : Image} (hG : Good img) {w w' : Msg J L} {inp inp' : I} {j j' : J} {m : ℕ} {ks : List ℕ}
     (hr : G.Run img w inp (.jr j)) (hr' : G.Run img w' inp' (.jr j'))
     (hs : R.Sealed m ks inp inp')
     (hclosed : ∀ k ∈ ks, ∀ n, (⟨(n, [⊕ .sealKey m k]), 0⟩ : Node (Strand J L)) ∉ B) :
-    R.blind m ks j = R.blind m ks j' ∧ ∀ k ∈ ks, ¬ Seen B (.sealKey m k) :=
-  ⟨R.sealed_blind hG hr hr' hs, fun k hk ⟨_, hn, h⟩ ↦
-    let ⟨n, hn'⟩ := sealKey_opened hE.1 hE.2 hn h; hclosed k hk n hn'⟩
+    LooksSame j j' :=
+  a3 m ks j j' (fun k hk ⟨_, hn, h⟩ ↦
+    let ⟨n, hn'⟩ := sealKey_opened hE.1 hE.2 hn h; hclosed k hk n hn') (R.sealed_blind hG hr hr' hs)
 
 /-- **P6 Zero knowledge.** An honest prover that runs a good image, having received `r`,
 is the same strand for private inputs with the same view (`SameView`), whatever proofs

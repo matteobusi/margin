@@ -140,6 +140,16 @@ theorem honest_sealed : Sealed 42 [0] inpM inpM' ∧ meaning thm1 ≠ meaning th
   refine ⟨⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, by decide⟩, by decide, goodRun ?_, goodRun ?_⟩
   all_goals run_checks
 
+/-- **`blind` does not forget too much**: whatever the keys, two final receipts that
+publish different statements stay different. So A3 does not say that they look the same. -/
+theorem honest_blind (m : ℕ) (ks : List ℕ) :
+    blind P m ks JH ≠ blind P m ks (out P { inpH with iface := [thmB].map meaning }) := by
+  intro h
+  have h := congrArg Journal.iface h
+  simp only [blind, JH, blindRoot_out] at h
+  have h := P.C.commit_inj h
+  simp [unsealed, ifaceLeaves, inpH, base, meaning, thm1, thmB, thm] at h
+
 /-- **Completeness is not vacuous**: the honest receipt is admitted (every check but
 `allLeaves` holds), so `margin`'s completeness accepts it, shown all it claims. -/
 theorem honest_admitted :
