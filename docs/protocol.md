@@ -997,17 +997,19 @@ hashes. Nobody inverts SHA-256.
   binding from the usual symbolic assumption (`HashLaws`): hashes are injective, and
   hashes of different domains have disjoint ranges.
 
-**A2h Hiding.** A root, and the audit paths of other leaves, show nothing about a
-private leaf to a person who does not have the salt of that leaf. (The salt has 32
-random bytes, and it is new for each run.) The model does not prove this. A symbolic
-model can only assume it, as it assumes A1. Only the property "a private leaf stays
-hidden" uses A2h.
 - For the real byte formats, each of these laws is a theorem (`Formats/Hash.lean`). The
   theorem says: if the law fails for two values, then two of the inputs that the
   protocol hashes collide, and the theorem names them. A2 says that nobody finds such a
   collision. Thus, with A2, each law is true for the inputs that the protocol hashes.
   This includes the disjoint ranges of different domains: they are proved, not
   assumed.
+
+**A2h Hiding.** A root, and the audit paths of other leaves, show nothing about a
+private leaf to a person who does not have the salt of that leaf. (The salt has 32
+random bytes, and it is new for each run.) The model does not prove this. A symbolic
+model can only assume it, as it assumes A1. Only the property "hiding" uses A2h. In the
+model, A2h says: a person without the key `leafSalt m k` learns only `Blind m k j` of
+a journal `j`. For Margin, `blind` removes leaf `k` from the root.
 
 **A3 Signatures.** ML-DSA-87 is unforgeable. Only the holder of `sk` can make a
 signature that verifies with `pk`.
@@ -1206,29 +1208,35 @@ The model is a strand space in Lean, on top of
 
 **What the model proves.** These properties are true in each execution:
 
-- **Soundness.** A verifier accepts a receipt that it received. Then each kernel that
-  the receipt lists checked each statement that the verifier is shown. "Checked" means
+- **Soundness.** A verifier accepts a receipt that it received. Then the verifier is
+  shown exactly the statements that the receipt claims, and each kernel that the
+  receipt lists checked each of these statements. "Checked" means
   that a finite tree of acceptances by the kernel goes down to the environment.
 - **Truth.** If one of these kernels is sound, and the environment is true, each
   statement that the verifier is shown is true.
 - **Approval.** The owner of the receipt approved it for publication. Each owner in
   `uses` approved a module of its own for citing. (This is not true for a compromised
   owner.)
+- **Attribution.** The receipt names each owner of a module in its tree of runs.
 - **Completeness.** A verifier accepts each receipt of a run of a good image that it
   admits, with all the statements that the receipt claims. "Admits" means that all
   checks except `allLeaves` are true. Thus soundness is not true only because the
   verifier accepts nothing.
 - **Zero knowledge.** An honest prover sends the same message for all the proofs that
   it can use. The journal of a receipt does not change when the proofs change.
+- **Hiding.** Two honest runs whose inputs are different only in content sealed with a
+  key give journals that are equal after `Blind`. If nobody opens the key, nobody sees
+  it. Thus, under A2h, a person without the key cannot see a difference between the
+  two runs. For Margin, the content is one leaf of a private interface.
+
+All guarantees of the model are in layer 1. Layers 2 and 3 only prove the facts that
+layer 1 requires of them, check the design (each check is necessary, the assumptions
+can be true), and give steps of proofs.
 
 Layer 1 states these properties for abstract kernels and journals. Each lower layer
 keeps them. For Margin (layer 2), under the assumptions, a sound kernel is sound in the
 sense of layer 1, and the environment is true. Thus the statements that the verifier is
 shown are true.
-
-The second part of P2 (each other owner in the tree is in `uses`) is only in layer 2
-(`published_attributed`, `verifier_sound`). Layer 1 does not know which receipts of a
-witness a run uses.
 
 The attacker controls the network. It has the keys of the compromised principals. It
 runs each image that is not a build of Margin's guest, with all the proofs that it
@@ -1242,8 +1250,8 @@ these:
    the kernels, what each layer must give (`Refinement`), and the properties.
 2. `margin` in `Spec/Refinement.lean`, and the definitions that it uses in
    `Spec/Kernels.lean`: the kernels, the base, the claims of a receipt, the owner and
-   `uses`, the receipts that the verifier admits, and the inputs that are different
-   only in their proofs.
+   `uses`, the receipts that the verifier admits, the inputs that are different only in
+   their proofs or in one sealed leaf, and `blind`.
 3. `ShownTrue` and `shown_true` in `Spec/Refinement.lean`, and the definitions that
    they use in `Spec/Meaning.lean`: what "true" means, and the assumptions.
 4. The types of `margin` and `Algorithms.implementation`: each layer is a
@@ -1309,8 +1317,8 @@ checks the logic of the protocol.
 
 **Results.**
 
-- `margin` (layer 2): under A4, Margin is a refinement of layer 1. Thus soundness and
-  zero knowledge are true for Margin. The proof of soundness uses an invariant of the
+- `margin` (layer 2): under A4, Margin is a refinement of layer 1. Thus all the
+  guarantees of layer 1 are true for Margin. The proof of soundness uses an invariant of the
   guest, `GoodTree`: a good tree of runs with the approvals (`guest_preserves`).
 - `runs_checked`: a valid receipt of a good image claims only statements that each
   kernel of its journal checked. `guest_proof_free`: the journal does not change when
@@ -1338,11 +1346,10 @@ checks the logic of the protocol.
 - `verifier_sound_needed_only`, `published_true_needed_only`: the same properties, for an
   image and a verifier that do only the necessary checks.
 - `entries_proof_free`, `openings_show_one_leaf`: true by construction.
-- `leaf_hidden`: two module runs whose inputs are different only in leaf `k` commit
-  journals that are equal, except the root. The two roots commit the same leaves,
-  except leaf `k`. Both runs salt leaf `k` with the same salt. If the owner does not
-  open leaf `k`, nobody sees its salt. Thus, under A2h, a person without the opening
-  cannot see a difference between the two runs.
+- `guest_hides`: two module runs whose inputs are different only in leaf `k` commit
+  journals that are equal after `blind`. `out_attributed`: a run names the owners of
+  its dependencies. `accepts_complete`: the verifier accepts each admitted receipt.
+  These are three of the facts that layer 1 requires.
 - For each check that the properties use, `Sanity/` has an attack without that check.
   The exception is `policy`: the conclusion of `verifier_sound` restates it
   (`Accepted.policy`).
