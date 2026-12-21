@@ -11658,8 +11658,497 @@ def verifier.pair_ok
         hostHostInst) s (i, j)
     else ok true
 
+/-- [margin_core::verifier::config_ok]:
+    Source: 'src/verifier.rs', lines 115:0-117:1 -/
+def verifier.config_ok
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) (v : data.Policy Clause0_Digest Clause0_Kernel) :
+  Result Bool
+  := do
+  let s := alloc.vec.Vec.deref v.require
+  let b ← verifier.clauses_ok s
+  if b
+  then let s1 := alloc.vec.Vec.deref v.env_require
+       verifier.clauses_ok s1
+  else ok false
+
+/-- [margin_core::verifier::lists_ok]:
+    Source: 'src/verifier.rs', lines 120:0-125:1 -/
+def verifier.lists_ok
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) (v : data.Policy Clause0_Digest Clause0_Kernel)
+  (l : data.TrustLists Clause0_Digest Clause0_Kernel) :
+  Result Bool
+  := do
+  let s := alloc.vec.Vec.deref l.images
+  let b ← verifier.images_once hostHostInst s
+  if b
+  then
+    let s1 := alloc.vec.Vec.deref l.envs
+    let b1 ← verifier.envs_once hostHostInst s1
+    if b1
+    then
+      let s2 := alloc.vec.Vec.deref v.pinned_images
+      let b2 ← verifier.images_once hostHostInst s2
+      if b2
+      then
+        let s3 := alloc.vec.Vec.deref v.pinned_envs
+        verifier.envs_once hostHostInst s3
+      else ok false
+    else ok false
+  else ok false
+
+/-- [margin_core::verifier::signed]:
+    Source: 'src/verifier.rs', lines 127:0-129:1 -/
+def verifier.signed
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) (h : H) (v : data.Policy Clause0_Digest Clause0_Kernel)
+  (l : data.TrustLists Clause0_Digest Clause0_Kernel) :
+  Result Bool
+  := do
+  if v.use_lists
+  then hostHostInst.lists_signed h v.list_key l
+  else ok true
+
+/-- [margin_core::verifier::recent]:
+    Source: 'src/verifier.rs', lines 131:0-133:1 -/
+def verifier.recent
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) (v : data.Policy Clause0_Digest Clause0_Kernel)
+  (now : Std.U64) (l : data.TrustLists Clause0_Digest Clause0_Kernel) :
+  Result Bool
+  := do
+  if v.use_lists
+  then
+    if v.min_sequence <= l.sequence
+    then ok (now < l.not_after)
+    else ok false
+  else ok true
+
+/-- [margin_core::verifier::image_trusted]:
+    Source: 'src/verifier.rs', lines 137:0-141:1 -/
+def verifier.image_trusted
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) (v : data.Policy Clause0_Digest Clause0_Kernel)
+  (l : data.TrustLists Clause0_Digest Clause0_Kernel) (i : Clause0_Digest)
+  (j : data.Journal Clause0_Digest Clause0_Kernel Clause0_Module) :
+  Result Bool
+  := do
+  let s := alloc.vec.Vec.deref v.pinned_images
+  let b ← verifier.no_revoked_image hostHostInst s i
+  if b
+  then
+    let s1 := alloc.vec.Vec.deref l.images
+    let b1 ← verifier.no_revoked_image hostHostInst s1 i
+    if b1
+    then verifier.image_listed hostHostInst v l i j
+    else ok false
+  else ok false
+
+/-- [margin_core::verifier::env_trusted]:
+    Source: 'src/verifier.rs', lines 144:0-148:1 -/
+def verifier.env_trusted
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) (v : data.Policy Clause0_Digest Clause0_Kernel)
+  (l : data.TrustLists Clause0_Digest Clause0_Kernel)
+  (j : data.Journal Clause0_Digest Clause0_Kernel Clause0_Module) :
+  Result Bool
+  := do
+  let s := alloc.vec.Vec.deref v.pinned_envs
+  let b ← verifier.no_revoked_env hostHostInst s j.env
+  if b
+  then
+    let s1 := alloc.vec.Vec.deref l.envs
+    let b1 ← verifier.no_revoked_env hostHostInst s1 j.env
+    if b1
+    then verifier.env_listed hostHostInst v l j
+    else ok false
+  else ok false
+
+/-- [margin_core::verifier::all_leaves::{closure#2}]
+    Source: 'src/verifier.rs', lines 156:25-156:52 -/
+@[reducible]
+def verifier.all_leaves.closure_2 (H : Type _) (Clause0_Name : Type _)
+  (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
+  (Clause0_Module : Type _) :=
+Unit
+
+/-- [margin_core::verifier::all_leaves::{impl core::ops::function::Fn<(usize, &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::all_leaves::{closure#2}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
+    Source: 'src/verifier.rs', lines 156:25-156:52 -/
+def
+  verifier.all_leaves.closure_2.Insts.CoreOpsFunctionFnPairUsizeShared2ItemClause0_Digest.call
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (c : verifier.all_leaves.closure_2 H Clause0_Name Clause0_Decl Clause0_Digest
+  Clause0_Kernel Clause0_Module)
+  (tupled_args : (Std.Usize × (data.Item Clause0_Name Clause0_Decl))) :
+  Result Clause0_Digest
+  := do
+  let (_, x) := tupled_args
+  guest.public_order hostHostInst x
+
+/-- [margin_core::verifier::all_leaves::{impl core::ops::function::FnMut<(usize, &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::all_leaves::{closure#2}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
+    Source: 'src/verifier.rs', lines 156:25-156:52 -/
+def
+  verifier.all_leaves.closure_2.Insts.CoreOpsFunctionFnMutPairUsizeShared2ItemClause0_Digest.call_mut
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (state : verifier.all_leaves.closure_2 H Clause0_Name Clause0_Decl
+  Clause0_Digest Clause0_Kernel Clause0_Module)
+  (args : (Std.Usize × (data.Item Clause0_Name Clause0_Decl))) :
+  Result (Clause0_Digest × (verifier.all_leaves.closure_2 H Clause0_Name
+    Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module))
+  := do
+  let t ←
+    verifier.all_leaves.closure_2.Insts.CoreOpsFunctionFnPairUsizeShared2ItemClause0_Digest.call
+      hostHostInst () args
+  ok (t, ())
+
+/-- [margin_core::verifier::all_leaves::{impl core::ops::function::FnOnce<(usize, &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::all_leaves::{closure#2}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
+    Source: 'src/verifier.rs', lines 156:25-156:52 -/
+def
+  verifier.all_leaves.closure_2.Insts.CoreOpsFunctionFnOncePairUsizeShared2ItemClause0_Digest.call_once
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (c : verifier.all_leaves.closure_2 H Clause0_Name Clause0_Decl Clause0_Digest
+  Clause0_Kernel Clause0_Module)
+  (p : (Std.Usize × (data.Item Clause0_Name Clause0_Decl))) :
+  Result Clause0_Digest
+  := do
+  let (t, _) ←
+    verifier.all_leaves.closure_2.Insts.CoreOpsFunctionFnMutPairUsizeShared2ItemClause0_Digest.call_mut
+      hostHostInst () p
+  ok t
+
+/-- Trait implementation: [margin_core::verifier::all_leaves::{impl core::ops::function::FnOnce<(usize, &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::all_leaves::{closure#2}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/verifier.rs', lines 156:25-156:52 -/
+@[reducible]
+def
+  verifier.all_leaves.closure_2.Insts.CoreOpsFunctionFnOncePairUsizeShared2ItemClause0_Digest
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.FnOnce (verifier.all_leaves.closure_2 H
+  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
+  (Std.Usize × (data.Item Clause0_Name Clause0_Decl)) Clause0_Digest := {
+  call_once :=
+    verifier.all_leaves.closure_2.Insts.CoreOpsFunctionFnOncePairUsizeShared2ItemClause0_Digest.call_once
+    hostHostInst
+}
+
+/-- Trait implementation: [margin_core::verifier::all_leaves::{impl core::ops::function::FnMut<(usize, &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::all_leaves::{closure#2}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/verifier.rs', lines 156:25-156:52 -/
+@[reducible]
+def
+  verifier.all_leaves.closure_2.Insts.CoreOpsFunctionFnMutPairUsizeShared2ItemClause0_Digest
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.FnMut (verifier.all_leaves.closure_2 H
+  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
+  (Std.Usize × (data.Item Clause0_Name Clause0_Decl)) Clause0_Digest := {
+  FnOnceInst :=
+    verifier.all_leaves.closure_2.Insts.CoreOpsFunctionFnOncePairUsizeShared2ItemClause0_Digest
+    hostHostInst
+  call_mut :=
+    verifier.all_leaves.closure_2.Insts.CoreOpsFunctionFnMutPairUsizeShared2ItemClause0_Digest.call_mut
+    hostHostInst
+}
+
+/-- Trait implementation: [margin_core::verifier::all_leaves::{impl core::ops::function::Fn<(usize, &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::all_leaves::{closure#2}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/verifier.rs', lines 156:25-156:52 -/
+@[reducible]
+def
+  verifier.all_leaves.closure_2.Insts.CoreOpsFunctionFnPairUsizeShared2ItemClause0_Digest
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.Fn (verifier.all_leaves.closure_2 H
+  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
+  (Std.Usize × (data.Item Clause0_Name Clause0_Decl)) Clause0_Digest := {
+  FnMutInst :=
+    verifier.all_leaves.closure_2.Insts.CoreOpsFunctionFnMutPairUsizeShared2ItemClause0_Digest
+    hostHostInst
+  call :=
+    verifier.all_leaves.closure_2.Insts.CoreOpsFunctionFnPairUsizeShared2ItemClause0_Digest.call
+    hostHostInst
+}
+
+/-- [margin_core::verifier::all_leaves::{closure#1}]
+    Source: 'src/verifier.rs', lines 155:25-155:51 -/
+@[reducible]
+def verifier.all_leaves.closure_1 (H : Type _) (Clause0_Name : Type _)
+  (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
+  (Clause0_Module : Type _) :=
+Unit
+
+/-- [margin_core::verifier::all_leaves::{impl core::ops::function::Fn<(usize, &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::all_leaves::{closure#1}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
+    Source: 'src/verifier.rs', lines 155:25-155:51 -/
+def
+  verifier.all_leaves.closure_1.Insts.CoreOpsFunctionFnPairUsizeShared2ItemClause0_Digest.call
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (c : verifier.all_leaves.closure_1 H Clause0_Name Clause0_Decl Clause0_Digest
+  Clause0_Kernel Clause0_Module)
+  (tupled_args : (Std.Usize × (data.Item Clause0_Name Clause0_Decl))) :
+  Result Clause0_Digest
+  := do
+  let (_, x) := tupled_args
+  guest.public_leaf hostHostInst x
+
+/-- [margin_core::verifier::all_leaves::{impl core::ops::function::FnMut<(usize, &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::all_leaves::{closure#1}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
+    Source: 'src/verifier.rs', lines 155:25-155:51 -/
+def
+  verifier.all_leaves.closure_1.Insts.CoreOpsFunctionFnMutPairUsizeShared2ItemClause0_Digest.call_mut
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (state : verifier.all_leaves.closure_1 H Clause0_Name Clause0_Decl
+  Clause0_Digest Clause0_Kernel Clause0_Module)
+  (args : (Std.Usize × (data.Item Clause0_Name Clause0_Decl))) :
+  Result (Clause0_Digest × (verifier.all_leaves.closure_1 H Clause0_Name
+    Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module))
+  := do
+  let t ←
+    verifier.all_leaves.closure_1.Insts.CoreOpsFunctionFnPairUsizeShared2ItemClause0_Digest.call
+      hostHostInst () args
+  ok (t, ())
+
+/-- [margin_core::verifier::all_leaves::{impl core::ops::function::FnOnce<(usize, &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::all_leaves::{closure#1}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
+    Source: 'src/verifier.rs', lines 155:25-155:51 -/
+def
+  verifier.all_leaves.closure_1.Insts.CoreOpsFunctionFnOncePairUsizeShared2ItemClause0_Digest.call_once
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (c : verifier.all_leaves.closure_1 H Clause0_Name Clause0_Decl Clause0_Digest
+  Clause0_Kernel Clause0_Module)
+  (p : (Std.Usize × (data.Item Clause0_Name Clause0_Decl))) :
+  Result Clause0_Digest
+  := do
+  let (t, _) ←
+    verifier.all_leaves.closure_1.Insts.CoreOpsFunctionFnMutPairUsizeShared2ItemClause0_Digest.call_mut
+      hostHostInst () p
+  ok t
+
+/-- Trait implementation: [margin_core::verifier::all_leaves::{impl core::ops::function::FnOnce<(usize, &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::all_leaves::{closure#1}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/verifier.rs', lines 155:25-155:51 -/
+@[reducible]
+def
+  verifier.all_leaves.closure_1.Insts.CoreOpsFunctionFnOncePairUsizeShared2ItemClause0_Digest
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.FnOnce (verifier.all_leaves.closure_1 H
+  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
+  (Std.Usize × (data.Item Clause0_Name Clause0_Decl)) Clause0_Digest := {
+  call_once :=
+    verifier.all_leaves.closure_1.Insts.CoreOpsFunctionFnOncePairUsizeShared2ItemClause0_Digest.call_once
+    hostHostInst
+}
+
+/-- Trait implementation: [margin_core::verifier::all_leaves::{impl core::ops::function::FnMut<(usize, &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::all_leaves::{closure#1}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/verifier.rs', lines 155:25-155:51 -/
+@[reducible]
+def
+  verifier.all_leaves.closure_1.Insts.CoreOpsFunctionFnMutPairUsizeShared2ItemClause0_Digest
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.FnMut (verifier.all_leaves.closure_1 H
+  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
+  (Std.Usize × (data.Item Clause0_Name Clause0_Decl)) Clause0_Digest := {
+  FnOnceInst :=
+    verifier.all_leaves.closure_1.Insts.CoreOpsFunctionFnOncePairUsizeShared2ItemClause0_Digest
+    hostHostInst
+  call_mut :=
+    verifier.all_leaves.closure_1.Insts.CoreOpsFunctionFnMutPairUsizeShared2ItemClause0_Digest.call_mut
+    hostHostInst
+}
+
+/-- Trait implementation: [margin_core::verifier::all_leaves::{impl core::ops::function::Fn<(usize, &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::all_leaves::{closure#1}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/verifier.rs', lines 155:25-155:51 -/
+@[reducible]
+def
+  verifier.all_leaves.closure_1.Insts.CoreOpsFunctionFnPairUsizeShared2ItemClause0_Digest
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.Fn (verifier.all_leaves.closure_1 H
+  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
+  (Std.Usize × (data.Item Clause0_Name Clause0_Decl)) Clause0_Digest := {
+  FnMutInst :=
+    verifier.all_leaves.closure_1.Insts.CoreOpsFunctionFnMutPairUsizeShared2ItemClause0_Digest
+    hostHostInst
+  call :=
+    verifier.all_leaves.closure_1.Insts.CoreOpsFunctionFnPairUsizeShared2ItemClause0_Digest.call
+    hostHostInst
+}
+
+/-- [margin_core::verifier::all_leaves::{closure}]
+    Source: 'src/verifier.rs', lines 152:16-152:35 -/
+@[reducible]
+def verifier.all_leaves.closure (H : Type _) (Clause0_Name : Type _)
+  (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
+  (Clause0_Module : Type _) :=
+Unit
+
+/-- [margin_core::verifier::all_leaves::{impl core::ops::function::Fn<(&'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::verifier::all_leaves::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
+    Source: 'src/verifier.rs', lines 152:16-152:35 -/
+def
+  verifier.all_leaves.closure.Insts.CoreOpsFunctionFnTupleShared2ItemBool.call
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (c : verifier.all_leaves.closure H Clause0_Name Clause0_Decl Clause0_Digest
+  Clause0_Kernel Clause0_Module)
+  (tupled_args : data.Item Clause0_Name Clause0_Decl) :
+  Result Bool
+  := do
+  guest.is_read hostHostInst tupled_args
+
+/-- [margin_core::verifier::all_leaves::{impl core::ops::function::FnMut<(&'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::verifier::all_leaves::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
+    Source: 'src/verifier.rs', lines 152:16-152:35 -/
+def
+  verifier.all_leaves.closure.Insts.CoreOpsFunctionFnMutTupleShared2ItemBool.call_mut
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (state : verifier.all_leaves.closure H Clause0_Name Clause0_Decl
+  Clause0_Digest Clause0_Kernel Clause0_Module)
+  (args : data.Item Clause0_Name Clause0_Decl) :
+  Result (Bool × (verifier.all_leaves.closure H Clause0_Name Clause0_Decl
+    Clause0_Digest Clause0_Kernel Clause0_Module))
+  := do
+  let b ←
+    verifier.all_leaves.closure.Insts.CoreOpsFunctionFnTupleShared2ItemBool.call
+      hostHostInst () args
+  ok (b, ())
+
+/-- [margin_core::verifier::all_leaves::{impl core::ops::function::FnOnce<(&'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::verifier::all_leaves::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
+    Source: 'src/verifier.rs', lines 152:16-152:35 -/
+def
+  verifier.all_leaves.closure.Insts.CoreOpsFunctionFnOnceTupleShared2ItemBool.call_once
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (c : verifier.all_leaves.closure H Clause0_Name Clause0_Decl Clause0_Digest
+  Clause0_Kernel Clause0_Module) (i : data.Item Clause0_Name Clause0_Decl) :
+  Result Bool
+  := do
+  let (b, _) ←
+    verifier.all_leaves.closure.Insts.CoreOpsFunctionFnMutTupleShared2ItemBool.call_mut
+      hostHostInst () i
+  ok b
+
+/-- Trait implementation: [margin_core::verifier::all_leaves::{impl core::ops::function::FnOnce<(&'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::verifier::all_leaves::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/verifier.rs', lines 152:16-152:35 -/
+@[reducible]
+def verifier.all_leaves.closure.Insts.CoreOpsFunctionFnOnceTupleShared2ItemBool
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.FnOnce (verifier.all_leaves.closure H
+  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
+  (data.Item Clause0_Name Clause0_Decl) Bool := {
+  call_once :=
+    verifier.all_leaves.closure.Insts.CoreOpsFunctionFnOnceTupleShared2ItemBool.call_once
+    hostHostInst
+}
+
+/-- Trait implementation: [margin_core::verifier::all_leaves::{impl core::ops::function::FnMut<(&'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::verifier::all_leaves::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/verifier.rs', lines 152:16-152:35 -/
+@[reducible]
+def verifier.all_leaves.closure.Insts.CoreOpsFunctionFnMutTupleShared2ItemBool
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.FnMut (verifier.all_leaves.closure H
+  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
+  (data.Item Clause0_Name Clause0_Decl) Bool := {
+  FnOnceInst :=
+    verifier.all_leaves.closure.Insts.CoreOpsFunctionFnOnceTupleShared2ItemBool
+    hostHostInst
+  call_mut :=
+    verifier.all_leaves.closure.Insts.CoreOpsFunctionFnMutTupleShared2ItemBool.call_mut
+    hostHostInst
+}
+
+/-- Trait implementation: [margin_core::verifier::all_leaves::{impl core::ops::function::Fn<(&'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::verifier::all_leaves::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/verifier.rs', lines 152:16-152:35 -/
+@[reducible]
+def verifier.all_leaves.closure.Insts.CoreOpsFunctionFnTupleShared2ItemBool {H
+  : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
+  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.Fn (verifier.all_leaves.closure H
+  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
+  (data.Item Clause0_Name Clause0_Decl) Bool := {
+  FnMutInst :=
+    verifier.all_leaves.closure.Insts.CoreOpsFunctionFnMutTupleShared2ItemBool
+    hostHostInst
+  call :=
+    verifier.all_leaves.closure.Insts.CoreOpsFunctionFnTupleShared2ItemBool.call
+    hostHostInst
+}
+
+/-- [margin_core::verifier::all_leaves]:
+    Source: 'src/verifier.rs', lines 151:0-158:1 -/
+def verifier.all_leaves
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (j : data.Journal Clause0_Digest Clause0_Kernel Clause0_Module)
+  (leaves : Slice (data.Item Clause0_Name Clause0_Decl)) :
+  Result Bool
+  := do
+  let b ←
+    list.all
+      (verifier.all_leaves.closure.Insts.CoreOpsFunctionFnTupleShared2ItemBool
+      hostHostInst) leaves ()
+  if b
+  then
+    let v ←
+      list.map
+        (verifier.all_leaves.closure_1.Insts.CoreOpsFunctionFnPairUsizeShared2ItemClause0_Digest
+        hostHostInst) leaves ()
+    let s := alloc.vec.Vec.deref v
+    let v1 ←
+      list.map
+        (verifier.all_leaves.closure_2.Insts.CoreOpsFunctionFnPairUsizeShared2ItemClause0_Digest
+        hostHostInst) leaves ()
+    let s1 := alloc.vec.Vec.deref v1
+    guest.commits hostHostInst j s s1
+  else ok false
+
 /-- [margin_core::verifier::admit]:
-    Source: 'src/verifier.rs', lines 116:0-172:1
+    Source: 'src/verifier.rs', lines 161:0-205:1
     Visibility: public -/
 def verifier.admit
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -11671,711 +12160,54 @@ def verifier.admit
   (j : data.Journal Clause0_Digest Clause0_Kernel Clause0_Module) :
   Result (core.result.Result Unit verifier.VCheck)
   := do
-  let s := alloc.vec.Vec.deref v.require
-  let b ← verifier.clauses_ok s
+  let b ← verifier.config_ok hostHostInst v
   if b
   then
-    let s1 := alloc.vec.Vec.deref v.env_require
-    let b1 ← verifier.clauses_ok s1
+    let b1 ← verifier.lists_ok hostHostInst v l
     if b1
     then
-      let s2 := alloc.vec.Vec.deref l.images
-      let b2 ← verifier.images_once hostHostInst s2
+      let b2 ← verifier.signed hostHostInst h v l
       if b2
       then
-        let s3 := alloc.vec.Vec.deref l.envs
-        let b3 ← verifier.envs_once hostHostInst s3
+        let b3 ← verifier.recent hostHostInst v now l
         if b3
         then
-          let s4 := alloc.vec.Vec.deref v.pinned_images
-          let b4 ← verifier.images_once hostHostInst s4
-          if b4
+          if j.is_public
           then
-            let s5 := alloc.vec.Vec.deref v.pinned_envs
-            let b5 ← verifier.envs_once hostHostInst s5
-            if b5
+            let b4 ← hostHostInst.digest_eq j.self_id i
+            if b4
             then
-              if v.use_lists
+              let b5 ← hostHostInst.receipt h j
+              if b5
               then
-                let b6 ← hostHostInst.lists_signed h v.list_key l
+                let b6 ← verifier.image_trusted hostHostInst v l i j
                 if b6
                 then
-                  if v.use_lists
+                  let s := alloc.vec.Vec.deref v.require
+                  let s1 := alloc.vec.Vec.deref j.kernels
+                  let b7 ← verifier.meets hostHostInst s s1
+                  if b7
                   then
-                    if v.min_sequence <= l.sequence
+                    let b8 ← verifier.env_trusted hostHostInst v l j
+                    if b8
                     then
-                      if now < l.not_after
-                      then
-                        if j.is_public
-                        then
-                          let b7 ← hostHostInst.digest_eq j.self_id i
-                          if b7
-                          then
-                            let b8 ← hostHostInst.receipt h j
-                            if b8
-                            then
-                              let s6 := alloc.vec.Vec.deref v.pinned_images
-                              let b9 ←
-                                verifier.no_revoked_image hostHostInst s6 i
-                              if b9
-                              then
-                                let s7 := alloc.vec.Vec.deref l.images
-                                let b10 ←
-                                  verifier.no_revoked_image hostHostInst s7 i
-                                if b10
-                                then
-                                  let b11 ←
-                                    verifier.image_listed hostHostInst v l i j
-                                  if b11
-                                  then
-                                    let s8 := alloc.vec.Vec.deref v.require
-                                    let s9 := alloc.vec.Vec.deref j.kernels
-                                    let b12 ←
-                                      verifier.meets hostHostInst s8 s9
-                                    if b12
-                                    then
-                                      let s10 :=
-                                        alloc.vec.Vec.deref v.pinned_envs
-                                      let b13 ←
-                                        verifier.no_revoked_env hostHostInst
-                                          s10 j.env
-                                      if b13
-                                      then
-                                        let s11 := alloc.vec.Vec.deref l.envs
-                                        let b14 ←
-                                          verifier.no_revoked_env hostHostInst
-                                            s11 j.env
-                                        if b14
-                                        then
-                                          let b15 ←
-                                            verifier.env_listed hostHostInst v
-                                              l j
-                                          if b15
-                                          then
-                                            let b16 ←
-                                              verifier.pair_ok hostHostInst v i
-                                                j
-                                            if b16
-                                            then ok (core.result.Result.Ok ())
-                                            else
-                                              ok (core.result.Result.Err
-                                                verifier.VCheck.Pairs)
-                                          else
-                                            ok (core.result.Result.Err
-                                              verifier.VCheck.EnvListed)
-                                        else
-                                          ok (core.result.Result.Err
-                                            verifier.VCheck.EnvListed)
-                                      else
-                                        ok (core.result.Result.Err
-                                          verifier.VCheck.EnvListed)
-                                    else
-                                      ok (core.result.Result.Err
-                                        verifier.VCheck.Policy)
-                                  else
-                                    ok (core.result.Result.Err
-                                      verifier.VCheck.ImageListed)
-                                else
-                                  ok (core.result.Result.Err
-                                    verifier.VCheck.ImageListed)
-                              else
-                                ok (core.result.Result.Err
-                                  verifier.VCheck.ImageListed)
-                            else
-                              ok (core.result.Result.Err
-                                verifier.VCheck.ReceiptOK)
-                          else
-                            ok (core.result.Result.Err verifier.VCheck.SelfId)
-                        else
-                          ok (core.result.Result.Err verifier.VCheck.IsPublic)
-                      else ok (core.result.Result.Err verifier.VCheck.Recent)
-                    else ok (core.result.Result.Err verifier.VCheck.Recent)
-                  else
-                    if j.is_public
-                    then
-                      let b7 ← hostHostInst.digest_eq j.self_id i
-                      if b7
-                      then
-                        let b8 ← hostHostInst.receipt h j
-                        if b8
-                        then
-                          let s6 := alloc.vec.Vec.deref v.pinned_images
-                          let b9 ←
-                            verifier.no_revoked_image hostHostInst s6 i
-                          if b9
-                          then
-                            let s7 := alloc.vec.Vec.deref l.images
-                            let b10 ←
-                              verifier.no_revoked_image hostHostInst s7 i
-                            if b10
-                            then
-                              let b11 ←
-                                verifier.image_listed hostHostInst v l i j
-                              if b11
-                              then
-                                let s8 := alloc.vec.Vec.deref v.require
-                                let s9 := alloc.vec.Vec.deref j.kernels
-                                let b12 ← verifier.meets hostHostInst s8 s9
-                                if b12
-                                then
-                                  let s10 := alloc.vec.Vec.deref v.pinned_envs
-                                  let b13 ←
-                                    verifier.no_revoked_env hostHostInst s10
-                                      j.env
-                                  if b13
-                                  then
-                                    let s11 := alloc.vec.Vec.deref l.envs
-                                    let b14 ←
-                                      verifier.no_revoked_env hostHostInst s11
-                                        j.env
-                                    if b14
-                                    then
-                                      let b15 ←
-                                        verifier.env_listed hostHostInst v l j
-                                      if b15
-                                      then
-                                        let b16 ←
-                                          verifier.pair_ok hostHostInst v i j
-                                        if b16
-                                        then ok (core.result.Result.Ok ())
-                                        else
-                                          ok (core.result.Result.Err
-                                            verifier.VCheck.Pairs)
-                                      else
-                                        ok (core.result.Result.Err
-                                          verifier.VCheck.EnvListed)
-                                    else
-                                      ok (core.result.Result.Err
-                                        verifier.VCheck.EnvListed)
-                                  else
-                                    ok (core.result.Result.Err
-                                      verifier.VCheck.EnvListed)
-                                else
-                                  ok (core.result.Result.Err
-                                    verifier.VCheck.Policy)
-                              else
-                                ok (core.result.Result.Err
-                                  verifier.VCheck.ImageListed)
-                            else
-                              ok (core.result.Result.Err
-                                verifier.VCheck.ImageListed)
-                          else
-                            ok (core.result.Result.Err
-                              verifier.VCheck.ImageListed)
-                        else
-                          ok (core.result.Result.Err verifier.VCheck.ReceiptOK)
-                      else ok (core.result.Result.Err verifier.VCheck.SelfId)
-                    else ok (core.result.Result.Err verifier.VCheck.IsPublic)
-                else ok (core.result.Result.Err verifier.VCheck.Signed)
-              else
-                if v.use_lists
-                then
-                  if v.min_sequence <= l.sequence
-                  then
-                    if now < l.not_after
-                    then
-                      if j.is_public
-                      then
-                        let b6 ← hostHostInst.digest_eq j.self_id i
-                        if b6
-                        then
-                          let b7 ← hostHostInst.receipt h j
-                          if b7
-                          then
-                            let s6 := alloc.vec.Vec.deref v.pinned_images
-                            let b8 ←
-                              verifier.no_revoked_image hostHostInst s6 i
-                            if b8
-                            then
-                              let s7 := alloc.vec.Vec.deref l.images
-                              let b9 ←
-                                verifier.no_revoked_image hostHostInst s7 i
-                              if b9
-                              then
-                                let b10 ←
-                                  verifier.image_listed hostHostInst v l i j
-                                if b10
-                                then
-                                  let s8 := alloc.vec.Vec.deref v.require
-                                  let s9 := alloc.vec.Vec.deref j.kernels
-                                  let b11 ← verifier.meets hostHostInst s8 s9
-                                  if b11
-                                  then
-                                    let s10 :=
-                                      alloc.vec.Vec.deref v.pinned_envs
-                                    let b12 ←
-                                      verifier.no_revoked_env hostHostInst s10
-                                        j.env
-                                    if b12
-                                    then
-                                      let s11 := alloc.vec.Vec.deref l.envs
-                                      let b13 ←
-                                        verifier.no_revoked_env hostHostInst
-                                          s11 j.env
-                                      if b13
-                                      then
-                                        let b14 ←
-                                          verifier.env_listed hostHostInst v l
-                                            j
-                                        if b14
-                                        then
-                                          let b15 ←
-                                            verifier.pair_ok hostHostInst v i j
-                                          if b15
-                                          then ok (core.result.Result.Ok ())
-                                          else
-                                            ok (core.result.Result.Err
-                                              verifier.VCheck.Pairs)
-                                        else
-                                          ok (core.result.Result.Err
-                                            verifier.VCheck.EnvListed)
-                                      else
-                                        ok (core.result.Result.Err
-                                          verifier.VCheck.EnvListed)
-                                    else
-                                      ok (core.result.Result.Err
-                                        verifier.VCheck.EnvListed)
-                                  else
-                                    ok (core.result.Result.Err
-                                      verifier.VCheck.Policy)
-                                else
-                                  ok (core.result.Result.Err
-                                    verifier.VCheck.ImageListed)
-                              else
-                                ok (core.result.Result.Err
-                                  verifier.VCheck.ImageListed)
-                            else
-                              ok (core.result.Result.Err
-                                verifier.VCheck.ImageListed)
-                          else
-                            ok (core.result.Result.Err
-                              verifier.VCheck.ReceiptOK)
-                        else ok (core.result.Result.Err verifier.VCheck.SelfId)
-                      else ok (core.result.Result.Err verifier.VCheck.IsPublic)
-                    else ok (core.result.Result.Err verifier.VCheck.Recent)
-                  else ok (core.result.Result.Err verifier.VCheck.Recent)
-                else
-                  if j.is_public
-                  then
-                    let b6 ← hostHostInst.digest_eq j.self_id i
-                    if b6
-                    then
-                      let b7 ← hostHostInst.receipt h j
-                      if b7
-                      then
-                        let s6 := alloc.vec.Vec.deref v.pinned_images
-                        let b8 ← verifier.no_revoked_image hostHostInst s6 i
-                        if b8
-                        then
-                          let s7 := alloc.vec.Vec.deref l.images
-                          let b9 ←
-                            verifier.no_revoked_image hostHostInst s7 i
-                          if b9
-                          then
-                            let b10 ←
-                              verifier.image_listed hostHostInst v l i j
-                            if b10
-                            then
-                              let s8 := alloc.vec.Vec.deref v.require
-                              let s9 := alloc.vec.Vec.deref j.kernels
-                              let b11 ← verifier.meets hostHostInst s8 s9
-                              if b11
-                              then
-                                let s10 := alloc.vec.Vec.deref v.pinned_envs
-                                let b12 ←
-                                  verifier.no_revoked_env hostHostInst s10
-                                    j.env
-                                if b12
-                                then
-                                  let s11 := alloc.vec.Vec.deref l.envs
-                                  let b13 ←
-                                    verifier.no_revoked_env hostHostInst s11
-                                      j.env
-                                  if b13
-                                  then
-                                    let b14 ←
-                                      verifier.env_listed hostHostInst v l j
-                                    if b14
-                                    then
-                                      let b15 ←
-                                        verifier.pair_ok hostHostInst v i j
-                                      if b15
-                                      then ok (core.result.Result.Ok ())
-                                      else
-                                        ok (core.result.Result.Err
-                                          verifier.VCheck.Pairs)
-                                    else
-                                      ok (core.result.Result.Err
-                                        verifier.VCheck.EnvListed)
-                                  else
-                                    ok (core.result.Result.Err
-                                      verifier.VCheck.EnvListed)
-                                else
-                                  ok (core.result.Result.Err
-                                    verifier.VCheck.EnvListed)
-                              else
-                                ok (core.result.Result.Err
-                                  verifier.VCheck.Policy)
-                            else
-                              ok (core.result.Result.Err
-                                verifier.VCheck.ImageListed)
-                          else
-                            ok (core.result.Result.Err
-                              verifier.VCheck.ImageListed)
-                        else
-                          ok (core.result.Result.Err
-                            verifier.VCheck.ImageListed)
-                      else
-                        ok (core.result.Result.Err verifier.VCheck.ReceiptOK)
-                    else ok (core.result.Result.Err verifier.VCheck.SelfId)
-                  else ok (core.result.Result.Err verifier.VCheck.IsPublic)
-            else ok (core.result.Result.Err verifier.VCheck.ListsOK)
-          else ok (core.result.Result.Err verifier.VCheck.ListsOK)
-        else ok (core.result.Result.Err verifier.VCheck.ListsOK)
-      else ok (core.result.Result.Err verifier.VCheck.ListsOK)
-    else ok (core.result.Result.Err verifier.VCheck.ConfigOK)
+                      let b9 ← verifier.pair_ok hostHostInst v i j
+                      if b9
+                      then ok (core.result.Result.Ok ())
+                      else ok (core.result.Result.Err verifier.VCheck.Pairs)
+                    else ok (core.result.Result.Err verifier.VCheck.EnvListed)
+                  else ok (core.result.Result.Err verifier.VCheck.Policy)
+                else ok (core.result.Result.Err verifier.VCheck.ImageListed)
+              else ok (core.result.Result.Err verifier.VCheck.ReceiptOK)
+            else ok (core.result.Result.Err verifier.VCheck.SelfId)
+          else ok (core.result.Result.Err verifier.VCheck.IsPublic)
+        else ok (core.result.Result.Err verifier.VCheck.Recent)
+      else ok (core.result.Result.Err verifier.VCheck.Signed)
+    else ok (core.result.Result.Err verifier.VCheck.ListsOK)
   else ok (core.result.Result.Err verifier.VCheck.ConfigOK)
 
-/-- [margin_core::verifier::verify::{closure#2}]
-    Source: 'src/verifier.rs', lines 193:25-193:52 -/
-@[reducible]
-def verifier.verify.closure_2 (H : Type _) (Clause0_Name : Type _)
-  (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
-  (Clause0_Module : Type _) :=
-Unit
-
-/-- [margin_core::verifier::verify::{impl core::ops::function::Fn<(usize, &'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::verify::{closure#2}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/verifier.rs', lines 193:25-193:52 -/
-def
-  verifier.verify.closure_2.Insts.CoreOpsFunctionFnPairUsizeShared5ItemClause0_Digest.call
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : verifier.verify.closure_2 H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (tupled_args : (Std.Usize × (data.Item Clause0_Name Clause0_Decl))) :
-  Result Clause0_Digest
-  := do
-  let (_, x) := tupled_args
-  guest.public_order hostHostInst x
-
-/-- [margin_core::verifier::verify::{impl core::ops::function::FnMut<(usize, &'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::verify::{closure#2}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/verifier.rs', lines 193:25-193:52 -/
-def
-  verifier.verify.closure_2.Insts.CoreOpsFunctionFnMutPairUsizeShared5ItemClause0_Digest.call_mut
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (state : verifier.verify.closure_2 H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (args : (Std.Usize × (data.Item Clause0_Name Clause0_Decl))) :
-  Result (Clause0_Digest × (verifier.verify.closure_2 H Clause0_Name
-    Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module))
-  := do
-  let t ←
-    verifier.verify.closure_2.Insts.CoreOpsFunctionFnPairUsizeShared5ItemClause0_Digest.call
-      hostHostInst () args
-  ok (t, ())
-
-/-- [margin_core::verifier::verify::{impl core::ops::function::FnOnce<(usize, &'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::verify::{closure#2}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/verifier.rs', lines 193:25-193:52 -/
-def
-  verifier.verify.closure_2.Insts.CoreOpsFunctionFnOncePairUsizeShared5ItemClause0_Digest.call_once
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : verifier.verify.closure_2 H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (p : (Std.Usize × (data.Item Clause0_Name Clause0_Decl))) :
-  Result Clause0_Digest
-  := do
-  let (t, _) ←
-    verifier.verify.closure_2.Insts.CoreOpsFunctionFnMutPairUsizeShared5ItemClause0_Digest.call_mut
-      hostHostInst () p
-  ok t
-
-/-- Trait implementation: [margin_core::verifier::verify::{impl core::ops::function::FnOnce<(usize, &'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::verify::{closure#2}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/verifier.rs', lines 193:25-193:52 -/
-@[reducible]
-def
-  verifier.verify.closure_2.Insts.CoreOpsFunctionFnOncePairUsizeShared5ItemClause0_Digest
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnOnce (verifier.verify.closure_2 H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (Std.Usize × (data.Item Clause0_Name Clause0_Decl)) Clause0_Digest := {
-  call_once :=
-    verifier.verify.closure_2.Insts.CoreOpsFunctionFnOncePairUsizeShared5ItemClause0_Digest.call_once
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::verifier::verify::{impl core::ops::function::FnMut<(usize, &'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::verify::{closure#2}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/verifier.rs', lines 193:25-193:52 -/
-@[reducible]
-def
-  verifier.verify.closure_2.Insts.CoreOpsFunctionFnMutPairUsizeShared5ItemClause0_Digest
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnMut (verifier.verify.closure_2 H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (Std.Usize × (data.Item Clause0_Name Clause0_Decl)) Clause0_Digest := {
-  FnOnceInst :=
-    verifier.verify.closure_2.Insts.CoreOpsFunctionFnOncePairUsizeShared5ItemClause0_Digest
-    hostHostInst
-  call_mut :=
-    verifier.verify.closure_2.Insts.CoreOpsFunctionFnMutPairUsizeShared5ItemClause0_Digest.call_mut
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::verifier::verify::{impl core::ops::function::Fn<(usize, &'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::verify::{closure#2}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/verifier.rs', lines 193:25-193:52 -/
-@[reducible]
-def
-  verifier.verify.closure_2.Insts.CoreOpsFunctionFnPairUsizeShared5ItemClause0_Digest
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.Fn (verifier.verify.closure_2 H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (Std.Usize × (data.Item Clause0_Name Clause0_Decl)) Clause0_Digest := {
-  FnMutInst :=
-    verifier.verify.closure_2.Insts.CoreOpsFunctionFnMutPairUsizeShared5ItemClause0_Digest
-    hostHostInst
-  call :=
-    verifier.verify.closure_2.Insts.CoreOpsFunctionFnPairUsizeShared5ItemClause0_Digest.call
-    hostHostInst
-}
-
-/-- [margin_core::verifier::verify::{closure#1}]
-    Source: 'src/verifier.rs', lines 192:25-192:51 -/
-@[reducible]
-def verifier.verify.closure_1 (H : Type _) (Clause0_Name : Type _)
-  (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
-  (Clause0_Module : Type _) :=
-Unit
-
-/-- [margin_core::verifier::verify::{impl core::ops::function::Fn<(usize, &'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::verify::{closure#1}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/verifier.rs', lines 192:25-192:51 -/
-def
-  verifier.verify.closure_1.Insts.CoreOpsFunctionFnPairUsizeShared5ItemClause0_Digest.call
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : verifier.verify.closure_1 H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (tupled_args : (Std.Usize × (data.Item Clause0_Name Clause0_Decl))) :
-  Result Clause0_Digest
-  := do
-  let (_, x) := tupled_args
-  guest.public_leaf hostHostInst x
-
-/-- [margin_core::verifier::verify::{impl core::ops::function::FnMut<(usize, &'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::verify::{closure#1}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/verifier.rs', lines 192:25-192:51 -/
-def
-  verifier.verify.closure_1.Insts.CoreOpsFunctionFnMutPairUsizeShared5ItemClause0_Digest.call_mut
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (state : verifier.verify.closure_1 H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (args : (Std.Usize × (data.Item Clause0_Name Clause0_Decl))) :
-  Result (Clause0_Digest × (verifier.verify.closure_1 H Clause0_Name
-    Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module))
-  := do
-  let t ←
-    verifier.verify.closure_1.Insts.CoreOpsFunctionFnPairUsizeShared5ItemClause0_Digest.call
-      hostHostInst () args
-  ok (t, ())
-
-/-- [margin_core::verifier::verify::{impl core::ops::function::FnOnce<(usize, &'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::verify::{closure#1}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/verifier.rs', lines 192:25-192:51 -/
-def
-  verifier.verify.closure_1.Insts.CoreOpsFunctionFnOncePairUsizeShared5ItemClause0_Digest.call_once
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : verifier.verify.closure_1 H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (p : (Std.Usize × (data.Item Clause0_Name Clause0_Decl))) :
-  Result Clause0_Digest
-  := do
-  let (t, _) ←
-    verifier.verify.closure_1.Insts.CoreOpsFunctionFnMutPairUsizeShared5ItemClause0_Digest.call_mut
-      hostHostInst () p
-  ok t
-
-/-- Trait implementation: [margin_core::verifier::verify::{impl core::ops::function::FnOnce<(usize, &'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::verify::{closure#1}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/verifier.rs', lines 192:25-192:51 -/
-@[reducible]
-def
-  verifier.verify.closure_1.Insts.CoreOpsFunctionFnOncePairUsizeShared5ItemClause0_Digest
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnOnce (verifier.verify.closure_1 H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (Std.Usize × (data.Item Clause0_Name Clause0_Decl)) Clause0_Digest := {
-  call_once :=
-    verifier.verify.closure_1.Insts.CoreOpsFunctionFnOncePairUsizeShared5ItemClause0_Digest.call_once
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::verifier::verify::{impl core::ops::function::FnMut<(usize, &'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::verify::{closure#1}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/verifier.rs', lines 192:25-192:51 -/
-@[reducible]
-def
-  verifier.verify.closure_1.Insts.CoreOpsFunctionFnMutPairUsizeShared5ItemClause0_Digest
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnMut (verifier.verify.closure_1 H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (Std.Usize × (data.Item Clause0_Name Clause0_Decl)) Clause0_Digest := {
-  FnOnceInst :=
-    verifier.verify.closure_1.Insts.CoreOpsFunctionFnOncePairUsizeShared5ItemClause0_Digest
-    hostHostInst
-  call_mut :=
-    verifier.verify.closure_1.Insts.CoreOpsFunctionFnMutPairUsizeShared5ItemClause0_Digest.call_mut
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::verifier::verify::{impl core::ops::function::Fn<(usize, &'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>), Clause0_Digest> for margin_core::verifier::verify::{closure#1}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/verifier.rs', lines 192:25-192:51 -/
-@[reducible]
-def
-  verifier.verify.closure_1.Insts.CoreOpsFunctionFnPairUsizeShared5ItemClause0_Digest
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.Fn (verifier.verify.closure_1 H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (Std.Usize × (data.Item Clause0_Name Clause0_Decl)) Clause0_Digest := {
-  FnMutInst :=
-    verifier.verify.closure_1.Insts.CoreOpsFunctionFnMutPairUsizeShared5ItemClause0_Digest
-    hostHostInst
-  call :=
-    verifier.verify.closure_1.Insts.CoreOpsFunctionFnPairUsizeShared5ItemClause0_Digest.call
-    hostHostInst
-}
-
-/-- [margin_core::verifier::verify::{closure}]
-    Source: 'src/verifier.rs', lines 189:19-189:38 -/
-@[reducible]
-def verifier.verify.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
-  : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
-  : Type _) :=
-Unit
-
-/-- [margin_core::verifier::verify::{impl core::ops::function::Fn<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::verifier::verify::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/verifier.rs', lines 189:19-189:38 -/
-def verifier.verify.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool.call
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : verifier.verify.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (tupled_args : data.Item Clause0_Name Clause0_Decl) :
-  Result Bool
-  := do
-  guest.is_read hostHostInst tupled_args
-
-/-- [margin_core::verifier::verify::{impl core::ops::function::FnMut<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::verifier::verify::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/verifier.rs', lines 189:19-189:38 -/
-def
-  verifier.verify.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool.call_mut
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (state : verifier.verify.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module) (args : data.Item Clause0_Name Clause0_Decl) :
-  Result (Bool × (verifier.verify.closure H Clause0_Name Clause0_Decl
-    Clause0_Digest Clause0_Kernel Clause0_Module))
-  := do
-  let b ←
-    verifier.verify.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool.call
-      hostHostInst () args
-  ok (b, ())
-
-/-- [margin_core::verifier::verify::{impl core::ops::function::FnOnce<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::verifier::verify::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/verifier.rs', lines 189:19-189:38 -/
-def
-  verifier.verify.closure.Insts.CoreOpsFunctionFnOnceTupleShared5ItemBool.call_once
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : verifier.verify.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module) (i : data.Item Clause0_Name Clause0_Decl) :
-  Result Bool
-  := do
-  let (b, _) ←
-    verifier.verify.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool.call_mut
-      hostHostInst () i
-  ok b
-
-/-- Trait implementation: [margin_core::verifier::verify::{impl core::ops::function::FnOnce<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::verifier::verify::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/verifier.rs', lines 189:19-189:38 -/
-@[reducible]
-def verifier.verify.closure.Insts.CoreOpsFunctionFnOnceTupleShared5ItemBool {H
-  : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnOnce (verifier.verify.closure H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (data.Item Clause0_Name Clause0_Decl) Bool := {
-  call_once :=
-    verifier.verify.closure.Insts.CoreOpsFunctionFnOnceTupleShared5ItemBool.call_once
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::verifier::verify::{impl core::ops::function::FnMut<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::verifier::verify::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/verifier.rs', lines 189:19-189:38 -/
-@[reducible]
-def verifier.verify.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool {H :
-  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnMut (verifier.verify.closure H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (data.Item Clause0_Name Clause0_Decl) Bool := {
-  FnOnceInst :=
-    verifier.verify.closure.Insts.CoreOpsFunctionFnOnceTupleShared5ItemBool
-    hostHostInst
-  call_mut :=
-    verifier.verify.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool.call_mut
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::verifier::verify::{impl core::ops::function::Fn<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::verifier::verify::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/verifier.rs', lines 189:19-189:38 -/
-@[reducible]
-def verifier.verify.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool {H :
-  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.Fn (verifier.verify.closure H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (data.Item Clause0_Name Clause0_Decl) Bool := {
-  FnMutInst :=
-    verifier.verify.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool
-    hostHostInst
-  call :=
-    verifier.verify.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool.call
-    hostHostInst
-}
-
 /-- [margin_core::verifier::verify]:
-    Source: 'src/verifier.rs', lines 176:0-200:1
+    Source: 'src/verifier.rs', lines 209:0-222:1
     Visibility: public -/
 def verifier.verify
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -12388,30 +12220,9 @@ def verifier.verify
   (leaves : Slice (data.Item Clause0_Name Clause0_Decl)) :
   Result (core.result.Result Unit verifier.VCheck)
   := do
-  let r ← verifier.admit hostHostInst h v now l i j
-  match r with
-  | core.result.Result.Ok _ =>
-    let b ←
-      list.all
-        (verifier.verify.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool
-        hostHostInst) leaves ()
-    if b
-    then
-      let v1 ←
-        list.map
-          (verifier.verify.closure_1.Insts.CoreOpsFunctionFnPairUsizeShared5ItemClause0_Digest
-          hostHostInst) leaves ()
-      let s := alloc.vec.Vec.deref v1
-      let v2 ←
-        list.map
-          (verifier.verify.closure_2.Insts.CoreOpsFunctionFnPairUsizeShared5ItemClause0_Digest
-          hostHostInst) leaves ()
-      let s1 := alloc.vec.Vec.deref v2
-      let b1 ← guest.commits hostHostInst j s s1
-      if b1
-      then ok (core.result.Result.Ok ())
-      else ok (core.result.Result.Err verifier.VCheck.AllLeaves)
-    else ok (core.result.Result.Err verifier.VCheck.AllLeaves)
-  | core.result.Result.Err _ => ok r
+  let b ← verifier.all_leaves hostHostInst j leaves
+  if b
+  then verifier.admit hostHostInst h v now l i j
+  else ok (core.result.Result.Err verifier.VCheck.AllLeaves)
 
 end margin_core

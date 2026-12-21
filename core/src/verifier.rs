@@ -112,6 +112,51 @@ fn pair_ok<H: Host>(v: &Pol<H>, i: H::Digest, j: &Jr<H>) -> bool {
         || any(&v.pairs, |p| H::digest_eq(p.image, i) && H::digest_eq(p.env, j.env))
 }
 
+fn config_ok<H: Host>(v: &Pol<H>) -> bool {
+    clauses_ok(&v.require) && clauses_ok(&v.env_require)
+}
+
+/// The lists name each image and environment once; so do the pinned entries.
+fn lists_ok<H: Host>(v: &Pol<H>, l: &Lists<H>) -> bool {
+    images_once::<H>(&l.images)
+        && envs_once::<H>(&l.envs)
+        && images_once::<H>(&v.pinned_images)
+        && envs_once::<H>(&v.pinned_envs)
+}
+
+fn signed<H: Host>(h: &H, v: &Pol<H>, l: &Lists<H>) -> bool {
+    !v.use_lists || h.lists_signed(v.list_key, l)
+}
+
+fn recent<H: Host>(v: &Pol<H>, now: u64, l: &Lists<H>) -> bool {
+    !v.use_lists || (v.min_sequence <= l.sequence && now < l.not_after)
+}
+
+/// Image `i` is trusted for `j`, and nothing revokes it (not even unsigned lists: a
+/// revocation can only refuse).
+fn image_trusted<H: Host>(v: &Pol<H>, l: &Lists<H>, i: H::Digest, j: &Jr<H>) -> bool {
+    no_revoked_image::<H>(&v.pinned_images, i)
+        && no_revoked_image::<H>(&l.images, i)
+        && image_listed::<H>(v, l, i, j)
+}
+
+/// The environment of `j` is trusted, and nothing revokes it.
+fn env_trusted<H: Host>(v: &Pol<H>, l: &Lists<H>, j: &Jr<H>) -> bool {
+    no_revoked_env::<H>(&v.pinned_envs, j.env)
+        && no_revoked_env::<H>(&l.envs, j.env)
+        && env_listed::<H>(v, l, j)
+}
+
+/// `leaves` are entries, and are all the leaves of `j`, in order.
+fn all_leaves<H: Host>(j: &Jr<H>, leaves: &[It<H>]) -> bool {
+    all(leaves, |x| is_read::<H>(x))
+        && commits::<H>(
+            j,
+            &map(leaves, |_, x| public_leaf::<H>(x)),
+            &map(leaves, |_, x| public_order::<H>(x)),
+        )
+}
+
 /// Whether every check passes but the one on the published leaves.
 pub fn admit<H: Host>(
     h: &H,
@@ -121,22 +166,16 @@ pub fn admit<H: Host>(
     i: H::Digest,
     j: &Jr<H>,
 ) -> Result<(), VCheck> {
-    if !(clauses_ok(&v.require) && clauses_ok(&v.env_require)) {
+    if !config_ok::<H>(v) {
         return Err(VCheck::ConfigOK);
     }
-    // The lists, if the verifier uses them, name each image and environment once; so do
-    // the pinned entries.
-    if !(images_once::<H>(&l.images)
-        && envs_once::<H>(&l.envs)
-        && images_once::<H>(&v.pinned_images)
-        && envs_once::<H>(&v.pinned_envs))
-    {
+    if !lists_ok::<H>(v, l) {
         return Err(VCheck::ListsOK);
     }
-    if v.use_lists && !h.lists_signed(v.list_key, l) {
+    if !signed::<H>(h, v, l) {
         return Err(VCheck::Signed);
     }
-    if v.use_lists && !(v.min_sequence <= l.sequence && now < l.not_after) {
+    if !recent::<H>(v, now, l) {
         return Err(VCheck::Recent);
     }
     if !j.is_public {
@@ -148,21 +187,15 @@ pub fn admit<H: Host>(
     if !h.receipt(j) {
         return Err(VCheck::ReceiptOK);
     }
-    // `imageListed`, `kernelsListed` and the image's part of `formats`.
-    if !(no_revoked_image::<H>(&v.pinned_images, i)
-        && no_revoked_image::<H>(&l.images, i)
-        && image_listed::<H>(v, l, i, j))
-    {
+    // With `kernelsListed` and the image's part of `formats`.
+    if !image_trusted::<H>(v, l, i, j) {
         return Err(VCheck::ImageListed);
     }
     if !meets::<H>(&v.require, &j.kernels) {
         return Err(VCheck::Policy);
     }
-    // `envListed` and the environment's part of `formats`.
-    if !(no_revoked_env::<H>(&v.pinned_envs, j.env)
-        && no_revoked_env::<H>(&l.envs, j.env)
-        && env_listed::<H>(v, l, j))
-    {
+    // With the environment's part of `formats`.
+    if !env_trusted::<H>(v, l, j) {
         return Err(VCheck::EnvListed);
     }
     if !pair_ok::<H>(v, i, j) {
@@ -182,19 +215,8 @@ pub fn verify<H: Host>(
     j: &Jr<H>,
     leaves: &[It<H>],
 ) -> Result<(), VCheck> {
-    match admit::<H>(h, v, now, l, i, j) {
-        Err(e) => return Err(e),
-        Ok(()) => (),
+    if !all_leaves::<H>(j, leaves) {
+        return Err(VCheck::AllLeaves);
     }
-    if all(leaves, |x| is_read::<H>(x))
-        && commits::<H>(
-            j,
-            &map(leaves, |_, x| public_leaf::<H>(x)),
-            &map(leaves, |_, x| public_order::<H>(x)),
-        )
-    {
-        Ok(())
-    } else {
-        Err(VCheck::AllLeaves)
-    }
+    admit::<H>(h, v, now, l, i, j)
 }
