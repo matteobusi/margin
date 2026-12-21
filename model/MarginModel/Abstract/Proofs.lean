@@ -139,36 +139,36 @@ theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap))
     ∀ n ∈ B, ∀ j, Msg.zk i j ⊏ unsTerm n → Valid G Good KP Ap i j := by
   intro n hn j hj
   by_contra hv
-  let p : Msg J L → Prop := fun t ↦ ∃ j, Msg.zk i j ⊏ t ∧ ¬ Valid G Good KP Ap i j
-  obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB p hn ⟨j, hj, hv⟩
+  let p : Msg J L → Prop := fun t ↦ ∃ i j, Msg.zk i j ⊏ t ∧ ¬ Valid G Good KP Ap i j
+  obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB p hn ⟨i, j, hj, hv⟩
   -- a run whose signatures are approved and that is not valid has an invalid receipt in
   -- its witness
-  have hdep : ∀ w x j, G.Run i w x j → (∀ a m, Msg.sig a m ⊏ w → ¬ KP a → Ap a m) →
-      ¬ Valid G Good KP Ap i j → p w := fun w x j hr hsig hnv ↦ by
+  have hdep : ∀ i w x j, G.Run i w x j → (∀ a m, Msg.sig a m ⊏ w → ¬ KP a → Ap a m) →
+      ¬ Valid G Good KP Ap i j → p w := fun i w x j hr hsig hnv ↦ by
     by_contra hpw
-    exact hnv (.mk w x j hr hsig fun d hd ↦ by_contra fun hdv ↦ hpw ⟨d, hd, hdv⟩)
+    exact hnv (.mk i w x j hr hsig fun i' d hd ↦ by_contra fun hdv ↦ hpw ⟨i', d, hd, hdv⟩)
   rcases hS _ hm with hpen | hhon
   · cases hpen with
     | prove img w x' j' _ hr =>
       simp [Mpt, Mpti, p, SignedTerm.IsPositive] at hmpt
-      obtain ⟨hall, ⟨x, hx, hnv⟩, rfl⟩ := hmpt
+      obtain ⟨hall, ⟨i, x, hx, hnv⟩, rfl⟩ := hmpt
       rcases hx with ⟨rfl, rfl⟩ | hx
       · have h0 := first_mem hB hm Nat.one_pos
-        obtain ⟨d, hd, hdv⟩ := hdep _ _ _ hr
+        obtain ⟨i', d, hd, hdv⟩ := hdep _ _ _ _ hr
           (fun a m hs ha ↦ sig_approved hB hS ha h0 hs) hnv
-        exact hdv (hall d hd)
+        exact hdv (hall i' d hd)
       · exact (G.run_plain hr).not_zk hx
     | forge img w j' _ hg hj =>
       simp [Mpt, Mpti, p, SignedTerm.IsPositive] at hmpt
-      obtain ⟨-, ⟨x, hx, hnv⟩, rfl⟩ := hmpt
+      obtain ⟨-, ⟨i, x, hx, hnv⟩, rfl⟩ := hmpt
       rcases hx with ⟨rfl, rfl⟩ | hx
-      · exact hnv (.forged _ hg hj)
+      · exact hnv (.forged _ _ hg hj)
       · exact hj.not_zk hx
     | _ => simp [Mpt, Mpti, p, SignedTerm.IsPositive] at hmpt <;> aesop
   · cases hhon with
     | prover img r x inp j' _ hr hgen hx =>
       simp [Mpt, Mpti, p, SignedTerm.IsPositive] at hmpt
-      obtain ⟨hall, ⟨y, hy, hnv⟩, rfl⟩ := hmpt
+      obtain ⟨hall, ⟨i, y, hy, hnv⟩, rfl⟩ := hmpt
       rcases hy with ⟨rfl, rfl⟩ | hy
       · have h0 := first_mem hB hm Nat.one_pos
         have hsig : ∀ a m, Msg.sig a m ⊏ Msg.pair r x → ¬ KP a → Ap a m := by
@@ -177,10 +177,10 @@ theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap))
           rcases hs with hs | hs
           · exact sig_approved hB hS ha h0 hs
           · exact hgen _ _ hs
-        obtain ⟨d, hd, hdv⟩ := hdep _ _ _ hr hsig hnv
+        obtain ⟨i', d, hd, hdv⟩ := hdep _ _ _ _ hr hsig hnv
         simp only [sub_pair, reduceCtorEq, false_or] at hd
         rcases hd with hd | hd
-        · exact hdv (hall d hd)
+        · exact hdv (hall i' d hd)
         · exact hx _ _ hd
       · exact (G.run_plain hr).not_zk hy
     | _ => simp [Mpt, Mpti, p, SignedTerm.IsPositive] at hmpt <;> aesop
@@ -273,8 +273,8 @@ theorem Execution.mono (runs : ∀ i w x j, G'.Run i w x j → G.Run i w (g x) j
 theorem Valid.mono (runs : ∀ i w x j, G'.Run i w x j → G.Run i w (g x) j)
     {i : Image} {j : Msg J L} (h : Valid G' Good KP Ap i j) : Valid G Good KP Ap i j := by
   induction h with
-  | mk w x j hr ha _ ih => exact .mk w (g x) j (runs _ _ _ _ hr) ha ih
-  | forged j hg hj => exact .forged j hg hj
+  | mk i w x j hr ha _ ih => exact .mk i w (g x) j (runs _ _ _ _ hr) ha ih
+  | forged i j hg hj => exact .forged i j hg hj
 
 /-- A statement checked by a sound kernel, from a true base, is true. -/
 theorem Checked.holds {K : Kernels} {k : K.Id} {Base Holds : K.Stmt → Prop} {s : K.Stmt}

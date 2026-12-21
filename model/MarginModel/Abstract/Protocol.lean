@@ -286,13 +286,14 @@ def Authentic (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop) (m
   ∀ a x, Msg.sig a x ⊏ m → ¬ KP a → Ap a x
 
 /-- **Journal `j` is valid for image `i`**: a run of `i` commits it, on a witness whose
-signatures are authentic and whose receipts of `i` are valid too (so a finite tree of
-runs of `i` made it); or `i` is not good, and `j` is plain (the attacker made it). -/
+signatures are authentic and whose receipts, of any image, are valid too (so a finite
+tree of runs made it); or `i` is not good, and `j` is plain (the attacker made it). A
+good image must itself refuse the receipts of images that are not good. -/
 inductive Valid (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Prop)
-    (Ap : Principal → Msg J L → Prop) (i : Image) : Msg J L → Prop
-  | mk (w : Msg J L) (x : I) (j : Msg J L) : G.Run i w x j → Authentic KP Ap w →
-      (∀ d, Msg.zk i d ⊏ w → Valid G Good KP Ap i d) → Valid G Good KP Ap i j
-  | forged (j : Msg J L) : ¬ Good i → Plain j → Valid G Good KP Ap i j
+    (Ap : Principal → Msg J L → Prop) : Image → Msg J L → Prop
+  | mk (i : Image) (w : Msg J L) (x : I) (j : Msg J L) : G.Run i w x j → Authentic KP Ap w →
+      (∀ i' d, Msg.zk i' d ⊏ w → Valid G Good KP Ap i' d) → Valid G Good KP Ap i j
+  | forged (i : Image) (j : Msg J L) : ¬ Good i → Plain j → Valid G Good KP Ap i j
 
 /-- The owners a journal names: its own, and those of the modules it says it uses. -/
 def owners (owner : J → Principal) (uses : J → List (Principal × (J → Prop))) (j : J) :

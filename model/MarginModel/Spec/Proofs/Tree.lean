@@ -180,8 +180,8 @@ theorem RunOK.pool_notReserved {e : Hash} {Ks : List Kernel} {inp : Input P}
 theorem valid_inv {I : Type} {G : Guest I} {Inv : Image → Msg → Prop} {j : Msg}
     (hP : Preserves G Good KP Ap Inv) (hG : Good i) (hv : Valid G Good KP Ap i j) : Inv i j := by
   induction hv with
-  | mk w x j hr hsig _ ih => exact hP i w x j hG hr hsig ih
-  | forged _ hg => exact absurd hG hg
+  | mk i w x j hr hsig _ ih => exact hP i w x j hG hr hsig fun d hd ↦ ih i d hd hG
+  | forged _ _ hg => exact absurd hG hg
 
 /-- **A journal that a verifier receives from a good image keeps the invariant** that good
 images keep: the receipt is valid (layer 1's `receipt_valid`), so, by induction, every

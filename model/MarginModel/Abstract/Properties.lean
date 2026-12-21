@@ -207,8 +207,9 @@ theorem received_authentic (hE : Execution G Good KP Ap B) (sigs : Msg J L) (i :
 /-! ## Other properties: receipts and openings -/
 
 /-- **P8 Composition: receipts are valid.** Every receipt seen in an execution, for any
-image, is valid: a tree of runs of that image made it, on authentic signatures. Or the image is not good:
-the attacker made it. -/
+image, is valid: a run of that image made it, on authentic signatures and on receipts that
+are valid too, down to the leaves of a finite tree. Or the image is not good: the
+attacker may have made it up. -/
 theorem receipts_valid (hE : Execution G Good KP Ap B) (i : Image) (j : Msg J L)
     (hs : Seen B (.zk i j)) : Valid G Good KP Ap i j :=
   let ⟨n, hn, h⟩ := hs; receipt_valid hE.1 hE.2 i n hn j h
