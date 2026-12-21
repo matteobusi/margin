@@ -1309,10 +1309,10 @@ model and the independent reviews found.
 - Layer 1: the abstract protocol (`Abstract/`). It is the contract. Its goal: in each
   execution, if a verifier accepts a receipt that it received, the statements that it
   is shown hold. The good images (`Good`) and what "hold" means (`Holds`) are
-  parameters of the contract. A layer cannot change them. A refinement gives the
-  decision of the verifier (`Accepts`). It shows that each image outside `Good` can
-  commit each plain journal (`attacker`). Thus the guest does not make the attacker
-  weaker. It proves the goal for the decision (`sound`).
+  parameters of the contract. A layer cannot change them. Each image outside `Good` is
+  an image of the attacker: it commits each plain journal (`Pen.forge`). Thus the guest
+  cannot make the attacker weaker. A refinement gives the decision of the verifier
+  (`Accepts`). It proves the goal for the decision (`sound`).
 - Layer 2: Margin's protocol (`Spec/`). It sets `Holds` to `ShownTrue`. It is a
   refinement of layer 1 (`margin`). Its proof uses an invariant of the guest
   (`GoodTree`). The invariant is not part of the contract.
