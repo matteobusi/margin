@@ -1025,9 +1025,10 @@ show nothing about that leaf to that person, except that it exists:
 This needs a `salt` with 32 random bytes that is new for each run. It also needs that
 `H` with a secret `salt` behaves as a random function (for `s_i` and for the order of
 the leaves). The model does not prove A3. A symbolic model can only assume it, as it
-assumes A1. Only P7 uses A3. In the model, A3 says: a person without the keys
-`sealKey m k`, for `k` in `ks`, learns only `blind m ks j` of a journal `j`. For Margin,
-`blind` removes these leaves from each root in the journal.
+assumes A1. Only P7 uses A3. In the model, A3 is a hypothesis of P7
+(`KeysHide`): two journals look the same if they are equal after `blind m ks` and nobody
+sees the keys `sealKey m k`, for `k` in `ks`. For Margin, `blind` removes the leaves with
+these keys from each root in the journal.
 
 **A4 Guest.** The guest is correct (a lemma of Phase 2):
 
@@ -1281,11 +1282,10 @@ number of "Properties", and is a theorem of layer 1 (`Refinement.<name>`):
 - **P6 Zero knowledge** (`zero_knowledge`). An honest prover sends the same message for
   all the inputs with the same view (`SameView`). For Margin, the view is what the
   journal is made from: the leaves, `uses`, and the other fields.
-- **P7 Hiding** (`hiding`). Two runs whose inputs have the same view, except for parts
-  that are sealed with some keys, give journals that are equal after `blind`. If nobody
-  opens the keys, nobody sees them. Thus, under A3, a person without the keys cannot see
-  a difference between the two runs. For Margin, the parts are leaves of private
-  interfaces.
+- **P7 Hiding** (`hiding`). Let two runs have inputs with the same view, except for parts
+  that are sealed with some keys. If nobody opens the keys, the two journals look the
+  same. This is true for each meaning of "look the same" that satisfies A3
+  (`KeysHide`). For Margin, the parts are leaves of private interfaces.
 - **P8 Composition** (`receipts_valid`). Each receipt that a person sees comes from a
   tree of runs, or from an image that is not good.
 - Each lower layer keeps P1–P7 (`restrict`).
@@ -1402,7 +1402,7 @@ checks the logic of the protocol.
   (`Accepted.policy`). `fresh` for each name and `openedClosed` for each source each
   have an attack on the narrower check.
 - `Sanity/` shows that the hypotheses can be true: `honest_accepted`,
-  `honest_admitted`, `honest_zk`, `honest_sealed`, `toy_assumptions` (all the
+  `honest_admitted`, `honest_zk`, `honest_sealed`, `honest_blind`, `toy_assumptions` (all the
   assumptions together).
 - There is no `sorry`. The proofs use only the standard axioms of Lean.
 
