@@ -8,6 +8,8 @@ The goal, for every refinement (`Refinement`, in `Protocol.lean`) and every exec
   receipt's base.
 * **Truth** (`Refinement.true`): so, if one of these kernels is sound and the base is
   true, every statement shown is true, for any notion of truth.
+* **Approval** (`Refinement.approval`): the receipt's owner approved publishing it, and
+  every owner whose modules it says it uses approved citing them, unless compromised.
 * **Completeness** (`Refinement.complete`, a fact the layer proves): a verifier accepts
   every receipt of a run of a good image that it admits, shown all it claims.
 * **Zero knowledge** (`Refinement.zero_knowledge`): a good image's journal does not
@@ -64,6 +66,21 @@ theorem Refinement.true (R : Refinement G Good KP Ap K A) (hE : Execution G Good
   obtain ⟨k, hkj, hks⟩ := hk
   exact fun s hs ↦ (R.sound hE received hacc s hs k hkj).holds hks hb
 
+/-- **Approval.** In every execution, if a verifier accepts a receipt it received, its
+journal is approved: its owner approved publishing it, and every owner whose modules it
+says it uses approved citing them, unless compromised.
+
+Why: the signatures it received are authentic (A3) and the receipt is valid (A1,
+`receipts_valid`), so `approved` applies; the approvals are signatures, which only their
+owners make (A3). -/
+theorem Refinement.approval (R : Refinement G Good KP Ap K A) (hE : Execution G Good KP Ap B)
+    {a : A} {shown : List K.Stmt} {sigs : Msg J L} {i : Image} {j : J}
+    (received : Received B sigs i j) (hacc : R.Accepts a shown sigs i j) :
+    Approved KP Ap R.owner R.uses j := by
+  have ha := received_authentic hE received
+  obtain ⟨_, hn⟩ := received
+  exact R.approved ha hacc (receipt_valid hE.1 hE.2 i _ hn (.jr j) (sub_refl _))
+
 /-- **Zero knowledge.** An honest prover that runs a good image sends the same strand
 for private inputs of the same shape: inputs that differ only in their proofs. So every
 execution with one is an execution with the other, and no participant, the attacker
@@ -99,9 +116,12 @@ def Refinement.restrict (R : Refinement G Good KP Ap K A) {I' : Type} {G' : Gues
   base := R.base
   kernels := R.kernels
   Accepts := Accepts'
+  owner := R.owner
+  uses := R.uses
   Admits := Admits'
   SameShape x x' := R.SameShape (g x) (g x')
   accepts ha hacc := R.accepts ha (accepts _ _ _ _ _ hacc)
+  approved ha hacc hv := R.approved ha (accepts _ _ _ _ _ hacc) (hv.mono runs)
   complete := complete
   checked hG hv := R.checked hG (hv.mono runs)
   proof_free hG hr hr' hs := R.proof_free hG (runs _ _ _ _ hr) (runs _ _ _ _ hr') hs

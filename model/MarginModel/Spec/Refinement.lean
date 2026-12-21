@@ -10,7 +10,7 @@ verifier relies on are correct), layer 1's parameters are:
   checked if it accepted the module that declares it; the base is the environment's safe
   declarations with allowed axioms (`envBase`);
 * a receipt claims the entries of its public leaves, read as a reader reads them
-  (`claims`);
+  (`claims`); its owner is `J.owner`, and the modules of others it uses are `J.uses`;
 * the verifier is shown entries, read the same way (`shownStmts`), and accepts if its
   checks hold (`VAccepts`). It admits a receipt if every check but `allLeaves` holds:
   those do not look at the statements (`accepts_complete`).
@@ -92,11 +92,23 @@ noncomputable def marginNeeded (X : Setting σ) (lists : TrustedLists X.KP X.Ap 
   kernels J := J.kernels
   Accepts L stmts sigs i J := ∃ shown, stmts = shownStmts X.P J.env shown ∧
     ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown
+  owner J := J.owner
+  uses J := J.uses.map fun u ↦ (u.2.2, fun d ↦ (d.iface, d.module, d.owner) = u)
   Admits L sigs i J := ∀ c : VCheck, c.Needed → c ≠ .allLeaves → c.holds X.P X.V L sigs i J []
   SameShape := SameShape
   accepts hauth hacc :=
     let ⟨_, hs, hc⟩ := hacc
     hs ▸ accepts_claims lists hauth hc
+  approved {_ _ _ i J} hauth hacc hv := by
+    obtain ⟨shown, -, hc⟩ := hacc
+    have hG := accepts_good lists hauth hc
+    obtain ⟨hown, htree⟩ := valid_inv (guest_preserves fun _ h ↦ h) hG hv J rfl
+      (hc .selfId (by decide))
+    obtain ⟨-, -, -, -, -, huses⟩ := htree [] (by simp)
+    refine ⟨hown (hc .isPublic (by decide)), fun u hu hk ↦ ?_⟩
+    obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hu
+    obtain ⟨d, hd, hap⟩ := huses t ht hk
+    exact ⟨d, hd, congrArg (·.2.2) hd, hap⟩
   complete hG hr hadm := by
     obtain ⟨hj, -⟩ := hr.2 hG
     cases hj

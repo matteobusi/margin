@@ -36,9 +36,10 @@ of its acceptances leads down to statements of the base (`Checked`).
 
 **What a layer gives** (`Refinement`): what journals, trust lists, private inputs and
 kernels are; what a receipt claims; what the verifier accepts, and which receipts it
-admits; when two private inputs differ only in their proofs. And four facts, each about
-one role alone, with no attacker: the verifier accepts only what receipts of good images
-claim; it accepts every receipt of a good image that it admits, with all its claims; a
+admits; who owns a journal and whose modules it uses; when two private inputs differ
+only in their proofs. And five facts, each about one role alone, with no attacker: the
+verifier accepts only what receipts of good images claim; it accepts only approved
+journals of valid receipts; it accepts every receipt of a good image that it admits, with all its claims; a
 tree of runs of a good image claims only checked statements; a good image's journal does
 not depend on its proofs.
 
@@ -48,6 +49,8 @@ not depend on its proofs.
   shown was checked by every kernel the receipt lists, from the receipt's base;
 * *truth*: so, if one of these kernels is sound and the base is true, each statement it
   is shown is true, for any notion of truth;
+* *approval*: the receipt's owner approved publishing it, and every owner whose modules
+  it says it uses approved citing them;
 * *completeness*: a verifier accepts every receipt of a run of a good image that it
   admits, shown all the receipt claims. So soundness is not had by accepting nothing;
 * *zero knowledge*: an honest prover sends the same message whatever proofs it used, so
@@ -296,6 +299,15 @@ inductive Valid (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Pr
       (∀ d, Msg.zk i d ⊏ w → Valid G Good KP Ap i d) → Valid G Good KP Ap i j
   | forged (j : Msg J L) : ¬ Good i → Plain j → Valid G Good KP Ap i j
 
+/-- **Journal `j` is approved**, with owners read by `owner` and the modules of others
+it says it uses by `uses` (each an owner, and which of its journals): its owner approved
+publishing it, and each owner it says it uses approved citing a journal of its own that
+`j` names. Compromised owners approve anything. -/
+def Approved (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop) (owner : J → Principal)
+    (uses : J → List (Principal × (J → Prop))) (j : J) : Prop :=
+  (¬ KP (owner j) → Ap (owner j) (approval .publish j)) ∧
+  ∀ u ∈ uses j, ¬ KP u.1 → ∃ d, u.2 d ∧ owner d = u.1 ∧ Ap u.1 (approval .cite d)
+
 /-! ## Refinements
 
 A lower layer fills in the protocol: what journals, trust lists and private inputs are
@@ -313,6 +325,8 @@ the layer fixes:
   checked by kernels `kernels j`;
 * what a verifier accepts: `Accepts a shown sigs i j`, on its own inputs `a`, the
   statements it is shown `shown`, the signatures `sigs` and the receipt `zk i (jr j)`;
+* who owns a journal (`owner`), and the modules of other owners it says it uses
+  (`uses`);
 * `Admits a sigs i j`: the verifier's inputs and signatures trust image `i` and what
   journal `j` says of itself (its base, its kernels, that it is meant for verifiers).
   It does not look at the statements;
@@ -322,6 +336,8 @@ It proves:
 
 * `accepts`: on authentic signatures, a verifier accepts only a receipt of a good image,
   and only statements it claims;
+* `approved`: on authentic signatures, a verifier accepts only a valid journal that is
+  approved (`Approved`);
 * `complete`: a verifier that admits a receipt of a run of a good image accepts it,
   shown every statement it claims;
 * `checked`: a valid receipt of a good image claims only statements that each kernel it
@@ -334,10 +350,14 @@ structure Refinement (G : Guest J L I) (Good : Image → Prop) (KP : Principal �
   base : J → K.Stmt → Prop
   kernels : J → List K.Id
   Accepts : A → List K.Stmt → Msg J L → Image → J → Prop
+  owner : J → Principal
+  uses : J → List (Principal × (J → Prop))
   Admits : A → Msg J L → Image → J → Prop
   SameShape : I → I → Prop
   accepts : ∀ {a shown sigs i j}, Authentic KP Ap sigs → Accepts a shown sigs i j →
     Good i ∧ ∀ s ∈ shown, s ∈ claims i j
+  approved : ∀ {a shown sigs i j}, Authentic KP Ap sigs → Accepts a shown sigs i j →
+    Valid G Good KP Ap i (.jr j) → Approved KP Ap owner uses j
   complete : ∀ {a sigs i w x j}, Good i → G.Run i w x (.jr j) → Admits a sigs i j →
     Accepts a (claims i j) sigs i j
   checked : ∀ {i j}, Good i → Valid G Good KP Ap i (.jr j) →

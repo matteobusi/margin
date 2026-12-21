@@ -4,6 +4,7 @@ open MarginModel
 #print axioms Abstract.Refinement.sound
 #print axioms Abstract.Refinement.zero_knowledge
 #print axioms Abstract.Refinement.true
+#print axioms Abstract.Refinement.approval
 #print axioms Abstract.Properties.keys_secret
 #print axioms Abstract.Properties.signatures_authentic
 #print axioms Abstract.Properties.receipts_valid

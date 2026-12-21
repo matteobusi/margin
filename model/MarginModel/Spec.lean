@@ -31,8 +31,11 @@ The proofs (`Spec/Proofs/`):
 * so a valid receipt of a good image claims only statements that every kernel it lists
   checked (`runs_checked`, `Proofs/Checked.lean`), and its journal is the same whatever
   the proofs (`guest_proof_free`);
-* under A4, the verifier accepts only claims of good images (`accepts_claims`);
-* under A4 and A7–A9, checked statements are true (`checked_true`).
+* under A4, the verifier accepts only claims of good images (`accepts_claims`), and
+  only approved journals (from `GoodTree`); it accepts every run's receipt that it
+  admits (`accepts_complete`);
+* under A4 and A7–A9, sound kernels are sound in layer 1's sense (`kernels_sound`) and
+  the base is true (`envBase_true`), so checked statements are true (`checked_true`).
 
 Where `docs/protocol.md` and these files differ, these files are what is proved.
 -/
