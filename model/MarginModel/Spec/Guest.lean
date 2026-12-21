@@ -215,6 +215,7 @@ only if `inp` passes those checks. Any other image may commit any plain data (th
 attacker's images do anyway: `Pen.forge`). -/
 def guestWith (P : Params σ) (Good : Image → Prop) (run : Check → Prop) : Guest (Input P) where
   Run i w inp j := Plain j ∧ (Good i → j = .jr (out P inp) ∧ ∀ c, run c → c.holds P w inp)
+  deps inp := inp.deps
   run_plain h := h.1
 
 /-- **Assumption A5 (the guest is correct).** An image in `Good` (a build of Margin's

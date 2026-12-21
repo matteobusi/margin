@@ -45,16 +45,85 @@ noncomputable def shownStmts (P : Params σ) (e : Hash) (shown : List (Entry σ)
     List (kernels P).Stmt :=
   shown.map (close P e (readerMeaning P e shown))
 
-/-- The verifier accepts only receipts of good images, and only statements they claim. -/
+/-- The verifier accepts only receipts of good images, shown exactly what they claim. -/
 theorem accepts_claims {X : Setting σ} (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V)
     {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)}
     (hauth : Authentic X.KP X.Ap sigs)
     (hacc : ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown) :
-    X.Good i ∧ ∀ s ∈ shownStmts X.P J.env shown, s ∈ (claims X.P i J : List (kernels X.P).Stmt) := by
-  refine ⟨accepts_good lists hauth hacc, fun s hs ↦ ?_⟩
+    X.Good i ∧ shownStmts X.P J.env shown = (claims X.P i J : List (kernels X.P).Stmt) := by
+  refine ⟨accepts_good lists hauth hacc, ?_⟩
   have hself : J.self = i := hacc .selfId (by decide)
-  simp only [claims, hself, ↓reduceIte, ifaceOf_eq (hacc .allLeaves (by decide))]
-  exact hs
+  simp only [claims, hself, ↓reduceIte, ifaceOf_eq (hacc .allLeaves (by decide)), shownStmts]
+  congr
+
+/-- **A run names the owners of its dependencies**, and those they name. -/
+theorem out_attributed {P : Params σ} (inp : Input P) {d : Journal} (hd : d ∈ inp.deps) :
+    ∀ a ∈ d.owner :: d.uses.map (·.2.2), a ∈ (out P inp).owner :: (out P inp).uses.map (·.2.2) := by
+  intro a ha
+  by_cases ho : a = inp.owner
+  · exact ho ▸ List.mem_cons_self
+  refine List.mem_cons_of_mem _ (List.mem_map.2 ?_)
+  simp only [out, List.mem_dedup, List.mem_flatMap, usesOf, List.mem_filter]
+  rcases List.mem_cons.1 ha with rfl | ha
+  · exact ⟨_, ⟨d, hd, List.mem_cons_self, by simpa using ho⟩, rfl⟩
+  · obtain ⟨u, hu, rfl⟩ := List.mem_map.1 ha
+    exact ⟨u, ⟨d, hd, List.mem_cons_of_mem _ hu, by simpa using ho⟩, rfl⟩
+
+/-- The leaves of a run's root are its interface leaves. -/
+theorem leavesOf_out {P : Params σ} (inp : Input P) : leavesOf P (out P inp) = ifaceLeaves P inp := by
+  have hex : ∃ ls : List (Leaf σ), P.C.commit ls = (out P inp).iface := ⟨_, rfl⟩
+  simp only [leavesOf, hex, ↓reduceDIte]
+  exact P.C.commit_inj hex.choose_spec
+
+/-- Two lists that agree except at `k` agree once `k` is taken out. -/
+theorem eraseIdx_agree {α : Type} {l l' : List α} {k : ℕ} (h : ∀ n, n ≠ k → l[n]? = l'[n]?) : l.eraseIdx k = l'.eraseIdx k := by
+  apply List.ext_getElem?
+  intro n
+  simp only [List.getElem?_eraseIdx]
+  split
+  · exact h n (by omega)
+  · exact h (n + 1) (by omega)
+
+/-- In a module run, `blind` takes leaf `k` out of the root. -/
+theorem blind_out {P : Params σ} {inp : Input P} {k : ℕ} (hpriv : inp.isPublic = false)
+    (hk : k < inp.iface.length) :
+    blind P inp.salt k (out P inp) =
+      { out P inp with iface := P.C.commit ((ifaceLeaves P inp).eraseIdx k) } := by
+  have h : (leavesOf P (out P inp))[k]? = some (.priv (P.leafSalt inp.salt k) inp.iface[k]) := by
+    rw [leavesOf_out]
+    simp [ifaceLeaves, hpriv, List.getElem?_mapIdx, List.getElem?_eq_getElem hk]
+  unfold blind
+  rw [h]
+  simp [leavesOf_out]
+
+/-- **The guest hides a sealed leaf**: two runs of a good image on inputs sealed under
+`leafSalt m k` commit journals with the same `blind m k`. -/
+theorem guest_hides {P : Params σ} {Good : Image → Prop} {run : Check → Prop} {i : Image}
+    {w w' : Msg} {inp inp' : Input P} {J J' : Journal} {m k : ℕ} (hG : Good i)
+    (hr : (guestWith P Good run).Run i w inp (.jr J))
+    (hr' : (guestWith P Good run).Run i w' inp' (.jr J')) (hs : Sealed m k inp inp') :
+    blind P m k J = blind P m k J' := by
+  obtain ⟨hj, -⟩ := hr.2 hG
+  obtain ⟨hj', -⟩ := hr'.2 hG
+  cases hj; cases hj'
+  obtain ⟨⟨heq, hlen, hk, hagree⟩, hpriv, rfl⟩ := hs
+  have hpub' : inp'.isPublic = false := by
+    have := congrArg Input.isPublic heq
+    simp only at this
+    rw [← this]; exact hpriv
+  have hsalt : inp.salt = inp'.salt := by
+    have := congrArg Input.salt heq
+    simpa using this
+  rw [blind_out hpriv hk, hsalt, blind_out hpub' (hlen ▸ hk)]
+  have hl : (ifaceLeaves P inp).eraseIdx k = (ifaceLeaves P inp').eraseIdx k :=
+    eraseIdx_agree fun n hn ↦ by
+      simp [ifaceLeaves, hpriv, hpub', List.getElem?_mapIdx, hagree n hn, hsalt]
+  rw [hl]
+  cases inp; cases inp'
+  simp only [Input.mk.injEq, true_and] at heq
+  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
+  simp only at hlen
+  simp [out, hlen]
 
 /-- What the receipt of a public run claims: its interface, read as a reader reads it. -/
 theorem claims_out {P : Params σ} {i : Image} {inp : Input P} (hp : inp.isPublic = true)
@@ -96,9 +165,12 @@ noncomputable def marginNeeded (X : Setting σ) (lists : TrustedLists X.KP X.Ap 
   uses J := J.uses.map fun u ↦ (u.2.2, fun d ↦ (d.iface, d.module, d.owner) = u)
   Admits L sigs i J := ∀ c : VCheck, c.Needed → c ≠ .allLeaves → c.holds X.P X.V L sigs i J []
   SameShape := SameShape
+  Sealed := Sealed
+  Blind := blind X.P
   accepts hauth hacc :=
     let ⟨_, hs, hc⟩ := hacc
-    hs ▸ accepts_claims lists hauth hc
+    let ⟨hG, he⟩ := accepts_claims lists hauth hc
+    ⟨hG, hs.trans he⟩
   approved {_ _ _ i J} hauth hacc hv := by
     obtain ⟨shown, -, hc⟩ := hacc
     have hG := accepts_good lists hauth hc
@@ -113,8 +185,15 @@ noncomputable def marginNeeded (X : Setting σ) (lists : TrustedLists X.KP X.Ap 
     obtain ⟨hj, -⟩ := hr.2 hG
     cases hj
     exact accepts_complete _ hadm (by decide) (by decide)
+  attributed hG hr d hd := by
+    obtain ⟨hj, -⟩ := hr.2 hG
+    cases hj
+    intro a ha
+    simp only [owners, List.map_map, Function.comp_def] at ha ⊢
+    exact out_attributed _ hd a ha
   checked hG hv := runs_checked (fun _ h ↦ h) hG hv
   proof_free hG hr hr' hs := guest_proof_free hG hr hr' hs
+  hides hG hr hr' hs := guest_hides hG hr hr' hs
 
 /-- **Margin refines the protocol**, under A4, with every check: Margin's image (`guest`)
 runs only as one with the needed checks does, and its verifier (`VAccepts`) accepts only
@@ -126,6 +205,7 @@ noncomputable def margin (X : Setting σ) (lists : TrustedLists X.KP X.Ap X.Good
       VAccepts X.P X.V L sigs i J shown)
     (fun _ _ _ _ h ↦ ⟨h.1, fun hi ↦ ⟨(h.2 hi).1, fun c _ ↦ (h.2 hi).2 c trivial⟩⟩)
     (fun _ _ _ _ _ ⟨shown, hs, h⟩ ↦ ⟨shown, hs, fun c _ ↦ h c⟩)
+    (fun _ ↦ rfl)
     (fun L sigs i J ↦ ∀ c : VCheck, c ≠ .allLeaves → c.holds X.P X.V L sigs i J [])
     (fun hG hr hadm ↦ by
       obtain ⟨hj, -⟩ := hr.2 hG

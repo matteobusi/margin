@@ -124,12 +124,13 @@ def inpM : Input := { inpH with isPublic := false, salt := 42 }
 def thmB : Decl := thm 1 (.num 3) (.const 100)
 def inpM' : Input := { inpM with user := [thmB], iface := [thmB].map meaning }
 
-/-- **`leaf_hidden` is not vacuous**: `inpM` and `inpM'` differ only in leaf `0`, whose
-entries differ, and both are runs of the good image `7` that pass every check. -/
-theorem honest_leaf_hidden : Properties.LeafOnly 0 inpM inpM' ∧ meaning thm1 ≠ meaning thmB ∧
+/-- **Hiding is not vacuous**: `inpM` and `inpM'` are sealed under `leafSalt 42 0` (they
+differ only in leaf `0`, whose entries differ), and both are runs of the good image `7`
+that pass every check. -/
+theorem honest_sealed : Sealed 42 0 inpM inpM' ∧ meaning thm1 ≠ meaning thmB ∧
     (guest P Good0).Run 7 (.pair (.data 0) (.data 0)) inpM (.jr (out P inpM)) ∧
     (guest P Good0).Run 7 (.pair (.data 0) (.data 0)) inpM' (.jr (out P inpM')) := by
-  refine ⟨⟨rfl, rfl, by decide, fun n hn ↦ ?_⟩, by decide, goodRun ?_, goodRun ?_⟩
+  refine ⟨⟨⟨rfl, rfl, by decide, fun n hn ↦ ?_⟩, rfl, rfl⟩, by decide, goodRun ?_, goodRun ?_⟩
   · match n, hn with
     | n + 1, _ => rfl
   all_goals run_checks

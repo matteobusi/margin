@@ -31,7 +31,10 @@ of its acceptances leads down to statements of the base (`Checked`).
 
 **The assumptions.** A1 (zero-knowledge proofs): a receipt shows only its journal
 (`Subterm`), and only a run makes a receipt of a good image (`Pen.prove`). A3
-(signatures): only the holder of a key signs with it (`Pen.key`, `Pen.sign`). A5: the
+(signatures): only the holder of a key signs with it (`Pen.key`, `Pen.sign`). A2h
+(hiding): from a journal `j`, someone without the key `leafSalt m k` learns only
+`Blind m k j` (a layer's `Refinement`); a symbolic model can only assume this, as it
+assumes A1. A5: the
 *good* images run the guest; every other image is the attacker's (`Pen.forge`).
 
 **What a layer gives** (`Refinement`): what journals, trust lists, private inputs and
@@ -196,12 +199,14 @@ def Kernels.Sound (K : Kernels) (Holds : K.Stmt → Prop) (k : K.Id) : Prop :=
 A *guest* says what images do: `Run i w x j` means "image `i`, run on witness `w` and
 private input `x`, can commit `j`". The witness is messages: the receipts and signatures
 the run uses. The private input (of type `I`) is what the prover never sends: its proofs
-above all. A journal is always plain data. The *good* images (`Good`) are those that run
+above all. `deps x`: the journals of the dependency receipts a run on `x` uses. A journal
+is always plain data. The *good* images (`Good`) are those that run
 the guest (assumption A5). Every other image is the attacker's, whatever the guest says
 (`Pen.forge`). -/
 
 structure Guest (J L I : Type) where
   Run : Image → Msg J L → I → Msg J L → Prop
+  deps : I → List J
   run_plain : ∀ {i w x j}, Run i w x j → Plain j
 
 variable {I : Type}
@@ -299,6 +304,11 @@ inductive Valid (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Pr
       (∀ d, Msg.zk i d ⊏ w → Valid G Good KP Ap i d) → Valid G Good KP Ap i j
   | forged (j : Msg J L) : ¬ Good i → Plain j → Valid G Good KP Ap i j
 
+/-- The owners a journal names: its own, and those of the modules it says it uses. -/
+def owners (owner : J → Principal) (uses : J → List (Principal × (J → Prop))) (j : J) :
+    List Principal :=
+  owner j :: (uses j).map (·.1)
+
 /-- **Journal `j` is approved**, with owners read by `owner` and the modules of others
 it says it uses by `uses` (each an owner, and which of its journals): its owner approved
 publishing it, and each owner it says it uses approved citing a journal of its own that
@@ -307,6 +317,12 @@ def Approved (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop) (ow
     (uses : J → List (Principal × (J → Prop))) (j : J) : Prop :=
   (¬ KP (owner j) → Ap (owner j) (approval .publish j)) ∧
   ∀ u ∈ uses j, ¬ KP u.1 → ∃ d, u.2 d ∧ owner d = u.1 ∧ Ap u.1 (approval .cite d)
+
+/-- **Journal `d` is in the tree of journal `j`**, for image `i`: a run of `i` that
+commits `j` used `d` as a dependency, or used one in whose tree `d` is. -/
+inductive InTree (G : Guest J L I) (i : Image) : J → J → Prop
+  | dep {w x j d} : G.Run i w x (.jr j) → d ∈ G.deps x → InTree G i j d
+  | step {j e d} : InTree G i j e → InTree G i e d → InTree G i j d
 
 /-! ## Refinements
 
@@ -327,6 +343,9 @@ the layer fixes:
   statements it is shown `shown`, the signatures `sigs` and the receipt `zk i (jr j)`;
 * who owns a journal (`owner`), and the modules of other owners it says it uses
   (`uses`);
+* `Sealed m k x x'`: private inputs `x` and `x'` differ only in content sealed under the
+  key `leafSalt m k` (for example, one leaf of a private interface); `Blind m k j`: what
+  someone without that key can learn from journal `j` (A2h);
 * `Admits a sigs i j`: the verifier's inputs and signatures trust image `i` and what
   journal `j` says of itself (its base, its kernels, that it is meant for verifiers).
   It does not look at the statements;
@@ -335,15 +354,19 @@ the layer fixes:
 It proves:
 
 * `accepts`: on authentic signatures, a verifier accepts only a receipt of a good image,
-  and only statements it claims;
+  shown exactly the statements it claims;
 * `approved`: on authentic signatures, a verifier accepts only a valid journal that is
   approved (`Approved`);
+* `attributed`: the owners of a run's journal and of the modules it says it uses
+  (`owners`) include those of each of its dependencies;
 * `complete`: a verifier that admits a receipt of a run of a good image accepts it,
   shown every statement it claims;
 * `checked`: a valid receipt of a good image claims only statements that each kernel it
   lists checked, from its base;
-* `proof_free`: two runs of a good image on the same witness, with private inputs of the
-  same shape, commit the same journal. -/
+* `proof_free`: two runs of a good image, with private inputs of the same shape, commit
+  the same journal;
+* `hides`: two runs of a good image, with private inputs that differ only in content
+  sealed under a key, commit journals with the same `Blind` for that key. -/
 structure Refinement (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Prop)
     (Ap : Principal → Msg J L → Prop) (K : Kernels) (A : Type) where
   claims : Image → J → List K.Stmt
@@ -354,16 +377,22 @@ structure Refinement (G : Guest J L I) (Good : Image → Prop) (KP : Principal �
   uses : J → List (Principal × (J → Prop))
   Admits : A → Msg J L → Image → J → Prop
   SameShape : I → I → Prop
+  Sealed : ℕ → ℕ → I → I → Prop
+  Blind : ℕ → ℕ → J → J
   accepts : ∀ {a shown sigs i j}, Authentic KP Ap sigs → Accepts a shown sigs i j →
-    Good i ∧ ∀ s ∈ shown, s ∈ claims i j
+    Good i ∧ shown = claims i j
   approved : ∀ {a shown sigs i j}, Authentic KP Ap sigs → Accepts a shown sigs i j →
     Valid G Good KP Ap i (.jr j) → Approved KP Ap owner uses j
+  attributed : ∀ {i w x j}, Good i → G.Run i w x (.jr j) →
+    ∀ d ∈ G.deps x, owners owner uses d ⊆ owners owner uses j
   complete : ∀ {a sigs i w x j}, Good i → G.Run i w x (.jr j) → Admits a sigs i j →
     Accepts a (claims i j) sigs i j
   checked : ∀ {i j}, Good i → Valid G Good KP Ap i (.jr j) →
     ∀ s ∈ claims i j, ∀ k ∈ kernels j, Checked K k (base j) s
   proof_free : ∀ {i w x x' j j'}, Good i → G.Run i w x j → G.Run i w x' j' → SameShape x x' →
     j = j'
+  hides : ∀ {m k i w w' x x' j j'}, Good i → G.Run i w x (.jr j) → G.Run i w' x' (.jr j') →
+    Sealed m k x x' → Blind m k j = Blind m k j'
 
 /-- Message `t` is seen in execution `B`: it can be seen inside a message sent or
 received. -/

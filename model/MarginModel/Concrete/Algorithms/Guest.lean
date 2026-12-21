@@ -136,6 +136,7 @@ what `run` commits. -/
 def image (P : Params σ) (K : Kernels P) (nh : σ.Name → Hash) (Good : Image → Prop) :
     Guest (Input P) where
   Run i w inp j := Plain j ∧ (Good i → ∃ J, run P K nh w inp = .ok J ∧ j = .jr J)
+  deps inp := inp.deps
   run_plain h := h.1
 
 /-! ## The passes are right -/

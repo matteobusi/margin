@@ -122,6 +122,7 @@ noncomputable def implementation (X : Setting σ) (K : Kernels X.P) (nh : σ.Nam
       verify X.P nh X.V a.now a.L a.sigs i J shown = none)
     (fun _ _ _ _ h ↦ image_refines h)
     (fun _ _ _ _ _ ⟨hm, shown, hs, h⟩ ↦ ⟨shown, hs, hm ▸ verify_sound h⟩)
+    (fun _ ↦ rfl)
     (fun a m i J ↦ m = sigsMsg a.sigs ∧
       ∀ c, c ≠ .allLeaves → vcheck X.P nh X.V a.now a.L a.sigs i J [] c = true)
     (fun {a m i w inp J} hG hr hadm ↦ by

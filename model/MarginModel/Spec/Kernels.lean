@@ -113,4 +113,30 @@ def SameShape {P : Params σ} (inp inp' : Input P) : Prop :=
   ({ inp with user := [] } : Input P) = { inp' with user := [] } ∧
     inp.user.map Decl.shape = inp'.user.map Decl.shape
 
+/-- `LeafOnly k inp inp'`: two inputs that differ only in leaf `k` of their interface,
+and in their declarations (the one leaf `k` comes from, and every proof). -/
+def LeafOnly {P : Params σ} (k : ℕ) (inp inp' : Input P) : Prop :=
+  ({ inp with user := [], iface := [] } : Input P) = { inp' with user := [], iface := [] } ∧
+    inp.iface.length = inp'.iface.length ∧ k < inp.iface.length ∧
+    ∀ n, n ≠ k → inp.iface[n]? = inp'.iface[n]?
+
+/-- **Sealed under `leafSalt m k`**: two module runs with salt `m` whose inputs differ
+only in leaf `k`. -/
+def Sealed {P : Params σ} (m k : ℕ) (inp inp' : Input P) : Prop :=
+  LeafOnly k inp inp' ∧ inp.isPublic = false ∧ inp.salt = m
+
+/-- The leaves a root commits (any, if none). -/
+noncomputable def leavesOf (P : Params σ) (J : Journal) : List (Leaf σ) :=
+  open Classical in
+  if h : ∃ ls : List (Leaf σ), P.C.commit ls = J.iface then h.choose else []
+
+/-- **What someone without the key `leafSalt m k` learns from journal `J`** (A2h): `J`
+with leaf `k` taken out of its root, if that leaf is salted with that key. -/
+noncomputable def blind (P : Params σ) (m k : ℕ) (J : Journal) : Journal :=
+  open Classical in
+  match (leavesOf P J)[k]? with
+  | some (.priv h _) =>
+    if h = P.leafSalt m k then { J with iface := P.C.commit ((leavesOf P J).eraseIdx k) } else J
+  | _ => J
+
 end MarginModel

@@ -7,13 +7,11 @@ knowledge. Its other properties (keys, signatures, valid receipts, openings) hol
 too. Here, stated directly:
 
 * `published_true`: what soundness gives a reader, published theorems are true;
-* `leaf_hidden`: a private leaf stays hidden from whoever was not given its opening
-  (with A2h, hiding commitments);
 * `verifier_sound`: where an accepted receipt comes from (`Accepted`: images,
   environment, approvals, the tree of runs), under A4 only.
 
 Where the assumptions are: A1 and A3 in `Abstract/Protocol.lean`; A2 is `Commitment`
-(`Data.lean`), and A2h is stated at `leaf_hidden`; A5 is `guest` (`Guest.lean`); A4 and A7–A9 are `Assumptions`
+(`Data.lean`), and A2h is `blind` (`Kernels.lean`); A5 is `guest` (`Guest.lean`); A4 and A7–A9 are `Assumptions`
 (`Meaning.lean`), of which `verifier_sound` takes only A4 (`lists`). The README says who
 guarantees each.
 -/
@@ -38,55 +36,6 @@ show, carry no proof. -/
 theorem entries_proof_free (d : Decl σ) (hthm : d.isThm = true) :
     (meaning d).body = none :=
   meaning_thm hthm
-
-/-! ## Hiding a private leaf -/
-
-/-- `LeafOnly k inp inp'`: two inputs that differ only in leaf `k` of their interface,
-and in their declarations (the one leaf `k` comes from, and every proof). -/
-def LeafOnly (k : ℕ) (inp inp' : Input P) : Prop :=
-  {inp with user := [], iface := []} = {inp' with user := [], iface := []} ∧
-    inp.iface.length = inp'.iface.length ∧ k < inp.iface.length ∧
-    ∀ n, n ≠ k → inp.iface[n]? = inp'.iface[n]?
-
-/-- **A private leaf stays hidden from whoever was not given its opening.** Two runs of a
-good image, in a module run, on inputs that differ only in leaf `k` (`LeafOnly`), commit
-journals that are equal except for the interface root. The two roots commit the same
-leaves except leaf `k`, which both salt with the same `leafSalt m k`. In an execution in
-which no owner opens leaf `k` of the run with salt `m`, nobody sees that salt.
-
-**Assumption A2h (hiding commitment)**, not modelled: a root shows nothing about a leaf
-whose salt one does not have. With it, the two runs look the same to everyone in the
-execution, the attacker included. A2h is about the hash (salted leaves, a per-leaf salt
-on every audit path), as A1 is about the zero-knowledge proofs; a symbolic model can only
-assume it. -/
-theorem leaf_hidden (X : Setting σ) (hE : Execution (guest X.P X.Good) X.Good X.KP X.Ap B)
-    {k : ℕ} {i : Image} {w w' : Msg} {inp inp' : Input X.P} {j j' : Msg}
-    (hG : X.Good i) (hr : (guest X.P X.Good).Run i w inp j) (hr' : (guest X.P X.Good).Run i w' inp' j')
-    (hpriv : inp.isPublic = false) (hs : LeafOnly k inp inp')
-    (hclosed : ∀ n, (⟨(n, [⊕ .leafSalt inp.salt k]), 0⟩ : Node Strand) ∉ B) :
-    ¬ Abstract.Seen B (.leafSalt inp.salt k) ∧
-    ∃ J J', j = .jr J ∧ j' = .jr J' ∧ {J with iface := 0} = {J' with iface := 0} ∧
-      ∃ ls ls', J.iface = X.P.C.commit ls ∧ J'.iface = X.P.C.commit ls' ∧
-        ls.length = ls'.length ∧ (∀ n, n ≠ k → ls[n]? = ls'[n]?) ∧
-        ∃ e e', ls[k]? = some (.priv (X.P.leafSalt inp.salt k) e) ∧
-          ls'[k]? = some (.priv (X.P.leafSalt inp.salt k) e') := by
-  refine ⟨fun h ↦ ?_, ?_⟩
-  · obtain ⟨n, hn⟩ := (Abstract.Properties.openings_show_one_leaf hE).2 _ _ h
-    exact hclosed n hn
-  obtain ⟨heq, hlen, hk, hagree⟩ := hs
-  obtain ⟨rfl, -⟩ := hr.2 hG
-  obtain ⟨rfl, -⟩ := hr'.2 hG
-  cases inp; cases inp'
-  simp only [Input.mk.injEq, true_and] at heq
-  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
-  simp only at hpriv hlen hk hagree ⊢
-  refine ⟨_, _, rfl, rfl, ?_, _, _, rfl, rfl, ?_, ?_, ?_⟩
-  · simp [out, hlen]
-  · simp [ifaceLeaves, hpriv, hlen]
-  · intro n hn
-    simp [ifaceLeaves, hpriv, List.getElem?_mapIdx, hagree n hn]
-  · exact ⟨_, _, by simp [ifaceLeaves, hpriv, List.getElem?_mapIdx, List.getElem?_eq_getElem hk]; rfl,
-      by simp [ifaceLeaves, hpriv, List.getElem?_mapIdx, List.getElem?_eq_getElem (hlen ▸ hk)]; rfl⟩
 
 /-! ## Margin: end to end -/
 

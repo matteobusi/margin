@@ -5,6 +5,8 @@ open MarginModel
 #print axioms Abstract.Refinement.zero_knowledge
 #print axioms Abstract.Refinement.true
 #print axioms Abstract.Refinement.approval
+#print axioms Abstract.Refinement.attribution
+#print axioms Abstract.Refinement.hiding
 #print axioms Abstract.Properties.keys_secret
 #print axioms Abstract.Properties.signatures_authentic
 #print axioms Abstract.Properties.receipts_valid
@@ -33,7 +35,7 @@ open MarginModel
 #print axioms Sanity.honest_true
 #print axioms Sanity.honest_zk
 #print axioms Sanity.honest_admitted
-#print axioms Sanity.honest_leaf_hidden
+#print axioms Sanity.honest_sealed
 #print axioms Sanity.toy_assumptions
 #print axioms Sanity.no_false
 #print axioms Sanity.kernelsAccept_needed
@@ -95,7 +97,6 @@ open MarginModel
 #print axioms Sanity.finalT_checks
 #print axioms Sanity.modT_checks
 #print axioms Properties.published_attributed
-#print axioms Properties.leaf_hidden
 #print axioms Properties.lists_satisfiable
 #print axioms Algorithms.journal_proof_free
 #print axioms Formats.DeclForm.entry_proof_free
