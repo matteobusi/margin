@@ -160,6 +160,12 @@ shipped with a release.
   other kernels on the full export, off-chain (for example nanoda natively). The
   verifier's `env_require` policy applies to it, with the same clause rules as
   `require`.
+- **Axiom sets (A6).** Before listing an environment, Margin computes `ax(d)` again for
+  every declaration of the export, with a second tool that shares no code with envbuild
+  (for example Lean's own `collectAxioms`, on the environment that the kernel check
+  rebuilds from the export; for a block, the union over `names(d)`). Every set must equal
+  the one its declaration leaf commits. If one differs, the environment is not listed.
+  Pinning and `--recheck` do not need the second tool: they rely on the accepted envbuild.
 - **Nested blocks (A6).** Before signing a list, Margin checks, for every pair of a
   listed image and a listed environment of the same format version, that each kernel of
   the image adds, for every nested inductive block of the environment, exactly the

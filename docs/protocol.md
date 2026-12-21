@@ -1075,7 +1075,10 @@ The trusted entries obey these rules:
    - its declaration keys are unique;
    - each declaration leaf commits the `names(d)` that Lean added;
    - each declaration leaf commits the exact `ax(d)`. If `ax(d)` is too small, a
-     statement can still be true, but the verifier shows a wrong axiom set;
+     statement can still be true, but the verifier shows a wrong axiom set. If it does not
+     show an axiom that is not in `Ax` (for example `sorryAx`), a run can use a
+     declaration that is not proved. Thus, before Margin lists an environment, a second
+     tool computes each `ax(d)` again (see `trust-lists-v2.md`);
    - its name tree is strictly sorted and lists exactly those names, with the committed
      counts;
    - it is closed: its declarations mention only its names;
