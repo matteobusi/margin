@@ -992,10 +992,16 @@ hashes. Nobody inverts SHA-256.
 
 - Layer 2 of the model assumes a binding commitment to the interface leaves
   (`Commitment`): a root fixes the list of leaves, and a proof that verifies is for a
-  leaf of that list. It does not assume that the commitment hides the other leaves.
+  leaf of that list.
 - Layer 3 makes the commitment a Merkle tree (`merkle`). It proves that the tree is
   binding from the usual symbolic assumption (`HashLaws`): hashes are injective, and
   hashes of different domains have disjoint ranges.
+
+**A2h Hiding.** A root, and the audit paths of other leaves, show nothing about a
+private leaf to a person who does not have the salt of that leaf. (The salt has 32
+random bytes, and it is new for each run.) The model does not prove this. A symbolic
+model can only assume it, as it assumes A1. Only the property "a private leaf stays
+hidden" uses A2h.
 - For the real byte formats, each of these laws is a theorem (`Formats/Hash.lean`). The
   theorem says: if the law fails for two values, then two of the inputs that the
   protocol hashes collide, and the theorem names them. A2 says that nobody finds such a
@@ -1316,8 +1322,12 @@ checks the logic of the protocol.
   entries are correct.
 - `verifier_sound_needed_only`, `published_true_needed_only`: the same properties, for an
   image and a verifier that do only the necessary checks.
-- `entries_proof_free`, `openings_show_one_leaf`: true by construction. The model does
-  not prove that roots and opening proofs hide the other leaves.
+- `entries_proof_free`, `openings_show_one_leaf`: true by construction.
+- `leaf_hidden`: two module runs whose inputs are different only in leaf `k` commit
+  journals that are equal, except the root. The two roots commit the same leaves,
+  except leaf `k`. Both runs salt leaf `k` with the same salt. If the owner does not
+  open leaf `k`, nobody sees its salt. Thus, under A2h, a person without the opening
+  cannot see a difference between the two runs.
 - For each check that the properties use, `Sanity/` has an attack without that check.
   The exception is `policy`: the conclusion of `verifier_sound` restates it
   (`Accepted.policy`).
