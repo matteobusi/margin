@@ -1,79 +1,73 @@
 # Margin protocol model
 
-A symbolic model of Margin's protocol (`docs/protocol.md` on branch `design/protocol`;
-the copy on this branch is an older draft) as a strand space, on top of
-[StrandsLean](https://github.com/matteobusi/strandslean), with machine-checked proofs.
+A machine-checked model of Margin's protocol (`docs/protocol.md` on branch
+`design/protocol`; the copy on this branch is an older draft), in Lean, on top of
+[StrandsLean](https://github.com/matteobusi/strandslean).
+
+## What is proved
+
+The protocol is modelled as a *strand space*: every participant, the attacker included,
+is a list of messages it sends and receives, and an *execution* is any way of putting
+them together in which every message received was sent. The model proves the protocol's
+goal for every execution:
+
+> if a verifier accepts a receipt that it received, the statements it is shown are true.
+
+The attacker controls the network, has the keys of compromised principals and runs any
+image except Margin's builds. It cannot break signatures or zero-knowledge proofs (A1,
+A3).
+
+## How to check it
+
+Lean checks every proof. A reader checks only what the theorems say:
+
+1. **`MarginModel/Abstract/Protocol.lean`**, the contract (one file): the participants,
+   the attacker, and the goal (`Refinement`).
+2. **What "true" means**: `ShownTrue` (`Spec/Refinement.lean`) and the definitions it
+   uses: `Assumptions` and `readerMeaning` (`Spec/Meaning.lean`). The assumptions are the
+   trust base; the table "Assumptions" below says who guarantees each.
+3. **That each layer gives a `Refinement`**, by its type:
+
+   ```lean
+   margin X : Refinement (guest X.P X.Good) X.Good X.KP X.Ap (ShownTrue X) TrustLists
+   Algorithms.implementation X K nh :
+     Refinement (image X.P K nh X.Good) X.Good X.KP X.Ap (ShownTrue X) AInput
+   ```
+
+   for every setting `X`. Two things in these types are not checked by Lean: that the
+   verifier they use (`VAccepts`, `verify`) is the one `docs/protocol.md` specifies, and
+   accepts honest runs (`Sanity.honest_accepted`); and that the good images run the guest
+   (A5: in Phase 2, the Rust code is to refine `image`, through Aeneas).
+4. **`lake env lean Axioms.lean`**: no `sorry`, and only Lean's standard axioms
+   (`propext`, `Classical.choice`, `Quot.sound`).
+
+Also trusted: Lean, and the StrandsLean definitions the contract uses ("What else is
+trusted").
 
 ## Layers
 
 | Layer | What it says | Files |
 |---|---|---|
-| 1, abstract protocol | roles, messages, the attacker, over abstract journals, trust lists and statements; the goal a refinement must prove (`Refinement`); the properties of every guest | `Abstract/` |
-| 2, Margin's protocol | the data; Margin's guest; the verifier; meaning; what "the statements hold" means (`ShownTrue`); the refinement of layer 1 (`margin`) | `Spec/` |
-| 3, concrete | each role as a function that runs (`Algorithms/`), the bytes (`Formats/`), links between them (`Link/`); the refinement of layer 2 (`Algorithms.implementation`) | `Concrete/` |
+| 1, the contract | the participants, the attacker and the goal, over abstract journals, trust lists and statements; other properties of every execution | `Abstract/` |
+| 2, Margin's protocol | the data, Margin's guest and its checks, the verifier and its checks, what statements mean; the refinement of layer 1 (`margin`) | `Spec/` |
+| 3, concrete | each role as a function that runs (`Algorithms/`), the bytes (`Formats/`), links between them (`Link/`); the refinement (`Algorithms.implementation`) | `Concrete/` |
 
-**Layer 1 is the contract.** Its goal: in every execution, if a verifier accepts a
-receipt it received, the statements it is shown hold. Which images are good (`Good`),
-what statements are and what "hold" means (`Holds`) are parameters of the contract, not
-choices of a layer. Every image outside `Good` is the attacker's: it commits any plain
-journal (`Pen.forge`), whatever the guest says. A `Refinement` for them chooses the
-verifier's decision (`Accepts`) and proves the goal (`sound`).
+A layer fixes layer 1's parameters (what journals are, which images are good, what
+"true" means, what the verifier checks) and proves the goal. It cannot weaken the goal,
+which layer 1 states. Layer 2 proves it with an invariant of its guest (`GoodTree`: an
+accepted journal comes from a good tree of runs); the invariant is a proof device, not
+part of the contract. Layer 3 refines layer 2 (`Refinement.restrict`): its image runs
+only as layer 2's guest does (`image_refines`), and `verify` accepts only what layer 2's
+verifier accepts (`verify_sound`). In the other direction, `Algorithms.run_complete`: an
+honest input is committed. The Rust code (`margin-core`, through Aeneas) is to refine
+layer 3.
 
-**Each lower layer is a refinement for the same `Good` and `Holds`.** Layer 2 fixes `Holds` as
-`ShownTrue` (`Spec/Refinement.lean`: true in every semantics, and for every set of
-sound kernels, for which the assumptions hold) and gives `margin`, with `VCheck` as
-decision. It proves the goal with an invariant of its guest (`GoodTree`), which is a
-proof device of layer 2, not part of the contract. Layer 3 gives `implementation`:
-`margin` restricted (`Refinement.restrict`) to the algorithms, from `image_refines` and
-`verify_sound`. A layer that breaks the protocol cannot prove the goal. Layer 1's other
-properties (keys, signatures, valid receipts, privacy) hold for every guest, so for
-every layer.
-
-The attacker is only in layer 1: lower layers make the honest roles concrete, which keeps
-the properties. In the other direction, `Algorithms.run_complete`: an honest input is
-committed (the guest computes the interface, so the prover need not). `Link/` has
-component lemmas toward reading layer 2's abstract parts off the bytes: the bytes' root
-is the root of the algorithms' Merkle commitment (`Algorithms.merkle`, RFC 9162's tree
-`Tree.ofList`) with SHA-256 (`Link.root_ofList_link`); a declaration read from CE has
-`entry(d)`, `header(d)`, `names(d)` and only `refs(d)` (`Link.entry_link` and the rest);
-an environment opening or absence proof that verifies against a declaration or name
-tree gives what layer 2's `envOpened` and `fresh` ask of `envDecl` read off that
-environment (`Link.envOpening_link`, `Link.envDecl_link`, `Link.fresh_link`). They are
-not yet composed into a refinement (see "What is not modelled"). The code
-(`margin-core`, through Aeneas) is to refine layer 3.
-
-## How to audit
-
-1. **`MarginModel/Abstract.lean`** (layer 1): `Abstract/Protocol.lean`, the protocol in
-   one page, ending with the goal (`Refinement`); then `Abstract/Properties.lean`.
-   Assumptions A1 and A3 are marked where they enter. Layer 1 imports nothing of
-   Margin's. Then check that each layer gives a `Refinement`, by its type: `margin`
-   (`Spec/Refinement.lean`) and `Algorithms.implementation`
-   (`Concrete/Algorithms/Guest.lean`), each for `X.Good` and `ShownTrue X`, for every
-   setting `X`; and that neither uses `sorry` (step 5).
-2. **`MarginModel/Spec.lean`** (layer 2): the reading order of `Spec/`. To trust the
-   goal, read **`ShownTrue`** (`Spec/Refinement.lean`) and what it uses: `Assumptions`
-   and `readerMeaning` (`Spec/Meaning.lean`). The rest of layer 2 is how the goal is
-   proved. For the other properties, read the definitions, then
-   **`Spec/Properties.lean`** (every property, with its complete statement). If a
-   statement differed from what is proved, the file would not build. Assumptions A2,
-   A4 and A6–A9 are marked where they enter.
-3. **`MarginModel/Sanity.lean`** and the files it lists: an honest execution that
-   satisfies every hypothesis, and an attack for each check the properties need.
-4. **`MarginModel/Concrete.lean`** (layer 3): the algorithms, each with its refinement
-   theorem, and `Algorithms.implementation`; the byte formats, with proofs that every
-   encoding reads back one way, that each law of A2 holds for them unless two inputs the
-   theorem names collide (`CollisionIn`), and that audit paths and absence proofs are
-   sound in the same sense (CE's bytes are left to `margin-core`: only what CE must
-   satisfy is fixed, and a non-normative draft shows it can be met); the links.
-5. **`lake env lean Axioms.lean`**: everything depends only on `propext`,
-   `Classical.choice` and `Quot.sound`. There is no `sorry`, `native_decide` or `axiom`.
-
-`Abstract/Proofs.lean` and `Spec/Proofs/` need no reading: Lean checks them.
+`MarginModel/Sanity/` shows that the properties are not vacuous: an honest execution
+that meets every hypothesis, and an attack for each check the properties need.
 
 ## Properties
 
-Layer 1, for any guest (`Abstract.Properties`):
+Layer 1, in every execution, whatever the layer (`Abstract.Properties`):
 
 | Property | Statement |
 |---|---|
@@ -84,7 +78,7 @@ Layer 1, for any guest (`Abstract.Properties`):
 | `proofs_not_transmitted` | the proofs a prover keeps are never sent (by construction of the roles; weaker than P3, indistinguishability, which is not proved) |
 | `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened, given a fresh salt per run (by construction of the roles; that roots and proofs hide the other leaves is not modelled) |
 
-Layer 2, for Margin (`Properties`). `published_true` is layer 1's goal for `margin` (`…_needed_only`: for `marginNeeded`); `verifier_sound` is the step on the way that needs only A4:
+Layer 2, for Margin (`Properties`). `published_true` is the goal, for `margin`; `verifier_sound` is the step to it that needs only A4:
 
 | Property | Statement |
 |---|---|
@@ -227,7 +221,7 @@ Not needed (`…_needed_only`):
   whatever the proof, so no leaf commits to a proof (`DeclForm.header_proof_free`).
   `Link/` shows the bytes' trees are layer 3's `Tree.ofList` (both RFC 9162's) and reads layer 2's
   declarations and `envDecl` off CE and an environment's bytes. Not linked yet: layer
-  1's `envDecl` is not instantiated with `Link.envDeclOf`; `env_root` is not composed
+  2's `envDecl` is not instantiated with `Link.envDeclOf`; `env_root` is not composed
   with the declaration and name roots (`Formats.envRoot_inj` is separate); no byte-level
   guest maps a `Formats.Input` to a layer-2 input; dependency openings, leaf salts, the
   journal's bytes and the verifier's inputs; layer 2's leaves and `Formats.leafHash`
@@ -296,7 +290,7 @@ The seventh review found that every theorem stated "unless SHA-256 has a collisi
 vacuous: a function from unbounded bytes to 32 bytes always has one, by pigeonhole. Each
 now names the colliding inputs (`CollisionIn`), and the link of the trees, which assumed
 a hash homomorphism no hash has, now states that both roots fold the same tree. It also
-found the fail-closed `axiomsOK` only in the spec (now in layers 1 and 2), `assumed` and
+found the fail-closed `axiomsOK` only in the spec (now in layers 2 and 3), `assumed` and
 `names` underconstrained by the CE laws (`assumed` now normative, `names_key` a law),
 and over-claims in this README.
 

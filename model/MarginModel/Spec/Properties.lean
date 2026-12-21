@@ -1,38 +1,17 @@
 /-
 # Layer 2: the properties
 
-The properties of Margin's protocol, with their complete statements. Those of layer 1
-(`Abstract/Properties.lean`: keys, signatures, valid receipts, privacy) hold here as
-they hold for any guest. `published_true` is layer 1's goal for Margin's refinement
-(`Refinement.lean`: `margin`). `verifier_sound` is the step on the way to it that needs
-only A4 (`Accepted`): it says which images, environments, approvals and runs an accepted
-receipt comes from.
+Margin's properties, with their complete statements, for a setting `X` (`Setting`).
+Layer 1's other properties (keys, signatures, valid receipts, privacy) hold here too.
 
-The assumptions are:
+* `published_true` is layer 1's goal for `margin`, stated directly.
+* `verifier_sound` is the step to it that needs only A4: where an accepted receipt comes
+  from (`Accepted`: images, environment, approvals, the tree of runs).
 
-* A1 (zero knowledge, knowledge soundness): `Subterm` (a receipt shows only its journal)
-  and `Pen.prove` (a receipt is made only from a witness), in `Abstract/Protocol.lean`;
-* A2 (binding commitments): `Commitment`, of which layer 3's Merkle trees are one
-  (`merkle`, from `HashLaws`, which the formats satisfy without collisions);
-* A3 (signatures): `Pen.key` and `Pen.sign`;
-* A4 (trust lists): `TrustedLists`, for the verifier's format version;
-* A5 (the guest is correct): an image in `Good` is `guest`, which runs every check;
-  it keeps `GoodTree` (`Preserves`, `guest_preserves`);
-* A6 (kernels resolve names) and A7 (kernels are sound), for the kernels in `Sound`:
-  `KernelsResolve` and `KernelsSound`, under the kernel contract the guest guarantees
-  (K1: `WellScoped`; K3: `BuiltinsStd`; K4: no module axioms, from `axiomsOK`, `fresh`
-  and A4; K5: axiom sets); `SoundPolicy`, the verifier's part (some clause of its policy
-  has only sound kernels);
-* A8 (meaning is local): `Semantics.Local`;
-* A9 (statement-only openings are weaker): in `KernelsSound`, which holds over every
-  completion (`Completes`) of the kernels' reading;
-* correct environments (part of A4): `EnvsCorrect`, closed (`EnvsClosed`).
-
-The properties of Margin are stated for a setting `X` (`Setting`: the parameters, `Good`,
-`GoodEnv`, `KP` (compromised principals), `Ap` (what each honest signer decides to sign)
-and the verifier's configuration). Each takes only the assumptions it uses:
-`verifier_sound` takes A4 (`lists`) alone; `published_true` takes all of them, bundled
-(`Assumptions`).
+Where the assumptions are: A1 and A3 in `Abstract/Protocol.lean`; A2 is `Commitment`
+(`Data.lean`); A5 is `guest` (`Guest.lean`); A4 and A6–A9 are `Assumptions`
+(`Meaning.lean`), of which `verifier_sound` takes only A4 (`lists`). The README says who
+guarantees each.
 -/
 module
 

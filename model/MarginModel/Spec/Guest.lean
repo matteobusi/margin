@@ -1,12 +1,13 @@
 /-
 # Layer 2, part 2: Margin's guest
 
-What Margin's image checks, one check at a time (`Check.holds`), and the image that runs
-the checks (`guest`, assumption A5). The invariant it keeps (`GoodTree`): the journal was
-committed by a good tree of runs (`RunOK`). The invariant is how layer 2 proves layer 1's
-goal, not part of the goal: `Proofs/Tree.lean` proves that the guest keeps it
-(`guest_preserves`), and so that every journal a verifier receives from a good image has
-it (`received_inv`).
+What Margin's image checks, one check at a time (`Check.holds`), and the guest that
+runs the checks (`guest`, assumption A5).
+
+Then the invariant the guest keeps (`GoodTree`: the journal was committed by a good tree
+of runs, `RunOK`). It is how layer 2 proves layer 1's goal, not part of the goal:
+`Proofs/Tree.lean` proves that the guest keeps it (`guest_preserves`), so every journal a
+verifier receives from a good image has it (`received_inv`).
 -/
 module
 
@@ -208,9 +209,10 @@ def Check.holds (P : Params σ) (w : Msg) (inp : Input P) : Check → Prop
   | .depApprovals => ∀ d ∈ inp.deps, d.owner ≠ inp.owner → Msg.sig d.owner (approval .cite d) ⊏ w
   | .finalApproval => inp.isPublic = true → Msg.sig inp.owner (approval .publish (out P inp)) ⊏ w
 
-/-- An image that runs the checks `run` (for Margin's image: all of them). On witness `w`
-it commits `J` only if `J = out P inp` for an input `inp` that passes those checks. Any
-other image commits any plain data. -/
+/-- The guest, with checks `run` (for Margin's image: all of them). A good image, on
+witness `w`, commits `J` only if `J = out P inp` for an input `inp` that passes those
+checks. Any other image may commit any plain data (the attacker's images do anyway:
+`Pen.forge`). -/
 def guestWith (P : Params σ) (Good : Image → Prop) (run : Check → Prop) : Guest where
   Run i w j := Plain j ∧ (Good i → ∃ J, j = .jr J ∧
     ∃ inp : Input P, J = out P inp ∧ ∀ c, run c → c.holds P w inp)

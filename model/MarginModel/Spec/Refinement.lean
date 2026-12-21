@@ -1,18 +1,16 @@
 /-
 # Layer 2 refines layer 1
 
-Margin's protocol (`Data`, `Guest`, `Verifier`, `Meaning`) as a `Refinement` of the
-abstract protocol (`Abstract/Protocol.lean`). This file is the whole link between the
-two layers.
+The whole link between the two layers. Layer 1's parameters, for Margin:
 
-* Statements are entries (`Entry σ`). They hold (`ShownTrue`) if they are true in every
-  semantics, and for every set of sound kernels, for which the assumptions hold. This is
-  the only definition here that a reader must check: layer 1's goal is about it.
-* `Accepts`: the verifier's checks (`VCheck.holds`), on its trust lists.
+* statements are entries (`Entry σ`), and they hold if `ShownTrue`: **the one definition
+  here to check**, since layer 1's goal is about it;
+* the guest is `guest`, the good images and the rest are those of a setting `X`;
+* the verifier accepts if its checks hold (`VCheck.holds`), on its trust lists.
 
-`marginNeeded` is the refinement with only the checks the proof needs; `margin`, with
-every check, refines it (`Refinement.restrict`). The assumptions can hold
-(`Sanity.toy_assumptions`), so `ShownTrue` is not true by having none.
+`margin` is the refinement. `marginNeeded`, with only the checks the proof needs, is a
+step to it. The assumptions can all hold (`Sanity.toy_assumptions`), so `ShownTrue` is not
+true just because no setting meets them.
 -/
 module
 
@@ -26,10 +24,11 @@ open Abstract
 
 variable {σ : Syntax}
 
-/-- **What it is for statements to hold, in layer 2**: for every semantics `S` and set of
-sound kernels `Sound` for which all the assumptions hold, every shown statement is true,
-its names read as a reader reads them (`readerMeaning`: as declarations of the journal's
-environment, or as other shown statements). -/
+/-- **What it is for statements to hold, in layer 2.** Every shown statement is true, its
+names read as a reader reads them (`readerMeaning`: as declarations of the journal's
+environment, or as other shown statements). True for every way of giving meaning to
+statements (`S`) and every set of kernels taken as sound (`Sound`) for which all the
+assumptions hold (`Assumptions`). -/
 def ShownTrue (X : Setting σ) (J : Journal) (shown : List (Entry σ)) : Prop :=
   ∀ (S : Semantics σ) (Sound : Kernel → Prop), Assumptions X S Sound →
     ∀ e ∈ shown, S.Holds (readerMeaning X.P J.env shown) e

@@ -1,5 +1,6 @@
-/- Layer 1, proofs: the strand-space arguments (minimal elements), for the abstract
-protocol: they hold for any journals, trust lists and guest, and for any refinement. -/
+/- Layer 1, proofs: the strand-space arguments (each by the first node where a message
+appears), for any journals, trust lists and guest; and `Refinement.restrict`, which
+builds a refinement from another. -/
 module
 
 public import StrandsLean.Common.MinimalMPT

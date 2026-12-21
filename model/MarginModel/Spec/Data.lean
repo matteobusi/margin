@@ -17,6 +17,11 @@ open StrandsLean
 
 export Abstract (Principal Image)
 
+instance {n : ℕ} : OfNat Principal n := ⟨⟨n⟩⟩
+instance {n : ℕ} : OfNat Image n := ⟨⟨n⟩⟩
+@[simp] theorem Abstract.Principal.ofNat (n : ℕ) : (OfNat.ofNat n : Principal) = ⟨n⟩ := rfl
+@[simp] theorem Abstract.Image.ofNat (n : ℕ) : (OfNat.ofNat n : Image) = ⟨n⟩ := rfl
+
 /-! ## Data
 
 Each kind of identifier has its own type (principals and images: `Abstract.lean`), so

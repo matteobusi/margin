@@ -1,7 +1,13 @@
 /-
 # Layer 2: Margin's protocol
 
-Layer 1 (`Abstract.lean`) with its abstract parts filled in. Read in this order:
+Layer 1's parameters, filled in for Margin, and the proof of layer 1's goal.
+
+**To trust the goal**, read only `ShownTrue` (`Spec/Refinement.lean`: what "the shown
+statements hold" means) and the definitions it uses (`Spec/Meaning.lean`), then check
+the type of `margin`. The rest is how the goal is proved, and other properties.
+
+To read all of layer 2, in this order:
 
 1. `Spec/Data.lean`: statements, declarations, journals, trust lists, interface
    commitments (A2). The abstract messages over these.
@@ -13,9 +19,9 @@ Layer 1 (`Abstract.lean`) with its abstract parts filled in. Read in this order:
    environments, and what an accepted receipt gives (`Accepted`).
 5. `Spec/Refinement.lean`: **the link to layer 1**: what "the shown statements hold"
    means here (`ShownTrue`), and these choices as a `Refinement` for it (`margin`).
-6. `Spec/Properties.lean`: the properties.
+6. `Spec/Properties.lean`: the properties, with their complete statements.
 
-The proof of layer 1's goal, in `Spec/Proofs/`, uses an invariant of the guest:
+The proof of layer 1's goal (`Spec/Proofs/`) uses an invariant of the guest:
 
 * Margin's image keeps `GoodTree` (`guest_preserves`, `Proofs/Tree.lean`), so a journal
   received from a good image has it (`received_inv`);

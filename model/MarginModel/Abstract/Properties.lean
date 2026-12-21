@@ -1,13 +1,9 @@
 /-
-# Layer 1: the properties
+# Layer 1: other properties
 
-The properties of the abstract protocol, with their complete statements (proofs in
-`Proofs.lean`). They hold for any journals `J`, trust lists `L` and guest `G`, so every
-layer below has them. The goal itself is not here: it is what each layer below proves
-(`Refinement.sound`, in `Protocol.lean`).
-
-The assumptions are those of `Protocol.lean`: A1 (`Subterm`, `Pen.prove`) and A3
-(`Pen.key`, `Pen.sign`).
+Properties of every execution, for any journals, trust lists and guest, so for every
+layer (proofs in `Proofs.lean`). They use only A1 and A3. The goal is not here: it is in
+`Protocol.lean` (`Refinement`).
 -/
 module
 
