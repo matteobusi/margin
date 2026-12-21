@@ -1198,21 +1198,36 @@ The model is a strand space in Lean, on top of
 [StrandsLean](https://github.com/matteobusi/strandslean). It is on branch
 `model/strands`, in `model/`.
 
-**What the model proves.** In each execution, if a verifier accepts a receipt that it
-received, the statements that it is shown are true. The attacker controls the network.
-It has the keys of the compromised principals. It runs each image that is not a build
-of Margin's guest.
+**What the model proves.** These two properties are true in each execution:
+
+- **Soundness.** A verifier accepts a receipt that it received. Then each kernel that
+  the receipt lists checked each statement that the verifier is shown. "Checked" means
+  that a finite tree of acceptances by the kernel goes down to the environment.
+- **Zero knowledge.** An honest prover sends the same message for all the proofs that
+  it can use. The journal of a receipt does not change when the proofs change.
+
+Layer 1 states the two properties for abstract kernels. Each lower layer keeps them.
+For Margin (layer 2), a statement that a sound kernel checked is true. Thus, under the
+assumptions, the statements that the verifier is shown are true.
+
+The attacker controls the network. It has the keys of the compromised principals. It
+runs each image that is not a build of Margin's guest, with all the proofs that it
+knows.
 
 **What to read.** Lean checks each proof. To know what the model proves, read only
 these:
 
-1. `model/MarginModel/Abstract/Protocol.lean`: the contract. It gives the participants,
-   the attacker and the goal (`Refinement`).
-2. `ShownTrue` in `Spec/Refinement.lean`, and the definitions that it uses in
-   `Spec/Meaning.lean`: what "true" means, and the assumptions.
-3. The types of `margin` and `Algorithms.implementation`: each layer is a
+1. `model/MarginModel/Abstract/Protocol.lean`, and the goal at the start of
+   `Abstract/Properties.lean`: the contract. They give the participants, the attacker,
+   the kernels, what each layer must give (`Refinement`), and the two properties.
+2. `margin` in `Spec/Refinement.lean`, and the definitions that it uses in
+   `Spec/Kernels.lean`: the kernels, the base, the claims of a receipt, and the inputs
+   that are different only in their proofs.
+3. `ShownTrue` and `shown_true` in `Spec/Refinement.lean`, and the definitions that
+   they use in `Spec/Meaning.lean`: what "true" means, and the assumptions.
+4. The types of `margin` and `Algorithms.implementation`: each layer is a
    `Refinement`.
-4. The output of `lake env lean Axioms.lean`: no `sorry`, and only the standard axioms
+5. The output of `lake env lean Axioms.lean`: no `sorry`, and only the standard axioms
    of Lean.
 
 Lean does not check two things: that the verifier of the model is the verifier of this
@@ -1228,15 +1243,15 @@ the exceptions:
 | `kernelsInImage` | none: `Params.Accepts` gives each kernel ID to each image of the version |
 | `envOpened`: the kinds of statement-only openings | not in the model: `Input.stmtOnly` can name any environment declaration. (The model has safety: `Decl.safe`. `envSafe_needed` shows that the safety part of `envOpened` is necessary.) |
 | `envClosed` for a statement-only opening | the model checks only the names in its header. The value is closed by A4 (`EnvsClosed`) |
-| `axiomsOK` | the model resolves names over the whole module, not only over the earlier declarations and `d`. Thus the model's check is weaker. For an accepted journal the two are equivalent: the kernels of the clause of A7 refuse a name that is defined later (A6, `kernelsAccept`) |
+| `axiomsOK` | the model resolves names over the whole module, not only over the earlier declarations and `d`. Thus the model's check is weaker, and the properties are true with it |
 | the limit of `2^32` interface leaves | not in the model: a format limit (the leaf index is a `u32`) |
 | `note` | not in layer 2: the model's `Journal` has no `note`. Thus P2 in the model says nothing about `note`. Only the formats put `note` in the approved `journal_hash` |
-| the names that a kernel adds (A6, and A4 for nested blocks) | by construction: the guest and the kernels use the same `names`. The model cannot show an attack on this |
+| the names that a kernel adds (A6, and A4 for nested blocks) | by construction: the guest and the kernels use the same `names` (in the model, this is a part of A7). The model cannot show an attack on this |
 | A7: a sound kernel refuses a theorem whose type is not a proposition | not in the model: the model has no types, and a theorem means its statement |
 | A4: the environment defines the names that kernels expand literals into | not in the model: the model has no literals |
 | how the verifier shows names; `EnvNames` | normative, but not in the model. The model fixes only how a reader resolves names (`readerMeaning`) |
 | `userKinds` | assumed declarations (`isAxiom`: axioms and statement forms) and safety (`Decl.safe`: `unsafe` and `partial`). `axiomsOK` and `fresh` already refuse assumed declarations. `userSafe_needed` shows that the safety part is necessary. `Quot` and nested blocks are not in the model |
-| the kernel contract of `kernelsAccept` | `WellScoped` (K1), `BuiltinsStd` (K3), no assumed module declarations (K4), `axiomsOK` (K5), hypotheses of A6 and A7 |
+| the kernel contract of `kernelsAccept` | `WellScoped` (K1), `BuiltinsStd` (K3), no assumed module declarations (K4), `axiomsOK` (K5), hypotheses of A7 |
 | `notReserved` | over one list of built-in names for all images (`Params.builtins`). This is exact for one image, or for images whose kernels have the same built-in names. There is no attack: a tree has one image (`depsSameImage`). Lists for each image in the model would not change the protocol |
 | `configOK`, `listsOK` | in `VCheck`, but the properties do not need them. `configOK` makes the policies meaningful. A4 can be true for each configuration with correct pinned entries (`lists_satisfiable`). `listsOK` makes a revocation mean the same to each verifier that uses the lists |
 | pinned entries; `--recheck` | `Policy.pinnedImages`, `Policy.pinnedEnvs`, `Policy.useManifest`; A4 assumes the pinned entries correct. How the operator computes them (the build, the build data, the release's recipes and allow-lists, the sandbox) is not in the model. The test of pairs with a pinned entry, and its part of check 11, are not in the model (it has no nested blocks). `honest_accepted_recheck`: the properties are not vacuous without the lists |
@@ -1273,16 +1288,25 @@ checks the logic of the protocol.
 
 **Results.**
 
-- `margin` (layer 2): Margin is a refinement of layer 1. It proves the goal of layer 1
-  for `ShownTrue`: the published statements are true under the assumptions. The proof
-  uses an invariant of the guest, `GoodTree`: a good tree of runs with the approvals
-  (`guest_preserves`).
+- `margin` (layer 2): under A4, Margin is a refinement of layer 1. Thus soundness and
+  zero knowledge are true for Margin. The proof of soundness uses an invariant of the
+  guest, `GoodTree`: a good tree of runs with the approvals (`guest_preserves`).
+- `runs_checked`: a valid receipt of a good image claims only statements that each
+  kernel of its journal checked. `guest_proof_free`: the journal does not change when
+  the proofs change. `Sanity.honest_zk` shows two runs that are different only in
+  their proofs.
+- `checked_true`: under A4, A7, A8 and A9, a statement that a sound kernel checked is
+  true. `shown_true` uses it: the statements that a verifier is shown are true
+  (`ShownTrue`).
+- The model does not use the first rule of A6 (a kernel refuses a module that is not
+  well scoped). The checks of the guest are sufficient: `namesUnique`, and the part of
+  `axiomsOK` that refuses a name that resolves to nothing.
 - `receipts_valid`: each receipt comes from a run, with genuine approvals, and its
   dependency receipts are valid too (the basis of P4).
 - `verifier_sound`: P1 and P2 for an accepted receipt (`Accepted`). It needs only A4.
   It is a step of the proof of the goal.
 - `published_true`: the last item of P1, for each semantics that satisfies A8. It is
-  the goal of layer 1 for `margin`.
+  `shown_true`.
 - The properties of Margin are stated for a setting (`Setting`). `published_true` takes
   all the assumptions together (`Assumptions`). `verifier_sound` takes only A4.
   `Sanity.toy_assumptions` shows that all the assumptions can be true together.
@@ -1292,8 +1316,8 @@ checks the logic of the protocol.
   entries are correct.
 - `verifier_sound_needed_only`, `published_true_needed_only`: the same properties, for an
   image and a verifier that do only the necessary checks.
-- `entries_proof_free`, `proofs_not_transmitted`, `openings_show_one_leaf`: true by
-  construction. They are weaker than P3. P3 is not proved.
+- `entries_proof_free`, `openings_show_one_leaf`: true by construction. The model does
+  not prove that roots and opening proofs hide the other leaves.
 - For each check that the properties use, `Sanity/` has an attack without that check.
   The exception is `policy`: the conclusion of `verifier_sound` restates it
   (`Accepted.policy`).
