@@ -156,9 +156,10 @@ def purpose : data.Purpose → Purpose
 
 /-! ## The assumptions -/
 
-/-- **Host `H` is correct**: its functions compute what `W` and `DeclForm` say. This is
-about code only; `Says` is about receipts and signatures. -/
-structure Correct (H : host.Host S N T D K M) (W : Ideal N E T D K M) : Prop where
+/-- What `Correct` assumes besides the hashes: the host's syntax functions compute what
+`DeclForm` says, and its comparisons compare. -/
+structure Basics (H : host.Host S N T D K M) (Ax : List N) (builtins : List (Decl (syn N E T))) :
+    Prop where
   -- The syntax.
   name_eq : ∀ {a b r}, H.name_eq a b = ok r → (r = true ↔ a = b)
   key : ∀ {d n}, H.key d = ok n → n = DeclForm.key d
@@ -169,10 +170,18 @@ structure Correct (H : host.Host S N T D K M) (W : Ideal N E T D K M) : Prop whe
   is_safe : ∀ {d}, H.is_safe d = ok true → DeclForm.safe d = true
   is_module_kind : ∀ {d}, H.is_module_kind d = ok true →
     DeclForm.assumed d = false ∧ DeclForm.safe d = true
-  allowed_axioms : ∀ {l}, H.allowed_axioms = ok l → l.val = W.Ax
-  builtin_names : ∀ {l}, H.builtin_names = ok l → ∀ d ∈ W.builtins, ∀ n ∈ d.names, n ∈ l.val
-  -- The hashes.
+  allowed_axioms : ∀ {l}, H.allowed_axioms = ok l → l.val = Ax
+  builtin_names : ∀ {l}, H.builtin_names = ok l → ∀ d ∈ builtins, ∀ n ∈ d.names, n ∈ l.val
+  -- Comparisons.
   digest_eq : ∀ {a b r}, H.digest_eq a b = ok r → (r = true ↔ a = b)
+  kernel_eq : ∀ {a b r}, H.kernel_eq a b = ok r → (r = true ↔ a = b)
+  module_eq : ∀ {a b r}, H.module_eq a b = ok r → (r = true ↔ a = b)
+
+/-- **Host `H` is correct**: its functions compute what `W` and `DeclForm` say. This is
+about code only; `Says` is about receipts and signatures. A hash of 32 bytes meets the
+hash fields only on inputs that do not collide: see `Hashing.lean`. -/
+structure Correct (H : host.Host S N T D K M) (W : Ideal N E T D K M) : Prop
+    extends Basics H W.Ax W.builtins where
   digest_lt : ∀ {a b}, H.digest_lt a b = ok true → W.digest a < W.digest b
   hash_empty : ∀ {r}, H.hash_empty = ok r → W.digest r = W.tree.empty
   hash_node : ∀ {a b r}, H.hash_node a b = ok r →
@@ -192,9 +201,6 @@ structure Correct (H : host.Host S N T D K M) (W : Ideal N E T D K M) : Prop whe
     W.digest r = W.envName (W.digest a) (W.digest b)
   hash_env_root : ∀ {a n b m r}, H.hash_env_root a n b m = ok r →
     W.digest r = W.envRoot (W.digest a) n.val (W.digest b) m.val
-  -- Identifiers.
-  kernel_eq : ∀ {a b r}, H.kernel_eq a b = ok r → (r = true ↔ a = b)
-  module_eq : ∀ {a b r}, H.module_eq a b = ok r → (r = true ↔ a = b)
   use_lt : ∀ {a b}, H.use_lt a b = ok true → W.useLt (W.use a) (W.use b)
 
 /-- **Host value `h` says only what messages `w` show** (A1, A2): it takes a receipt as

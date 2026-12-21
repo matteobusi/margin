@@ -1,6 +1,8 @@
 /-
 # Sanity: the assumptions about the host can hold
 
+(With unlimited digests. For a real hash, see `Hashing.lean`.)
+
 For any syntax whose names and declarations can be numbered, and any kernels, there is a
 host that is correct (`correct`) and says exactly what the messages it is given show
 (`host_says`). It fails only for lists too long for the machine. So `core` does not hold just
