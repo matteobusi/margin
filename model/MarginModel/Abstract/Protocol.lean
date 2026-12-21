@@ -1,9 +1,9 @@
 /-
 # The contract: Margin's protocol, and what a layer must give
 
-**This file, and the goal at the top of `Properties.lean`, are all there is to read to
-know what the model proves.** The other files fill in the parameters (layers 2 and 3) or
-are proofs, which Lean checks.
+**This file, and the goal at the top of `Properties.lean`, say what the model proves.**
+What they mean for Margin is on one page of layer 2 (`margin_fills`, in
+`Spec/Refinement.lean`). The rest are definitions those use, or proofs, which Lean checks.
 
 **How the protocol is modelled.** As a strand space, with the StrandsLean library. Each
 participant's run is a *strand*: the list of messages it sends (`⊕`) and receives (`⊖`),
@@ -22,8 +22,8 @@ the attacker can make.
 * Margin signs *trust lists* with its list key.
 * A *verifier* receives signatures and a receipt, and accepts it or not.
 * An owner *opens* one sealed part of a run to someone, by sending the part's key.
-* The *attacker* controls the network, has the keys of the compromised principals, and
-  runs images of its own.
+* The *attacker* controls the network, has the keys of the compromised principals, runs
+  any image, good ones included, on any private input, and makes images of its own.
 
 **Kernels.** A kernel accepts or not a proof of a statement, in a context of statements
 it takes as given. A statement is *checked* by a kernel, from a base, if a finite tree
@@ -32,16 +32,18 @@ of its acceptances leads down to statements of the base (`Checked`).
 **The assumptions.** A1 (zero-knowledge proofs): a receipt shows only its journal
 (`Subterm`), and only a run makes a receipt of a good image (`Pen.prove`). A2
 (signatures): only the holder of a key signs with it (`Pen.key`, `Pen.sign`). A3
-(hiding): from a journal `j`, someone without the key `sealKey m k` learns only
-`blind m k j` (a layer's `Refinement`); a symbolic model can only assume this, as it
-assumes A1. A4 (a correct guest): the *good* images run the guest; every other image is
+(hiding): someone without the keys of parts `ks` of a run with seed `m` learns only
+`blind m ks j` of a journal `j` (a layer's `Refinement`), also with the keys of other
+parts and what was opened with them; and a key shows neither the seed nor another key.
+A3 is not in a definition, and only P7's reading uses it: a symbolic model can only
+assume it. A4 (a correct guest): the *good* images run the guest; every other image is
 the attacker's (`Pen.forge`). Layer 2 adds A5–A8 (hashes, trust lists, kernels, Lean).
 
 **What a layer gives** (`Refinement`): what journals, trust lists, private inputs and
 kernels are; what a receipt claims; who owns a journal and whose modules it uses; what
-the verifier accepts, and which receipts it admits; which inputs differ only in proofs,
-or only in content sealed under a key, and what a journal shows to someone without that
-key. And seven facts, each about one role alone, with no attacker (`Refinement`).
+the verifier accepts, and which receipts it admits; which inputs give outsiders the same
+view, or the same up to parts sealed under some keys, and what a journal shows to
+someone without those keys. And seven facts, each about one role alone, with no attacker (`Refinement`).
 
 **The goal** (`Properties.lean`), for every layer and every execution: P1 soundness
 (with exactly the claims shown), P2 truth, P3 approval, P4 attribution, P5
@@ -90,7 +92,7 @@ inductive Msg (J L : Type) where
   /-- The seed of a run: a fresh random value, which its owner keeps. -/
   | seed : ℕ → Msg J L
   /-- `sealKey m k`: the key that seals part `k` of the run with seed `m`. Anyone with `m`
-  can compute it; it shows neither `m` nor the keys of the other parts. -/
+  can compute it. That it shows neither `m` nor the keys of other parts is part of A3. -/
   | sealKey : ℕ → ℕ → Msg J L
   /-- The signing key of a principal. -/
   | priv : Principal → Msg J L
@@ -217,7 +219,8 @@ inductive Pen (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Prop
   /-- Use the key of a compromised principal; sign with any key it has. -/
   | key (a : Principal) (i : ℕ) : KP a → Pen G Good KP (i, [⊕ .priv a])
   | sign (a : Principal) (m : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ .priv a, ⊖ m, ⊕ .sig a m])
-  /-- Compute the key of any part from a run's seed. -/
+  /-- Compute the key of any part from a run's seed. (No role sends a seed, so this never
+  applies: a stolen or reused seed is outside the model.) -/
   | derive (m k i : ℕ) : Pen G Good KP (i, [⊖ .seed m, ⊕ .sealKey m k])
   /-- Read the message of a signature, the journal of a receipt. -/
   | unsign (a : Principal) (m : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ .sig a m, ⊕ m])
@@ -314,7 +317,7 @@ inductive InTree (G : Guest J L I) (i : Image) : J → J → Prop
 /-! ## Refinements
 
 A lower layer fills in the protocol: what journals, trust lists and private inputs are
-(`J`, `L`, `I`), the guest, and the rest below. It then proves three facts, each about
+(`J`, `L`, `I`), the guest, and the rest below. It then proves seven facts, each about
 one role alone, with no attacker. `Properties.lean` proves the goal from them, for every
 execution. -/
 
@@ -330,18 +333,20 @@ the layer fixes:
   statements it is shown `shown`, the signatures `sigs` and the receipt `zk i (jr j)`;
 * who owns a journal (`owner`), and the modules of other owners it says it uses
   (`uses`);
-* `Sealed m k x x'`: private inputs `x` and `x'` differ only in content sealed under the
-  key `sealKey m k` (for example, one statement a run keeps private); `blind m k j`: what
-  someone without that key can learn from journal `j` (A3);
+* `SameView x x'`: private inputs `x` and `x'` agree on all that a receipt is meant to
+  show. What it leaves out is what zero knowledge protects: proofs above all;
+* `Sealed m ks x x'`: private inputs `x` and `x'` agree on the same things, but for parts
+  sealed under the keys `sealKey m k` with `k` in `ks` (for example, statements a run
+  keeps private); `blind m ks j`: what someone without those keys can learn from journal
+  `j` (A3);
 * `Admits a sigs i j`: the verifier's inputs and signatures trust image `i` and what
   journal `j` says of itself (its base, its kernels, that it is meant for verifiers).
-  It does not look at the statements;
-* `SameShape x x'`: private inputs `x` and `x'` differ only in their proofs.
+  It does not look at the statements.
 
 It proves:
 
-* `accepts_claims`: on authentic signatures, a verifier accepts only a receipt of a good image,
-  shown exactly the statements it claims;
+* `accepts_claims`: on authentic signatures, a verifier accepts only a receipt of a good image
+  that lists a kernel, shown exactly the statements it claims;
 * `accepts_approved`: on authentic signatures, a verifier accepts only a valid journal that is
   approved (`Approved`);
 * `run_names_deps`: the owners of a run's journal and of the modules it says it uses
@@ -350,10 +355,10 @@ It proves:
   shown every statement it claims;
 * `claims_checked`: a valid receipt of a good image claims only statements that each kernel it
   lists checked, from its base;
-* `proof_free`: two runs of a good image, with private inputs of the same shape, commit
+* `proof_free`: two runs of a good image, with private inputs of the same view, commit
   the same journal;
-* `sealed_blind`: two runs of a good image, with private inputs that differ only in content
-  sealed under a key, commit journals with the same `blind` for that key. -/
+* `sealed_blind`: two runs of a good image, with private inputs that agree but for parts
+  sealed under some keys, commit journals with the same `blind` for those keys. -/
 structure Refinement (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Prop)
     (Ap : Principal → Msg J L → Prop) (K : Kernels) (A : Type) where
   claims : Image → J → List K.Stmt
@@ -363,11 +368,11 @@ structure Refinement (G : Guest J L I) (Good : Image → Prop) (KP : Principal �
   owner : J → Principal
   uses : J → List (Principal × (J → Prop))
   Admits : A → Msg J L → Image → J → Prop
-  SameShape : I → I → Prop
-  Sealed : ℕ → ℕ → I → I → Prop
-  blind : ℕ → ℕ → J → J
+  SameView : I → I → Prop
+  Sealed : ℕ → List ℕ → I → I → Prop
+  blind : ℕ → List ℕ → J → J
   accepts_claims : ∀ {a shown sigs i j}, Authentic KP Ap sigs → Accepts a shown sigs i j →
-    Good i ∧ shown = claims i j
+    Good i ∧ kernels j ≠ [] ∧ shown = claims i j
   accepts_approved : ∀ {a shown sigs i j}, Authentic KP Ap sigs → Accepts a shown sigs i j →
     Valid G Good KP Ap i (.jr j) → Approved KP Ap owner uses j
   run_names_deps : ∀ {i w x j}, Good i → G.Run i w x (.jr j) →
@@ -376,10 +381,10 @@ structure Refinement (G : Guest J L I) (Good : Image → Prop) (KP : Principal �
     Accepts a (claims i j) sigs i j
   claims_checked : ∀ {i j}, Good i → Valid G Good KP Ap i (.jr j) →
     ∀ s ∈ claims i j, ∀ k ∈ kernels j, Checked K k (base j) s
-  proof_free : ∀ {i w x x' j j'}, Good i → G.Run i w x j → G.Run i w x' j' → SameShape x x' →
-    j = j'
-  sealed_blind : ∀ {m k i w w' x x' j j'}, Good i → G.Run i w x (.jr j) → G.Run i w' x' (.jr j') →
-    Sealed m k x x' → blind m k j = blind m k j'
+  proof_free : ∀ {i w w' x x' j j'}, Good i → G.Run i w x j → G.Run i w' x' j' →
+    SameView x x' → j = j'
+  sealed_blind : ∀ {m ks i w w' x x' j j'}, Good i → G.Run i w x (.jr j) → G.Run i w' x' (.jr j') →
+    Sealed m ks x x' → blind m ks j = blind m ks j'
 
 /-- Message `t` is seen in execution `B`: it can be seen inside a message sent or
 received. -/

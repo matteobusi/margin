@@ -105,34 +105,39 @@ theorem acceptsH : VAccepts P V0 L0 (.sig 2 (.lists L0)) 7 JH (shown1 thm1) := b
   cases c <;> simp [VCheck.holds, V0, L0, JH, out, inpH, base, shown1,
     ifaceLeaves, P, Policy.images, Policy.envs]
 
-/-- `inpH` with another proof of `Real.pi = 3`. -/
-def inpH' : Input := { inpH with user := [thm 1 (.const 100) (.num 3) [] (.num 7)] }
+/-- `inpH` with another proof of `Real.pi = 3`, one more private lemma, and other openings
+of the environment. -/
+def inpH' : Input :=
+  { inpH with
+    envOpened := [piDecl]
+    stmtOnly := []
+    user := [thm 2 (.const 100) (.num 3), thm 1 (.const 100) (.num 3) [] (.num 7)] }
 
-/-- **Zero knowledge is not vacuous**: `inpH` and `inpH'` have the same shape (they differ
-only in the proof), and both are runs of the good image `7` that commit `JH`. -/
-theorem honest_zk : SameShape inpH inpH' ∧
+/-- **Zero knowledge is not vacuous**: `inpH` and `inpH'` have the same view (they differ in
+the proof, the private lemmas and what they open), and both are runs of the good image
+`7` that commit `JH`. -/
+theorem honest_zk : SameView inpH inpH' ∧
     (guest P Good0).Run 7 (.pair (.data 0) (.sig 1 (approval .publish JH))) inpH (.jr JH) ∧
     (guest P Good0).Run 7 (.pair (.data 0) (.sig 1 (approval .publish JH))) inpH' (.jr JH) := by
-  refine ⟨⟨rfl, rfl⟩, goodRun fun c _ ↦ checksH c, ?_⟩
+  refine ⟨⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩, goodRun fun c _ ↦ checksH c, ?_⟩
   have : ∀ c : Check, True → c.holds P (.pair (.data 0) (.sig 1 (approval .publish JH))) inpH' := by
     run_checks
   exact goodRun this
 
-/-- The same run as a module run (private interface, salt `42`), and one that declares
-`3 = Real.pi` instead of `Real.pi = 3`. -/
+/-- The same run as a module run (private interface, salt `42`), and one that declares and
+exports another theorem under another name: `2 : 3 = Real.pi`, not `1 : Real.pi = 3`. -/
 def inpM : Input := { inpH with isPublic := false, salt := 42 }
-def thmB : Decl := thm 1 (.num 3) (.const 100)
-def inpM' : Input := { inpM with user := [thmB], iface := [thmB].map meaning }
+def thmB : Decl := thm 2 (.num 3) (.const 100)
+def inpM' : Input :=
+  { inpM with user := [thmB], exports := [2], iface := [thmB].map meaning }
 
-/-- **Hiding is not vacuous**: `inpM` and `inpM'` are sealed under `leafSalt 42 0` (they
-differ only in leaf `0`, whose entries differ), and both are runs of the good image `7`
-that pass every check. -/
-theorem honest_sealed : Sealed 42 0 inpM inpM' ∧ meaning thm1 ≠ meaning thmB ∧
+/-- **Hiding is not vacuous**: `inpM` and `inpM'` agree but for the leaf sealed under
+`leafSalt 42 0`, whose names and statements differ, and both are runs of the good image
+`7` that pass every check. -/
+theorem honest_sealed : Sealed 42 [0] inpM inpM' ∧ meaning thm1 ≠ meaning thmB ∧
     (guest P Good0).Run 7 (.pair (.data 0) (.data 0)) inpM (.jr (out P inpM)) ∧
     (guest P Good0).Run 7 (.pair (.data 0) (.data 0)) inpM' (.jr (out P inpM')) := by
-  refine ⟨⟨⟨rfl, rfl, by decide, fun n hn ↦ ?_⟩, rfl, rfl⟩, by decide, goodRun ?_, goodRun ?_⟩
-  · match n, hn with
-    | n + 1, _ => rfl
+  refine ⟨⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, by decide⟩, by decide, goodRun ?_, goodRun ?_⟩
   all_goals run_checks
 
 /-- **Completeness is not vacuous**: the honest receipt is admitted (every check but

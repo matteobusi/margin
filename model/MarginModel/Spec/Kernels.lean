@@ -13,10 +13,10 @@ every kernel the receipt lists. Here is what that means for Margin:
 * a receipt claims (`claims`) the entries its interface root commits to, read as a reader
   reads them.
 
-And the other parameters of layer 1 that are about inputs and journals: inputs that
-differ only in proofs (`SameShape`); inputs sealed under a leaf's key (`Sealed`: they
-differ only in that leaf of a module run); and what a journal shows to someone without
-that key (`blind`: the journal, with that leaf taken out of its root; A3).
+And the other parameters of layer 1 that are about inputs and journals: runs that show
+the same (`SameView`); runs that show the same but for sealed leaves (`Sealed`); and what
+a journal shows to someone without some leaves' keys (`blind`: the journal, with those
+leaves taken out of its roots; A3).
 
 `Proofs/Checked.lean` proves that runs of Margin's guest claim only checked statements,
 and that checked statements are true under the assumptions (`checked_true`).
@@ -73,7 +73,9 @@ declaration `d` of the module, with proof `p` (its body), read as `M`, where:
   name only if the environment declares it;
 * the context is well scoped (K1); the module has no axiom and only safe declarations
   (K4); `d` records the axioms of what it mentions, all allowed;
-* each context entry with allowed axioms, read as `M`, is in `ctx`. -/
+* each context entry with allowed axioms, read as `M`, is in `ctx`. (So a context entry
+  with other axioms, say an environment lemma that uses `sorryAx`, is not in `ctx`: `d`
+  does not mention it, and A7 says that a sound kernel's answer does not rest on it.) -/
 def kernels (P : Params σ) : Abstract.Kernels where
   Id := Kernel
   Stmt := Stmt σ
@@ -108,40 +110,53 @@ noncomputable def claims (P : Params σ) (i : Image) (J : Journal) : List (Stmt 
     (ifaceOf P J).map (close P J.env (readerMeaning P J.env (ifaceOf P J)))
   else []
 
-/-- A declaration without its proof: its entry (`meaning` drops a theorem's proof), and
-whether it is an axiom and safe. -/
-def Decl.shape (d : Decl σ) : Entry σ × Bool × Bool := (meaning d, d.isAxiom, d.safe)
+/-! ## What a receipt shows, and what it keeps private -/
 
-/-- **Inputs of the same shape**: they differ only in the proofs of their module's
-theorems. -/
-def SameShape {P : Params σ} (inp inp' : Input P) : Prop :=
-  ({ inp with user := [] } : Input P) = { inp' with user := [] } ∧
-    inp.user.map Decl.shape = inp'.user.map Decl.shape
+/-- Runs `inp` and `inp'` show the same, but perhaps for their leaves and `uses`: the same
+image, environment, owner, module name and purpose, as many leaves, and the same kernels
+in their journals. -/
+def SameFrame {P : Params σ} (inp inp' : Input P) : Prop :=
+  inp.self = inp'.self ∧ inp.env = inp'.env ∧ inp.owner = inp'.owner ∧
+    inp.module = inp'.module ∧ inp.isPublic = inp'.isPublic ∧
+    inp.iface.length = inp'.iface.length ∧ (out P inp).kernels = (out P inp').kernels
 
-/-- `LeafOnly k inp inp'`: two inputs that differ only in leaf `k` of their interface,
-and in their declarations (the one leaf `k` comes from, and every proof). -/
-def LeafOnly {P : Params σ} (k : ℕ) (inp inp' : Input P) : Prop :=
-  ({ inp with user := [], iface := [] } : Input P) = { inp' with user := [], iface := [] } ∧
-    inp.iface.length = inp'.iface.length ∧ k < inp.iface.length ∧
-    ∀ n, n ≠ k → inp.iface[n]? = inp'.iface[n]?
+/-- **Runs with the same view** show the same, leaves and `uses` included. Everything else
+is private, and may differ: the proofs, the declarations that are not in the interface
+(private lemmas), what the run opens of the environment and of its dependencies, and
+its dependencies themselves, as far as `uses` does not name them (modules of the same
+owner). -/
+def SameView {P : Params σ} (inp inp' : Input P) : Prop :=
+  SameFrame inp inp' ∧ (out P inp).uses = (out P inp').uses ∧
+    ifaceLeaves P inp = ifaceLeaves P inp'
 
-/-- **Sealed under `leafSalt m k`**: two module runs with salt `m` whose inputs differ
-only in leaf `k`. -/
-def Sealed {P : Params σ} (m k : ℕ) (inp inp' : Input P) : Prop :=
-  LeafOnly k inp inp' ∧ inp.isPublic = false ∧ inp.salt = m
+/-- The leaves without those salted with a key `leafSalt m k`, `k ∈ ks`. -/
+def unsealed (P : Params σ) (m : ℕ) (ks : List ℕ) (ls : List (Leaf σ)) : List (Leaf σ) :=
+  ls.filter fun
+    | .pub _ => true
+    | .priv h _ => h ∉ ks.map (P.leafSalt m)
 
-/-- The leaves a root commits (any, if none). -/
-noncomputable def leavesOf (P : Params σ) (J : Journal) : List (Leaf σ) :=
-  open Classical in
-  if h : ∃ ls : List (Leaf σ), P.C.commit ls = J.iface then h.choose else []
+open Classical in
+/-- What an interface root shows to someone without the keys `leafSalt m k`, `k ∈ ks`: the
+root of the other leaves. -/
+noncomputable def blindRoot (P : Params σ) (m : ℕ) (ks : List ℕ) (h : Hash) : Hash :=
+  if hex : ∃ ls : List (Leaf σ), P.C.commit ls = h then P.C.commit (unsealed P m ks hex.choose)
+  else h
 
-/-- **What someone without the key `leafSalt m k` learns from journal `J`** (A3): `J`
-with leaf `k` taken out of its root, if that leaf is salted with that key. -/
-noncomputable def blind (P : Params σ) (m k : ℕ) (J : Journal) : Journal :=
-  open Classical in
-  match (leavesOf P J)[k]? with
-  | some (.priv h _) =>
-    if h = P.leafSalt m k then { J with iface := P.C.commit ((leavesOf P J).eraseIdx k) } else J
-  | _ => J
+/-- **What journal `J` shows to someone without the keys `leafSalt m k`, `k ∈ ks`** (A3):
+`J`, with the leaves under those keys taken out of every root in it: its own, and those
+of the modules it uses. -/
+noncomputable def blind (P : Params σ) (m : ℕ) (ks : List ℕ) (J : Journal) : Journal :=
+  { J with
+    iface := blindRoot P m ks J.iface
+    uses := J.uses.map fun u ↦ (blindRoot P m ks u.1, u.2) }
+
+/-- **Runs that agree but for sealed leaves**: they show the same, but for leaves salted
+with a key `leafSalt m k`, `k ∈ ks`, in their own interface or in that of a module they
+use. The sealed leaves may differ in everything, names included. -/
+def Sealed {P : Params σ} (m : ℕ) (ks : List ℕ) (inp inp' : Input P) : Prop :=
+  SameFrame inp inp' ∧
+    (out P inp).uses.map (fun u ↦ (blindRoot P m ks u.1, u.2)) =
+      (out P inp').uses.map (fun u ↦ (blindRoot P m ks u.1, u.2)) ∧
+    unsealed P m ks (ifaceLeaves P inp) = unsealed P m ks (ifaceLeaves P inp')
 
 end MarginModel

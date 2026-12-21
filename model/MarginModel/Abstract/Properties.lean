@@ -7,26 +7,29 @@ as steps of proofs, not as guarantees.
 
 For every refinement (`Refinement`, in `Protocol.lean`) and every execution:
 
-* **P1 Soundness** (`Refinement.soundness`): if a verifier accepts a receipt it received, it is
-  shown exactly what the receipt claims, and every statement of it was checked by every
-  kernel the receipt lists, from the receipt's base.
+* **P1 Soundness** (`Refinement.soundness`): if a verifier accepts a receipt it received,
+  the receipt is of a good image and lists a kernel; the verifier is shown exactly what
+  the receipt claims; and every kernel the receipt lists checked every statement of it,
+  from the receipt's base.
 * **P2 Truth** (`Refinement.truth`): so, if one of these kernels is sound and the base is
   true, every statement shown is true, for any notion of truth.
 * **P3 Approval** (`Refinement.approval`): the receipt's owner approved publishing it, and
   every owner whose modules it says it uses approved citing them, unless compromised.
 * **P4 Attribution** (`Refinement.attribution`): every owner whose journal is in the
-  receipt's tree is named by the receipt.
+  receipt's tree is named by the receipt. (An owner is what a journal says; P3 is what
+  makes the named ones real.)
 * **P5 Completeness** (`Refinement.completeness`): a verifier accepts
   every receipt of a run of a good image that it admits, shown all it claims.
-* **P6 Zero knowledge** (`Refinement.zero_knowledge`): a good image's journal does not
-  depend on the proofs in its private input. So an honest prover sends the same message
-  whatever proofs it used: no execution can tell them apart.
-* **P7 Hiding** (`Refinement.hiding`): content sealed under a key that is never opened
-  does not change what anyone without the key learns (with A3).
+* **P6 Zero knowledge** (`Refinement.zero_knowledge`): an honest prover sends the same
+  message for all private inputs with the same view (`SameView`): whatever its proofs, no
+  execution can tell them apart.
+* **P7 Hiding** (`Refinement.hiding`): two runs that agree but for parts sealed under some
+  keys commit journals that are the same without those keys (`blind`); and a key that is
+  never opened is never seen. That the runs then look the same to everyone is A3. (It
+  says nothing about hiding a part from some, once it is opened to others.)
 * **Refinement keeps P1–P7** (`Refinement.restrict`): a layer with fewer runs and fewer
   acceptances than a refinement, which accepts what it admits, is a refinement, with the
-  same claims, kernels, owners, shapes and seals; so all of the above hold for it too.
-
+  same claims, kernels, owners, views and seals; so all of the above hold for it too.
 * **P8 Composition** (`Properties.receipts_valid`): every receipt seen of a good image
   was made by a tree of runs, on authentic signatures.
 
@@ -49,22 +52,24 @@ variable {J L I : Type} [DecidableEq J] [DecidableEq L] {G : Guest J L I} {Good 
 
 /-! ## The goal -/
 
-/-- **P1 Soundness.** In every execution, if a verifier accepts a receipt it received, every
-statement it is shown was checked by every kernel the receipt lists, from the receipt's
-base.
+/-- **P1 Soundness.** In every execution, if a verifier accepts a receipt it received: the
+image is good; the receipt lists at least one kernel; the verifier is shown exactly the
+statements the receipt claims; and every kernel the receipt lists checked each of them,
+from the receipt's base.
 
 Why: the signatures it received are authentic (A2), so it accepts only statements that a
-receipt of a good image claims (`accepts`); a receipt of a good image that is seen was
+receipt of a good image claims (`accepts_claims`); a receipt of a good image that is seen was
 made by a tree of runs (A1, `receipts_valid`); and such a receipt claims only checked
-statements (`checked`). -/
+statements (`claims_checked`). -/
 theorem Refinement.soundness (R : Refinement G Good KP Ap K A) (hE : Execution G Good KP Ap B)
     {a : A} {shown : List K.Stmt} {sigs : Msg J L} {i : Image} {j : J}
     (received : Received B sigs i j) (hacc : R.Accepts a shown sigs i j) :
-    ∀ s ∈ shown, ∀ k ∈ R.kernels j, Checked K k (R.base j) s := by
-  obtain ⟨hG, hclaims⟩ := R.accepts_claims (received_authentic hE received) hacc
+    Good i ∧ R.kernels j ≠ [] ∧ shown = R.claims i j ∧
+      ∀ s ∈ shown, ∀ k ∈ R.kernels j, Checked K k (R.base j) s := by
+  obtain ⟨hG, hne, hclaims⟩ := R.accepts_claims (received_authentic hE received) hacc
   obtain ⟨_, hn⟩ := received
   have hv := receipt_valid hE.1 hE.2 i _ hn (.jr j) (sub_refl _)
-  exact fun s hs ↦ R.claims_checked hG hv s (hclaims ▸ hs)
+  exact ⟨hG, hne, hclaims, fun s hs ↦ R.claims_checked hG hv s (hclaims ▸ hs)⟩
 
 /-- **P2 Truth.** In every execution, if a verifier accepts a receipt it received, every
 statement it is shown holds, for any notion of truth `Holds` for which one kernel the
@@ -75,7 +80,7 @@ theorem Refinement.truth (R : Refinement G Good KP Ap K A) (hE : Execution G Goo
     (hk : ∃ k ∈ R.kernels j, K.Sound Holds k) (hb : ∀ b, R.base j b → Holds b) :
     ∀ s ∈ shown, Holds s := by
   obtain ⟨k, hkj, hks⟩ := hk
-  exact fun s hs ↦ (R.soundness hE received hacc s hs k hkj).holds hks hb
+  exact fun s hs ↦ ((R.soundness hE received hacc).2.2.2 s hs k hkj).holds hks hb
 
 /-- **P5 Completeness.** A verifier accepts every receipt of a run of a good image that it
 admits, shown all the receipt claims. So soundness is not had by accepting nothing.
@@ -90,7 +95,7 @@ journal is approved: its owner approved publishing it, and every owner whose mod
 says it uses approved citing them, unless compromised.
 
 Why: the signatures it received are authentic (A2) and the receipt is valid (A1,
-`receipts_valid`), so `approved` applies; the approvals are signatures, which only their
+`receipts_valid`), so `accepts_approved` applies; the approvals are signatures, which only their
 owners make (A2). -/
 theorem Refinement.approval (R : Refinement G Good KP Ap K A) (hE : Execution G Good KP Ap B)
     {a : A} {shown : List K.Stmt} {sigs : Msg J L} {i : Image} {j : J}
@@ -101,53 +106,55 @@ theorem Refinement.approval (R : Refinement G Good KP Ap K A) (hE : Execution G 
   exact R.accepts_approved ha hacc (receipt_valid hE.1 hE.2 i _ hn (.jr j) (sub_refl _))
 
 /-- **P4 Attribution.** Every journal in the tree of a journal of a good image has its owner,
-and the owners of the modules it says it uses, among those the journal names. So no
-owner's work is used without being named. -/
+and the owners of the modules it says it uses, among those the journal names. An owner
+here is the one a journal names: anyone may run a good image on a module and name any
+owner, but a journal that names another owner is used only with that owner's approval
+(P3). -/
 theorem Refinement.attribution (R : Refinement G Good KP Ap K A) {i : Image} (hG : Good i)
     {j d : J} (h : InTree G i j d) : owners R.owner R.uses d ⊆ owners R.owner R.uses j := by
   induction h with
   | dep hr hd => exact R.run_names_deps hG hr _ hd
   | step _ _ ih ih' => exact fun a ha ↦ ih (ih' ha)
 
-/-- **P7 Hiding.** Two honest provers that run a good image on the same received witness,
-with private inputs that differ only in content sealed under the key `sealKey m k`,
-send receipts whose journals have the same `blind m k`. In an execution in which no
-owner opens that key, nobody sees it. With A3, the two runs look the same to everyone
-in the execution, the attacker included.
+/-- **P7 Hiding.** Two facts. Two runs of a good image, with private inputs that agree but
+for parts sealed under the keys `sealKey m k`, `k ∈ ks`, commit journals with the same
+`blind m ks`. And in an execution in which no owner opens those keys, nobody sees them.
 
-Zero knowledge is the case of a key that no one ever opens, and a `blind` that forgets
-nothing. -/
+With A3 (without the keys, a journal shows only its `blind`), the two runs look the
+same to everyone in such an execution, the attacker included. The witnesses may differ:
+the runs may use different receipts. -/
 theorem Refinement.hiding (R : Refinement G Good KP Ap K A) (hE : Execution G Good KP Ap B)
-    {img : Image} (hG : Good img) {r x : Msg J L} {inp inp' : I} {j j' : J} {m k : ℕ}
-    (hr : G.Run img (.pair r x) inp (.jr j)) (hr' : G.Run img (.pair r x) inp' (.jr j'))
-    (hs : R.Sealed m k inp inp')
-    (hclosed : ∀ n, (⟨(n, [⊕ .sealKey m k]), 0⟩ : Node (Strand J L)) ∉ B) :
-    R.blind m k j = R.blind m k j' ∧ ¬ Seen B (.sealKey m k) :=
-  ⟨R.sealed_blind hG hr hr' hs, fun ⟨_, hn, h⟩ ↦
-    let ⟨n, hn'⟩ := sealKey_opened hE.1 hE.2 hn h; hclosed n hn'⟩
+    {img : Image} (hG : Good img) {w w' : Msg J L} {inp inp' : I} {j j' : J} {m : ℕ} {ks : List ℕ}
+    (hr : G.Run img w inp (.jr j)) (hr' : G.Run img w' inp' (.jr j'))
+    (hs : R.Sealed m ks inp inp')
+    (hclosed : ∀ k ∈ ks, ∀ n, (⟨(n, [⊕ .sealKey m k]), 0⟩ : Node (Strand J L)) ∉ B) :
+    R.blind m ks j = R.blind m ks j' ∧ ∀ k ∈ ks, ¬ Seen B (.sealKey m k) :=
+  ⟨R.sealed_blind hG hr hr' hs, fun k hk ⟨_, hn, h⟩ ↦
+    let ⟨n, hn'⟩ := sealKey_opened hE.1 hE.2 hn h; hclosed k hk n hn'⟩
 
-/-- **P6 Zero knowledge.** An honest prover that runs a good image sends the same strand
-for private inputs of the same shape: inputs that differ only in their proofs. So every
-execution with one is an execution with the other, and no participant, the attacker
-included, can tell which proofs it used.
+/-- **P6 Zero knowledge.** An honest prover that runs a good image, having received `r`,
+is the same strand for private inputs with the same view (`SameView`), whatever proofs
+they hold, and whatever approvals `x`, `x'` it was given. So every execution with one is
+an execution with the other, and no participant, the attacker included, can tell which
+it used.
 
 This is about the protocol: that receipts show only their journal is A1. -/
 theorem Refinement.zero_knowledge (R : Refinement G Good KP Ap K A) {img : Image} (hG : Good img)
-    {r x : Msg J L} {inp inp' : I} {j j' : Msg J L} (n : ℕ)
-    (hr : G.Run img (.pair r x) inp j) (hr' : G.Run img (.pair r x) inp' j')
-    (hs : R.SameShape inp inp') :
+    {r x x' : Msg J L} {inp inp' : I} {j j' : Msg J L} (n : ℕ)
+    (hr : G.Run img (.pair r x) inp j) (hr' : G.Run img (.pair r x') inp' j')
+    (hs : R.SameView inp inp') :
     ((n, [⊖ r, ⊕ .zk img j]) : Strand J L) = (n, [⊖ r, ⊕ .zk img j']) := by
   rw [R.proof_free hG hr hr' hs]
 
 /-- **Refinement keeps the goal.** A guest `G'` that runs only as `G` does (its private
 inputs read by `g`), and a verifier `Accepts'` that accepts only what `R`'s does (its
 inputs read by `f`), and accepts what it admits (`Admits'`), give a refinement, with the
-same claims and kernels, and the same shapes (through `g`). So soundness, truth,
-completeness and zero knowledge hold for them.
+same claims, kernels and owners, and the same views and seals (through `g`). So P1–P7
+hold for them.
 
 Completeness is the one fact a lower layer proves again: its verifier is new.
 
-Zero knowledge carries over because it compares two runs of the same guest: a guest
+Zero knowledge and hiding carry over because they compare two runs of the same guest: a guest
 with fewer runs has fewer pairs to compare. -/
 def Refinement.restrict (R : Refinement G Good KP Ap K A) {I' : Type} {G' : Guest J L I'}
     {A' : Type} (g : I' → I) (f : A' → A) (Accepts' : A' → List K.Stmt → Msg J L → Image → J → Prop)
@@ -165,8 +172,8 @@ def Refinement.restrict (R : Refinement G Good KP Ap K A) {I' : Type} {G' : Gues
   owner := R.owner
   uses := R.uses
   Admits := Admits'
-  SameShape x x' := R.SameShape (g x) (g x')
-  Sealed m k x x' := R.Sealed m k (g x) (g x')
+  SameView x x' := R.SameView (g x) (g x')
+  Sealed m ks x x' := R.Sealed m ks (g x) (g x')
   blind := R.blind
   accepts_claims ha hacc := R.accepts_claims ha (accepts _ _ _ _ _ hacc)
   accepts_approved ha hacc hv := R.accepts_approved ha (accepts _ _ _ _ _ hacc) (hv.mono runs)
@@ -199,8 +206,8 @@ theorem received_authentic (hE : Execution G Good KP Ap B) (sigs : Msg J L) (i :
 
 /-! ## Other properties: receipts and openings -/
 
-/-- **P8 Composition: receipts are valid.** Every receipt seen in an execution, for any image, is valid:
-a tree of runs of that image made it, on authentic signatures. Or the image is not good:
+/-- **P8 Composition: receipts are valid.** Every receipt seen in an execution, for any
+image, is valid: a tree of runs of that image made it, on authentic signatures. Or the image is not good:
 the attacker made it. -/
 theorem receipts_valid (hE : Execution G Good KP Ap B) (i : Image) (j : Msg J L)
     (hs : Seen B (.zk i j)) : Valid G Good KP Ap i j :=

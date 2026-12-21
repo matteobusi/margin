@@ -32,15 +32,18 @@ def K0 : Kernels P where
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
     exact fun _ ↦ ⟨WellScoped.of_decide h.1, h.2⟩
 
+/-- The toy hashes of names. -/
+def nh0 : NameHash Toy := ⟨Hash.mk, fun m n ↦ ⟨Nat.pair m n⟩⟩
+
 /-- The honest witness: the owner's approval of `JH`. -/
 def wH : Msg := .pair (.data 0) (.sig 1 (approval .publish JH))
 
-example : run P K0 Hash.mk wH { inpH with iface := [] } = .ok JH := by decide +kernel
+example : run P K0 nh0 wH { inpH with iface := [] } = .ok JH := by decide +kernel
 
-example : run P K0 Hash.mk wH { inpH with user := [defn 100 (.num 4)], exports := [100] } =
+example : run P K0 nh0 wH { inpH with user := [defn 100 (.num 4)], exports := [100] } =
     .error .fresh := by decide +kernel
 
-example : run P K0 Hash.mk wH { inpH with exports := [1, 2] } = .error .exportsIn := by
+example : run P K0 nh0 wH { inpH with exports := [1, 2] } = .error .exportsIn := by
   decide +kernel
 
 end MarginModel.Sanity

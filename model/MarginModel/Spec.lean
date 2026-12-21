@@ -1,12 +1,12 @@
 /-
 # Layer 2: Margin's protocol
 
-Layer 1's parameters, filled in for Margin, and the proofs of its three facts.
+Layer 1's parameters, filled in for Margin, and the proofs of its seven facts.
 
-**To trust the result**, read `Spec/Refinement.lean`: what Margin's kernels, claims,
-verifier and shapes are (`margin`), and what soundness then gives a reader
-(`ShownTrue`, `shown_true`). Then the definitions they use: the kernels and claims
-(`Spec/Kernels.lean`), and the assumptions (`Spec/Meaning.lean`).
+**To trust the result**, read one statement, `margin_fills` (`Spec/Refinement.lean`):
+what layer 1's words mean for Margin. The definitions it names are in
+`Spec/Kernels.lean`. Then `ShownTrue`, what soundness gives a reader, and the
+assumptions it rests on (`Assumptions`, `Spec/Meaning.lean`).
 
 To read all of layer 2, in this order:
 
@@ -19,23 +19,22 @@ To read all of layer 2, in this order:
 4. `Spec/Meaning.lean`: what statements mean (A8), kernels (A7), correct
    environments, and what an accepted receipt gives (`Accepted`).
 5. `Spec/Kernels.lean`: layer 1's kernels for Margin: statements read in an
-   environment, what a kernel accepts, the base, what a receipt claims, inputs of the
-   same shape.
+   environment, what a kernel accepts, the base, what a receipt claims, what a run
+   shows and what it keeps private.
 6. `Spec/Refinement.lean`: **the link to layer 1** (`margin`), and what soundness gives
    a reader (`shown_true`).
-7. `Spec/Properties.lean`: what layer 1's guarantees give for Margin, steps of the
-   proofs, and checks of the design.
+7. `Spec/Steps.lean`: steps of the proofs, and checks of the design.
 
 The proofs (`Spec/Proofs/`):
 
 * Margin's image keeps `GoodTree` (`guest_preserves`, `Proofs/Tree.lean`);
 * so a valid receipt of a good image claims only statements that every kernel it lists
-  checked (`margin_claims_checked`, `Proofs/Checked.lean`), and its journal is the same whatever
-  the proofs (`margin_proof_free`);
+  checked (`margin_claims_checked`, `Proofs/Checked.lean`), and its journal depends
+  only on what it is meant to show (`margin_proof_free`);
 * under A6, the verifier accepts only receipts of good images, shown exactly their
   claims (`margin_accepts_claims`), and only approved journals (from `GoodTree`); it accepts
   every run's receipt that it admits (`margin_admits_accepted`);
-* a run names the owners of its dependencies (`margin_run_names_deps`); a sealed leaf leaves
+* a run names the owners of its dependencies (`margin_run_names_deps`); sealed leaves leave
   the journal the same once blinded (`margin_sealed_blind`);
 * under A6, A7 and A8, sound kernels are sound in layer 1's sense (`kernels_sound`) and
   the base is true (`envBase_true`), so checked statements are true (`checked_true`).

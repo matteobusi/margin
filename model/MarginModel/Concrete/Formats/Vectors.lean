@@ -83,6 +83,11 @@ example (a b c d e f g : Digest) : root sha [a, b, c, d, e, f, g] =
 example : leafSalt sha (dg 7) 2 = sha ([13] ++ ascii "ce1/leaf-salt" ++ rep 32 7 ++ [2, 0, 0, 0]) := by
   unfold leafSalt hashOf hashIn; congr 1; decide +kernel
 
+-- What a private leaf is sorted by: the run's salt, then the name's hash.
+example : leafOrder sha (dg 7) (dg 1) =
+    sha ([14] ++ ascii "ce1/leaf-order" ++ rep 32 7 ++ rep 32 1) := by
+  unfold leafOrder hashOf hashIn; congr 1; decide +kernel
+
 -- A name-tree leaf: the name's hash, then its declaration key's hash.
 example : nameLeafHash sha (dg 1, dg 2) =
     sha ([17] ++ ascii "ce1/leaf/env-name" ++ rep 32 1 ++ rep 32 2) := by

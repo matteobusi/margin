@@ -18,6 +18,7 @@ open MarginModel
 -- Layers 2 and 3: the refinements, and the facts layer 1 requires of them
 #print axioms MarginModel.margin
 #print axioms MarginModel.marginNeeded
+#print axioms MarginModel.margin_fills
 #print axioms MarginModel.margin_accepts_claims
 #print axioms MarginModel.margin_run_names_deps
 #print axioms MarginModel.margin_admits_accepted
@@ -60,6 +61,8 @@ open MarginModel
 #print axioms Sanity.depApprovals_needed
 #print axioms Sanity.depsSameImage_needed
 #print axioms Sanity.signed_needed
+#print axioms Sanity.recent_needed
+#print axioms Sanity.configOK_needed
 #print axioms Sanity.imageListed_needed
 #print axioms Sanity.isPublic_needed
 #print axioms Sanity.selfId_needed

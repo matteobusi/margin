@@ -223,8 +223,8 @@ guest) runs every check. -/
 def guest (P : Params σ) (Good : Image → Prop) : Guest (Input P) := guestWith P Good fun _ ↦ True
 
 /-- The checks the properties need. The others (`depsPrivate`, `depsUsed`, `exportsIn`,
-`coneEnv`, `kernelsNonempty`) are not needed in the model: `Properties.lean` proves the
-properties for an image that skips them. -/
+`coneEnv`, `kernelsNonempty`) are not needed in the model: `marginNeeded` is a refinement for an
+image that skips them. -/
 abbrev Check.Needed (c : Check) : Prop :=
   c ∉ [Check.depsPrivate, .depsUsed, .exportsIn, .coneEnv, .kernelsNonempty]
 

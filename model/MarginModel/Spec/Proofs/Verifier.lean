@@ -18,14 +18,15 @@ variable {P : Params σ} {S : Semantics σ} {Good : Image → Prop} {GoodEnv : H
 
 /-- The entries a verifier trusts are correct: its pinned ones by A6, and the manifest's,
 if it uses it, because Margin's uncompromised list key signed it (its signatures are
-authentic). -/
+authentic) and it is recent enough. -/
 theorem trusted_ok {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
     {L : TrustLists} {sigs : Msg} (hauth : Authentic KP Ap sigs)
-    (hsig : V.useManifest = true → Msg.sig V.listKey (.lists L) ⊏ sigs) :
+    (hsig : V.useManifest = true → Msg.sig V.listKey (.lists L) ⊏ sigs)
+    (hrec : V.useManifest = true → V.minSeq ≤ L.sequence) :
     ListOK Good GoodEnv V.format ⟨0, 0, V.images L, V.envs L⟩ := by
   obtain ⟨hpin, hman⟩ := lists
   have hL : V.useManifest = true → ListOK Good GoodEnv V.format L := fun hu ↦
-    (hman hu).2 L (hauth _ _ (hsig hu) (hman hu).1)
+    (hman hu).2 L (hauth _ _ (hsig hu) (hman hu).1) (hrec hu)
   constructor
   · intro c hc hst hf
     simp only [Policy.images, List.mem_append] at hc
@@ -48,7 +49,7 @@ theorem accepts_good {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
     {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)}
     (hauth : Authentic KP Ap sigs)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) : Good i := by
-  have hok := trusted_ok lists hauth (hacc .signed (by decide))
+  have hok := trusted_ok lists hauth (hacc .signed (by decide)) (hacc .recent (by decide))
   have hfmt := hacc .formats (by decide)
   obtain ⟨⟨c, hck, hci, hst⟩, -⟩ := hacc .imageListed (by decide)
   exact hci ▸ hok.1 _ hck hst (hfmt.1 _ hck hci)
@@ -59,7 +60,7 @@ theorem accepts_goodEnv {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
     {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)}
     (hauth : Authentic KP Ap sigs)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) : GoodEnv J.env := by
-  have hok := trusted_ok lists hauth (hacc .signed (by decide))
+  have hok := trusted_ok lists hauth (hacc .signed (by decide)) (hacc .recent (by decide))
   have hfmt := hacc .formats (by decide)
   obtain ⟨⟨e, hel, he, hest, -⟩, -⟩ := hacc .envListed (by decide)
   exact he ▸ hok.2 _ hel hest (hfmt.2 _ hel he)
@@ -73,7 +74,7 @@ theorem accepted_of_inv (hrun : ∀ c : Check, c.Needed → run c)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown)
     (hinv : GoodTree P run KP Ap i (.jr J)) :
     Accepted ⟨P, Good, GoodEnv, KP, Ap, V⟩ i J shown := by
-  have hok := trusted_ok lists hauth (hacc .signed (by decide))
+  have hok := trusted_ok lists hauth (hacc .signed (by decide)) (hacc .recent (by decide))
   have hfmt := hacc .formats (by decide)
   have hG : Good i := accepts_good lists hauth hacc
   obtain ⟨⟨e, hel, he, hest, -⟩, -⟩ := hacc .envListed (by decide)

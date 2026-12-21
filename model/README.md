@@ -10,9 +10,10 @@ The protocol is modelled as a *strand space*: every participant, the attacker in
 is a list of messages it sends and receives, and an *execution* is any way of putting
 them together in which every message received was sent. For every execution:
 
-> **Soundness.** If a verifier accepts a receipt that it received, it is shown exactly
-> the statements the receipt claims, and each was checked by every kernel the receipt
-> lists: a finite tree of kernel acceptances leads down to the environment.
+> **Soundness.** If a verifier accepts a receipt that it received, the receipt is of
+> Margin's image and lists a kernel; the verifier is shown exactly the statements the
+> receipt claims; and each was checked by every kernel the receipt lists: a finite tree
+> of kernel acceptances leads down to the environment.
 >
 > **Truth.** So, if one of those kernels is sound and the environment is true, each
 > statement shown is true.
@@ -27,39 +28,40 @@ them together in which every message received was sent. For every execution:
 > admits (it trusts the image and the environment, and the receipt is public), shown
 > all that the receipt claims. So soundness is not had by accepting nothing.
 >
-> **Zero knowledge.** An honest prover sends the same message whatever proofs it used:
-> a receipt's journal does not depend on them.
+> **Zero knowledge.** An honest prover sends the same message for all the runs with the
+> same view: the same statements, kernels, environment and owners. So nothing else shows:
+> not its proofs, its private lemmas, or what it opened of the environment.
 >
-> **Hiding.** A private leaf whose owner never opened it does not change what anyone
-> else learns (with A3, a hiding hash).
+> **Hiding.** Two runs that agree but for some private leaves, whatever these say, commit
+> journals that differ only under the leaves' keys, and a key that is never opened is
+> never seen. (With A3, a hiding hash, nobody can then tell the runs apart.)
 
 All are stated in layer 1, over abstract kernels and journals, and hold for every layer
 below, as a more concrete layer keeps them. For Margin (layer 2), under its assumptions,
 "sound kernel" and "true environment" hold, so the shown statements are true, read as a
 reader reads them.
 
-The attacker controls the network, has the keys of compromised principals and runs any
-image except Margin's builds, on any proofs it knows. It cannot break signatures or
+The attacker controls the network, has the keys of compromised principals, runs any image,
+Margin's included, on any private input, and makes receipts of its own images at will. It cannot break signatures or
 zero-knowledge proofs (A1, A2).
 
 ## How to check it
 
-Lean checks every proof. A reader checks only what the theorems say:
+Lean checks every proof. A reader checks only what the theorems say: layer 1, then one
+statement of layer 2 and the definitions it names.
 
 1. **The contract**: `MarginModel/Abstract/Protocol.lean` (the participants, the
    attacker, the kernels, and what a layer must give: `Refinement`), and the goal at the
    top of `Abstract/Properties.lean`: P1–P8 (`Refinement.soundness`, `.truth`,
    `.approval`, `.attribution`, `.completeness`, `.zero_knowledge`, `.hiding`, and
    `Properties.receipts_valid`), and `Refinement.restrict`.
-2. **What layer 2 fills in**: `margin` in `Spec/Refinement.lean` and the definitions it
-   uses in `Spec/Kernels.lean`: what a kernel accepts (`kernels`), the base (`envBase`),
-   what a receipt claims (`claims`), owners and uses (`J.owner`, `J.uses`), which
-   receipts the verifier admits (every check but `allLeaves`), inputs that differ only
-   in proofs (`SameShape`) or in one sealed leaf (`Sealed`), and what a journal shows
-   without a leaf's key (`blind`). A layer could make the goal trivial with a base of
-   every statement, no uses, a verifier that admits nothing, inputs of one shape, or a
-   `blind` that forgets everything: these definitions are what the goal means for
-   Margin.
+2. **What layer 1's words mean for Margin**: one statement, `margin_fills`
+   (`Spec/Refinement.lean`), and the definitions it names, in `Spec/Kernels.lean`: what a
+   kernel accepts (`kernels`), the base (`envBase`), what a receipt claims (`claims`),
+   what runs show (`SameView`), and what they show without some leaves' keys (`Sealed`,
+   `blind`). A layer could make the goal trivial with a base of every statement, no uses,
+   a verifier that admits nothing, runs that never have the same view, or a `blind` that
+   forgets everything: Lean cannot see that, so these definitions are worth the reading.
 3. **What "true" means**: `ShownTrue` and `shown_true` (`Spec/Refinement.lean`), and
    the assumptions they use (`Assumptions`, `Spec/Meaning.lean`). The assumptions are
    the trust base; the table "Assumptions" below says who guarantees each.
@@ -67,7 +69,7 @@ Lean checks every proof. A reader checks only what the theorems say:
 
    ```lean
    margin X lists : Refinement (guest X.P X.Good) X.Good X.KP X.Ap (kernels X.P) TrustLists
-   Algorithms.implementation X K nh hH lists :
+   Algorithms.implementation X K nh hH lists :  -- nh.name is the hash of names
      Refinement (image X.P K nh X.Good) X.Good X.KP X.Ap (kernels X.P) AInput
    ```
 
@@ -92,15 +94,16 @@ trusted").
 | 3, concrete | each role as a function that runs (`Algorithms/`), the bytes (`Formats/`), links between them (`Link/`); the refinement (`Algorithms.implementation`) | `Concrete/` |
 
 A layer fixes layer 1's parameters (journals, private inputs, kernels, what receipts
-claim, owners and uses, what the verifier accepts and admits, which inputs differ only in
-proofs or in a sealed part, what a journal shows without a key) and proves seven facts,
-each about one role alone: the verifier accepts only receipts of good images, shown
+claim, owners and uses, what the verifier accepts and admits, which runs differ only in
+what is private or in sealed parts, what a journal shows without some keys) and proves
+seven facts, each about one role alone: the verifier accepts only receipts of good images
+that list a kernel, shown
 exactly their claims (`accepts_claims`), and only approved journals of valid receipts
 (`accepts_approved`); a run names the owners of its dependencies (`run_names_deps`);
 the verifier accepts what it admits (`admits_accepted`); a tree of runs of a good image
 claims only checked statements (`claims_checked`); a good image's journal does not
-depend on proofs (`proof_free`), and is the same once blinded whatever a sealed part
-holds (`sealed_blind`). Layer 1 proves the goal from them, for every execution. Layer 2
+depend on what is private (`proof_free`), and is the same once blinded whatever the sealed
+parts hold (`sealed_blind`). Layer 1 proves the goal from them, for every execution. Layer 2
 proves `claims_checked` and `accepts_approved` with an invariant of its guest (`GoodTree`: a
 journal comes from a good tree of runs); the invariant is a proof device, not part of
 the contract. Layer 3 refines layer 2 (`Refinement.restrict`): its image runs only as
@@ -113,8 +116,8 @@ layer 3.
 
 `MarginModel/Sanity/` shows that the properties are not vacuous: an honest execution
 that meets every hypothesis, an admitted receipt (`Sanity.honest_admitted`), two runs
-that differ only in their proofs (`Sanity.honest_zk`) or in one sealed leaf
-(`Sanity.honest_sealed`), and an attack for each check the properties need.
+with the same view but other proofs, private lemmas and openings (`Sanity.honest_zk`) or
+that agree but for one sealed leaf (`Sanity.honest_sealed`), and an attack for each check the properties need.
 
 ## Properties
 
@@ -125,15 +128,15 @@ how they meet layer 1's obligations, checks of the design, and steps of proofs.
 
 | | Property | Statement |
 |---|---|---|
-| P1 | `soundness` | a verifier that accepts a receipt it received is shown exactly the statements the receipt claims, each checked by every kernel the receipt lists, from the receipt's base |
+| P1 | `soundness` | a receipt that a verifier received and accepts is of a good image and lists a kernel; the verifier is shown exactly the statements the receipt claims, each checked by every kernel the receipt lists, from the receipt's base |
 | P2 | `truth` | so, for any notion of truth for which one listed kernel is sound and the base is true, every statement shown is true |
 | P3 | `approval` | the receipt's owner approved publishing it, and every owner it says it uses approved citing them (unless compromised) |
 | P4 | `attribution` | every owner whose journal is in the receipt's tree of runs is named by the receipt |
 | P5 | `completeness` | a verifier accepts every receipt of a run of a good image that it admits, shown all it claims |
-| P6 | `zero_knowledge` | an honest prover of a good image sends the same message for inputs that differ only in their proofs |
-| P7 | `hiding` | two honest runs on inputs that differ only in content sealed under a key give journals equal up to `blind`; if the key is never opened, nobody sees it. With A3, nobody without the key can tell them apart |
+| P6 | `zero_knowledge` | an honest prover of a good image sends the same message for inputs with the same view: whatever its proofs and what else is private |
+| P7 | `hiding` | two runs on inputs that agree but for parts sealed under some keys commit journals equal up to `blind`; keys that are never opened are never seen. With A3, nobody can then tell the runs apart |
 | P8 | `Properties.receipts_valid` | every seen receipt of a good image was made by a tree of runs (composition) |
-| | `restrict` | a guest with fewer runs and a verifier with fewer acceptances, which accepts what it admits, give a refinement with the same claims, kernels, owners, shapes and seals: P1–P7 carry over |
+| | `restrict` | a guest with fewer runs and a verifier with fewer acceptances, which accepts what it admits, give a refinement with the same claims, kernels, owners, views and seals: P1–P7 carry over |
 
 Layer 1 also proves, of every execution, the facts the guarantees rest on:
 `keys_secret`, `signatures_authentic`, `received_authentic` and
@@ -149,7 +152,7 @@ fresh seed per run).
 | `run_names_deps` | `margin_run_names_deps` | by `restrict` |
 | `admits_accepted` | `margin_admits_accepted` | `receipt_checks` (needs the hash of names injective) |
 | `claims_checked` | `margin_claims_checked` | by `restrict`: `image_refines` |
-| `proof_free` | `margin_proof_free` | by `restrict` (`withCone_sameShape`) |
+| `proof_free` | `margin_proof_free` | by `restrict` |
 | `sealed_blind` | `margin_sealed_blind` | by `restrict` |
 
 For Margin, under its assumptions, "a sound kernel" and "a true base" hold
@@ -162,8 +165,8 @@ layer 3).
 | Fact | What it shows |
 |---|---|
 | `Sanity/` attacks (table "What each check is for") | each check the guarantees need is necessary |
-| `Design.verifier_sound_needed_only`, `shown_true_needed` | the checks not needed (`depsPrivate`, `depsUsed`, `exportsIn`, `coneEnv`, `kernelsNonempty`, verifier `configOK`, `listsOK`, `kernelsListed`, `recent`) are not needed |
-| `Sanity.honest_*`, `toy_assumptions`, `lists_satisfiable` | the hypotheses can hold: an honest execution is accepted (`honest_accepted`) and admitted (`honest_admitted`); two runs differ only in proofs (`honest_zk`) or in one sealed leaf (`honest_sealed`); all assumptions hold together; A6 can hold for every configuration with correct pinned entries |
+| `Design.verifier_sound_needed_only`, `shown_true_needed` | the checks not needed (`depsPrivate`, `depsUsed`, `exportsIn`, `coneEnv`, `kernelsNonempty`, verifier `listsOK`, `kernelsListed`) are not needed |
+| `Sanity.honest_*`, `toy_assumptions`, `lists_satisfiable` | the hypotheses can hold: an honest execution is accepted (`honest_accepted`) and admitted (`honest_admitted`); two runs have the same view (`honest_zk`), or agree but for one sealed leaf (`honest_sealed`); all assumptions hold together; A6 can hold for every configuration with correct pinned entries |
 | `Algorithms.openLeaf_ok` | an owner's opening passes the citer's `openedOnRoot` |
 
 **Steps of proofs**, kept because they are useful to read: `verifier_sound` (what an
@@ -184,10 +187,10 @@ verifier's configuration); `shown_true` takes the assumptions bundled
 | Hypothesis | About | Guaranteed by | Can the verifier check it? |
 |---|---|---|---|
 | `Execution` | what principals can do (A1, A2) | cryptography, the roles | no |
-| A3, hiding (only for P7; not a Lean hypothesis) | someone without `sealKey m k` learns only `blind m k j` of a journal `j`; for Margin (`blind`), a root and audit paths show nothing of a leaf whose salt one lacks | the hash, salts of 32 random bytes, fresh for each run | no |
+| A3, hiding (only for P7; not a Lean hypothesis) | someone without the keys `sealKey m k`, `k ∈ ks`, learns only `blind m ks j` of a journal `j`, and a key shows neither the seed nor another key; for Margin, a root, the audit paths and places of other leaves, and their salts show nothing of a leaf whose salt one lacks | the hash, salts of 32 random bytes, fresh for each run | no |
 | A4, good images run the guest (`guest`, `image`) | Margin's image | Phase 2: the Rust code refines `image`, through Aeneas | no |
 | `Commitment` (A5), `HashLaws` (layer 3) | roots bind their leaves | SHA-256, with the domains of `Formats/` | no |
-| `TrustedLists` (A6) | Margin's list key and what it signs; the verifier's pinned entries | Margin (key kept secret, correct lists), or the verifier's operator, who recomputed the pinned entries (`--recheck`); non-vacuous (`lists_satisfiable`) | no: it can only recompute entries, which is pinning |
+| `TrustedLists` (A6) | Margin's list key and the lists it signs, from the verifier's `minSeq` on (older ones may be wrong); the verifier's pinned entries | Margin (key kept secret, correct lists), or the verifier's operator, who recomputed the pinned entries (`--recheck`); non-vacuous (`lists_satisfiable`) | no: it can only recompute entries, which is pinning |
 | `SoundPolicy` (A7) | which kernels are sound | the verifier's choice of policy | no: trust in kernels |
 | `KernelsSound` (A7) | kernels, statement-only openings included | kernel authors, reviews | no |
 | `Link/`: `ι` injective; no two declarations define a name (`hu`); the name tree lists every name (`hall`) and is strictly sorted (`hs`); a declaration defines a name | reading layer 2 off the bytes | CE (names are countable); A6 (for environment declarations, including a block with no types); the guest refuses a user block with no types | no: the guest checks only that an absence proof's neighbours are adjacent and bracket the name, not the tree's order or completeness |
@@ -220,6 +223,8 @@ name it has in `docs/protocol.md`.
 | `depApprovals` | a module of another owner is used without approval | `depApprovals_needed` |
 | `finalApproval` | a final receipt names an owner who never approved it | `finalApproval_needed` |
 | verifier `signed` | lists signed by a key other than Margin's accept the attacker's image | `signed_needed` |
+| verifier `configOK` | with an empty kernel policy, a receipt that lists no kernel is accepted (of an image that also skips `kernelsNonempty`) | `configOK_needed` |
+| verifier `recent` | an old list, signed before Margin knew that an image is bad, accepts it | `recent_needed` |
 | verifier `imageListed` | the attacker's image is accepted (by a verifier that also skips `kernelsListed`) | `imageListed_needed` |
 | verifier `isPublic` | a module receipt is accepted as a result | `isPublic_needed` |
 | verifier `selfId` | a final run that required the attacker's image of its dependencies is accepted | `selfId_needed` |
@@ -238,9 +243,9 @@ Not needed (`…_needed_only`):
   determined. It is not consent: a citer's `def w := L` puts a cited `L` in its cone;
 - `coneEnv`: implied by `coneClosed`, `axiomsOK` (every name a declaration mentions
   resolves) and `openedClosed`;
-- `kernelsNonempty`: implied by a sound policy (A7); the guest fails early with it;
-- verifier `kernelsListed`: implied by `imageListed`, A6 and A4;
-- verifier `recent`: the model has no time.
+- `kernelsNonempty`: implied by `configOK` and `policy`; the guest fails early with it;
+- verifier `listsOK`: makes a revocation mean one thing to every verifier;
+- verifier `kernelsListed`: implied by `imageListed`, A6 and A4.
 
 ## What is not modelled
 
@@ -249,8 +254,8 @@ Not needed (`…_needed_only`):
   Lean's included. What statements mean is a parameter too (any `Prop`-valued
   semantics), constrained by A7 and A8. Names are part of the syntax
   (`Syntax.Name`): layer 2 uses only their equality; layer 3 orders leaves and lists
-  axioms by their hash (`nh`, a parameter of layer 3), which honest runs need injective
-  on their names (A5).
+  axioms by their hash (`nh`, a parameter of layer 3; private leaves by a salted one),
+  which honest runs need injective on their names (A5).
   Declarations are definitions, theorems and axioms (refused in modules); a theorem means
   its statement. `Sanity/`
   uses a toy syntax (numbers, names and sums) and evaluates equations (`toySem`, local
@@ -263,8 +268,8 @@ Not needed (`…_needed_only`):
 - **Openings.** A dependency opening is an entry (`entry(d)`: a theorem's statement,
   anything else in full, with its kind), which is what its leaf commits: the kind cannot
   be changed, a definition cannot be opened without its body, and no leaf commits to a
-  proof. Environment declarations may be opened as statements only (`stmtOnly`); A7 is
-  part of A7, which holds over every completion of the kernels' reading (the toy
+  proof. Environment declarations may be opened as statements only (`stmtOnly`); their part
+  of A7 holds over every completion of the kernels' reading (the toy
   semantics satisfies it: `holds_mono`). Cones follow statements and definition values
   only, as in the design. An environment opening is the environment's declaration (or
   its statement); that the bytes give the kernels exactly that is
@@ -311,13 +316,21 @@ Not needed (`…_needed_only`):
   injective `ι` cannot follow hash order on all names). The trust lists' JSON is not in
   `Formats/`.
 - **Zero knowledge.** Proofs are in the private input, never in a message, and the goal
-  says a good image's journal does not depend on them. That a receipt shows only its
-  journal is A1.
-- **Hiding leaves.** That a root and its audit paths hide every leaf whose salt one
-  lacks is A3, an assumption on the hash, as A1 is on the proofs. A symbolic model can
-  only assume it. `hiding` proves the rest: the leaf is the only difference, and
-  its salt reaches only those it was opened to.
-- **The rest.** `note`; time, list expiry and rollback; revocation of owner keys.
+  says a good image's journal depends only on its view (`SameView`). That a receipt shows
+  only its journal is A1. P6 compares two runs that received the same messages: hiding
+  which receipts of its own modules a prover used needs those receipts kept private.
+- **Hiding leaves.** That a root, and the audit paths, places and salts of other leaves,
+  hide every leaf whose salt one lacks is A3, an assumption on the hash, as A1 is on the
+  proofs. A symbolic model can only assume it. `hiding` proves the rest: the sealed leaves
+  are the only difference, and a salt nobody opens is never seen. Not covered: a leaf
+  opened to some but not to others; a stolen or reused salt; and, in layer 3, whose
+  guest sorts private leaves by a salted hash, how a leaf's place changes with its name
+  (two runs are `Sealed` only if their leaves have the same places; that places show
+  nothing is A3).
+- **Lean's axiom sets.** That an environment records the axioms its declarations really use
+  is A6 in `docs/protocol.md`; no theorem here needs it or says that a shown axiom set is
+  the right one, only that it holds allowed axioms.
+- **The rest.** `note`; time and list expiry (`not_after`); revocation of owner keys.
 
 ## What else is trusted
 
@@ -401,6 +414,14 @@ Stating soundness against abstract kernels, with statements read in their enviro
 showed that K6 (kernels resolve names) is not needed: the guest's own checks give the
 name resolution the proofs used it for. The fail-closed part of `axiomsOK` (every name a
 declaration mentions resolves) is now load-bearing, not defence in depth.
+
+The next independent review found that A6 covered every list Margin ever signed, so one
+revocation made it false for good (now only the lists the verifier still accepts, and
+`recent` is needed); that zero knowledge and hiding covered only a swapped proof term and
+one leaf under an unchanged name (now everything the receipt does not show, and any set of
+leaves); that P1 did not state what its text said (now it does); and, what the model
+cannot see, that private leaves sorted by an unsalted name hash showed between which
+opened names a hidden one lies (now sorted by a salted hash).
 
 ## Build
 

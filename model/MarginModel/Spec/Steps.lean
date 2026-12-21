@@ -92,13 +92,13 @@ theorem lists_satisfiable (V : Policy) (L : TrustLists) (Good : Image → Prop) 
     (hpin : ListOK Good GoodEnv V.format ⟨0, 0, V.pinnedImages, V.pinnedEnvs⟩)
     (hL : ListOK Good GoodEnv V.format L) :
     TrustedLists (fun _ ↦ False) (fun _ m ↦ m = .lists L) Good GoodEnv V :=
-  ⟨hpin, fun _ ↦ ⟨id, fun L' h ↦ by cases h; exact hL⟩⟩
+  ⟨hpin, fun _ ↦ ⟨id, fun L' h _ ↦ by cases h; exact hL⟩⟩
 
 /-! ## Checks the proofs do not need
 
-`verifier_sound` (and `shown_true_needed`, in `Refinement.lean`) hold for an image that skips the checks `depsPrivate`, `depsUsed`,
-`exportsIn`, `coneEnv` and `kernelsNonempty`, and a verifier that skips `configOK`,
-`listsOK`, `recent` and `kernelsListed`.
+`verifier_sound` (and `shown_true_needed`, in `Refinement.lean`) hold for an image that
+skips the checks `depsPrivate`, `depsUsed`, `exportsIn`, `coneEnv` and `kernelsNonempty`,
+and a verifier that skips `listsOK` and `kernelsListed`.
 `Sanity/` breaks a property without each of the other checks. -/
 
 theorem verifier_sound_needed_only (X : Setting σ)

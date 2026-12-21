@@ -2,8 +2,9 @@
 # Layer 2, part 4: what checked statements mean
 
 What a statement says (A8); the assumption about kernels: they are sound (A7,
-statement-only openings included); correct environments (A6). The setting of the properties and their assumptions, bundled (`Setting`, `Assumptions`). Then what
-an accepted receipt gives (`Accepted`): the conclusion of the properties.
+statement-only openings included); correct environments (A6). The setting of the
+properties and their assumptions, bundled (`Setting`, `Assumptions`). Then what an
+accepted receipt gives (`Accepted`): the conclusion of the properties.
 -/
 module
 
@@ -61,8 +62,11 @@ every context name with allowed axioms holds. If the module is safe and has no a
 mentions, all allowed, holds in `M`. (K4 lets a kernel that accepts axioms in a module be
 sound.)
 
-Reading over every completion is A7's part about statement-only openings: a statement-only opening says no more than the
-declaration it comes from, so what is proved from the statement holds of any value that
+The context's safety and faithfulness (K2, K4) are not hypotheses here, so this asks a
+little more of kernels than `docs/protocol.md` does.
+
+Reading over every completion is A7's part about statement-only openings: such an
+opening says no more than the declaration it comes from, so what is proved from the statement holds of any value that
 satisfies it. With no statement-only openings, `M` is the kernel's own reading, or reads
 more names. -/
 def KernelsSound (P : Params σ) (S : Semantics σ) (Sound : Kernel → Prop) : Prop :=
@@ -82,7 +86,9 @@ own names. -/
 def EnvsClosed (P : Params σ) (GoodEnv : Hash → Prop) : Prop :=
   ∀ e n d, GoodEnv e → P.envDecl e n = some d → ∀ m ∈ (meaning d).refs, P.envDecl e m ≠ none
 
-/-- What correct environments are (part of A6). -/
+/-- What correct environments are (part of A6). (That the axioms an environment records are
+the ones its declarations use is part of A6 in `docs/protocol.md`, but no proof here uses
+it: were it false, statements would still be true, but their axiom sets wrong.) -/
 structure EnvsCorrect (P : Params σ) (S : Semantics σ) (GoodEnv : Hash → Prop) : Prop where
   /-- Every safe declaration with allowed axioms holds, its names read as the
   environment's. (An environment may have an axiom that states `False`; it is not

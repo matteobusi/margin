@@ -26,6 +26,7 @@ extends: `leaf_inj`, `node_inj`, `leaf_ne_node`, `empty_ne_node`, `empty_ne_leaf
 | `ce1/decl` | `CE(d)` | `decl_hash(d)` |
 | `ce1/axioms` | `CE(A)` | `axioms_hash(A)` |
 | `ce1/leaf-salt` | salt (32) ‖ `u32 i` | `s_i` |
+| `ce1/leaf-order` | salt (32) ‖ `name_hash(key e)`, `e = entry(d)` | the order of private leaves |
 | `ce1/leaf/private` | `s_i` ‖ `name_hash(key e)` ‖ `decl_hash(e)` ‖ `axioms_hash(ax d)`, `e = entry(d)` | private leaf |
 | `ce1/leaf/public` | `name_hash(key e)` ‖ `decl_hash(e)` ‖ `axioms_hash(ax d)`, `e = entry(d)` | public leaf |
 | `ce1/names` | `CE(names(d))` | `names_hash(d)` |
@@ -203,6 +204,12 @@ def namesHash (ns : List N) : Digest := hashOf sha "ce1/names" (enc ns)
 /-- `s_i`: the salt of leaf `i` of a private interface whose run has salt `salt`. -/
 def leafSalt (salt : Digest) (i : UInt32) : Digest :=
   hashOf sha "ce1/leaf-salt" (enc salt ++ enc i)
+
+/-- What the leaves of a private interface are sorted by, for the leaf of name hash `h` in
+a run with salt `salt`: so that a leaf's place shows nothing of its name. (Public leaves
+are sorted by `h`.) -/
+def leafOrder (salt h : Digest) : Digest :=
+  hashOf sha "ce1/leaf-order" (enc salt ++ enc h)
 
 /-- A private leaf: its salt `s_i`, `entry(d)` and `ax(d)`. It commits to a theorem's
 statement, never to its proof. -/

@@ -6,8 +6,7 @@ The properties are not vacuous, and each check is needed.
 * `Sanity/Setup.lean`: a hash satisfying A5 (`A5_satisfiable`); a semantics satisfying A8
   (`toySem`, `toy_local`); an environment with `sorryAx`, correct for A6
   (`P_envs_correct`); toy kernels that, like nanoda, trust their context and compute on a
-  built-in name, and are sound (`P_sound`) and resolve names (`P_resolves`) under the
-  kernel contract.
+  built-in name, and are sound (`P_sound`) under the kernel contract.
 * `Sanity/Shapes.lean`: four executions: a chain of one, two or three receipts, and a
   final receipt over two dependencies.
 * `Sanity/Honest.lean`: an honest execution, with a statement-only opening, satisfying

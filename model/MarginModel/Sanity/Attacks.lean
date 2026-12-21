@@ -396,6 +396,32 @@ theorem signed_needed : Attack full V0 (· ≠ .signed) ProvesFalse :=
     L9, _, 9, 5, J9 [0], shown1 (falseThm 1), vNode_run1,
     by simp only [J9, L9]; verifier_checks, _, List.mem_singleton_self _, rfl⟩
 
+/-- **Without `recent`**, a list that Margin's list key signed before it knew that image `9`
+is bad (`L9`, sequence `0`) is accepted by a verifier that requires sequence `1`. A6
+holds for this verifier: it says nothing about older lists. -/
+theorem recent_needed : ∃ (ap : Principal → Msg → Prop) (B : Bundle Strand) (sigs : Msg),
+    TrustedLists KP0 ap Good0 GoodEnv0 { V0 with minSeq := 1 } ∧
+    Execution full Good0 KP0 ap B ∧ Received B sigs 9 (J9 [0]) ∧
+    (∀ c : VCheck, c ≠ .recent →
+      c.holds P { V0 with minSeq := 1 } L9 sigs 9 (J9 [0]) (shown1 (falseThm 1))) ∧
+    ∃ e ∈ shown1 (falseThm 1), e.stmt = falseStmt := by
+  refine ⟨Ap fun a m ↦ a = 2 ∧ m = .lists L9, run1 L9 2 9 (J9 [0]), _, ?_,
+    run1_exec (.inr ⟨rfl, rfl⟩) (attackerProve (badRun (by decide))), ⟨_, vNode_run1⟩, ?_,
+    _, List.mem_singleton_self _, rfl⟩
+  · refine ⟨by simp [ListOK, V0], fun _ ↦ ⟨by simp [KP0], fun L h hs ↦ ?_⟩⟩
+    rcases h with ⟨-, h⟩ | ⟨-, h⟩ <;> cases h <;> simp [L0, L9] at hs
+  · simp only [J9, L9]; verifier_checks
+
+/-- **Without `configOK`**, a verifier with an empty kernel policy accepts a receipt that
+lists no kernel, of an image that also skips `kernelsNonempty` (not needed: with
+`configOK`, the policy asks for a kernel): no kernel checked its `False`. -/
+def inpNoK : Input :=
+  { base with kernels := [], user := [falseThm0 1], iface := [falseThm0 1].map meaning }
+theorem configOK_needed :
+    Attack (without .kernelsNonempty) { V0 with require := [] } (· ≠ .configOK) ProvesFalse :=
+  oneRunFalse (J := out P inpNoK) (d := falseThm0 1) rfl (withApproval (goodRun (by run_checks)))
+    (by simp only [inpNoK]; verifier_checks)
+
 /-- **Without `imageListed`**, the attacker's image `11`, listed nowhere, is accepted by a
 verifier that also skips `kernelsListed`, which is not needed (it refuses the same
 receipts). -/

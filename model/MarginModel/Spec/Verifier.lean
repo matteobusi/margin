@@ -97,12 +97,11 @@ def VAccepts (P : Params σ) (V : Policy) (L : TrustLists) (sigs : Msg) (i : Ima
     (shown : List (Entry σ)) : Prop :=
   ∀ c : VCheck, c.holds P V L sigs i J shown
 
-/-- The verifier checks the properties need. The others (`configOK`, `listsOK`, `recent`,
-`kernelsListed`) are not needed: `Properties.lean` proves the properties for a verifier
-that skips them. (`configOK` makes the policies meaningful. `listsOK` makes a revocation mean one thing to every verifier: with
+/-- The verifier checks the properties need. The others (`listsOK`, `kernelsListed`) are
+not needed: `marginNeeded` is a refinement for a verifier that skips them. (`listsOK` makes a revocation mean one thing to every verifier: with
 an image listed twice, `accepted` and `revoked`, soundness still rests on A6.) -/
 abbrev VCheck.Needed (c : VCheck) : Prop :=
-  c ∉ [VCheck.configOK, .listsOK, .recent, .kernelsListed]
+  c ∉ [VCheck.listsOK, .kernelsListed]
 
 /-- **Assumption A6 (correct lists),** as a verifier of format version `f` relies on it:
 every image listed for `f` and not revoked is a build of Margin's guest, and every
@@ -118,12 +117,14 @@ def ListOK (Good : Image → Prop) (GoodEnv : Hash → Prop) (f : ℕ) (L : Trus
 
 /-- **Assumption A6 (trust lists),** for verifier configuration `V`: its pinned entries
 are correct (its operator recomputed them); and, if it uses the manifest, Margin's list
-key is not compromised and signs only correct lists. -/
+key is not compromised, and the lists it signed that are recent enough for `V` (`recent`)
+are correct. Older lists may be wrong: that is why Margin revokes entries, and why `V`
+refuses lists below `minSeq`. -/
 def TrustedLists (KP : Principal → Prop) (Ap : Principal → Msg → Prop) (Good : Image → Prop)
     (GoodEnv : Hash → Prop)
     (V : Policy) : Prop :=
   ListOK Good GoodEnv V.format ⟨0, 0, V.pinnedImages, V.pinnedEnvs⟩ ∧
   (V.useManifest = true → ¬ KP V.listKey ∧
-    ∀ L, Ap V.listKey (.lists L) → ListOK Good GoodEnv V.format L)
+    ∀ L, Ap V.listKey (.lists L) → V.minSeq ≤ L.sequence → ListOK Good GoodEnv V.format L)
 
 end MarginModel

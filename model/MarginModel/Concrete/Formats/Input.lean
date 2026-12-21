@@ -78,7 +78,7 @@ instance {N D : Type} [Codec N] [Codec D] : Codec (Opened N D) where
 * `user`: the module's declarations, in dependency order;
 * `kernels`: the kernels to run;
 * `exports`: names the module's declarations define, no duplicates; the guest computes
-  the interface, their cone, and sorts it by name hash;
+  the interface, their cone, and sorts it (`nameHash`; `leafOrder` if private);
 * `isPublic`, `owner`, `module`, `note`;
 * `salt`: in a module run, 32 fresh random bytes; `none` in a final run;
 * `publish`: in a final run, the owner's `publish` approval of this run's journal, which

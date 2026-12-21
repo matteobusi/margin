@@ -227,7 +227,7 @@ honest completeness uses this.
 
 Binding is all the proofs use. Hiding (A3: a root, and the proofs of other leaves, show
 nothing about a leaf whose salt one does not have) is not a field: a symbolic model can
-only assume it. `Properties.leaf_hidden` states what it gives. -/
+only assume it. Layer 1's P7 (`Refinement.hiding`) states what it gives. -/
 structure Commitment (σ : Syntax) where
   /-- A proof that a leaf is in a committed list. -/
   Proof : Type

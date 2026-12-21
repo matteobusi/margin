@@ -574,7 +574,7 @@ theorem lists_trusted (V : Policy) (hk : V.listKey = 2) (hf : V.format = 1)
     (hpi : V.pinnedImages = []) (hpe : V.pinnedEnvs = [])
     {extra : Principal → Msg → Prop} (hx : ∀ m, ¬ extra 2 m) :
     TrustedLists KP0 (Ap extra) Good0 GoodEnv0 V := by
-  refine ⟨by simp [ListOK, hpi, hpe], fun _ ↦ ⟨by simp [KP0], fun L hap ↦ ?_⟩⟩
+  refine ⟨by simp [ListOK, hpi, hpe], fun _ ↦ ⟨by simp [KP0], fun L hap _ ↦ ?_⟩⟩
   rw [hk] at hap
   rcases hap with ⟨-, h⟩ | h
   · cases h; simp [ListOK, L0, Good0, GoodEnv0, hf]

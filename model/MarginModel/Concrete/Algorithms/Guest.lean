@@ -18,7 +18,7 @@ What differs from layer 2:
 Results:
 * `run_sound`: whatever `run` commits, layer 2's guest may commit;
 * `implementation`: so the image and `verify` refine layer 2's refinement `margin`
-  (`Refinement.restrict`), and layer 1's soundness and zero knowledge hold for them;
+  (`Refinement.restrict`), and layer 1's P1–P8 hold for them;
   so do `ShownTrue` (`system_true`, as `shown_true`) and `Accepted`
   (`system_sound`, as `Steps.verifier_sound`);
 * `run_complete`: an honest input, one that passes layer 2's checks with its kernels
@@ -34,7 +34,15 @@ namespace MarginModel.Algorithms
 
 open MarginModel StrandsLean
 
-variable {σ : Syntax} {P : Params σ} {nh : σ.Name → Hash}
+/-- The hashes of names that order leaves: `name n` in a public interface, which the
+verifier sorts too; `order m n` in a private one, whose run has salt `m`. The order of
+private leaves shows nothing of their names to someone without `m` (part of A3):
+sorted by `name`, a hidden leaf's name would lie between its opened neighbours'. -/
+structure NameHash (σ : Syntax) where
+  name : σ.Name → Hash
+  order : ℕ → σ.Name → Hash
+
+variable {σ : Syntax} {P : Params σ} {nh : NameHash σ}
 
 /-! ## Two passes over lists -/
 
@@ -55,10 +63,15 @@ most `E.length` steps). -/
 def cone (E : List (Entry σ)) (roots : List σ.Name) : List (Entry σ) :=
   (coneStep E roots)^[E.length] []
 
+/-- The hash by which run `inp` orders its leaves. -/
+def _root_.MarginModel.Input.leafKey (inp : Input P) (nh : NameHash σ) (n : σ.Name) : Hash :=
+  if inp.isPublic then nh.name n else nh.order inp.salt n
+
 /-- The input with the interface the guest computes: the cone of the exports, sorted by
-name hash, as the verifier requires. -/
-def _root_.MarginModel.Input.withCone (inp : Input P) (nh : σ.Name → Hash) : Input P :=
-  { inp with iface := (cone inp.pool inp.exports).mergeSort fun a b ↦ nh a.name ≤ nh b.name }
+name hash if it is public, as the verifier requires, and by salted hash if not. -/
+def _root_.MarginModel.Input.withCone (inp : Input P) (nh : NameHash σ) : Input P :=
+  { inp with iface := (cone inp.pool inp.exports).mergeSort fun a b ↦
+      inp.leafKey nh a.name ≤ inp.leafKey nh b.name }
 
 /-! ## The guest -/
 
@@ -126,14 +139,14 @@ def gchecks : List Check :=
 
 /-- **The guest**: compute the interface, run the checks, and commit the journal, or stop
 at the first check that fails. -/
-def run (P : Params σ) (K : Kernels P) (nh : σ.Name → Hash) (w : Msg) (inp : Input P) : Except Check Journal :=
+def run (P : Params σ) (K : Kernels P) (nh : NameHash σ) (w : Msg) (inp : Input P) : Except Check Journal :=
   match gchecks.find? fun c ↦ !gcheck P K w (inp.withCone nh) c with
   | some c => .error c
   | none => .ok (out P (inp.withCone nh))
 
 /-- Margin's image as the algorithm: an image in `Good`, on input `inp`, commits only
 what `run` commits. -/
-def image (P : Params σ) (K : Kernels P) (nh : σ.Name → Hash) (Good : Image → Prop) :
+def image (P : Params σ) (K : Kernels P) (nh : NameHash σ) (Good : Image → Prop) :
     Guest (Input P) where
   Run i w inp j := Plain j ∧ (Good i → ∃ J, run P K nh w inp = .ok J ∧ j = .jr J)
   deps inp := inp.deps
@@ -290,33 +303,13 @@ theorem image_refines {P : Params σ} {K : Kernels P} {Good : Image → Prop} {i
   obtain ⟨rfl, hc⟩ := run_sound hr
   exact ⟨rfl, fun c _ ↦ hc c⟩
 
-/-- Inputs of the same shape keep it once the guest computes their interface: so, for
-the implementation, inputs that differ only in proofs commit the same journal. -/
-theorem withCone_sameShape {inp inp' : Input P} (h : SameShape inp inp') :
-    SameShape (inp.withCone nh) (inp'.withCone nh) := by
-  have hp : inp.pool = inp'.pool := by
-    have h1 := congrArg Input.opened h.1
-    simp only at h1
-    have h2 : inp.user.map meaning = inp'.user.map meaning := by
-      have := congrArg (List.map Prod.fst) h.2
-      simpa [List.map_map, Function.comp_def, Decl.shape] using this
-    simp only [Input.pool, h1, h2]
-  have he : inp.exports = inp'.exports := by
-    have := congrArg Input.exports h.1
-    simpa using this
-  refine ⟨?_, h.2⟩
-  have := h.1
-  simp only [Input.withCone, hp, he] at this ⊢
-  rw [Input.mk.injEq] at this ⊢
-  simp_all
-
 /-- **The system is sound**: if Margin's images run `run` and a verifier running `verify`
 accepts, every property of `Steps.verifier_sound` holds. -/
 theorem system_sound (X : Setting σ) (K : Kernels X.P) {B : Bundle Strand}
     (hE : Execution (image X.P K nh X.Good) X.Good X.KP X.Ap B)
     (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) (now : ℕ) (L : TrustLists)
     (sigs : List Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
-    (received : Received B (sigsMsg sigs) i J) (h : verify X.P nh X.V now L sigs i J shown = none) :
+    (received : Received B (sigsMsg sigs) i J) (h : verify X.P nh.name X.V now L sigs i J shown = none) :
     Accepted X i J shown :=
   Steps.verifier_sound X (hE.mono fun _ _ _ _ h ↦ image_refines h) lists L _ i J shown
     received (verify_sound h)
@@ -326,7 +319,7 @@ theorem system_sound (X : Setting σ) (K : Kernels X.P) {B : Bundle Strand}
 theorem system_true (X : Setting σ) (K : Kernels X.P) {B : Bundle Strand}
     (hE : Execution (image X.P K nh X.Good) X.Good X.KP X.Ap B) (now : ℕ) (L : TrustLists)
     (sigs : List Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
-    (received : Received B (sigsMsg sigs) i J) (h : verify X.P nh X.V now L sigs i J shown = none) :
+    (received : Received B (sigsMsg sigs) i J) (h : verify X.P nh.name X.V now L sigs i J shown = none) :
     ShownTrue X J shown :=
   shown_true X (hE.mono fun _ _ _ _ h ↦ image_refines h) received (verify_sound h)
 

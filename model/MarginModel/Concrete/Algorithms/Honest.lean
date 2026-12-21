@@ -21,7 +21,7 @@ namespace MarginModel.Algorithms
 
 open MarginModel
 
-variable {σ : Syntax} {P : Params σ} {nh : σ.Name → Hash}
+variable {σ : Syntax} {P : Params σ} {nh : NameHash σ}
 
 /-! ## Owner and citer -/
 
@@ -64,14 +64,15 @@ theorem iface_names_nodup {inp : Input P} (h : (names inp.pool).Nodup) :
   exact ((h1.sublist ((cone_sublist _ _).map _)).perm
     ((List.mergeSort_perm _ _).map _).symm)
 
-/-- The computed interface is in strictly increasing name-hash order, if the run's names
-are distinct and no two names hash alike (A5). -/
-theorem iface_sorted (hH : Function.Injective nh) {inp : Input P}
-    (h : (names inp.pool).Nodup) :
-    (inp.withCone nh).iface.Pairwise (nh ·.name < nh ·.name) := by
+/-- The computed interface of a public run is in strictly increasing name-hash order, if
+the run's names are distinct and no two names hash alike (A5). -/
+theorem iface_sorted (hH : Function.Injective nh.name) {inp : Input P}
+    (h : (names inp.pool).Nodup) (hpub : inp.isPublic = true) :
+    (inp.withCone nh).iface.Pairwise (nh.name ·.name < nh.name ·.name) := by
   have hs : (inp.withCone nh).iface.Pairwise
-      fun a b ↦ decide (nh a.name ≤ nh b.name) = true :=
-    List.pairwise_mergeSort (fun _ _ _ h1 h2 ↦ by simp_all; exact le_trans h1 h2)
+      fun a b ↦ decide (nh.name a.name ≤ nh.name b.name) = true := by
+    simp only [Input.withCone, Input.leafKey, hpub, ↓reduceIte]
+    exact List.pairwise_mergeSort (fun _ _ _ h1 h2 ↦ by simp_all; exact le_trans h1 h2)
       (fun a b ↦ by simpa using le_total _ _) _
   have hn := List.pairwise_map.1 (iface_names_nodup (nh := nh) h)
   exact (hs.and hn).imp fun ⟨h1, h2⟩ ↦ lt_of_le_of_ne (by simpa using h1) (hH.ne h2)
@@ -79,16 +80,16 @@ theorem iface_sorted (hH : Function.Injective nh) {inp : Input P}
 /-- **The verifier accepts what the guest commits, as far as the receipt goes.** A public
 journal that `run` commits, shown with its computed interface, passes `isPublic`,
 `selfId` and `allLeaves` for its image. -/
-theorem receipt_checks (hH : Function.Injective nh) {P : Params σ} {K : Kernels P}
+theorem receipt_checks (hH : Function.Injective nh.name) {P : Params σ} {K : Kernels P}
     {w : Msg} {inp : Input P} {J : Journal}
     (hrun : run P K nh w inp = .ok J) (hpub : inp.isPublic = true) (V : Policy) (now : ℕ)
     (L : TrustLists) (sigs : List Msg) :
     ∀ c ∈ [VCheck.isPublic, .selfId, .allLeaves],
-      vcheck P nh V now L sigs inp.self J (inp.withCone nh).iface c = true := by
+      vcheck P nh.name V now L sigs inp.self J (inp.withCone nh).iface c = true := by
   obtain ⟨rfl, hc⟩ := run_sound hrun
   have hnu : (names (inp.withCone nh).pool).Nodup :=
     (List.nodup_append.1 (hc .namesUnique)).2.1
-  have hsort := iface_sorted hH (inp := inp) hnu
+  have hsort := iface_sorted hH (inp := inp) hnu hpub
   intro c hc'
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hc'
   rcases hc' with rfl | rfl | rfl
@@ -114,17 +115,17 @@ accepts: `verify_sound`) refine layer 2's `margin`. `verify` admits a receipt if
 check but `allLeaves` passes, and then accepts it shown the run's interface
 (`receipt_checks`, which needs the hash of names injective, A5). So layer 1's goal holds
 for them. -/
-noncomputable def implementation (X : Setting σ) (K : Kernels X.P) (nh : σ.Name → Hash)
-    (hH : Function.Injective nh) (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) :
+noncomputable def implementation (X : Setting σ) (K : Kernels X.P) (nh : NameHash σ)
+    (hH : Function.Injective nh.name) (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) :
     Refinement (image X.P K nh X.Good) X.Good X.KP X.Ap (kernels X.P) AInput :=
   (margin X lists).restrict (·.withCone nh) (fun a ↦ a.L)
     (fun a stmts m i J ↦ m = sigsMsg a.sigs ∧ ∃ shown, stmts = shownStmts X.P J.env shown ∧
-      verify X.P nh X.V a.now a.L a.sigs i J shown = none)
+      verify X.P nh.name X.V a.now a.L a.sigs i J shown = none)
     (fun _ _ _ _ h ↦ image_refines h)
     (fun _ _ _ _ _ ⟨hm, shown, hs, h⟩ ↦ ⟨shown, hs, hm ▸ verify_sound h⟩)
     (fun _ ↦ rfl)
     (fun a m i J ↦ m = sigsMsg a.sigs ∧
-      ∀ c, c ≠ .allLeaves → vcheck X.P nh X.V a.now a.L a.sigs i J [] c = true)
+      ∀ c, c ≠ .allLeaves → vcheck X.P nh.name X.V a.now a.L a.sigs i J [] c = true)
     (fun {a m i w inp J} hG hr hadm ↦ by
       obtain ⟨J', hrun, hj⟩ := hr.2 hG
       obtain rfl : J = J' := by injection hj

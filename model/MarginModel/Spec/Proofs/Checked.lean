@@ -378,15 +378,13 @@ theorem margin_claims_checked (hrun : ∀ c : Check, c.Needed → run c) {J : Jo
   · rw [h] at hx
     simp at hx
 
-/-- **The journal does not depend on proofs**: two runs of a good image, on inputs of the
-same shape, commit the same journal. `out` reads no module declaration: the interface,
-its leaves and its root are made of entries. -/
-theorem margin_proof_free {w : Msg} {inp inp' : Input P} {j j' : Msg} (hG : Good i)
-    (hr : (guestWith P Good run).Run i w inp j) (hr' : (guestWith P Good run).Run i w inp' j')
-    (hs : SameShape inp inp') : j = j' := by
+/-- **The journal depends only on the view**: two runs of a good image with the same view
+commit the same journal. -/
+theorem margin_proof_free {w w' : Msg} {inp inp' : Input P} {j j' : Msg} (hG : Good i)
+    (hr : (guestWith P Good run).Run i w inp j) (hr' : (guestWith P Good run).Run i w' inp' j')
+    (hs : SameView inp inp') : j = j' := by
   rw [(hr.2 hG).1, (hr'.2 hG).1]
-  have h1 : out P inp = out P { inp with user := [] } := rfl
-  have h2 : out P inp' = out P { inp' with user := [] } := rfl
-  rw [h1, h2, hs.1]
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7⟩, hu, hl⟩ := hs
+  exact congrArg Msg.jr (Journal.mk.injEq .. ▸ ⟨h1, h7, h2, h3, hu, h4, h5, congrArg _ hl, h6⟩)
 
 end MarginModel
