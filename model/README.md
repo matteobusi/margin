@@ -41,7 +41,8 @@ Lean checks every proof. A reader checks only what the theorems say:
 4. **`lake env lean Axioms.lean`**: no `sorry`, and only Lean's standard axioms
    (`propext`, `Classical.choice`, `Quot.sound`).
 
-Also trusted: Lean, and StrandsLean's data types ("What else is trusted").
+Also trusted: Lean, and the StrandsLean definitions the contract uses ("What else is
+trusted").
 
 ## Layers
 
@@ -235,11 +236,9 @@ Not needed (`…_needed_only`):
 
 ## What else is trusted
 
-From StrandsLean (pinned in `lakefile.toml`), only data types: `Node` (a strand and a
-position), `SignedTerm` (`⊕`, `⊖`), `Bundle` (nodes and two lists of edges) and the
-`TermSig` interface. What a bundle is (`IsBundle`, `BundleInSS`) is written out in the
-contract (`Execution`), and Lean proves it is StrandsLean's (`execution_iff`), whose
-lemmas the proofs use.
+From StrandsLean (pinned in `lakefile.toml`), the definitions used in the statements:
+`Node`, `SignedTerm` (`⊕`, `⊖`), `Node.unsTerm`, `Bundle`, `StrandspaceBundle` (`IsBundle`
+and `BundleInSS`) and `TermSig`. Their lemmas are used only in proofs.
 
 ## What the model found
 

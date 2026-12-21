@@ -190,6 +190,6 @@ theorem received_inv {G : Guest} {Inv : Image → Msg → Prop} {B : Bundle Stra
     {J : Journal} (hE : Execution G Good KP Ap B) (hP : Preserves G Good KP Ap Inv) (hG : Good i)
     (h : Received B sigs i J) : Inv i (.jr J) :=
   let ⟨_, hn⟩ := h
-  valid_inv hP hG (receipt_valid hE.bundle hE.inSS i _ hn (.jr J) (sub_refl _))
+  valid_inv hP hG (receipt_valid hE.1 hE.2 i _ hn (.jr J) (sub_refl _))
 
 end MarginModel

@@ -4,12 +4,13 @@
 **This file is the only one to read to know what the model proves.** The other files fill
 in its parameters (layers 2 and 3) or are proofs, which Lean checks.
 
-**How the protocol is modelled.** As a *strand space* (StrandsLean). Each participant's
-run is a *strand*: the list of messages it sends (`⊕`) and receives (`⊖`), in order. An
-*execution* is any finite set of strands in which every message received was sent
-before by a strand of the set (`Execution`, which spells out StrandsLean's bundles). The
-attacker is a set of strands too (`Pen`): each one is a step it can take, so the
-executions contain every attack the attacker can make.
+**How the protocol is modelled.** As a strand space, with the StrandsLean library. Each
+participant's run is a *strand*: the list of messages it sends (`⊕`) and receives (`⊖`),
+in order. The protocol is its *strand space* (`Space`): the strands of the honest roles
+(`Honest`) and of the attacker (`Pen`), each a step it can take. An *execution* is a
+bundle of the space (StrandsLean's `StrandspaceBundle`): a finite set of its strands in
+which every message received was sent before. So the executions contain every attack
+the attacker can make.
 
 **The participants.**
 
@@ -211,43 +212,21 @@ inductive Honest (G : Guest J L) (Ap : Principal → Msg J L → Prop) : Strand 
   | opening (m k : ℕ) (i : ℕ) :
       Honest G Ap (i, [⊕ .leafSalt m k])
 
-/-! ## Executions
+/-! ## The strand space and its executions -/
 
-An execution is a *bundle* `B` (StrandsLean's `Bundle`): a finite graph. Its nodes
-(`B.nodes`) are positions in strands: node `⟨s, k⟩` is the `k`-th message of strand `s`
-(counting from 0). Its edges are of two kinds: `B.intra`, from a node to the next one on
-the same strand; and `B.inter`, from a node that sends a message to a node that receives
-it. `Execution` says when such a graph is a possible run of the protocol. It is
-StrandsLean's `IsBundle` and `BundleInSS`, written out (`Proofs.lean`: `execution_iff`). -/
-
-/-- A strand that may be in an execution: the attacker's, or an honest role's. -/
+/-- **The protocol's strand space**: its strands are the attacker's and the honest
+roles'. -/
 def Space (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop)
     (Ap : Principal → Msg J L → Prop) (s : Strand J L) : Prop :=
   Pen G Good KP s ∨ Honest G Ap s
 
-/-- The message at node `n`, with its sign: entry `n.index` of the strand's list (past the
-end of the list, `⊖ τ`). -/
-def msgAt (n : Node (Strand J L)) : SignedTerm (Msg J L) :=
-  n.strand.2.getD n.index (⊖ .τ)
-
-/-- **An execution** of the protocol: a bundle `B` in which every strand is the
-attacker's or an honest role's, and every message received was sent before. -/
-structure Execution (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop)
-    (Ap : Principal → Msg J L → Prop) (B : Bundle (Strand J L)) : Prop where
-  /-- Every strand is the attacker's or an honest role's. -/
-  roles : ∀ n ∈ B, Space G Good KP Ap n.strand
-  /-- An `intra` edge goes from a node of `B` to the next node of its strand. -/
-  intra : ∀ m n, (m, n) ∈ B.intra → m ∈ B ∧ n ∈ B ∧ n = ⟨m.strand, m.index + 1⟩
-  /-- A strand is in `B` from its start: the node before a node of `B` is linked to it. -/
-  from_start : ∀ m n, n ∈ B → n = ⟨m.strand, m.index + 1⟩ → (m, n) ∈ B.intra
-  /-- An `inter` edge goes from a node of `B` that sends a message to a node of `B` that
-  receives the same message. -/
-  inter : ∀ m n, (m, n) ∈ B.inter → m ∈ B ∧ n ∈ B ∧ ∃ t, msgAt m = ⊕ t ∧ msgAt n = ⊖ t
-  /-- Every node of `B` that receives a message receives it from exactly one node. -/
-  received : ∀ n ∈ B, (∃ t, msgAt n = ⊖ t) → ∃! m, (m, n) ∈ B.inter
-  /-- No cycle: following edges never leads back to the same node (so a message is
-  received only after it was sent). -/
-  acyclic : ∀ n, ¬ Relation.TransGen (fun a b ↦ (a, b) ∈ B.intra ∨ (a, b) ∈ B.inter) n n
+/-- **An execution**: a bundle of the strand space (StrandsLean's `StrandspaceBundle`: a
+finite graph of strand nodes, in which every node that receives a message is linked to
+exactly one node that sent it before, `IsBundle`; and whose strands are all in the
+space, `BundleInSS`). -/
+abbrev Execution (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop)
+    (Ap : Principal → Msg J L → Prop) (B : Bundle (Strand J L)) : Prop :=
+  StrandspaceBundle B (Space G Good KP Ap)
 
 /-- In execution `B`, a verifier received signatures `sigs` and the receipt
 `zk i (jr j)`. -/

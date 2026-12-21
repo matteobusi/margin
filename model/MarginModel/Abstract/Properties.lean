@@ -23,12 +23,12 @@ variable {J L : Type} [DecidableEq J] [DecidableEq L] {G : Guest J L} {Good : Im
 /-- The key of an uncompromised principal is never seen. -/
 theorem keys_secret (hE : Execution G Good KP Ap B) (a : Principal) (ha : ¬ KP a) :
     ¬ Seen B (.priv a) :=
-  fun ⟨n, hn, h⟩ ↦ key_secret hE.bundle hE.inSS ha n hn h
+  fun ⟨n, hn, h⟩ ↦ key_secret hE.1 hE.2 ha n hn h
 
 /-- A signature of an uncompromised principal that is seen was approved by it. -/
 theorem signatures_authentic (hE : Execution G Good KP Ap B) (a : Principal) (m : Msg J L)
     (ha : ¬ KP a) (hs : Seen B (.sig a m)) : Ap a m :=
-  let ⟨_, hn, h⟩ := hs; sig_approved hE.bundle hE.inSS ha hn h
+  let ⟨_, hn, h⟩ := hs; sig_approved hE.1 hE.2 ha hn h
 
 /-! ## Receipts -/
 
@@ -38,7 +38,7 @@ authentic; and every receipt of the same image in its witness is valid, recursiv
 the image is not good: the attacker made it. -/
 theorem receipts_valid (hE : Execution G Good KP Ap B) (i : Image) (j : Msg J L)
     (hs : Seen B (.zk i j)) : Valid G Good KP Ap i j :=
-  let ⟨n, hn, h⟩ := hs; receipt_valid hE.bundle hE.inSS i n hn j h
+  let ⟨n, hn, h⟩ := hs; receipt_valid hE.1 hE.2 i n hn j h
 
 /-- **What a verifier receives is authentic.** The signatures a verifier in an execution
 received are authentic: each signature in them by an uncompromised principal was
@@ -56,7 +56,7 @@ This holds by construction: no role sends a secret, and a receipt does not conta
 witness (A1). It is not an indistinguishability property: P3 is not proved here. -/
 theorem proofs_not_transmitted (hE : Execution G Good KP Ap B) (y : ℕ) :
     ¬ Seen B (.sec y) :=
-  fun ⟨n, hn, h⟩ ↦ proofs_not_sent hE.bundle hE.inSS y n hn h
+  fun ⟨n, hn, h⟩ ↦ proofs_not_sent hE.1 hE.2 y n hn h
 
 /-- **An opening shows one leaf** (by construction of the roles, like the above). A run's
 salt is never seen, and the salt `s_k` of leaf `k` of the run with salt `m` is seen only
@@ -68,7 +68,7 @@ earlier one, and whoever had the earlier opening can confirm guesses about it. -
 theorem openings_show_one_leaf (hE : Execution G Good KP Ap B) :
     (∀ m, ¬ Seen B (.salt m)) ∧
     ∀ m k, Seen B (.leafSalt m k) → ∃ i, (⟨(i, [⊕ .leafSalt m k]), 0⟩ : Node (Strand J L)) ∈ B :=
-  ⟨fun m ⟨n, hn, h⟩ ↦ salt_not_sent hE.bundle hE.inSS m n hn h,
-    fun _ _ ⟨_, hn, h⟩ ↦ leafSalt_opened hE.bundle hE.inSS hn h⟩
+  ⟨fun m ⟨n, hn, h⟩ ↦ salt_not_sent hE.1 hE.2 m n hn h,
+    fun _ _ ⟨_, hn, h⟩ ↦ leafSalt_opened hE.1 hE.2 hn h⟩
 
 end MarginModel.Abstract.Properties
