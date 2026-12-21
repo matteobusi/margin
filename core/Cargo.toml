@@ -8,4 +8,9 @@ description = "Margin's trusted core: what the guest checks before it commits a 
 [lib]
 name = "margin_core"
 
+# Aeneas's arithmetic fails on overflow; the build must too, so a wrapped value is never used.
+# (Cargo reads profiles only from the root crate: the guest's and the verifier's need this too.)
+[profile.release]
+overflow-checks = true
+
 [workspace]

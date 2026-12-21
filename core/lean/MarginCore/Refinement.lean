@@ -55,6 +55,21 @@ noncomputable def core (C : Correct H W)
     (CoreAdmits H W v)
     (fun hG hr ha ↦ admits_accepts C hG hr ha)
 
+/-- **What layer 1's words mean for the core**: a verifier accepts if `verify` passes, and
+admits if `admit` does and the environment is correct; the rest is layer 2's
+(`margin_fills`), with the parameters `params H W`. -/
+theorem core_fills (C : Correct H W)
+    (lists : TrustedLists KP Ap Good (params H W).GoodEnv (W.policy v)) :
+    (core C lists).Accepts = CoreAccepts H W v ∧
+    (core C lists).Admits = CoreAdmits H W v ∧
+    (core C lists).claims = claims (params H W) ∧
+    (core C lists).base = (fun J ↦ envBase (params H W) J.env) ∧
+    (core C lists).kernels = Journal.kernels ∧
+    (core C lists).owner = Journal.owner ∧
+    (core C lists).uses =
+      (fun J ↦ J.uses.map fun u ↦ (u.2.2, fun d ↦ (d.iface, d.module, d.owner) = u)) :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
 variable {B : Bundle Strand}
 
 /-- **What the core gives a reader**: if `verifier::verify` accepts a received receipt,

@@ -7,9 +7,9 @@ verifier it makes.
 * `params`: layer 2's parameters. A kernel accepts what the host's `kernel_accepts`
   accepts; a correct environment is the root of a well-formed one (`Env.WellFormed`); the
   commitment is the Merkle tree.
-* `readInput`: the private input of a run of the core, as one of layer 2.
+* `RunInput.read`: the private input of a run of the core, as one of layer 2.
 * `coreGuest`: the guest whose good images run `guest::check`.
-* `readPolicy`, `CoreAccepts`: the verifier that runs `verifier::verify`.
+* `Ideal.policy`, `CoreAccepts`: the verifier that runs `verifier::verify`.
 -/
 module
 
