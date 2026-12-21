@@ -1,9 +1,20 @@
 /-
-# Layer 1: other properties
+# Layer 1: what is proved
 
-Properties of every execution, for any journals, trust lists and guest, so for every
-layer (proofs in `Proofs.lean`). They use only A1 and A3. The goal is not here: it is in
-`Protocol.lean` (`Refinement`).
+The goal, for every refinement (`Refinement`, in `Protocol.lean`) and every execution:
+
+* **Soundness** (`Refinement.sound`): if a verifier accepts a receipt it received, every
+  statement it is shown was checked by every kernel the receipt lists, from the
+  receipt's base.
+* **Zero knowledge** (`Refinement.zero_knowledge`): a good image's journal does not
+  depend on the proofs in its private input. So an honest prover sends the same message
+  whatever proofs it used: no execution can tell them apart.
+* **Refinement keeps both** (`Refinement.restrict`): a layer with fewer runs and fewer
+  acceptances than a refinement is a refinement, with the same claims, kernels and
+  shapes; so soundness and zero knowledge hold for it too.
+
+Then the other properties, of every execution whatever the layer, which the proofs use.
+They use only A1 and A3 (proofs in `Proofs.lean`).
 -/
 module
 
@@ -11,14 +22,70 @@ public import MarginModel.Abstract.Proofs
 
 @[expose] public section
 
-namespace MarginModel.Abstract.Properties
+namespace MarginModel.Abstract
 
-open MarginModel.Abstract StrandsLean
+open StrandsLean
 
-variable {J L : Type} [DecidableEq J] [DecidableEq L] {G : Guest J L} {Good : Image → Prop} {KP : Principal → Prop}
-  {Ap : Principal → Msg J L → Prop} {B : Bundle (Strand J L)}
+variable {J L I : Type} [DecidableEq J] [DecidableEq L] {G : Guest J L I} {Good : Image → Prop}
+  {KP : Principal → Prop} {Ap : Principal → Msg J L → Prop} {K : Kernels} {A : Type}
+  {B : Bundle (Strand J L)}
 
-/-! ## Signatures and keys -/
+/-! ## The goal -/
+
+/-- **Soundness.** In every execution, if a verifier accepts a receipt it received, every
+statement it is shown was checked by every kernel the receipt lists, from the receipt's
+base.
+
+Why: the signatures it received are authentic (A3), so it accepts only statements that a
+receipt of a good image claims (`accepts`); a receipt of a good image that is seen was
+made by a tree of runs (A1, `receipts_valid`); and such a receipt claims only checked
+statements (`checked`). -/
+theorem Refinement.sound (R : Refinement G Good KP Ap K A) (hE : Execution G Good KP Ap B)
+    {a : A} {shown : List K.Stmt} {sigs : Msg J L} {i : Image} {j : J}
+    (received : Received B sigs i j) (hacc : R.Accepts a shown sigs i j) :
+    ∀ s ∈ shown, ∀ k ∈ R.kernels j, Checked K k (R.base j) s := by
+  obtain ⟨hG, hclaims⟩ := R.accepts (received_authentic hE received) hacc
+  obtain ⟨_, hn⟩ := received
+  have hv := receipt_valid hE.1 hE.2 i _ hn (.jr j) (sub_refl _)
+  exact fun s hs ↦ R.checked hG hv s (hclaims s hs)
+
+/-- **Zero knowledge.** An honest prover that runs a good image sends the same strand
+for private inputs of the same shape: inputs that differ only in their proofs. So every
+execution with one is an execution with the other, and no participant, the attacker
+included, can tell which proofs it used.
+
+This is about the protocol: that receipts show only their journal is A1. -/
+theorem Refinement.zero_knowledge (R : Refinement G Good KP Ap K A) {img : Image} (hG : Good img)
+    {r x : Msg J L} {inp inp' : I} {j j' : Msg J L} (n : ℕ)
+    (hr : G.Run img (.pair r x) inp j) (hr' : G.Run img (.pair r x) inp' j')
+    (hs : R.SameShape inp inp') :
+    ((n, [⊖ r, ⊕ .zk img j]) : Strand J L) = (n, [⊖ r, ⊕ .zk img j']) := by
+  rw [R.proof_free hG hr hr' hs]
+
+/-- **Refinement keeps the goal.** A guest `G'` that runs only as `G` does (its private
+inputs read by `g`), and a verifier `Accepts'` that accepts only what `R`'s does (its
+inputs read by `f`), give a refinement, with the same claims and kernels, and the same
+shapes (through `g`). So soundness and zero knowledge hold for them.
+
+Zero knowledge carries over because it compares two runs of the same guest: a guest
+with fewer runs has fewer pairs to compare. -/
+def Refinement.restrict (R : Refinement G Good KP Ap K A) {I' : Type} {G' : Guest J L I'}
+    {A' : Type} (g : I' → I) (f : A' → A) (Accepts' : A' → List K.Stmt → Msg J L → Image → J → Prop)
+    (runs : ∀ i w x j, G'.Run i w x j → G.Run i w (g x) j)
+    (accepts : ∀ a shown sigs i j, Accepts' a shown sigs i j → R.Accepts (f a) shown sigs i j) :
+    Refinement G' Good KP Ap K A' where
+  claims := R.claims
+  base := R.base
+  kernels := R.kernels
+  Accepts := Accepts'
+  SameShape x x' := R.SameShape (g x) (g x')
+  accepts ha hacc := R.accepts ha (accepts _ _ _ _ _ hacc)
+  checked hG hv := R.checked hG (hv.mono runs)
+  proof_free hG hr hr' hs := R.proof_free hG (runs _ _ _ _ hr) (runs _ _ _ _ hr') hs
+
+namespace Properties
+
+/-! ## Other properties: signatures and keys -/
 
 /-- The key of an uncompromised principal is never seen. -/
 theorem keys_secret (hE : Execution G Good KP Ap B) (a : Principal) (ha : ¬ KP a) :
@@ -30,16 +97,6 @@ theorem signatures_authentic (hE : Execution G Good KP Ap B) (a : Principal) (m 
     (ha : ¬ KP a) (hs : Seen B (.sig a m)) : Ap a m :=
   let ⟨_, hn, h⟩ := hs; sig_approved hE.1 hE.2 ha hn h
 
-/-! ## Receipts -/
-
-/-- **Receipts are valid** (the basis of P4). Every receipt seen in an execution, for any
-image, is valid: a run of that image made it; the signatures in its witness are
-authentic; and every receipt of the same image in its witness is valid, recursively. Or
-the image is not good: the attacker made it. -/
-theorem receipts_valid (hE : Execution G Good KP Ap B) (i : Image) (j : Msg J L)
-    (hs : Seen B (.zk i j)) : Valid G Good KP Ap i j :=
-  let ⟨n, hn, h⟩ := hs; receipt_valid hE.1 hE.2 i n hn j h
-
 /-- **What a verifier receives is authentic.** The signatures a verifier in an execution
 received are authentic: each signature in them by an uncompromised principal was
 approved by that principal. -/
@@ -47,20 +104,18 @@ theorem received_authentic (hE : Execution G Good KP Ap B) (sigs : Msg J L) (i :
     (received : Received B sigs i j) : Authentic KP Ap sigs :=
   Abstract.received_authentic hE received
 
-/-! ## P3: privacy (partly) -/
+/-! ## Other properties: receipts and openings -/
 
-/-- **Proofs are never transmitted.** A secret that only an honest prover's private
-witness holds is never seen, although the prover publishes receipts over it.
+/-- **Receipts are valid.** Every receipt seen in an execution, for any image, is valid:
+a tree of runs of that image made it, on authentic signatures. Or the image is not good:
+the attacker made it. -/
+theorem receipts_valid (hE : Execution G Good KP Ap B) (i : Image) (j : Msg J L)
+    (hs : Seen B (.zk i j)) : Valid G Good KP Ap i j :=
+  let ⟨n, hn, h⟩ := hs; receipt_valid hE.1 hE.2 i n hn j h
 
-This holds by construction: no role sends a secret, and a receipt does not contain its
-witness (A1). It is not an indistinguishability property: P3 is not proved here. -/
-theorem proofs_not_transmitted (hE : Execution G Good KP Ap B) (y : ℕ) :
-    ¬ Seen B (.sec y) :=
-  fun ⟨n, hn, h⟩ ↦ proofs_not_sent hE.1 hE.2 y n hn h
-
-/-- **An opening shows one leaf** (by construction of the roles, like the above). A run's
-salt is never seen, and the salt `s_k` of leaf `k` of the run with salt `m` is seen only
-if an honest owner opened that leaf.
+/-- **An opening shows one leaf** (by construction of the roles). A run's salt is never
+seen, and the salt `s_k` of leaf `k` of the run with salt `m` is seen only if an honest
+owner opened that leaf.
 
 `(m, k)` names one leaf only if no two runs share a salt: **each module run needs a fresh
 salt.** With a salt reused, leaf `k` of a later run has the salt of leaf `k` of an
@@ -71,4 +126,6 @@ theorem openings_show_one_leaf (hE : Execution G Good KP Ap B) :
   ⟨fun m ⟨n, hn, h⟩ ↦ salt_not_sent hE.1 hE.2 m n hn h,
     fun _ _ ⟨_, hn, h⟩ ↦ leafSalt_opened hE.1 hE.2 hn h⟩
 
-end MarginModel.Abstract.Properties
+end Properties
+
+end MarginModel.Abstract

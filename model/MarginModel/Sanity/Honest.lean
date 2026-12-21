@@ -56,13 +56,8 @@ macro "run_checks" : tactic => `(tactic| (
 
 /-- A run of image `7` commits `out P inp` on `w`, if `inp` passes the checks `run`. -/
 theorem goodRun {run : Check → Prop} {i : Image} {inp : Input} {w : Msg}
-    (h : ∀ c, run c → c.holds P w inp) : (guestWith P Good0 run).Run i w (.jr (out P inp)) :=
-  ⟨trivial, fun _ ↦ ⟨_, rfl, inp, rfl, h⟩⟩
-
-/-- Any image but `7` commits anything. -/
-theorem badRun {run : Check → Prop} {i : Image} (hi : i ≠ 7) {w : Msg} {J : Journal} :
-    (guestWith P Good0 run).Run i w (.jr J) :=
-  ⟨trivial, fun h ↦ absurd h hi⟩
+    (h : ∀ c, run c → c.holds P w inp) : (guestWith P Good0 run).Run i w inp (.jr (out P inp)) :=
+  ⟨trivial, fun _ ↦ ⟨rfl, h⟩⟩
 
 /-- `Real.pi = 3`. -/
 def thm1 : Decl := thm 1 (.const 100) (.num 3)
@@ -73,6 +68,11 @@ def base : Input :=
   { self := 7, env := 5, envOpened := [], deps := [], opened := [], user := [],
     kernels := [0], exports := [1], iface := [], owner := 1, module := 0, isPublic := true,
     salt := 0 }
+
+/-- Any image but `7` commits anything (on any input: here `base`). -/
+theorem badRun {run : Check → Prop} {i : Image} (hi : i ≠ 7) {w : Msg} {J : Journal} :
+    (guestWith P Good0 run).Run i w base (.jr J) :=
+  ⟨trivial, fun h ↦ absurd h hi⟩
 
 /-- The honest final run: `Real.pi = 3`. The kernels are given `Real.pi`, and
 `Real.sin` as its statement only (a definition without its value, which mentions
@@ -104,6 +104,19 @@ theorem acceptsH : VAccepts P V0 L0 (.sig 2 (.lists L0)) 7 JH (shown1 thm1) := b
   intro c
   cases c <;> simp [VCheck.holds, V0, L0, JH, out, inpH, base, shown1,
     ifaceLeaves, P, Policy.images, Policy.envs]
+
+/-- `inpH` with another proof of `Real.pi = 3`. -/
+def inpH' : Input := { inpH with user := [thm 1 (.const 100) (.num 3) [] (.num 7)] }
+
+/-- **Zero knowledge is not vacuous**: `inpH` and `inpH'` have the same shape (they differ
+only in the proof), and both are runs of the good image `7` that commit `JH`. -/
+theorem honest_zk : SameShape inpH inpH' ∧
+    (guest P Good0).Run 7 (.pair (.data 0) (.sig 1 (approval .publish JH))) inpH (.jr JH) ∧
+    (guest P Good0).Run 7 (.pair (.data 0) (.sig 1 (approval .publish JH))) inpH' (.jr JH) := by
+  refine ⟨⟨rfl, rfl⟩, goodRun fun c _ ↦ checksH c, ?_⟩
+  have : ∀ c : Check, True → c.holds P (.pair (.data 0) (.sig 1 (approval .publish JH))) inpH' := by
+    run_checks
+  exact goodRun this
 
 /-- **`verifier_sound` is not vacuous.** -/
 theorem honest_accepted : Accepted (toySetting apH V0) 7 JH (shown1 thm1) :=

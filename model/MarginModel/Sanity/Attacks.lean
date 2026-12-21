@@ -25,7 +25,7 @@ open MarginModel StrandsLean Node Bundle
 /-- An attack: an execution of guest `G`, in which nobody is compromised and the list key `2`
 signs only `L0`, where a verifier with policy `V` that runs the checks `vrun` accepts
 journal `J` with leaves `shown`, and `bad` holds. -/
-def Attack (G : Guest) (V : Policy) (vrun : VCheck → Prop)
+def Attack (G : Guest Input) (V : Policy) (vrun : VCheck → Prop)
     (bad : (Principal → Msg → Prop) → Journal → List Entry → Prop) : Prop :=
   ∃ (extra : Principal → Msg → Prop) (B : Bundle Strand), (∀ m, ¬ extra 2 m) ∧
     Execution G Good0 KP0 (Ap extra) B ∧
@@ -46,9 +46,9 @@ def UsesNotApproved (Ap : Principal → Msg → Prop) (J : Journal) (_ : List En
   ¬ UsesApproved KP0 Ap J
 
 /-- Margin's image without check `c`. -/
-abbrev without (c : Check) : Guest := guestWith P Good0 (· ≠ c)
+abbrev without (c : Check) : Guest Input := guestWith P Good0 (· ≠ c)
 /-- Margin's image. -/
-abbrev full : Guest := guest P Good0
+abbrev full : Guest Input := guest P Good0
 
 /-! ## Declarations used by the attacks -/
 
@@ -100,14 +100,15 @@ macro "verifier_checks" : tactic => `(tactic| (
         Policy.images, Policy.envs])))
 
 /-- An honest prover whose private witness holds the owner's approval of `J`. -/
-theorem withApproval {G : Guest} {i : Image} {id : ℕ} {r : Msg} {J : Journal}
-    (h : G.Run i (.pair r (.sig 1 (approval .publish J))) (.jr J)) :
+theorem withApproval {I : Type} {G : Guest I} {i : Image} {id : ℕ} {r : Msg} {x : I} {J : Journal}
+    (h : G.Run i (.pair r (.sig 1 (approval .publish J))) x (.jr J)) :
     Space G Good0 KP0 (Ap (approves J)) (sProve i J id r) :=
   honestProver h (fun a m h ↦ by simp [approval] at h; exact .inr ⟨h.1, h.2⟩) (by simp [approval])
 
 /-- An honest prover whose private witness holds nothing. -/
-theorem noApproval {G : Guest} {Ap : Principal → Msg → Prop} {i : Image} {id : ℕ} {r : Msg} {J : Journal}
-    (h : G.Run i (.pair r (.data 0)) (.jr J)) : Space G Good0 KP0 Ap (sProve i J id r) :=
+theorem noApproval {I : Type} {G : Guest I} {Ap : Principal → Msg → Prop} {i : Image} {id : ℕ}
+    {r : Msg} {x : I} {J : Journal}
+    (h : G.Run i (.pair r (.data 0)) x (.jr J)) : Space G Good0 KP0 Ap (sProve i J id r) :=
   honestProver h (by simp) (by simp)
 
 /-! ## Checks of Margin's image
@@ -115,7 +116,7 @@ theorem noApproval {G : Guest} {Ap : Principal → Msg → Prop} {i : Image} {id
 One run: the final run itself breaks the rule. -/
 
 /-- The usual ending of a one-run attack that publishes `False`. -/
-theorem oneRunFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J : Journal} {d : Decl}
+theorem oneRunFalse {G : Guest Input} {V : Policy} {vrun : VCheck → Prop} {J : Journal} {d : Decl}
     (hd : d.stmt = falseStmt)
     (hrun : Space G Good0 KP0 (Ap (approves J)) (sProve 7 J 4 (.data 0)))
     (hacc : ∀ c, vrun c → c.holds P V L0 (.sig 2 (.lists L0)) 7 J (shown1 d)) :
@@ -302,7 +303,7 @@ def finalOver (d : Journal) (thm : Decl) : Input :=
     iface := [falseThm 2 [] thm.name].map meaning }
 
 /-- The usual ending of a two-run attack that publishes `False`. -/
-theorem twoRunsFalse {G : Guest} {V : Policy} {vrun : VCheck → Prop} {J J' : Journal}
+theorem twoRunsFalse {G : Guest Input} {V : Policy} {vrun : VCheck → Prop} {J J' : Journal}
     {i' : Image} {d : Decl} (hd : d.stmt = falseStmt)
     (h4 : Space G Good0 KP0 (Ap (approves J)) (sProve 7 J 4 (.zk i' (.jr J'))))
     (h6 : Space G Good0 KP0 (Ap (approves J)) (sProve i' J' 6 (.data 0)))

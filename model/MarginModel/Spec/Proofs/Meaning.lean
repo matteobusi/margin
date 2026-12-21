@@ -104,28 +104,71 @@ theorem fullMeaning_pool {inp : Input P}
   have := resolve_of_mem hnd (List.mem_append_right _ hp) hn
   simp only [Input.fullMeaning, this]
 
-/-- **The published leaves mean what the kernels checked**, if kernels resolve names
-(A6), no declaration of the run is an environment declaration, and the environment is
-closed. -/
+/-- Entries mention only what their declaration mentions. -/
+theorem meaning_refs {d : Decl σ} {n : σ.Name} (h : n ∈ (meaning d).refs) : n ∈ d.refs := by
+  unfold Entry.refs at h
+  unfold Decl.refs
+  rw [List.mem_append] at h ⊢
+  rcases h with h | h
+  · exact .inl h
+  · right
+    by_cases hb : (d.isThm || d.isAxiom) = true
+    · simp [meaning, hb] at h
+    · simp only [meaning, hb] at h
+      simpa using h
+
+theorem full_nodup {inp : Input P} (h : (inp.envNames ++ inp.names).Nodup) :
+    (names (inp.envOpened.map meaning ++ inp.pool)).Nodup := by
+  rwa [names_append, names_envMeanings]
+
+/-- What an interface entry mentions outside the environment is in the interface. -/
+theorem iface_refs {inp : Input P} {w : Msg} (hc : ∀ c : Check, c.Needed → c.holds P w inp)
+    {x : Entry σ} (hx : x ∈ inp.iface) {n : σ.Name} (hn : n ∈ x.refs)
+    (he : P.envDecl inp.env n = none) : ∃ x' ∈ inp.iface, n ∈ x'.names := by
+  apply hc .coneClosed (by decide) x hx n hn
+  have hpool : x ∈ inp.pool := (hc .ifaceCone (by decide) x hx).mem
+  have henvd := fun d hd ↦ (hc .envOpened (by decide) d hd).2
+  have notEnv : n ∉ inp.envNames := by
+    intro hE
+    simp only [Input.envNames, List.mem_flatMap] at hE
+    obtain ⟨d, hd, hnd⟩ := hE
+    rw [henvd d hd n hnd] at he
+    cases he
+  show n ∈ names inp.pool
+  simp only [Input.pool, List.mem_append, List.mem_map] at hpool
+  rcases hpool with ⟨o, ho, rfl⟩ | ⟨d, hd, rfl⟩
+  · obtain ⟨A, B, hAB⟩ := List.append_of_mem ho
+    obtain ⟨hne, -⟩ := hc .openedOnRoot (by decide) o ho
+    obtain ⟨s, hs⟩ := List.exists_mem_of_ne_nil _ hne
+    rcases hc .openedClosed (by decide) A o B hAB s hs n hn with hE | hn' | ⟨o', ho', -, hn'⟩
+    · exact absurd hE notEnv
+    · exact mem_names.2 ⟨o.entry, List.mem_append_left _ (List.mem_map_of_mem ho), hn'⟩
+    · exact mem_names.2 ⟨o'.entry, List.mem_append_left _ (List.mem_map_of_mem (by rw [hAB]; simp [ho'])), hn'⟩
+  · have hres := (hc .axiomsOK (by decide) d hd).2.2.2 n (meaning_refs hn)
+    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.1 hres
+    obtain ⟨hyS, hny⟩ := resolve_mem hy
+    rw [scope_eq] at hyS
+    rcases List.mem_append.1 hyS with h' | h'
+    · obtain ⟨d', hd', rfl⟩ := List.mem_map.1 h'
+      refine absurd ?_ notEnv
+      simp only [Input.envNames, List.mem_flatMap]
+      exact ⟨d', hd', by rwa [envEntry_names] at hny⟩
+    · exact mem_names.2 ⟨y, h', hny⟩
+
+/-- **The published leaves mean what the kernels checked**, if no declaration of the run is
+an environment declaration, and the environment is closed. -/
 theorem final_meaning {GoodEnv : Hash → Prop} {inp : Input P} {w : Msg}
-    (hc : ∀ c : Check, c.Needed → c.holds P w inp)
-    (hpub : inp.isPublic = true) {Sound : Kernel → Prop} (hres : KernelsResolve P Sound) {k : Kernel}
-    (hk : k ∈ (out P inp).kernels) (hks : Sound k)
+    (hc : ∀ c : Check, c.Needed → c.holds P w inp) (hpub : inp.isPublic = true)
     (hfresh : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
     (hge : GoodEnv inp.env) (hcl : EnvsClosed P GoodEnv) {shown : List (Entry σ)}
     (hroot : P.C.commit (shown.map .pub) = (out P inp).iface) :
     SameMeaning P inp shown := by
   obtain rfl := shown_exact hpub hroot
-  -- some kernel accepted the module, so everything the kernels know is well scoped
-  have hws := hres k _ _ hks (hc .kernelsAccept (by decide) k (mem_out_kernels hk).1)
-    (context_scoped (hc .envClosed (by decide))
-      (fun o ho ↦ (hc .openedOnRoot (by decide) o ho).1) (hc .openedClosed (by decide))
-      (hc .namesUnique (by decide)))
-  have hscope := hws
-  rw [scope_eq] at hscope
-  set envE := inp.envOpened.map inp.envEntry
-  have hnodup := hscope.nodup
-  have hnodF := scope_nodup hws
+  have hnu := hc .namesUnique (by decide)
+  have hnodF := full_nodup hnu
+  have hnodup : (names (inp.envOpened.map inp.envEntry ++ inp.pool)).Nodup := by
+    rw [names_append, names_envEntries]
+    exact hnu
   have hpool : inp.iface ⊆ inp.pool := fun x hx ↦ (hc .ifaceCone (by decide) x hx).mem
   have hKiface : ∀ x ∈ inp.iface, ∀ n ∈ x.names, inp.kernelMeaning n = some x := fun x hx n hn ↦ by
     rw [Input.kernelMeaning, scope_eq]
@@ -146,15 +189,9 @@ theorem final_meaning {GoodEnv : Hash → Prop} {inp : Input P} {w : Msg}
   -- what an interface entry mentions is reached
   have hrefs : ∀ x ∈ inp.iface, ∀ n ∈ x.refs, Reach n := by
     intro x hx n hn
-    by_cases hin : n ∈ inp.names
-    · exact .inl (hc .coneClosed (by decide) x hx n hn hin)
-    · have := hscope.refs_prefix (envE ++ inp.pool) [] (List.append_nil _).symm _ (List.mem_append_right _ (hpool hx)) n hn
-      rw [names_append, List.mem_append] at this
-      have hE := this.resolve_right hin
-      rw [names_envEntries] at hE
-      simp only [Input.envNames, List.mem_flatMap] at hE
-      obtain ⟨d, hd, hnd⟩ := hE
-      exact .inr (by rw [henvd d hd n hnd]; simp)
+    by_cases he : P.envDecl inp.env n = none
+    · exact .inl (iface_refs hc hx hn he)
+    · exact .inr he
   have hreach : ∀ x ∈ inp.iface, ∀ n,
       n ∈ x.names ∨ DependsOn (inp.fullMeaning P) x n → Reach n := by
     intro x hx n hn

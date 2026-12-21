@@ -244,14 +244,14 @@ structure Commitment (σ : Syntax) where
 abbrev Msg : Type := Abstract.Msg Journal TrustLists
 
 namespace Msg
-export Abstract.Msg (τ data jr lists sec salt leafSalt priv sig pair zk)
+export Abstract.Msg (τ data jr lists salt leafSalt priv sig pair zk)
 end Msg
 
 /-- Strands over these messages. -/
 abbrev Strand : Type := Abstract.Strand Journal TrustLists
 
-/-- Guests over these messages. -/
-abbrev Guest : Type := Abstract.Guest Journal TrustLists
+/-- Guests over these messages, with private inputs `I`. -/
+abbrev Guest (I : Type) : Type := Abstract.Guest Journal TrustLists I
 
 export Abstract (Subterm Plain Purpose approval Pen Honest Space Execution Seen Received Valid
   Authentic Refinement)

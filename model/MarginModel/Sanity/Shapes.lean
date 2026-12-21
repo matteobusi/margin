@@ -138,7 +138,7 @@ end
 
 /-! ## The shapes are executions -/
 
-variable {G : Guest} {Good : Image → Prop} {KP : Principal → Prop} {Ap : Principal → Msg → Prop} {L : TrustLists} {a : Principal} {i i' i'' : Image}
+variable {I : Type} {G : Guest I} {Good : Image → Prop} {KP : Principal → Prop} {Ap : Principal → Msg → Prop} {L : TrustLists} {a : Principal} {i i' i'' : Image}
   {J J' J'' : Journal}
 
 theorem run1_exec (hsign : Ap a (.lists L)) (h4 : Space G Good KP Ap (sProve i J 4 (.data 0))) :
@@ -199,14 +199,14 @@ theorem vNode_run3 : vNode L a i J ∈ run3 L a i J i' J' i'' J'' := by
 
 /-- An honest prover: image `i` on witness `pair r x`, where `x` holds only approved
 signatures and no receipts. -/
-theorem honestProver {id : ℕ} {r x : Msg} (hrun : G.Run i (.pair r x) (.jr J))
+theorem honestProver {id : ℕ} {r x : Msg} {inp : I} (hrun : G.Run i (.pair r x) inp (.jr J))
     (hsig : ∀ a m, Msg.sig a m ⊏ x → Ap a m) (hzk : ∀ i' d, ¬ Msg.zk i' d ⊏ x) :
     Space G Good KP Ap (sProve i J id r) :=
-  .inr (.prover i r x (.jr J) id hrun hsig hzk)
+  .inr (.prover i r x inp (.jr J) id hrun hsig hzk)
 
 /-- The attacker runs image `i` on the message `r` it received. -/
-theorem attackerProve {id : ℕ} {r : Msg} (hrun : G.Run i r (.jr J)) :
+theorem attackerProve {id : ℕ} {r : Msg} {x : I} (hrun : G.Run i r x (.jr J)) :
     Space G Good KP Ap (sProve i J id r) :=
-  .inl (.prove i r (.jr J) id hrun)
+  .inl (.prove i r x (.jr J) id hrun)
 
 end MarginModel.Sanity

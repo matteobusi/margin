@@ -47,10 +47,9 @@ that keep `GoodTree`, commits a journal that keeps `GoodTree`: its checks make t
 good, given that the runs below are. -/
 theorem guest_preserves (hrun : ∀ c : Check, c.Needed → run c) :
     Preserves (guestWith P Good run) Good KP Ap (GoodTree P run KP Ap) := by
-  intro i w j hG hr hsig ih J hj hself
-  obtain ⟨J', hJ', inp, rfl, hc⟩ := hr.2 hG
-  subst hj
-  cases hJ'
+  intro i w inp j hG hr hsig ih J hj hself
+  obtain ⟨rfl, hc⟩ := hr.2 hG
+  cases hj
   have chk : ∀ c : Check, c.Needed → c.holds P w inp := fun c h ↦ hc c (hrun c h)
   refine ⟨fun hpub ha ↦ hsig _ _ (chk .finalApproval (by decide) hpub) ha, fun Ks hK ↦ ?_⟩
   have hi : inp.self = i := hself
@@ -90,7 +89,8 @@ theorem guest_preserves (hrun : ∀ c : Check, c.Needed → run c) :
       (fun x hx ↦ (chk .ifaceCone (by decide) x hx).mem)
       (fun d hd ↦ (hbelow d hd).choose_spec.2.2.1) ?_
       (fun d hd ↦ (chk .envOpened (by decide) d hd).1)
-      (fun d hd ↦ (chk .userKinds (by decide) d hd).2)
+      (fun d hd ↦ (chk .userKinds (by decide) d hd).2) (chk .namesUnique (by decide))
+      (fun d hd ↦ (chk .userKinds (by decide) d hd).1)
     intro o ho
     obtain ⟨hne, hsrc⟩ := chk .openedOnRoot (by decide) o ho
     refine ⟨hne, fun s hs ↦ ?_⟩
@@ -109,14 +109,14 @@ theorem guest_preserves (hrun : ∀ c : Check, c.Needed → run c) :
 theorem RunOK.iface_pool {e : Hash} {Ks : List Kernel} {inp : Input P}
     (h : RunOK P i KP Ap e Ks inp) : inp.iface ⊆ inp.pool := by
   cases h with
-  | mk _ _ _ _ _ _ _ _ _ _ _ _ _ hiface _ _ _ _ => exact hiface
+  | mk _ _ _ _ _ _ _ _ _ _ _ _ _ hiface _ _ _ _ _ _ => exact hiface
 
 /-- In a good tree, no name a declaration of a run defines is an environment name: each
 run proved its own names absent, and openings come from runs below. -/
 theorem RunOK.pool_fresh {e : Hash} {Ks : List Kernel} {inp : Input P}
     (h : RunOK P i KP Ap e Ks inp) : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl e n = none := by
   induction h with
-  | mk inp below _ _ _ _ _ _ _ _ _ hfresh _ _ hrun hopen _ _ ih =>
+  | mk inp below _ _ _ _ _ _ _ _ _ hfresh _ _ hrun hopen _ _ _ _ ih =>
     intro x hx
     rcases List.mem_append.1 hx with hx | hx
     · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hx
@@ -133,7 +133,7 @@ theorem RunOK.pool_declared {e : Hash} {Ks : List Kernel} {inp : Input P}
     (h : RunOK P i KP Ap e Ks inp) :
     ∀ x ∈ inp.pool, ∃ r, InTree P inp r ∧ x ∈ r.user.map meaning := by
   induction h with
-  | mk inp below _ _ _ _ _ _ hdeps _ _ _ _ _ hrun hopen _ _ ih =>
+  | mk inp below _ _ _ _ _ _ hdeps _ _ _ _ _ hrun hopen _ _ _ _ ih =>
     intro x hx
     rcases List.mem_append.1 hx with hx | hx
     · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hx
@@ -148,7 +148,7 @@ theorem RunOK.pool_declared {e : Hash} {Ks : List Kernel} {inp : Input P}
 theorem RunOK.pool_axioms {e : Hash} {Ks : List Kernel} {inp : Input P}
     (h : RunOK P i KP Ap e Ks inp) : ∀ x ∈ inp.pool, x.axioms ⊆ P.Ax := by
   induction h with
-  | mk inp below _ _ _ _ hax _ _ _ _ _ _ _ hrun hopen _ _ ih =>
+  | mk inp below _ _ _ _ hax _ _ _ _ _ _ _ hrun hopen _ _ _ _ ih =>
     intro x hx
     rcases List.mem_append.1 hx with hx | hx
     · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hx
@@ -163,7 +163,7 @@ theorem RunOK.pool_axioms {e : Hash} {Ks : List Kernel} {inp : Input P}
 theorem RunOK.pool_notReserved {e : Hash} {Ks : List Kernel} {inp : Input P}
     (h : RunOK P i KP Ap e Ks inp) : ∀ x ∈ inp.pool, ∀ n ∈ x.names, n ∉ P.builtinNames := by
   induction h with
-  | mk inp below _ _ _ _ _ _ _ _ _ _ hnr _ hrun hopen _ _ ih =>
+  | mk inp below _ _ _ _ _ _ _ _ _ _ hnr _ hrun hopen _ _ _ _ ih =>
     intro x hx
     rcases List.mem_append.1 hx with hx | hx
     · obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hx
@@ -177,16 +177,16 @@ theorem RunOK.pool_notReserved {e : Hash} {Ks : List Kernel} {inp : Input P}
 /-! ## What a verifier receives from a good image -/
 
 /-- A valid message of a good image keeps an invariant that good images keep. -/
-theorem valid_inv {G : Guest} {Inv : Image → Msg → Prop} {j : Msg}
+theorem valid_inv {I : Type} {G : Guest I} {Inv : Image → Msg → Prop} {j : Msg}
     (hP : Preserves G Good KP Ap Inv) (hG : Good i) (hv : Valid G Good KP Ap i j) : Inv i j := by
   induction hv with
-  | mk w j hr hsig _ ih => exact hP i w j hG hr hsig ih
+  | mk w x j hr hsig _ ih => exact hP i w x j hG hr hsig ih
   | forged _ hg => exact absurd hG hg
 
 /-- **A journal that a verifier receives from a good image keeps the invariant** that good
 images keep: the receipt is valid (layer 1's `receipt_valid`), so, by induction, every
 run under it kept the invariant. -/
-theorem received_inv {G : Guest} {Inv : Image → Msg → Prop} {B : Bundle Strand} {sigs : Msg}
+theorem received_inv {I : Type} {G : Guest I} {Inv : Image → Msg → Prop} {B : Bundle Strand} {sigs : Msg}
     {J : Journal} (hE : Execution G Good KP Ap B) (hP : Preserves G Good KP Ap Inv) (hG : Good i)
     (h : Received B sigs i J) : Inv i (.jr J) :=
   let ⟨_, hn⟩ := h

@@ -446,7 +446,6 @@ def KP0 : Principal → Prop := fun _ ↦ False
 /-- Every toy kernel is sound. -/
 def AllSound : Kernel → Prop := fun _ ↦ True
 
-theorem P_resolves : KernelsResolve P AllSound := fun _ _ _ _ h hws ↦ (h hws).1
 
 /-- Completing a reading keeps the values it gives. -/
 theorem value_mono {K M : ℕ → Option Entry} (hc : Completes (σ := Toy) K M) {t : Term} {v : ℕ}
@@ -595,7 +594,6 @@ theorem toy_assumptions (V : Policy) (hk : V.listKey = 2) (hf : V.format = 1)
     Assumptions (toySetting extra V) toySem AllSound where
   lists := lists_trusted V hk hf hpi hpe hx
   envs_correct := P_envs_correct
-  kernels_resolve := P_resolves
   kernels_sound := P_sound
   sound_policy := ⟨c, hc, fun _ _ ↦ trivial⟩
   meaning_local := toy_local

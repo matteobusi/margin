@@ -44,14 +44,6 @@ def Semantics.Local (S : Semantics σ) : Prop :=
 /-- How environment `e` reads names: as its declarations. -/
 def envMeaning (P : Params σ) (e : Hash) (n : σ.Name) : Option (Entry σ) := (P.envDecl e n).map meaning
 
-/-- **Assumption A6 (kernels resolve names),** for the kernels in `Sound`. Given a
-well-scoped context (K1, which the guest guarantees: kernels trust their context), a
-sound kernel accepts a module only if the context followed by the module is well scoped:
-it refuses unknown and duplicate names in the module. -/
-def KernelsResolve (P : Params σ) (Sound : Kernel → Prop) : Prop :=
-  ∀ k ctx user, Sound k → P.Accepts k ctx user → WellScoped ctx →
-    WellScoped (ctx ++ user.map meaning)
-
 /-- K3: reading `M` gives every built-in name it defines its standard declaration. -/
 def BuiltinsStd (P : Params σ) (M : σ.Name → Option (Entry σ)) : Prop :=
   ∀ n y, M n = some y → n ∈ P.builtinNames → ∃ b ∈ P.builtins, y = meaning b
@@ -126,8 +118,6 @@ structure Assumptions (X : Setting σ) (S : Semantics σ) (Sound : Kernel → Pr
   lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V
   /-- A4: correct environments are what they claim. -/
   envs_correct : EnvsCorrect X.P S X.GoodEnv
-  /-- A6: the kernels in `Sound` resolve names. -/
-  kernels_resolve : KernelsResolve X.P Sound
   /-- A7 and A9: the kernels in `Sound` are sound. -/
   kernels_sound : KernelsSound X.P S Sound
   /-- A7, the verifier's part: some clause of its policy has only kernels in `Sound`. -/
@@ -192,7 +182,6 @@ structure Accepted (X : Setting σ) (i : Image) (J : Journal) (shown : List (Ent
   final_run : ∃ inp, J = out X.P inp ∧ RunOK X.P i X.KP X.Ap J.env J.kernels inp ∧
     (∀ r, InTree X.P inp r → r.owner ≠ J.owner → ∃ u ∈ J.uses, u.2.2 = r.owner) ∧
     shown = inp.iface ∧
-    (∀ Sound, SoundPolicy X.V Sound → KernelsResolve X.P Sound → EnvsClosed X.P X.GoodEnv →
-      SameMeaning X.P inp shown)
+    (EnvsClosed X.P X.GoodEnv → SameMeaning X.P inp shown)
 
 end MarginModel

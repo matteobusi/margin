@@ -73,8 +73,6 @@ inductive Msg (J L : Type) where
   | jr : J → Msg J L
   /-- Trust lists. -/
   | lists : L → Msg J L
-  /-- A secret: a proof that a prover keeps. -/
-  | sec : ℕ → Msg J L
   /-- The salt of a run: a fresh random value, which its owner keeps. -/
   | salt : ℕ → Msg J L
   /-- `leafSalt m k`: the salt of leaf `k` of the run with salt `m`. Anyone with `m` can
@@ -103,7 +101,7 @@ def Subterm (a : Msg J L) : Msg J L → Prop
 /-- (Lean plumbing: StrandsLean needs `Subterm` to be decidable.) -/
 instance instDecidableSubterm [DecidableEq J] [DecidableEq L] (a : Msg J L) :
     (b : Msg J L) → Decidable (Subterm a b)
-  | .τ | .data _ | .jr _ | .lists _ | .sec _ | .salt _ | .leafSalt _ _ | .priv _ =>
+  | .τ | .data _ | .jr _ | .lists _ | .salt _ | .leafSalt _ _ | .priv _ =>
     inferInstanceAs (Decidable (a = _))
   | .sig _ m =>
     have := instDecidableSubterm a m
@@ -126,8 +124,8 @@ instance : TermSig (Msg J L) where
 /-- A strand: an identifier and a list of sent (`⊕`) and received (`⊖`) messages. -/
 abbrev Strand (J L : Type) : Type := EmbeddedTraceStrand (Msg J L)
 
-/-- Plain data: what journals and trust lists are made of. No key, signature, secret,
-salt or receipt is plain. -/
+/-- Plain data: what journals and trust lists are made of. No key, signature, salt or
+receipt is plain. -/
 def Plain : Msg J L → Prop
   | .data _ | .jr _ | .lists _ => True
   | .pair g h => Plain g ∧ Plain h
@@ -145,16 +143,39 @@ with the journal. -/
 def approval (p : Purpose) (j : J) : Msg J L :=
   .pair (.data (match p with | .publish => 0 | .cite => 1)) (.jr j)
 
+/-! ## Kernels -/
+
+/-- **Kernels**, abstractly. A kernel (`Id`) accepts or not a proof (`Proof`) of a
+statement (`Stmt`), in a context: statements it takes as given. Statements are closed:
+each carries what its names mean, so it means the same wherever it is read. -/
+structure Kernels where
+  Id : Type
+  Stmt : Type
+  Proof : Type
+  Accepts : Id → List Stmt → Stmt → Proof → Prop
+
+/-- **Statement `s` is checked by kernel `k`, from `Base`**: `s` is in `Base`, or `k`
+accepts a proof of `s` in a context of checked statements. So a finite tree of
+acceptances by `k`, down to statements of `Base`. -/
+inductive Checked (K : Kernels) (k : K.Id) (Base : K.Stmt → Prop) : K.Stmt → Prop
+  | base (s : K.Stmt) : Base s → Checked K k Base s
+  | step (ctx : List K.Stmt) (s : K.Stmt) (p : K.Proof) : K.Accepts k ctx s p →
+      (∀ c ∈ ctx, Checked K k Base c) → Checked K k Base s
+
 /-! ## Guests and good images
 
-A *guest* says what images do: `Run i w j` means "image `i`, run on witness `w`, can
-commit `j`". A journal is always plain data. The *good* images (`Good`) are those that
-run the guest (assumption A5). Every other image is the attacker's, whatever the guest
-says (`Pen.forge`). -/
+A *guest* says what images do: `Run i w x j` means "image `i`, run on witness `w` and
+private input `x`, can commit `j`". The witness is messages: the receipts and signatures
+the run uses. The private input (of type `I`) is what the prover never sends: its proofs
+above all. A journal is always plain data. The *good* images (`Good`) are those that run
+the guest (assumption A5). Every other image is the attacker's, whatever the guest says
+(`Pen.forge`). -/
 
-structure Guest (J L : Type) where
-  Run : Image → Msg J L → Msg J L → Prop
-  run_plain : ∀ {i w j}, Run i w j → Plain j
+structure Guest (J L I : Type) where
+  Run : Image → Msg J L → I → Msg J L → Prop
+  run_plain : ∀ {i w x j}, Run i w x j → Plain j
+
+variable {I : Type}
 
 /-! ## Roles -/
 
@@ -162,7 +183,7 @@ structure Guest (J L : Type) where
 
 **Assumption A3 (signatures).** The only way to make `sig a m` is `sign`, which needs
 `priv a`; only `key` sends `priv a`, and only if `a` is compromised. -/
-inductive Pen (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop) : Strand J L → Prop
+inductive Pen (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Prop) : Strand J L → Prop
   /-- Say any data, journal or trust list. -/
   | data (d i : ℕ) : Pen G Good KP (i, [⊕ .data d])
   | jr (j : J) (i : ℕ) : Pen G Good KP (i, [⊕ .jr j])
@@ -180,9 +201,10 @@ inductive Pen (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop) 
   /-- Read the message of a signature, the journal of a receipt. -/
   | unsign (a : Principal) (m : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ .sig a m, ⊕ m])
   | journal (img : Image) (j : Msg J L) (i : ℕ) : Pen G Good KP (i, [⊖ .zk img j, ⊕ j])
-  /-- Run any image on a witness it has, and make the receipt (A1: the only way to make
-  a receipt of a good image). -/
-  | prove (img : Image) (w j : Msg J L) (i : ℕ) : G.Run img w j → Pen G Good KP (i, [⊖ w, ⊕ .zk img j])
+  /-- Run any image on a witness it has and any private input (any proofs it knows), and
+  make the receipt (A1: the only way to make a receipt of a good image). -/
+  | prove (img : Image) (w : Msg J L) (x : I) (j : Msg J L) (i : ℕ) : G.Run img w x j →
+      Pen G Good KP (i, [⊖ w, ⊕ .zk img j])
   /-- Make a receipt of an image of its own (one that is not good) for any plain journal. -/
   | forge (img : Image) (w j : Msg J L) (i : ℕ) : ¬ Good img → Plain j →
       Pen G Good KP (i, [⊖ w, ⊕ .zk img j])
@@ -191,19 +213,20 @@ inductive Pen (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop) 
 journal; Margin's list key signs trust lists).
 
 * `approve`: a signer signs only what it decides to.
-* `prover`: the witness is `pair r x`. `r` (the receipts and approvals of the
-  dependencies) comes from the network; `x` (its proofs, and approvals given to it
-  directly) stays private, and holds only genuine approvals and no receipt.
+* `prover`: runs an image on private input `inp` and witness `pair r x`. `r` (the
+  receipts and approvals of the dependencies) comes from the network; `x` (approvals
+  given to it directly) stays private, and holds only genuine approvals and no receipt.
+  It sends only the receipt.
 * `verifier`: receives signatures (on trust lists) and a receipt. What it accepts is a
   layer's `Accepts`.
 * `opening`: an owner sends the salt of leaf `k` of its run with salt `m`, to anyone,
   compromised principals included. (The leaf itself, and the proof that it is in the
   run's interface, are plain data, which the attacker may have anyway.) -/
-inductive Honest (G : Guest J L) (Ap : Principal → Msg J L → Prop) : Strand J L → Prop
+inductive Honest (G : Guest J L I) (Ap : Principal → Msg J L → Prop) : Strand J L → Prop
   | approve (a : Principal) (m : Msg J L) (i : ℕ) :
       Ap a m → Honest G Ap (i, [⊖ m, ⊕ .sig a m])
-  | prover (img : Image) (r x j : Msg J L) (i : ℕ) :
-      G.Run img (.pair r x) j →
+  | prover (img : Image) (r x : Msg J L) (inp : I) (j : Msg J L) (i : ℕ) :
+      G.Run img (.pair r x) inp j →
       (∀ a m, Msg.sig a m ⊏ x → Ap a m) →
       (∀ i' d, ¬ Msg.zk i' d ⊏ x) →
       Honest G Ap (i, [⊖ r, ⊕ .zk img j])
@@ -216,7 +239,7 @@ inductive Honest (G : Guest J L) (Ap : Principal → Msg J L → Prop) : Strand 
 
 /-- **The protocol's strand space**: its strands are the attacker's and the honest
 roles'. -/
-def Space (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop)
+def Space (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Prop)
     (Ap : Principal → Msg J L → Prop) (s : Strand J L) : Prop :=
   Pen G Good KP s ∨ Honest G Ap s
 
@@ -224,7 +247,7 @@ def Space (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop)
 finite graph of strand nodes, in which every node that receives a message is linked to
 exactly one node that sent it before, `IsBundle`; and whose strands are all in the
 space, `BundleInSS`). -/
-abbrev Execution (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop)
+abbrev Execution (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Prop)
     (Ap : Principal → Msg J L → Prop) (B : Bundle (Strand J L)) : Prop :=
   StrandspaceBundle B (Space G Good KP Ap)
 
@@ -233,48 +256,64 @@ abbrev Execution (G : Guest J L) (Good : Image → Prop) (KP : Principal → Pro
 def Received (B : Bundle (Strand J L)) (sigs : Msg J L) (i : Image) (j : J) : Prop :=
   ∃ n0, (⟨(n0, [⊖ sigs, ⊖ .zk i (.jr j)]), 1⟩ : Node (Strand J L)) ∈ B
 
-/-! ## The goal -/
-
-/-- **A refinement**: a more concrete layer that keeps the goal. Its parameters are what
-the layer is given: the guest `G`, the good images `Good`, the compromised principals
-`KP`, what honest signers sign `Ap`, and `Holds j shown`: the statements `shown` (of
-type `Stmt`), read in the context of journal `j`, hold. The layer chooses what the
-verifier accepts (`Accepts a shown sigs i j`, on its own inputs `a`, the statements
-`shown`, the signatures `sigs` and the receipt `zk i (jr j)`), and proves:
-
-**`sound`: in every execution, if a verifier received a receipt and accepts it, the
-statements it is shown hold.**
-
-This is about soundness only: a verifier that accepts nothing is sound. `Sanity/` checks
-that honest runs are accepted. -/
-structure Refinement (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop)
-    (Ap : Principal → Msg J L → Prop) {Stmt : Type} (Holds : J → List Stmt → Prop) (A : Type) where
-  Accepts : A → List Stmt → Msg J L → Image → J → Prop
-  sound : ∀ {B : Bundle (Strand J L)}, Execution G Good KP Ap B → ∀ a shown sigs i j,
-    Received B sigs i j → Accepts a shown sigs i j → Holds j shown
-
-/-! ## Not part of the contract
-
-Definitions for the other properties (`Properties.lean`), which hold in every execution
-whatever the layer. -/
-
-/-- Message `t` is seen in execution `B`: it can be seen inside a message sent or
-received. -/
-def Seen (B : Bundle (Strand J L)) (t : Msg J L) : Prop :=
-  ∃ n ∈ B, t ⊏ Node.unsTerm n
-
 /-- The signatures in `m` are authentic: each by an uncompromised principal was approved
 by that principal. -/
 def Authentic (KP : Principal → Prop) (Ap : Principal → Msg J L → Prop) (m : Msg J L) : Prop :=
   ∀ a x, Msg.sig a x ⊏ m → ¬ KP a → Ap a x
 
-/-- Journal `j` is valid for image `i`: a run of `i` on some witness `w` commits it, the
-signatures in `w` are authentic, and every receipt of `i` in `w` is valid too; or `i` is
-not good, and `j` is plain. -/
-inductive Valid (G : Guest J L) (Good : Image → Prop) (KP : Principal → Prop)
+/-- **Journal `j` is valid for image `i`**: a run of `i` commits it, on a witness whose
+signatures are authentic and whose receipts of `i` are valid too (so a finite tree of
+runs of `i` made it); or `i` is not good, and `j` is plain (the attacker made it). -/
+inductive Valid (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Prop)
     (Ap : Principal → Msg J L → Prop) (i : Image) : Msg J L → Prop
-  | mk (w j : Msg J L) : G.Run i w j → Authentic KP Ap w →
+  | mk (w : Msg J L) (x : I) (j : Msg J L) : G.Run i w x j → Authentic KP Ap w →
       (∀ d, Msg.zk i d ⊏ w → Valid G Good KP Ap i d) → Valid G Good KP Ap i j
   | forged (j : Msg J L) : ¬ Good i → Plain j → Valid G Good KP Ap i j
+
+/-! ## Refinements
+
+A lower layer fills in the protocol: what journals, trust lists and private inputs are
+(`J`, `L`, `I`), the guest, and the rest below. It then proves three facts, each about
+one role alone, with no attacker. `Properties.lean` proves the goal from them, for every
+execution. -/
+
+/-- **A refinement**: what a layer fixes, and what it proves. Given the guest `G`, the
+good images `Good`, the compromised principals `KP` and what honest signers sign `Ap`,
+the layer fixes:
+
+* the kernels `K`;
+* what receipts say: a receipt of image `i` with journal `j` claims statements
+  `claims i j`, from base `base j` (the statements it takes as given: its environment),
+  checked by kernels `kernels j`;
+* what a verifier accepts: `Accepts a shown sigs i j`, on its own inputs `a`, the
+  statements it is shown `shown`, the signatures `sigs` and the receipt `zk i (jr j)`;
+* `SameShape x x'`: private inputs `x` and `x'` differ only in their proofs.
+
+It proves:
+
+* `accepts`: on authentic signatures, a verifier accepts only a receipt of a good image,
+  and only statements it claims;
+* `checked`: a valid receipt of a good image claims only statements that each kernel it
+  lists checked, from its base;
+* `proof_free`: two runs of a good image on the same witness, with private inputs of the
+  same shape, commit the same journal. -/
+structure Refinement (G : Guest J L I) (Good : Image → Prop) (KP : Principal → Prop)
+    (Ap : Principal → Msg J L → Prop) (K : Kernels) (A : Type) where
+  claims : Image → J → List K.Stmt
+  base : J → K.Stmt → Prop
+  kernels : J → List K.Id
+  Accepts : A → List K.Stmt → Msg J L → Image → J → Prop
+  SameShape : I → I → Prop
+  accepts : ∀ {a shown sigs i j}, Authentic KP Ap sigs → Accepts a shown sigs i j →
+    Good i ∧ ∀ s ∈ shown, s ∈ claims i j
+  checked : ∀ {i j}, Good i → Valid G Good KP Ap i (.jr j) →
+    ∀ s ∈ claims i j, ∀ k ∈ kernels j, Checked K k (base j) s
+  proof_free : ∀ {i w x x' j j'}, Good i → G.Run i w x j → G.Run i w x' j' → SameShape x x' →
+    j = j'
+
+/-- Message `t` is seen in execution `B`: it can be seen inside a message sent or
+received. -/
+def Seen (B : Bundle (Strand J L)) (t : Msg J L) : Prop :=
+  ∃ n ∈ B, t ⊏ Node.unsTerm n
 
 end MarginModel.Abstract

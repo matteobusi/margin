@@ -2,11 +2,13 @@
 # Layer 2: the properties
 
 Margin's properties, with their complete statements, for a setting `X` (`Setting`).
-Layer 1's other properties (keys, signatures, valid receipts, privacy) hold here too.
+Layer 1's goal holds for Margin (`margin`, in `Refinement.lean`): soundness and zero
+knowledge. Its other properties (keys, signatures, valid receipts, openings) hold here
+too. Here, stated directly:
 
-* `published_true` is layer 1's goal for `margin`, stated directly.
-* `verifier_sound` is the step to it that needs only A4: where an accepted receipt comes
-  from (`Accepted`: images, environment, approvals, the tree of runs).
+* `published_true`: what soundness gives a reader, published theorems are true;
+* `verifier_sound`: where an accepted receipt comes from (`Accepted`: images,
+  environment, approvals, the tree of runs), under A4 only.
 
 Where the assumptions are: A1 and A3 in `Abstract/Protocol.lean`; A2 is `Commitment`
 (`Data.lean`); A5 is `guest` (`Guest.lean`); A4 and A6–A9 are `Assumptions`
@@ -72,7 +74,7 @@ theorem published_attributed (X : Setting σ) (hE : Execution (guest X.P X.Good)
   · exact .inr (howners r hr ho)
 
 /-- **Published theorems are true**, for any semantics `S` of statements. In setting `X`,
-under all the assumptions (`Assumptions`: A4, A6–A9 for the kernels in `Sound`, correct
+under all the assumptions (`Assumptions`: A4, A7–A9 for the kernels in `Sound`, correct
 environments), every published leaf holds, its names read as a reader reads them: as the
 environment's declarations, or as the other published leaves. -/
 theorem published_true (X : Setting σ) (S : Semantics σ) (Sound : Kernel → Prop)
@@ -81,7 +83,7 @@ theorem published_true (X : Setting σ) (S : Semantics σ) (Sound : Kernel → P
     (shown : List (Entry σ)) (received : Received B sigs i J)
     (hacc : VAccepts X.P X.V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning X.P J.env shown) e :=
-  (margin X).sound hE L shown sigs i J received hacc S Sound A
+  shown_true X hE received hacc S Sound A
 
 /-! ## A4 can hold
 
@@ -116,6 +118,6 @@ theorem published_true_needed_only (X : Setting σ) (S : Semantics σ) (Sound : 
     (received : Received B sigs i J)
     (hacc : ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown) :
     ∀ e ∈ shown, S.Holds (readerMeaning X.P J.env shown) e :=
-  (marginNeeded X).sound hE L shown sigs i J received hacc S Sound A
+  shown_true_needed X hE received hacc S Sound A
 
 end MarginModel.Properties

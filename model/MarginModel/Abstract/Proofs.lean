@@ -1,6 +1,6 @@
 /- Layer 1, proofs: the strand-space arguments (each by the first node where a message
-appears), for any journals, trust lists and guest; and `Refinement.restrict`, which
-builds a refinement from another. -/
+appears), for any journals, trust lists and guest; and that a guest with fewer runs has
+fewer executions and valid journals. -/
 module
 
 public import StrandsLean.Common.MinimalMPT
@@ -24,7 +24,6 @@ variable {a g h m j : Msg J L} {d x k : ℕ} {i : Image} {pk : Principal} {jj : 
 @[simp, term_simps] theorem sub_data : a ⊏ Msg.data (J := J) (L := L) d ↔ a = .data d := Iff.rfl
 @[simp, term_simps] theorem sub_jr : a ⊏ Msg.jr (L := L) jj ↔ a = .jr jj := Iff.rfl
 @[simp, term_simps] theorem sub_lists : a ⊏ Msg.lists (J := J) l ↔ a = .lists l := Iff.rfl
-@[simp, term_simps] theorem sub_sec : a ⊏ Msg.sec (J := J) (L := L) x ↔ a = .sec x := Iff.rfl
 @[simp, term_simps] theorem sub_salt : a ⊏ Msg.salt (J := J) (L := L) x ↔ a = .salt x := Iff.rfl
 @[simp, term_simps] theorem sub_leafSalt : a ⊏ Msg.leafSalt (J := J) (L := L) x k ↔ a = .leafSalt x k := Iff.rfl
 @[simp, term_simps] theorem sub_priv : a ⊏ Msg.priv (J := J) (L := L) pk ↔ a = .priv pk := Iff.rfl
@@ -55,8 +54,6 @@ theorem Plain.sub {j a : Msg J L} (hj : Plain j) (ha : a ⊏ j) : Plain a := by
   fun h ↦ by simpa [Plain] using hj.sub h
 @[simp] theorem Plain.not_priv {j : Msg J L} {k : Principal} (hj : Plain j) : ¬ Msg.priv k ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
-@[simp] theorem Plain.not_sec {j : Msg J L} {x : ℕ} (hj : Plain j) : ¬ Msg.sec x ⊏ j :=
-  fun h ↦ by simpa [Plain] using hj.sub h
 @[simp] theorem Plain.not_salt {j : Msg J L} {x : ℕ} (hj : Plain j) : ¬ Msg.salt x ⊏ j :=
   fun h ↦ by simpa [Plain] using hj.sub h
 @[simp] theorem Plain.not_leafSalt {j : Msg J L} {x k : ℕ} (hj : Plain j) :
@@ -75,7 +72,7 @@ theorem exists_mpt {B : Bundle (Strand J L)} (hB : IsBundle B) (p : Msg J L → 
   obtain ⟨m, hin, hmin⟩ := exists_minimal_bundle hB hne
   exact ⟨m, (N_iff_inC_p.mp hin).1, minimal_N_then_mpt hB rfl hin hmin⟩
 
-variable {G : Guest J L} {Good : Image → Prop} {KP : Principal → Prop} {Ap : Principal → Msg J L → Prop} {B : Bundle (Strand J L)}
+variable {I : Type} {G : Guest J L I} {Good : Image → Prop} {KP : Principal → Prop} {Ap : Principal → Msg J L → Prop} {B : Bundle (Strand J L)}
 
 /-- The first node of a strand is in the bundle with any later node. -/
 theorem first_mem (hB : IsBundle B) {s : Strand J L} {k : ℕ} (hm : (⟨s, k⟩ : Node (Strand J L)) ∈ B)
@@ -91,7 +88,7 @@ theorem key_secret (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) {a
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.priv a ⊏ ·) hn hk
   rcases hS _ hm with hpen | hhon
   · cases hpen with
-    | prove _ _ _ _ hr =>
+    | prove _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       exact (G.run_plain hr).not_priv hmpt.2.1
     | forge _ _ _ _ _ hj =>
@@ -99,7 +96,7 @@ theorem key_secret (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) {a
       exact hj.not_priv hmpt.2.1
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
   · cases hhon with
-    | prover _ _ _ _ _ hr =>
+    | prover _ _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       exact (G.run_plain hr).not_priv hmpt.2.1
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
@@ -110,7 +107,7 @@ theorem sig_approved (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) 
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.sig a m ⊏ ·) hn hs
   rcases hS _ hm with hpen | hhon
   · cases hpen with
-    | prove _ _ _ _ hr =>
+    | prove _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       exact absurd hmpt.2.1 (G.run_plain hr).not_sig
     | forge _ _ _ _ _ hj =>
@@ -125,7 +122,7 @@ theorem sig_approved (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) 
         key_secret hB hS ha _ (mem_of_mem_of_index_lt (i := 0) hB hm (by omega))
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
   · cases hhon with
-    | prover _ _ _ _ _ hr =>
+    | prover _ _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       exact absurd hmpt.2.1 (G.run_plain hr).not_sig
     | approve a' m' _ hap =>
@@ -146,18 +143,18 @@ theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap))
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB p hn ⟨j, hj, hv⟩
   -- a run whose signatures are approved and that is not valid has an invalid receipt in
   -- its witness
-  have hdep : ∀ w j, G.Run i w j → (∀ a m, Msg.sig a m ⊏ w → ¬ KP a → Ap a m) →
-      ¬ Valid G Good KP Ap i j → p w := fun w j hr hsig hnv ↦ by
+  have hdep : ∀ w x j, G.Run i w x j → (∀ a m, Msg.sig a m ⊏ w → ¬ KP a → Ap a m) →
+      ¬ Valid G Good KP Ap i j → p w := fun w x j hr hsig hnv ↦ by
     by_contra hpw
-    exact hnv (.mk w j hr hsig fun d hd ↦ by_contra fun hdv ↦ hpw ⟨d, hd, hdv⟩)
+    exact hnv (.mk w x j hr hsig fun d hd ↦ by_contra fun hdv ↦ hpw ⟨d, hd, hdv⟩)
   rcases hS _ hm with hpen | hhon
   · cases hpen with
-    | prove img w j' _ hr =>
+    | prove img w x' j' _ hr =>
       simp [Mpt, Mpti, p, SignedTerm.IsPositive] at hmpt
       obtain ⟨hall, ⟨x, hx, hnv⟩, rfl⟩ := hmpt
       rcases hx with ⟨rfl, rfl⟩ | hx
       · have h0 := first_mem hB hm Nat.one_pos
-        obtain ⟨d, hd, hdv⟩ := hdep _ _ hr
+        obtain ⟨d, hd, hdv⟩ := hdep _ _ _ hr
           (fun a m hs ha ↦ sig_approved hB hS ha h0 hs) hnv
         exact hdv (hall d hd)
       · exact (G.run_plain hr).not_zk hx
@@ -169,7 +166,7 @@ theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap))
       · exact hj.not_zk hx
     | _ => simp [Mpt, Mpti, p, SignedTerm.IsPositive] at hmpt <;> aesop
   · cases hhon with
-    | prover img r x j' _ hr hgen hx =>
+    | prover img r x inp j' _ hr hgen hx =>
       simp [Mpt, Mpti, p, SignedTerm.IsPositive] at hmpt
       obtain ⟨hall, ⟨y, hy, hnv⟩, rfl⟩ := hmpt
       rcases hy with ⟨rfl, rfl⟩ | hy
@@ -180,36 +177,13 @@ theorem receipt_valid (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap))
           rcases hs with hs | hs
           · exact sig_approved hB hS ha h0 hs
           · exact hgen _ _ hs
-        obtain ⟨d, hd, hdv⟩ := hdep _ _ hr hsig hnv
+        obtain ⟨d, hd, hdv⟩ := hdep _ _ _ hr hsig hnv
         simp only [sub_pair, reduceCtorEq, false_or] at hd
         rcases hd with hd | hd
         · exact hdv (hall d hd)
         · exact hx _ _ hd
       · exact (G.run_plain hr).not_zk hy
     | _ => simp [Mpt, Mpti, p, SignedTerm.IsPositive] at hmpt <;> aesop
-
-/-! ### What the prover keeps is never sent -/
-
-/-- A secret atom (a proof the honest prover keeps in its private witness `x`)
-never occurs in a bundle, although the prover publishes receipts over it. -/
-theorem proofs_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap)) (y : ℕ) :
-    ∀ n ∈ B, ¬ Msg.sec y ⊏ unsTerm n := by
-  intro n hn hy
-  obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.sec y ⊏ ·) hn hy
-  rcases hS _ hm with hpen | hhon
-  · cases hpen with
-    | prove _ _ _ _ hr =>
-      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
-      exact (G.run_plain hr).not_sec hmpt.2.1
-    | forge _ _ _ _ _ hj =>
-      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
-      exact hj.not_sec hmpt.2.1
-    | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
-  · cases hhon with
-    | prover _ _ _ _ _ hr =>
-      simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
-      exact (G.run_plain hr).not_sec hmpt.2.1
-    | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
 
 /-! ### Salts -/
 
@@ -221,7 +195,7 @@ theorem salt_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap))
   obtain ⟨⟨s, k⟩, hm, hmpt⟩ := exists_mpt hB (Msg.salt m ⊏ ·) hn hy
   rcases hS _ hm with hpen | hhon
   · cases hpen with
-    | prove _ _ _ _ hr =>
+    | prove _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       exact (G.run_plain hr).not_salt hmpt.2.1
     | forge _ _ _ _ _ hj =>
@@ -229,7 +203,7 @@ theorem salt_not_sent (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap))
       exact hj.not_salt hmpt.2.1
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
   · cases hhon with
-    | prover _ _ _ _ _ hr =>
+    | prover _ _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       exact (G.run_plain hr).not_salt hmpt.2.1
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
@@ -241,7 +215,7 @@ theorem leafSalt_opened (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap
   obtain ⟨⟨s, j⟩, hm, hmpt⟩ := exists_mpt hB (Msg.leafSalt m k ⊏ ·) hn hy
   rcases hS _ hm with hpen | hhon
   · cases hpen with
-    | prove _ _ _ _ hr =>
+    | prove _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       exact absurd hmpt.2.1 (G.run_plain hr).not_leafSalt
     | forge _ _ _ _ _ hj =>
@@ -254,7 +228,7 @@ theorem leafSalt_opened (hB : IsBundle B) (hS : BundleInSS B (Space G Good KP Ap
         salt_not_sent hB hS m' _ (mem_of_mem_of_index_lt (i := 0) hB hm (by omega))
     | _ => simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt <;> aesop
   · cases hhon with
-    | prover _ _ _ _ _ hr =>
+    | prover _ _ _ _ _ _ hr =>
       simp [Mpt, Mpti, SignedTerm.IsPositive] at hmpt
       exact absurd hmpt.2.1 (G.run_plain hr).not_leafSalt
     | opening m' k' i' =>
@@ -271,46 +245,43 @@ theorem received_authentic (hE : Execution G Good KP Ap B) {sigs : Msg J L} {i :
   let ⟨_, hn⟩ := h
   fun _ _ hs hk ↦ sig_approved hE.1 hE.2 hk (first_mem hE.1 hn Nat.one_pos) hs
 
-/-! ### Refining a refinement -/
+/-! ### A guest with fewer runs -/
 
-/-- A guest that runs only as `G` does has no more strands than `G`. -/
-theorem Space.mono {G' : Guest J L} (runs : ∀ i w j, G'.Run i w j → G.Run i w j)
+variable {I' : Type} {G' : Guest J L I'} {g : I' → I}
+
+/-- A guest that runs only as `G` does (its inputs read by `g`) has no more strands than
+`G`. -/
+theorem Space.mono (runs : ∀ i w x j, G'.Run i w x j → G.Run i w (g x) j)
     {s : Strand J L} (h : Space G' Good KP Ap s) : Space G Good KP Ap s := by
   rcases h with h | h
   · refine .inl ?_
     cases h with
-    | prove img w j i hr => exact .prove img w j i (runs _ _ _ hr)
+    | prove img w x j i hr => exact .prove img w (g x) j i (runs _ _ _ _ hr)
     | forge img w j i hg hj => exact .forge img w j i hg hj
     | _ => constructor <;> assumption
   · refine .inr ?_
     cases h with
-    | prover img r x j i hr h1 h2 => exact .prover img r x j i (runs _ _ _ hr) h1 h2
+    | prover img r x inp j i hr h1 h2 => exact .prover img r x (g inp) j i (runs _ _ _ _ hr) h1 h2
     | _ => constructor <;> assumption
 
 /-- An execution with a guest that runs only as `G` does is an execution with `G`. -/
-theorem Execution.mono {G' : Guest J L} (runs : ∀ i w j, G'.Run i w j → G.Run i w j)
+theorem Execution.mono (runs : ∀ i w x j, G'.Run i w x j → G.Run i w (g x) j)
     (hE : Execution G' Good KP Ap B) : Execution G Good KP Ap B :=
   ⟨hE.1, fun n hn ↦ Space.mono runs (hE.2 n hn)⟩
 
-/-- **Refining a refinement**: a guest `G'` that runs only as `G` does, and a verifier
-`Accepts'` that accepts only what `R`'s accepts (its inputs read by `f`), refine the
-protocol for the same `Good` and `Holds`. -/
-def Refinement.restrict {Stmt : Type} {Holds : J → List Stmt → Prop}
-    {A : Type} (R : Refinement G Good KP Ap Holds A) {G' : Guest J L} {A' : Type} (f : A' → A)
-    (Accepts' : A' → List Stmt → Msg J L → Image → J → Prop)
-    (runs : ∀ i w j, G'.Run i w j → G.Run i w j)
-    (accepts : ∀ a shown sigs i j, Accepts' a shown sigs i j → R.Accepts (f a) shown sigs i j) :
-    Refinement G' Good KP Ap Holds A' where
-  Accepts := Accepts'
-  sound hE a shown sigs i j hr ha :=
-    R.sound (hE.mono runs) (f a) shown sigs i j hr (accepts a shown sigs i j ha)
+/-- A journal valid with a guest that runs only as `G` does is valid with `G`. -/
+theorem Valid.mono (runs : ∀ i w x j, G'.Run i w x j → G.Run i w (g x) j)
+    {i : Image} {j : Msg J L} (h : Valid G' Good KP Ap i j) : Valid G Good KP Ap i j := by
+  induction h with
+  | mk w x j hr ha _ ih => exact .mk w (g x) j (runs _ _ _ _ hr) ha ih
+  | forged j hg hj => exact .forged j hg hj
 
 end MarginModel.Abstract
 
 namespace MarginModel
 
-export Abstract (sub_τ sub_data sub_jr sub_lists sub_sec sub_salt sub_leafSalt sub_priv sub_sig
+export Abstract (sub_τ sub_data sub_jr sub_lists sub_salt sub_leafSalt sub_priv sub_sig
   sub_pair sub_zk τ_eq sub_refl exists_mpt first_mem key_secret sig_approved receipt_valid
-  proofs_not_sent salt_not_sent leafSalt_opened received_authentic)
+  salt_not_sent leafSalt_opened received_authentic)
 
 end MarginModel

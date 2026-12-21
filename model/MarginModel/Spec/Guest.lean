@@ -209,18 +209,17 @@ def Check.holds (P : Params σ) (w : Msg) (inp : Input P) : Check → Prop
   | .depApprovals => ∀ d ∈ inp.deps, d.owner ≠ inp.owner → Msg.sig d.owner (approval .cite d) ⊏ w
   | .finalApproval => inp.isPublic = true → Msg.sig inp.owner (approval .publish (out P inp)) ⊏ w
 
-/-- The guest, with checks `run` (for Margin's image: all of them). A good image, on
-witness `w`, commits `J` only if `J = out P inp` for an input `inp` that passes those
-checks. Any other image may commit any plain data (the attacker's images do anyway:
-`Pen.forge`). -/
-def guestWith (P : Params σ) (Good : Image → Prop) (run : Check → Prop) : Guest where
-  Run i w j := Plain j ∧ (Good i → ∃ J, j = .jr J ∧
-    ∃ inp : Input P, J = out P inp ∧ ∀ c, run c → c.holds P w inp)
+/-- The guest, with checks `run` (for Margin's image: all of them). Its private input is
+an `Input`. A good image, on witness `w` and input `inp`, commits only `out P inp`, and
+only if `inp` passes those checks. Any other image may commit any plain data (the
+attacker's images do anyway: `Pen.forge`). -/
+def guestWith (P : Params σ) (Good : Image → Prop) (run : Check → Prop) : Guest (Input P) where
+  Run i w inp j := Plain j ∧ (Good i → j = .jr (out P inp) ∧ ∀ c, run c → c.holds P w inp)
   run_plain h := h.1
 
 /-- **Assumption A5 (the guest is correct).** An image in `Good` (a build of Margin's
 guest) runs every check. -/
-def guest (P : Params σ) (Good : Image → Prop) : Guest := guestWith P Good fun _ ↦ True
+def guest (P : Params σ) (Good : Image → Prop) : Guest (Input P) := guestWith P Good fun _ ↦ True
 
 /-- The checks the properties need. The others (`depsPrivate`, `depsUsed`, `exportsIn`,
 `coneEnv`, `kernelsNonempty`) are not needed in the model: `Properties.lean` proves the
@@ -247,7 +246,8 @@ inductive WellScoped : List (Entry σ) → Prop
   module are safe.
 * Every dependency of another owner was approved by that owner, if uncompromised.
 * Its context is well scoped (K1), its openings are closed, its own names are neither
-  environment names nor built-in names, and its interface is its declarations.
+  environment names nor built-in names, no name is defined twice, and its interface is
+  its declarations. None of its module's declarations is an axiom.
 * Every dependency was made by a good run; every declaration the run opens is in the
   interface of each dependency it is opened from (so, by induction, it was checked in
   that run's tree). -/
@@ -267,6 +267,7 @@ inductive RunOK (P : Params σ) (i : Image) (KP : Principal → Prop) (Ap : Prin
       (∀ o ∈ inp.opened, o.sources ≠ [] ∧ ∀ s ∈ o.sources,
         s.dep ∈ inp.deps ∧ o.entry ∈ (below s.dep).iface) →
       (∀ d ∈ inp.envOpened, d.safe = true) → (∀ d ∈ inp.user, d.safe = true) →
+      (inp.envNames ++ inp.names).Nodup → (∀ d ∈ inp.user, d.isAxiom = false) →
       RunOK P i KP Ap e Ks inp
 
 /-- Run `r` is in the tree of run `inp`: it is `inp`, or it is in the tree of a run that
@@ -294,9 +295,9 @@ def GoodTree (P : Params σ) (run : Check → Prop) (KP : Principal → Prop)
 /-- **Keeping an invariant.** The images in `Good` keep `Inv`: a run of a good image `i`
 commits a message with `Inv i` if the signatures in its witness are authentic, and every
 receipt of `i` in its witness has `Inv i`. -/
-def Preserves (G : Guest) (Good : Image → Prop) (KP : Principal → Prop)
+def Preserves {I : Type} (G : Guest I) (Good : Image → Prop) (KP : Principal → Prop)
     (Ap : Principal → Msg → Prop) (Inv : Image → Msg → Prop) : Prop :=
-  ∀ i w j, Good i → G.Run i w j → Authentic KP Ap w →
+  ∀ i w x j, Good i → G.Run i w x j → Authentic KP Ap w →
     (∀ d, Msg.zk i d ⊏ w → Inv i d) → Inv i j
 
 end MarginModel

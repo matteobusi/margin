@@ -18,9 +18,9 @@ What differs from layer 2:
 Results:
 * `run_sound`: whatever `run` commits, layer 2's guest may commit;
 * `implementation`: so the image and `verify` refine layer 2's refinement `margin`
-  (`Refinement.restrict`): they prove layer 1's goal for the same `ShownTrue`
-  (`system_true`, as `Properties.published_true`), and `Accepted` (`system_sound`, as
-  `Properties.verifier_sound`);
+  (`Refinement.restrict`), and layer 1's soundness and zero knowledge hold for them;
+  so do `ShownTrue` (`system_true`, as `Properties.published_true`) and `Accepted`
+  (`system_sound`, as `Properties.verifier_sound`);
 * `run_complete`: an honest input, one that passes layer 2's checks with its kernels
   accepting, is committed (the cone needs no check from the prover).
 -/
@@ -131,10 +131,11 @@ def run (P : Params σ) (K : Kernels P) (nh : σ.Name → Hash) (w : Msg) (inp :
   | some c => .error c
   | none => .ok (out P (inp.withCone nh))
 
-/-- Margin's image as the algorithm: an image in `Good` commits only what `run` commits,
-on some input. -/
-def image (P : Params σ) (K : Kernels P) (nh : σ.Name → Hash) (Good : Image → Prop) : Guest where
-  Run i w j := Plain j ∧ (Good i → ∃ inp J, run P K nh w inp = .ok J ∧ j = .jr J)
+/-- Margin's image as the algorithm: an image in `Good`, on input `inp`, commits only
+what `run` commits. -/
+def image (P : Params σ) (K : Kernels P) (nh : σ.Name → Hash) (Good : Image → Prop) :
+    Guest (Input P) where
+  Run i w inp j := Plain j ∧ (Good i → ∃ J, run P K nh w inp = .ok J ∧ j = .jr J)
   run_plain h := h.1
 
 /-! ## The passes are right -/
@@ -278,13 +279,15 @@ theorem run_sound {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P} {J :
       · exact h1
     · exact (gcheck_iff hc).1 (pass c (mem_gchecks fun h ↦ hc (by simp_all)))
 
-/-- The image refines layer 2's: every run of it is a run of `guest P Good`. -/
-theorem image_refines {P : Params σ} {K : Kernels P} {Good : Image → Prop} {i : Image} {w j : Msg}
-    (h : (image P K nh Good).Run i w j) : (guest P Good).Run i w j := by
+/-- The image refines layer 2's: every run of it is a run of `guest P Good`, on the input
+with the interface it computes. -/
+theorem image_refines {P : Params σ} {K : Kernels P} {Good : Image → Prop} {i : Image} {w : Msg}
+    {inp : Input P} {j : Msg} (h : (image P K nh Good).Run i w inp j) :
+    (guest P Good).Run i w (inp.withCone nh) j := by
   refine ⟨h.1, fun hi ↦ ?_⟩
-  obtain ⟨inp, J, hr, rfl⟩ := h.2 hi
+  obtain ⟨J, hr, rfl⟩ := h.2 hi
   obtain ⟨rfl, hc⟩ := run_sound hr
-  exact ⟨_, rfl, _, rfl, fun c _ ↦ hc c⟩
+  exact ⟨rfl, fun c _ ↦ hc c⟩
 
 /-- What `verify` works on besides what it receives and the published leaves: the time
 `now`, the manifest `L`, and the signature file `sigs` (received as one message,
@@ -294,15 +297,38 @@ structure AInput where
   L : TrustLists
   sigs : List Msg
 
-/-- **The algorithms refine the protocol**: the image `image` (runs of a good image are
-runs of `guest`: `image_refines`) and `verify` (it accepts only what `VAccepts` accepts:
-`verify_sound`) refine layer 2's `margin`: they prove layer 1's goal for `ShownTrue`. -/
-def implementation (X : Setting σ) (K : Kernels X.P) (nh : σ.Name → Hash) :
-    Refinement (image X.P K nh X.Good) X.Good X.KP X.Ap (ShownTrue X) AInput :=
-  (margin X).restrict (fun a ↦ a.L)
-    (fun a shown m i J ↦ m = sigsMsg a.sigs ∧ verify X.P nh X.V a.now a.L a.sigs i J shown = none)
-    (fun _ _ _ h ↦ image_refines h)
-    (fun _ _ _ _ _ ⟨hm, h⟩ ↦ hm ▸ verify_sound h)
+/-- **The algorithms refine the protocol**, under A4: the image `image` (runs of a good
+image are runs of `guest`: `image_refines`) and `verify` (it accepts only what `VAccepts`
+accepts: `verify_sound`) refine layer 2's `margin`. So layer 1's soundness and zero
+knowledge hold for them. -/
+noncomputable def implementation (X : Setting σ) (K : Kernels X.P) (nh : σ.Name → Hash)
+    (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) :
+    Refinement (image X.P K nh X.Good) X.Good X.KP X.Ap (kernels X.P) AInput :=
+  (margin X lists).restrict (·.withCone nh) (fun a ↦ a.L)
+    (fun a stmts m i J ↦ m = sigsMsg a.sigs ∧ ∃ shown, stmts = shownStmts X.P J.env shown ∧
+      verify X.P nh X.V a.now a.L a.sigs i J shown = none)
+    (fun _ _ _ _ h ↦ image_refines h)
+    (fun _ _ _ _ _ ⟨hm, shown, hs, h⟩ ↦ ⟨shown, hs, hm ▸ verify_sound h⟩)
+
+/-- Inputs of the same shape keep it once the guest computes their interface: so, for
+the implementation, inputs that differ only in proofs commit the same journal. -/
+theorem withCone_sameShape {inp inp' : Input P} (h : SameShape inp inp') :
+    SameShape (inp.withCone nh) (inp'.withCone nh) := by
+  have hp : inp.pool = inp'.pool := by
+    have h1 := congrArg Input.opened h.1
+    simp only at h1
+    have h2 : inp.user.map meaning = inp'.user.map meaning := by
+      have := congrArg (List.map Prod.fst) h.2
+      simpa [List.map_map, Function.comp_def, Decl.shape] using this
+    simp only [Input.pool, h1, h2]
+  have he : inp.exports = inp'.exports := by
+    have := congrArg Input.exports h.1
+    simpa using this
+  refine ⟨?_, h.2⟩
+  have := h.1
+  simp only [Input.withCone, hp, he] at this ⊢
+  rw [Input.mk.injEq] at this ⊢
+  simp_all
 
 /-- **The system is sound**: if Margin's images run `run` and a verifier running `verify`
 accepts, every property of `Properties.verifier_sound` holds. -/
@@ -312,18 +338,17 @@ theorem system_sound (X : Setting σ) (K : Kernels X.P) {B : Bundle Strand}
     (sigs : List Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
     (received : Received B (sigsMsg sigs) i J) (h : verify X.P nh X.V now L sigs i J shown = none) :
     Accepted X i J shown :=
-  Properties.verifier_sound X (hE.mono fun _ _ _ h ↦ image_refines h) lists L _ i J shown
+  Properties.verifier_sound X (hE.mono fun _ _ _ _ h ↦ image_refines h) lists L _ i J shown
     received (verify_sound h)
 
 /-- **Published theorems are true** when Margin's images run `run` and the verifier runs
 `verify`, under the assumptions of `Properties.published_true`. -/
-theorem system_true (X : Setting σ) (K : Kernels X.P) (S : Semantics σ) (Sound : Kernel → Prop)
-    (A : Assumptions X S Sound) {B : Bundle Strand}
+theorem system_true (X : Setting σ) (K : Kernels X.P) {B : Bundle Strand}
     (hE : Execution (image X.P K nh X.Good) X.Good X.KP X.Ap B) (now : ℕ) (L : TrustLists)
     (sigs : List Msg) (i : Image) (J : Journal) (shown : List (Entry σ))
     (received : Received B (sigsMsg sigs) i J) (h : verify X.P nh X.V now L sigs i J shown = none) :
-    ∀ e ∈ shown, S.Holds (readerMeaning X.P J.env shown) e :=
-  (implementation X K nh).sound hE ⟨now, L, sigs⟩ shown _ i J received ⟨rfl, h⟩ S Sound A
+    ShownTrue X J shown :=
+  shown_true X (hE.mono fun _ _ _ _ h ↦ image_refines h) received (verify_sound h)
 
 /-- **The journal does not depend on proofs.** Two inputs whose module declarations mean the
 same (`meaning` drops a theorem's proof) commit the same journal: the interface, its
