@@ -1,0 +1,11 @@
+[package]
+name = "margin-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Margin's trusted core: what the guest checks before it commits a journal, and what the verifier checks before it accepts one."
+
+[lib]
+name = "margin_core"
+
+[workspace]
