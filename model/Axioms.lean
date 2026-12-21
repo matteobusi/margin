@@ -1,14 +1,15 @@
 /- Run `lake env lean Axioms.lean`: the axioms each property depends on. -/
 import MarginModel
 open MarginModel
-#print axioms Properties.keys_secret
-#print axioms Properties.signatures_authentic
-#print axioms Properties.receipts_valid
-#print axioms Properties.received_inv
-#print axioms Properties.guest_keeps_goodTree
-#print axioms Properties.proofs_not_transmitted
-#print axioms Properties.openings_show_one_leaf
+#print axioms Abstract.Properties.keys_secret
+#print axioms Abstract.Properties.signatures_authentic
+#print axioms Abstract.Properties.receipts_valid
+#print axioms Abstract.Properties.received_inv
+#print axioms Abstract.Properties.accepted_goal
+#print axioms Abstract.Properties.proofs_not_transmitted
+#print axioms Abstract.Properties.openings_show_one_leaf
 #print axioms Properties.entries_proof_free
+#print axioms MarginModel.margin
 #print axioms Properties.verifier_sound
 #print axioms Properties.published_true
 #print axioms Properties.verifier_sound_needed_only
@@ -59,6 +60,7 @@ open MarginModel
 #print axioms Algorithms.verify_sound
 #print axioms Algorithms.verify_accepted
 #print axioms Algorithms.run_sound
+#print axioms Algorithms.implementation
 #print axioms Algorithms.system_sound
 #print axioms Algorithms.system_true
 #print axioms Algorithms.run_complete

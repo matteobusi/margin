@@ -8,72 +8,92 @@ the copy on this branch is an older draft) as a strand space, on top of
 
 | Layer | What it says | Files |
 |---|---|---|
-| 0, properties | what an accepted receipt means | `Properties.lean` |
-| 1a, abstract protocol | roles, messages, the attacker, over abstract journals and trust lists; the guest's contract | `Protocol/Abstract.lean` |
-| 1b, refinements | the data; Margin's guest and the invariant it keeps; the verifier; meaning | `Protocol/{Data,Guest,Verifier,Meaning}.lean` |
-| 2, algorithms | each role as a function that runs, step by step | `Algorithms/` |
-| 3, bytes | digests, trees, encodings; CE as a parameter | `Formats/` |
-| links | layer 1's trees, declarations and environments, read off the bytes | `Link/` |
+| 1, abstract protocol | roles, messages, the attacker, over abstract journals and trust lists; what a refinement must prove (`Refinement`); the properties of every refinement | `Abstract/` |
+| 2, Margin's protocol | the data; Margin's guest and the invariant it keeps; the verifier; meaning; the refinement of layer 1 (`margin`) | `Spec/` |
+| 3, concrete | each role as a function that runs (`Algorithms/`), the bytes (`Formats/`), links between them (`Link/`); the refinement of layer 2 (`Algorithms.implementation`) | `Concrete/` |
 
-Each layer reads on its own. A refinement theorem links a layer to the one above. Layer
-1a proves its properties for any guest; in particular a journal a verifier receives from
-a good image keeps the guest's invariant (`accepted_inv`). Layer 1b discharges that
-contract for Margin's image (`guest_preserves`), the verifier's trust (`trusted_ok`) and
-the meaning (`runOK_holds`, `final_meaning`), and `Properties.lean` composes them; whatever a layer-2 function accepts, layer 1 accepts
-(`Algorithms.verify_sound`, `Algorithms.run_sound`), so the properties hold for it
-(`Algorithms.system_sound`: Margin's images run `run`, the verifier runs `verify`). The
-attacker is only in layer 1: lower layers make the honest roles concrete, which keeps
+**Layer 1 is the contract.** It proves, once, for any guest and any `Refinement`, that a
+receipt a verifier accepts gives the refinement's goal (`accepted_goal`). A refinement
+chooses the good images, their invariant, the verifier's decision and the goal, and
+proves three obligations: good images keep the invariant (`guest`, A5), the verifier
+trusts only good images (`trusts`), and the invariant gives the goal (`goal`).
+
+**Each lower layer is a refinement, and gets its properties only from layer 1.** Layer 2
+gives `margin` (`Spec/Refinement.lean`): `GoodTree` as invariant, `VCheck` as decision,
+`Accepted` and "published statements are true, under the assumptions" as goal. Its
+end-to-end properties (`verifier_sound`, `published_true`) are `accepted_goal` for
+`margin`. Layer 3 gives `implementation`: `margin` restricted (`Refinement.restrict`) to
+the algorithms, from `run_sound`, `image_refines` and `verify_sound`; `system_sound` and
+`system_true` are `accepted_goal` for it. A layer that breaks the protocol cannot prove
+its obligations, and so has no properties. Layer 1's other properties (keys, signatures,
+valid receipts, privacy) hold for every guest, so for every layer.
+
+The attacker is only in layer 1: lower layers make the honest roles concrete, which keeps
 the properties. In the other direction, `Algorithms.run_complete`: an honest input is
 committed (the guest computes the interface, so the prover need not). `Link/` has
-component lemmas toward reading layer 1's abstract parts off the bytes: the bytes' root
-is the root of layer 2's Merkle commitment (`Algorithms.merkle`, RFC 9162's tree
-`Tree.ofList`) with SHA-256 (`Link.root_ofList_link`); a declaration read from
-CE has `entry(d)`, `header(d)`, `names(d)` and only `refs(d)` (`Link.entry_link` and the
-rest); an environment opening or absence proof that verifies against a declaration or
-name tree gives what layer 1's `envOpened` and `fresh` ask of `envDecl` read off that
+component lemmas toward reading layer 2's abstract parts off the bytes: the bytes' root
+is the root of the algorithms' Merkle commitment (`Algorithms.merkle`, RFC 9162's tree
+`Tree.ofList`) with SHA-256 (`Link.root_ofList_link`); a declaration read from CE has
+`entry(d)`, `header(d)`, `names(d)` and only `refs(d)` (`Link.entry_link` and the rest);
+an environment opening or absence proof that verifies against a declaration or name
+tree gives what layer 2's `envOpened` and `fresh` ask of `envDecl` read off that
 environment (`Link.envOpening_link`, `Link.envDecl_link`, `Link.fresh_link`). They are
-not yet composed into "the byte checks imply layer 1's" (see "What is not modelled").
-The code (`margin-core`, through Aeneas) is layer 4.
+not yet composed into a refinement (see "What is not modelled"). The code
+(`margin-core`, through Aeneas) is to refine layer 3.
 
 ## How to audit
 
-1. **`MarginModel/Protocol.lean`**: the reading order of `Protocol/`, every definition,
-   no proofs. Start with `Protocol/Abstract.lean`, the protocol in one page. The header
-   explains how the refinements connect; assumptions A1–A9 are marked where they enter.
-2. **`MarginModel/Properties.lean`**: every property, with its complete statement. If a
-   statement differed from what is proved, the file would not build.
+1. **`MarginModel/Abstract.lean`** (layer 1): `Abstract/Protocol.lean`, the protocol in
+   one page, ending with `Refinement`; then `Abstract/Properties.lean`. Assumptions A1,
+   A3 and A5 are marked where they enter. Layer 1 imports nothing of Margin's.
+2. **`MarginModel/Spec.lean`** (layer 2): the reading order of `Spec/`. Read the
+   definitions, then **`Spec/Refinement.lean`** (the link to layer 1, and the goal) and
+   **`Spec/Properties.lean`** (every property, with its complete statement). If a
+   statement differed from what is proved, the file would not build. Assumptions A2,
+   A4 and A6–A9 are marked where they enter.
 3. **`MarginModel/Sanity.lean`** and the files it lists: an honest execution that
    satisfies every hypothesis, and an attack for each check the properties need.
-4. **`MarginModel/Formats.lean`**: the byte formats, as Lean definitions, with proofs
-   that every encoding reads back one way, that each law of A2 holds for them unless two
-   inputs the theorem names collide (`CollisionIn`), and that audit paths and absence
-   proofs are sound in the same sense. CE's bytes are left to `margin-core`: only what CE must satisfy is
-   fixed (a non-normative draft shows it can be met).
-5. **`MarginModel/Algorithms.lean`**: layer 2, the roles as algorithms, each with its
-   refinement theorem. **`MarginModel/Link.lean`**: layer 1's abstract parts, read off
-   the bytes.
-6. **`lake env lean Axioms.lean`**: everything depends only on `propext`,
+4. **`MarginModel/Concrete.lean`** (layer 3): the algorithms, each with its refinement
+   theorem, and `Algorithms.implementation`; the byte formats, with proofs that every
+   encoding reads back one way, that each law of A2 holds for them unless two inputs the
+   theorem names collide (`CollisionIn`), and that audit paths and absence proofs are
+   sound in the same sense (CE's bytes are left to `margin-core`: only what CE must
+   satisfy is fixed, and a non-normative draft shows it can be met); the links.
+5. **`lake env lean Axioms.lean`**: everything depends only on `propext`,
    `Classical.choice` and `Quot.sound`. There is no `sorry`, `native_decide` or `axiom`.
 
-`MarginModel/Proofs/` needs no reading: Lean checks it.
+`Abstract/Proofs.lean` and `Spec/Proofs/` need no reading: Lean checks them.
 
 ## Properties
+
+Layer 1, for any guest (`Abstract.Properties`):
 
 | Property | Statement |
 |---|---|
 | `keys_secret` | the key of an uncompromised principal is never seen |
 | `signatures_authentic` | a seen signature of an uncompromised principal was approved by it |
-| `received_inv` | abstract: for any guest whose good images keep an invariant, a journal a verifier receives from a good image keeps it |
-| `guest_keeps_goodTree` | Margin's image keeps `GoodTree` (a good tree of runs, approvals): the abstract guest contract |
 | `receipts_valid` (the basis of P4) | every seen receipt is valid, for any image: a run made it, its approvals are genuine, its dependency receipts are valid. P1 and P2 for an accepted receipt are `verifier_sound` |
+| `received_inv` | for any guest whose good images keep an invariant, a journal a verifier receives from a good image keeps it |
+| `accepted_goal` | for any refinement, a receipt a verifier receives and accepts gives the refinement's goal |
 | `proofs_not_transmitted` | the proofs a prover keeps are never sent (by construction of the roles; weaker than P3, indistinguishability, which is not proved) |
 | `openings_show_one_leaf` | a run's salt is never sent, and a leaf's salt is seen only if that leaf was opened, given a fresh salt per run (by construction of the roles; that roots and proofs hide the other leaves is not modelled) |
-| `entries_proof_free` | entries, which leaves commit and openings show, carry no proof |
+
+Layer 2, for Margin (`Properties`). `verifier_sound`, `published_true` and the `…_needed_only` ones are `accepted_goal` for `margin` (or `marginNeeded`):
+
+| Property | Statement |
+|---|---|
 | `verifier_sound` | under A4, an accepted receipt gives `Accepted`: a listed image and environment of the verifier's version; the approvals of the owner and of every other owner whose modules were used; leaves with allowed axioms; a good tree of runs for every kernel the journal lists, every other owner in it listed in `uses` (P2); leaves that are exactly the final interface; and, if a clause of the policy has only kernels that resolve names (A6), leaves whose names all resolve and that mean what the kernels checked |
 | `published_true` | for any semantics of statements in which meaning is local (A8): under A4, A6, A7 with A9 (for the kernels of one policy clause) and correct, closed environments, every published leaf holds, read as a reader reads it |
 | `…_needed_only` | the two above, for an image and a verifier that skip the checks not needed |
 | `published_attributed` | every published leaf was declared by a run of the tree whose owner is the journal's or is listed in `uses` |
+| `entries_proof_free` | entries, which leaves commit and openings show, carry no proof |
 | `lists_satisfiable` | for every verifier configuration whose pinned entries are correct, A4 can hold, with Margin's list key honest |
+
+Layer 3 (`Algorithms`): `system_sound` and `system_true` are `verifier_sound` and
+`published_true` for the algorithms (`accepted_goal` for `implementation`).
+
+| Property | Statement |
+|---|---|
 | `Algorithms.openLeaf_ok`, `Algorithms.receipt_checks` | honest roles agree: an owner's opening passes the citer's `openedOnRoot`; a public journal of `run` passes the verifier's checks on the receipt (count, strict order and root of the leaves) |
 | `Algorithms.journal_proof_free`, `Formats.DeclForm.entry_proof_free` | the journal, and a theorem's entry, are the same whatever the proofs, given the same axiom sets (a leaf commits `ax(d)`, which depends on the proof) |
 
@@ -92,7 +112,7 @@ verifier's configuration); `published_true` takes the assumptions bundled
 | `TrustedLists` (A4) | Margin's list key and what it signs; the verifier's pinned entries | Margin (key kept secret, correct lists), or the verifier's operator, who recomputed the pinned entries (`--recheck`); non-vacuous (`lists_satisfiable`) | no: it can only recompute entries, which is pinning |
 | `SoundPolicy` (A7) | which kernels are sound | the verifier's choice of policy | no: trust in kernels |
 | `KernelsResolve`, `KernelsSound` (A6, A7, A9) | kernels | kernel authors, reviews | no |
-| `Link/`: `ι` injective; no two declarations define a name (`hu`); the name tree lists every name (`hall`) and is strictly sorted (`hs`); a declaration defines a name | reading layer 1 off the bytes | CE (names are countable); A4 (for environment declarations, including a block with no types); the guest refuses a user block with no types | no: the guest checks only that an absence proof's neighbours are adjacent and bracket the name, not the tree's order or completeness |
+| `Link/`: `ι` injective; no two declarations define a name (`hu`); the name tree lists every name (`hall`) and is strictly sorted (`hs`); a declaration defines a name | reading layer 2 off the bytes | CE (names are countable); A4 (for environment declarations, including a block with no types); the guest refuses a user block with no types | no: the guest checks only that an absence proof's neighbours are adjacent and bracket the name, not the tree's order or completeness |
 | `EnvsCorrect`, `EnvsClosed` (A4) | trusted environments | Lean's kernel on the export, Margin or the operator who computed the environment again | no |
 | `Semantics.Local` (A8) | Lean's meaning | Lean | no |
 | `Received` | what the verifier got | itself | given |
@@ -149,8 +169,8 @@ Not needed (`…_needed_only`):
   reads them only for the names they mention, so the properties hold for any syntax,
   Lean's included. What statements mean is a parameter too (any `Prop`-valued
   semantics), constrained by A7 and A8. Names are part of the syntax
-  (`Syntax.Name`): layer 1 uses only their equality; layer 2 orders leaves and lists
-  axioms by their hash (`nh`, a parameter of layer 2), which honest runs need injective
+  (`Syntax.Name`): layer 2 uses only their equality; layer 3 orders leaves and lists
+  axioms by their hash (`nh`, a parameter of layer 3), which honest runs need injective
   on their names (A2).
   Declarations are definitions, theorems and axioms (refused in modules); a theorem means
   its statement. `Sanity/`
@@ -181,17 +201,17 @@ Not needed (`…_needed_only`):
   places of encodings that read back one way. All hashes share one type: an
   environment root and an interface root are both 32 free bytes, and only A2's domains
   keep them apart, so the model keeps that confusion expressible.
-- **Concrete choices.** Layer 1 (`Protocol/`) names no hash function, signature scheme,
+- **Concrete choices.** Layer 2 (`Spec/`) names no hash function, signature scheme,
   encoding, version string, data structure or tool. Interface leaves are committed with
   any binding commitment (`Commitment`: the root fixes the list, a verified proof is for
-  a leaf of it); layer 2 gives the one the bytes use (`Algorithms/Merkle.lean`: a Merkle
+  a leaf of it); layer 3 gives the one the bytes use (`Algorithms/Merkle.lean`: a Merkle
   tree of RFC 9162's shape, proved binding from `HashLaws`, `Algorithms.merkle`), and
   orders hashes as numbers.
-  What layer 1's notions are in Lean (safe, assumed, `Ax`, built-ins) is in
-  `Link/Decl.lean`. The hash of names is a parameter of layer 2 only (`nh` of `run`
-  and `verify`); layer 1 keeps the name hashes of `ImageEntry.axioms` as list data,
-  which only layer 2 reads.
-- **Formats.** In layer 1, A2 is a binding commitment (`Commitment`). Layer 2 builds it
+  What layer 2's notions are in Lean (safe, assumed, `Ax`, built-ins) is in
+  `Link/Decl.lean`. The hash of names is a parameter of layer 3 only (`nh` of `run`
+  and `verify`); layer 2 keeps the name hashes of `ImageEntry.axioms` as list data,
+  which only layer 3 reads.
+- **Formats.** In layer 2, A2 is a binding commitment (`Commitment`). Layer 3 builds it
   from a Merkle tree whose hashes are atoms, injective with disjoint ranges
   (`HashLaws`): an idealization no function from unbounded bytes to 32 bytes meets.
   `Formats/` defines the bytes and proves each law of `HashLaws` for them unless two of
@@ -199,15 +219,15 @@ Not needed (`…_needed_only`):
   one could exhibit, not the pigeonhole one that always exists), and that a statement
   form is determined by the key, universe parameters, type and kind and is the same
   whatever the proof, so no leaf commits to a proof (`DeclForm.header_proof_free`).
-  `Link/` shows the bytes' trees are layer 2's `Tree.ofList` (both RFC 9162's) and reads layer 1's
+  `Link/` shows the bytes' trees are layer 3's `Tree.ofList` (both RFC 9162's) and reads layer 2's
   declarations and `envDecl` off CE and an environment's bytes. Not linked yet: layer
   1's `envDecl` is not instantiated with `Link.envDeclOf`; `env_root` is not composed
   with the declaration and name roots (`Formats.envRoot_inj` is separate); no byte-level
-  guest maps a `Formats.Input` to a layer-1 input; dependency openings, leaf salts, the
-  journal's bytes and the verifier's inputs; layer 1's leaves and `Formats.leafHash`
+  guest maps a `Formats.Input` to a layer-2 input; dependency openings, leaf salts, the
+  journal's bytes and the verifier's inputs; layer 2's leaves and `Formats.leafHash`
   (`root_ofList_link` takes any leaf hash), so what `allLeaves` needs is not composed;
   the size of each named input set (a tree of more than `2^256` leaves collides by
-  pigeonhole: `root_inj` is meaningful for real sizes only); and leaf order (layer 2 sorts by name, the
+  pigeonhole: `root_inj` is meaningful for real sizes only); and leaf order (layer 3 sorts by name, the
   bytes by name hash: any strict order on names does for the proofs, and the link's
   injective `ι` cannot follow hash order on all names). That a salted leaf hides its entry from whoever lacks its salt is not
   modelled, only who gets which salt. The trust lists' JSON is not in `Formats/`.
@@ -257,11 +277,11 @@ Independent reviews found the rest:
    environment blocks without the names the guest cannot compute;
 6. an incomplete list of a nested block's auxiliary names hiding axioms (the model gives
    the guest and the kernels the same names, so it cannot show this: the bytes are not
-   linked to it yet); no `env_require` in layer 2; lists of two formats with no rule
+   linked to it yet); no `env_require` in layer 3; lists of two formats with no rule
    against falling back.
 
-Linking the bytes to layer 1 (`Link/`) found two more: layer 1's trees were
-right-leaning lists while the bytes are RFC 9162's, so layer-1 roots were not the bytes'
+Linking the bytes to layer 2 (`Link/`) found two more: layer 2's trees were
+right-leaning lists while the bytes are RFC 9162's, so layer-2 roots were not the bytes'
 roots; and the environment leaf did not commit the names a declaration defines, so the
 guest's names for a nested block were the prover's word (the sixth review's finding).
 The leaf now commits `names_hash(d)`, and `nestedNames` is gone.

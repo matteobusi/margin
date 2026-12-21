@@ -17,8 +17,8 @@ K4), and resolves names (A6).
 -/
 module
 
-public import MarginModel.Properties
-public import MarginModel.Algorithms.Merkle
+public import MarginModel.Spec.Properties
+public import MarginModel.Concrete.Algorithms.Merkle
 public import Mathlib.Logic.Encodable.Basic
 public import Mathlib.Logic.Equiv.List
 public import Mathlib.Data.Nat.Pairing

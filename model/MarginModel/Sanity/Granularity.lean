@@ -10,7 +10,7 @@ environment is correct.)
 module
 
 public import MarginModel.Sanity.Capture
-public import MarginModel.Algorithms.Guest
+public import MarginModel.Concrete.Algorithms.Guest
 
 @[expose] public section
 

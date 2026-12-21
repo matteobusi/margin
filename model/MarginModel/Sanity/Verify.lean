@@ -10,7 +10,7 @@ refuses otherwise; a revocation in any list wins over a pinned entry.
 module
 
 public import MarginModel.Sanity.Honest
-public import MarginModel.Algorithms.Verifier
+public import MarginModel.Concrete.Algorithms.Verifier
 
 @[expose] public section
 

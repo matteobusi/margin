@@ -9,7 +9,7 @@ does not declare, at `exportsIn`.
 module
 
 public import MarginModel.Sanity.Honest
-public import MarginModel.Algorithms.Guest
+public import MarginModel.Concrete.Algorithms.Guest
 -- The `decide +kernel` checks below compute `List.mergeSort` (in `Input.withCone`) and
 -- compare `Except` values: these imports make the two definitions' bodies visible here.
 import all Init.Data.List.Sort.Basic

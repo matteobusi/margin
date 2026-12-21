@@ -26,9 +26,9 @@ The properties are not vacuous, and each check is needed.
   (`openedClosed`), and a dependency declares its own `Real.pi` (`fresh` in its run).
 * `Sanity/Granularity.lean`: `fresh` checked over keys only, and `openedClosed` checked
   for one source of a diamond: each passes, and `False` is published.
-* `Sanity/Verify.lean`: the verifier algorithm (layer 2), run on the honest receipt
+* `Sanity/Verify.lean`: the verifier algorithm (layer 3), run on the honest receipt
   (accepts) and on two bad ones (it names the failing check).
-* `Sanity/Run.lean`: the guest algorithm (layer 2), with the toy kernels as a program:
+* `Sanity/Run.lean`: the guest algorithm (layer 3), with the toy kernels as a program:
   it computes the interface and commits the honest journal; on two bad inputs it names
   the failing check.
 * `Sanity/Owners.lean`: two honest runs of two owners, every check passing: owner `3`'s

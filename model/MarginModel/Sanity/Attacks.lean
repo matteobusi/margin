@@ -14,7 +14,7 @@ honest lists `L0`: the hypotheses of the properties hold.
 module
 
 public import MarginModel.Sanity.Honest
-public import MarginModel.Algorithms.Honest
+public import MarginModel.Concrete.Algorithms.Honest
 
 @[expose] public section
 
