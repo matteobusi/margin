@@ -192,7 +192,8 @@ This document does not specify these items yet:
 
 ## Three layers
 
-Margin's guarantee has three layers. Each layer has its own assumptions:
+Margin's guarantee has three layers. (These are not the three layers of the model, see
+"Model".) Each layer has its own assumptions:
 
 1. **The protocol**: the formats, the checks of the guest and the checks of the
    verifier. Assumptions A1–A6 apply (cryptography, a correct guest, trust lists).
@@ -514,13 +515,16 @@ bytes.
 
 Each interface (private or public) has one leaf for each declaration of the interface:
 
-- The leaves are sorted by `name_hash(key(d))`, in strictly ascending order. Thus no declaration
-  occurs two times, and an index shows nothing about the order of the run.
+- The leaves are sorted, in strictly ascending order. Thus no declaration occurs two
+  times, and an index shows nothing about the order of the run. The sort key is:
+  - for a public interface: `name_hash(key(d))`. The verifier can compute it;
+  - for a private interface: `o(d)` (see below). It depends on the secret `salt`.
 - There are fewer than `2^32` leaves.
 
 Let `e = entry(d)`. A **private** interface (module run) has these leaves:
 
 ```
+o(d)    = H_{ce1/leaf-order}(salt ‖ name_hash(key(d)))
 s_i     = H_{ce1/leaf-salt}(salt ‖ u32 i)
 leaf_i  = H_{ce1/leaf/private}(s_i ‖ name_hash(key(d)) ‖ decl_hash(e) ‖ axioms_hash(ax(d)))
 ```
@@ -528,7 +532,11 @@ leaf_i  = H_{ce1/leaf/private}(s_i ‖ name_hash(key(d)) ‖ decl_hash(e) ‖ ax
 - `salt` is 32 random bytes. The owner chooses it. It must be **new for each module
   run**.
 - The owner keeps the salt with the journal of that run, to open its leaves later.
-- An opening shows `s_i`. It never shows `salt`.
+- An opening shows `s_i`. It never shows `salt` or `o(d)`.
+- An opening shows the index of its leaf. The order `o(d)` makes this index random for a
+  person without `salt`. If the order were `name_hash(key(d))`, the name of a hidden leaf
+  would be between the names of its opened neighbours. A person with a list of possible
+  names could then exclude most of them.
 - Each leaf has its own salt. Thus the hashes of unopened leaves on an audit path
   confirm no guess about these leaves.
 - Do not use the same salt in two runs. If you do, leaf `i` of the later run gets the
@@ -723,8 +731,8 @@ constructor of `Check` in the model, with the exceptions in the table of "Model"
      `Lean.ofReduceNat` and `Lean.trustCompiler` are axioms that are not in `Ax`. Thus a
      list of forbidden axioms is not necessary.
 7. Interface. The guest computes the interface. The interface is the cone of `exports`
-   (see "Interface") over the declarations of the run. Its leaves are sorted by name
-   hash, in strictly ascending order. For each export, a user declaration must define
+   (see "Interface") over the declarations of the run. It sorts the leaves as
+   "Interface leaves" specifies. For each export, a user declaration must define
    it. If not, the guest refuses the run. If the interface has `2^32` or more leaves,
    the guest refuses the run. The model gives the result by its properties:
    - `exportsIn`: for each export, a user declaration of the run defines it, and the
@@ -932,9 +940,17 @@ A name is an environment name if the name tree of the environment has it. The te
 the name does not decide this. A published definition or instance changes what a
 statement means, also under a name that looks like a different name.
 
+For each receipt, the verifier must show these things with the leaves:
+
+- the environment: the Lean release, and the packages with their revisions. The entry of
+  `J.env_root` gives them. The same name can mean different things in two environments;
+- the kernels in `J.kernels`, and the image;
+- `owner`, and each entry of `uses`, as key hashes. Without them, P3 and P4 tell the
+  reader nothing.
+
 For each published leaf, the verifier must:
 
-1. show its axiom set;
+1. show its axiom set, and mark each name of the environment as such;
 2. list, separately from the statement, each non-environment name that its statement
    reaches through published definitions, values included;
 3. show each subterm that mentions such a name, explicitly;
@@ -979,7 +995,10 @@ The guest guarantees these properties of the three parts:
   blocks (`userKinds`; `axiomsOK` and `fresh` also refuse axioms and statement forms).
 - **K5 Axioms.** For each declaration in E and D, `ax(d)` is what the environment or the
   dependency committed. For U, the guest computes `ax(d)` (`axiomsOK`).
-- **K6 Names.** This is a rule for kernels, not a guarantee of the guest. One clause of
+- **K6 Names.** This is a rule for kernels, not a guarantee of the guest. The protocol
+  requires it as a second protection: the proofs of the model do not use its first rule.
+  In the model, the checks of the guest give the scope, and A7 alone says that a sound
+  kernel refuses a circular proof. One clause of
   the kernel policy contains only kernels that are sound (A7) and that resolve names. A
   kernel that resolves names obeys these rules:
   - Let its context satisfy K1. Then it accepts a module only if these are true:
@@ -997,12 +1016,18 @@ The guest guarantees these properties of the three parts:
 **A2 Signatures.** ML-DSA-87 is unforgeable. Only the holder of `sk` can make a
 signature that verifies with `pk`.
 
-**A3 Hiding.** A root, and the audit paths of other leaves, show nothing about a
-private leaf to a person who does not have the salt of that leaf. (The salt has 32
-random bytes, and it is new for each run.) The model does not prove this. A symbolic
-model can only assume it, as it assumes A1. Only P7 uses A3. In the model, A3 says: a
-person without the key `sealKey m k` learns only `blind m k j` of a journal `j`. For
-Margin, `blind` removes leaf `k` from the root.
+**A3 Hiding.** Let a person not have the salt `s_i` of a private leaf. Then these things
+show nothing about that leaf to that person, except that it exists:
+
+- the interface root;
+- the openings of other leaves: their salts, their audit paths and their indexes.
+
+This needs a `salt` with 32 random bytes that is new for each run. It also needs that
+`H` with a secret `salt` behaves as a random function (for `s_i` and for the order of
+the leaves). The model does not prove A3. A symbolic model can only assume it, as it
+assumes A1. Only P7 uses A3. In the model, A3 says: a person without the keys
+`sealKey m k`, for `k` in `ks`, learns only `blind m ks j` of a journal `j`. For Margin,
+`blind` removes these leaves from each root in the journal.
 
 **A4 Guest.** The guest is correct (a lemma of Phase 2):
 
@@ -1033,8 +1058,12 @@ these parties for this:
   examined. The operator tested each pair that has a pinned entry;
 - the verifier release: its guest recipes, Lean releases, packages, exporter, checker,
   envbuild and default policies;
-- if the verifier uses the lists: Margin. Its list key is not compromised, and it signs
-  only correct lists.
+- if the verifier uses the lists: Margin. Its list key is not compromised. Each list
+  that it signed with a `sequence` equal to or more than the minimum of the verifier is
+  correct. An older list can be wrong: Margin did not know yet that an entry was bad.
+  `recent` refuses it. Thus a verifier must increase its minimum after a revocation. A
+  verifier that does not know about the revocation still depends on the older list,
+  until its `not_after`.
 
 The trusted entries obey these rules:
 
@@ -1044,6 +1073,8 @@ The trusted entries obey these rules:
    its packages), exported faithfully:
    - its declaration keys are unique;
    - each declaration leaf commits the `names(d)` that Lean added;
+   - each declaration leaf commits the exact `ax(d)`. If `ax(d)` is too small, a
+     statement can still be true, but the verifier shows a wrong axiom set;
    - its name tree is strictly sorted and lists exactly those names, with the committed
      counts;
    - it is closed: its declarations mention only its names;
@@ -1078,7 +1109,7 @@ sound kernel obeys these rules:
 **A8 Local meaning.** Meaning is local. If a declaration holds or not depends only on
 the declarations of the names that it reaches.
 
-A1–A4 are the assumptions of layer 1: cryptography, and a correct guest. A5 and A6
+A1–A4 are the assumptions of layer 1 of the model: cryptography, and a correct guest. A5 and A6
 are about hashes and trust lists. A7 is about kernels. A8 is about Lean, and so is the
 word "holds" in A6.
 
@@ -1087,16 +1118,19 @@ word "holds" in A6.
 The model proves each property in layer 1 (see "Model"). Each property has the same
 number in the model.
 
-**P1 Soundness.** If `V(L, receipt, leaves)` accepts `J`, then there is a tree of runs
-of image `J.self_id` over `J.env_root`, with `J` at the root, and these are true:
+**P1 Soundness.** If `V(L, receipt, leaves)` accepts `J`, these are true:
 
-- The leaves are exactly the final interface: the statements that the receipt claims.
-- Each kernel in `J.kernels` accepted the declarations of each run, over the
-  environment and the openings of the dependencies of that run.
-- The axiom set of each leaf is a subset of `Ax`.
-- Under closed listed environments (A6): each name that a leaf mentions is a leaf or
-  an environment declaration. No leaf defines an environment name. Each leaf, and each
-  name that it reaches, means to a reader what it meant to the kernels.
+- The image is a build of Margin's guest, and `J.kernels` has one or more kernels.
+- The leaves are exactly the statements that the receipt claims: the final interface.
+- Each kernel in `J.kernels` checked each leaf: a finite tree of acceptances by that
+  kernel goes down to declarations of the environment. The axiom set of each leaf is a
+  subset of `Ax`.
+
+A checked statement is closed: it includes what its names mean, as a reader reads them.
+Thus each leaf means to a reader what it meant to the kernels. (In a run, a kernel can
+also get environment declarations with axioms that are not in `Ax`. No accepted
+declaration mentions them. A7 says that the result of a sound kernel does not depend on
+them.)
 
 **P2 Truth.** Under A7 and A8, each leaf holds. Its names are read as the declarations
 of the environment, or as other leaves.
@@ -1110,15 +1144,20 @@ compromised (A2):
 - Nobody can be added to `owner` or `uses` without their approval.
 
 **P4 Attribution.** Each other owner that has a module in the tree is in `uses`. (Not
-each module: a module of `Y` that only modules of `Y` build on is not listed.)
+each module: a module of `Y` that only modules of `Y` build on is not listed.) The owner
+of a module is the owner that its journal names. P3 makes sure that the named owners
+approved.
 
-**P5 Completeness.** `V` accepts each receipt of an honest run that it admits: all its
-checks except `allLeaves` are true. It accepts the receipt with all the leaves of the
-interface.
+**P5 Completeness.** `V` accepts each receipt of a run of the guest that it admits: all
+its checks except `allLeaves` are true. It accepts the receipt with all the leaves of
+the interface.
 
-**P6 Zero knowledge.** For an honest prover: if two developments give the same `J` and
-the same leaves, the attacker cannot see a difference between their receipts. A final
-receipt and its leaves show:
+**P6 Zero knowledge.** Let two runs of an honest prover have the same view: the same
+leaves (with the same `salt`, in a module run) and the same other fields of `J`. Then
+the prover sends the same message in the two runs. Thus the attacker cannot see which
+run it was. The runs can be different in all other things: the proofs, the private
+lemmas, the openings, and the modules of the same owner that they use. A final receipt
+and its leaves show only this:
 
 - the public leaves: theorem statements, and definitions in full (the body of a
   definition can contain proof terms; the receipt shows them);
@@ -1135,11 +1174,16 @@ An owner can open a module to a different owner. Then that owner sees the cone
 declarations. No leaf
 commits a proof. Thus no opening confirms a guess about a proof.
 
-**P7 Hiding.** Let two module runs be different only in one private leaf. If the owner
-does not open that leaf, a person cannot see a difference between the two runs (A3).
+**P7 Hiding.** Let two runs have the same view, except for a set of private leaves: their
+own leaves, or leaves of the modules that they use. These leaves can be different in all
+things, also in their names. If nobody opens these leaves, nobody sees their salts, and
+the two journals are the same without these leaves. Thus a person cannot see a
+difference between the two runs (A3). P7 says nothing about a leaf that its owner opened
+to one person and not to another person.
 
-**P8 Composition.** If the receipts of the dependencies satisfy P1–P4, then the receipt
-of a run over them also satisfies P1–P4. P1–P4 follow by induction on the tree.
+**P8 Composition.** Each receipt of Margin's guest that a person sees comes from a finite
+tree of runs of that guest. The signatures that these runs used are genuine. This is why
+a run can use receipts of other owners.
 
 ## Authorship
 
@@ -1218,7 +1262,7 @@ The model is a strand space in Lean, on top of
 number of "Properties", and is a theorem of layer 1 (`Refinement.<name>`):
 
 - **P1 Soundness** (`soundness`). A verifier accepts a receipt that it received. Then
-  the verifier is shown exactly the statements that the receipt claims, and each kernel
+  the image is good, and the receipt lists one or more kernels. The verifier is shown exactly the statements that the receipt claims, and each kernel
   that the receipt lists checked each of these statements. "Checked" means that a
   finite tree of acceptances by the kernel goes down to the environment.
 - **P2 Truth** (`truth`). If one of these kernels is sound, and the environment is
@@ -1233,13 +1277,13 @@ number of "Properties", and is a theorem of layer 1 (`Refinement.<name>`):
   means that all checks except `allLeaves` are true. Thus soundness is not true only
   because the verifier accepts nothing.
 - **P6 Zero knowledge** (`zero_knowledge`). An honest prover sends the same message for
-  all the proofs that it can use. The journal of a receipt does not change when the
-  proofs change.
-- **P7 Hiding** (`hiding`). Two honest runs whose inputs are different only in content
-  sealed with a key give journals that are equal after `blind`. If nobody opens the
-  key, nobody sees it. Thus, under A3, a person without the key cannot see a
-  difference between the two runs. For Margin, the content is one leaf of a private
-  interface.
+  all the inputs with the same view (`SameView`). For Margin, the view is what the
+  journal is made from: the leaves, `uses`, and the other fields.
+- **P7 Hiding** (`hiding`). Two runs whose inputs have the same view, except for parts
+  that are sealed with some keys, give journals that are equal after `blind`. If nobody
+  opens the keys, nobody sees them. Thus, under A3, a person without the keys cannot see
+  a difference between the two runs. For Margin, the parts are leaves of private
+  interfaces.
 - **P8 Composition** (`receipts_valid`). Each receipt that a person sees comes from a
   tree of runs, or from an image that is not good.
 - Each lower layer keeps P1–P7 (`restrict`).
@@ -1254,8 +1298,8 @@ sense of layer 1, and the environment is true. Thus the statements that the veri
 shown are true.
 
 The attacker controls the network. It has the keys of the compromised principals. It
-runs each image that is not a build of Margin's guest, with all the proofs that it
-knows.
+runs each image, also Margin's guest, on each private input. It makes receipts of its
+own images for each journal.
 
 **What to read.** Lean checks each proof. To know what the model proves, read only
 these:
@@ -1263,10 +1307,10 @@ these:
 1. `model/MarginModel/Abstract/Protocol.lean`, and the goal at the start of
    `Abstract/Properties.lean`: the contract. They give the participants, the attacker,
    the kernels, what each layer must give (`Refinement`), and the properties.
-2. `margin` in `Spec/Refinement.lean`, and the definitions that it uses in
-   `Spec/Kernels.lean`: the kernels, the base, the claims of a receipt, the owner and
-   `uses`, the receipts that the verifier admits, the inputs that are different only in
-   their proofs or in one sealed leaf, and `blind`.
+2. `margin_fills` in `Spec/Refinement.lean`: one statement that tells what the words of
+   layer 1 mean for Margin. The definitions that it names are in `Spec/Kernels.lean`:
+   the kernels, the base, the claims of a receipt, the view of a run (`SameView`),
+   `Sealed` and `blind`.
 3. `ShownTrue` and `shown_true` in `Spec/Refinement.lean`, and the definitions that
    they use in `Spec/Meaning.lean`: what "true" means, and the assumptions.
 4. The types of `margin` and `Algorithms.implementation`: each layer is a
@@ -1291,17 +1335,19 @@ the exceptions:
 | the limit of `2^32` interface leaves | not in the model: a format limit (the leaf index is a `u32`) |
 | `note` | not in layer 2: the model's `Journal` has no `note`. Thus P3 in the model says nothing about `note`. Only the formats put `note` in the approved `journal_hash` |
 | the names that a kernel adds (K6, and A6 for nested blocks) | by construction: the guest and the kernels use the same `names` (in the model, this is a part of A7). The model cannot show an attack on this |
+| A7: the context satisfies K1–K5 | the model's A7 (`KernelsSound`) has K1, K3 and K4 as hypotheses. It does not have the safety of the context (K4) or the faithful openings (K2). Thus the model asks a little more of a kernel. For Margin, the guest guarantees K2 and K4 (`envOpened`, `openedOnRoot`) |
+| A6: a declaration leaf commits the exact `ax(d)` | not in the model: no proof uses it. The model does not say that a shown axiom set is the correct one |
 | A7: a sound kernel refuses a theorem whose type is not a proposition | not in the model: the model has no types, and a theorem means its statement |
 | A6: the environment defines the names that kernels expand literals into | not in the model: the model has no literals |
 | how the verifier shows names; `EnvNames` | normative, but not in the model. The model fixes only how a reader resolves names (`readerMeaning`) |
 | `userKinds` | assumed declarations (`isAxiom`: axioms and statement forms) and safety (`Decl.safe`: `unsafe` and `partial`). `axiomsOK` and `fresh` already refuse assumed declarations. `userSafe_needed` shows that the safety part is necessary. `Quot` and nested blocks are not in the model |
 | the kernel contract of `kernelsAccept` | `WellScoped` (K1), `BuiltinsStd` (K3), no assumed module declarations (K4), `axiomsOK` (K5), hypotheses of A7 |
 | `notReserved` | over one list of built-in names for all images (`Params.builtins`). This is exact for one image, or for images whose kernels have the same built-in names. There is no attack: a tree has one image (`depsSameImage`). Lists for each image in the model would not change the protocol |
-| `configOK`, `listsOK` | in `VCheck`, but the properties do not need them. `configOK` makes the policies meaningful. A6 can be true for each configuration with correct pinned entries (`lists_satisfiable`). `listsOK` makes a revocation mean the same to each verifier that uses the lists |
+| `configOK`, `listsOK` | in `VCheck`. P1 needs `configOK`: without a policy, a receipt with no kernel is accepted (`configOK_needed`). The properties do not need `listsOK`. It makes a revocation mean the same to each verifier that uses the lists. A6 can be true for each configuration with correct pinned entries (`lists_satisfiable`) |
 | pinned entries; `--recheck` | `Policy.pinnedImages`, `Policy.pinnedEnvs`, `Policy.useManifest`; A6 assumes the pinned entries correct. How the operator computes them (the build, the build data, the release's recipes and allow-lists, the sandbox) is not in the model. The test of pairs with a pinned entry, and its part of check 11, are not in the model (it has no nested blocks). `honest_accepted_recheck`: the properties are not vacuous without the lists |
 | revocation in a list without a signature (6, 11) | in the model. The properties do not need it: it can only cause a refusal |
 | statement-only environment openings | `Input.stmtOnly`. Their part of A7 is `Completes`. The model reads each run in full (`fullMeaning`). That the bytes give the kernels `d` or `header(d)` is `Formats.envOpening_sound` |
-| the interface, computed by the guest | layer 2: an input that `exportsIn`, `ifaceCone` and `coneClosed` make the cone of the exports. Layer 3: computed (`Algorithms.cone`, sorted by name hash); the two cone checks are then proved |
+| the interface, computed by the guest | layer 2: an input that `exportsIn`, `ifaceCone` and `coneClosed` make the cone of the exports. Layer 3: computed (`Algorithms.cone`, sorted by `NameHash.name` if public and by `NameHash.order` if private); the two cone checks are then proved |
 | the `not_after` of `recent`; the `axioms` of `formats`; the count and order of `allLeaves` | layer 3 (`Algorithms.verify`). The properties do not need them |
 | `receiptOK` | A1: a receipt is a symbolic term that only a run makes |
 | the `env_require` of `envListed` | in `VCheck.envListed` and in layer 3. The properties do not use it: A6 makes listed environments correct |
@@ -1316,7 +1362,7 @@ In the model, hashes are numbers. Layer 2 commits the interface leaves with a bi
 commitment (A5, `Commitment`). Layer 3 makes it a Merkle tree with the shape of RFC 9162
 (`merkle`), whose hashes are injective, with disjoint ranges (`HashLaws`). Names are a
 part of the syntax (`Syntax.Name`). Layer 2 uses only their equality. Layer 3 sorts
-leaves by the hash of the name (`nh`, a parameter of layer 3). Layers 1 and 2 name no
+leaves by hashes of the name (`nh`, a parameter of layer 3; `NameHash`). Layers 1 and 2 name no
 hash function, signature scheme, encoding, version string or data structure. Thus the model
 checks the logic of the protocol.
 
@@ -1364,19 +1410,19 @@ model and the independent reviews found.
 **Layers.** The model has three layers. Each layer is a folder:
 
 - Layer 1: the contract (`Abstract/`). It states the goal. Some parts are parameters:
-  what journals are, the good images (`Good`), what "true" means (`Holds`) and what the
-  verifier accepts (`Accepts`). A layer gives the parameters and proves the goal. It
-  cannot change the goal. Each image that is not good is an image of the attacker
+  what journals are, the good images (`Good`), what receipts claim (`claims`) and what
+  the verifier accepts (`Accepts`). A layer gives the parameters and proves seven facts
+  about them. Layer 1 proves the goal from these facts. A layer cannot change the goal. Each image that is not good is an image of the attacker
   (`Pen.forge`). Thus a layer cannot make the attacker weaker.
-- Layer 2: Margin's protocol (`Spec/`). It sets `Holds` to `ShownTrue` (`margin`). Its
-  proof uses an invariant of the guest (`GoodTree`). The invariant is not part of the
+- Layer 2: Margin's protocol (`Spec/`). `margin` gives the parameters. `ShownTrue` tells
+  what P2 gives for Margin. Its proof uses an invariant of the guest (`GoodTree`). The invariant is not part of the
   contract.
 - Layer 3: the concrete protocol (`Concrete/`). It has the roles as algorithms that
   run (`Algorithms/`), the bytes (`Formats/`), and lemmas between them (`Link/`).
 
 The algorithms are a refinement of `margin` (`Algorithms.implementation`). Layer 2's
 guest can commit each journal that `run` commits. Layer 2's verifier accepts each
-journal that `verify` accepts. Thus the algorithms prove the goal for the same
+journal that `verify` accepts. Thus the goal is true for the algorithms, with the same
 `ShownTrue` (`Algorithms.system_true`), and `Accepted` (`Algorithms.system_sound`).
 `run` commits an honest input (`Algorithms.run_complete`). The attacker exists only in
 layer 1.
@@ -1398,7 +1444,7 @@ These parts are not composed yet:
 - a guest at the level of bytes;
 - dependency openings, leaf salts, the journal and the inputs of the verifier;
 - the order of leaves: layer 3 sorts by its parameter `nh`, but `nh` is not linked to
-  the name hash of the bytes;
+  the name hash and to `leafOrder` of the bytes;
 - layer 2's leaves and `Formats.leafHash`: `Link.root_ofList_link` takes any leaf hash.
   Thus what `allLeaves` needs is not composed;
 - the sizes of the hashed input sets: a tree with more than `2^256` leaves has a
@@ -1436,7 +1482,8 @@ Two parts are below layer 3. `margin-core` also implements them:
 | Lean defines the formats (`Formats/`). The text describes them | encodings are proved to read back in one way only; A5 becomes "no collision among named inputs"; `margin-core` refines this target |
 | The bytes of CE are left to `margin-core`. The protocol fixes only the requirements for CE | the bytes depend on the exporter and the kernel interface; it is better that the refinement target agrees with the types of the implementation |
 | Each hash and each signed message starts with its domain as a `str` (no bare tag bytes, thus no RFC 9162 `0x00`/`0x01`) | one rule for domain separation, proved one time; from RFC 9162, Margin keeps only the tree shape |
-| Leaves are sorted by name hash. The verifier computes the root again from all public leaves | one check gives the positions and the different names; the index of a private leaf shows nothing about the order of the run |
+| Public leaves are sorted by name hash. The verifier computes the root again from all public leaves | one check gives the positions and the different names |
+| Private leaves are sorted by a hash of the salt and the name hash. The guest computes the order | the index of a leaf shows nothing about its name or about the order of the run; the owner cannot choose a bad order by accident |
 | Leaves commit `entry(d)` (with its kind), not `decl_hash(d)`. Openings are entries. Leaves have no origin field | no leaf commits a proof; the kind is bound; an origin could not be computed or checked |
 | Each private leaf has its own salt | unopened leaves on audit paths confirm no guesses |
 | The run must open something from each dependency (`depsUsed`) | a citer needs the owner's openings, not only its receipt and approval |

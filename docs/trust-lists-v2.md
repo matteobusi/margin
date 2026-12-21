@@ -22,7 +22,7 @@ needs again and pins them ("Pinning and recheck"), so there are no other signers
 ## Rule
 
 **Nothing is trusted unless it is named exactly.** Every trusted component has a content
-hash or a commit in a structured field (`docs/protocol.md`, "Versioning"). Policies are
+hash or a commit in a structured field (`docs/protocol.md`, "Versions of components"). Policies are
 allow-lists of exact IDs.
 
 ## JSON profile
