@@ -1030,7 +1030,8 @@ assumes A1. Only P7 uses A3. In the model, A3 is a hypothesis of P7
 sees the seed `m` or the keys `sealKey m k`, for `k` in `ks`. For Margin, `blind` removes the leaves with
 these keys from each root in the journal.
 
-**A4 Guest.** The guest is correct (a lemma of Phase 2):
+**A4 Guest.** The guest is correct. For the checks, this is proved for the Rust code
+(layer 4, see "Model"), if the code around the checks is correct:
 
 - If a run of `I` produces `J`, each check of "Run" is true for its input.
 - Each kernel adapter gives its kernel exactly the context and the module.
@@ -1321,13 +1322,14 @@ these:
    `Sealed` and `blind`.
 3. `ShownTrue` and `shown_true` in `Spec/Refinement.lean`, and the definitions that
    they use in `Spec/Meaning.lean`: what "true" means, and the assumptions.
-4. The types of `margin` and `Algorithms.implementation`: each layer is a
-   `Refinement`.
+4. The types of `margin`, `Algorithms.implementation` and `MarginCore.core`: each layer is
+   a `Refinement`. For `MarginCore.core`, also read what it assumes about the code around
+   the checks (`Correct` and `Says`, in `core/lean/MarginCore/Host.lean`).
 5. The output of `lake env lean Axioms.lean`: no `sorry`, and only the standard axioms
    of Lean.
 
-Lean does not check two things: that the verifier of the model is the verifier of this
-document, and that the good images run the guest (A4). `model/README.md` explains the
+Lean does not check two things: that the checks of the model are the checks of this
+document, and that the good images run the Rust code of layer 4 (A4). `model/README.md` explains the
 other parts of the model.
 
 **Correspondence.** Each check of "Run" is a constructor of `Check`. Each check of
@@ -1341,6 +1343,8 @@ the exceptions:
 | `envClosed` for a statement-only opening | the model checks only the names in its header. The value is closed by A6 (`EnvsClosed`) |
 | `axiomsOK` | the model resolves names over the whole module, not only over the earlier declarations and `d`. Thus the model's check is weaker, and the properties are true with it |
 | the limit of `2^32` interface leaves | not in the model: a format limit (the leaf index is a `u32`) |
+| checks against `env_root` (`envOpened`, `fresh`, `coneEnv`) | the guest cannot know if `env_root` is a correct environment. In the model, these checks tell something only if it is (`Params.GoodEnv`). A receipt with a different root claims nothing (`claims`), and `envListed` refuses it |
+| the order of `uses` | a parameter of layer 2 (`Params.arrange`). Layer 4 checks that `uses` is strictly sorted |
 | `note` | not in layer 2: the model's `Journal` has no `note`. Thus P3 in the model says nothing about `note`. Only the formats put `note` in the approved `journal_hash` |
 | the names that a kernel adds (K6, and A6 for nested blocks) | by construction: the guest and the kernels use the same `names` (in the model, this is a part of A7). The model cannot show an attack on this |
 | A7: the context satisfies K1–K5 | the model's A7 (`KernelsSound`) has K1, K3 and K4 as hypotheses. It does not have the safety of the context (K4) or the faithful openings (K2). Thus the model asks a little more of a kernel. For Margin, the guest guarantees K2 and K4 (`envOpened`, `openedOnRoot`) |
@@ -1416,7 +1420,7 @@ checks the logic of the protocol.
 `model/README.md` tells what each check is for, what is not in the model, and what the
 model and the independent reviews found.
 
-**Layers.** The model has three layers. Each layer is a folder:
+**Layers.** The model has four layers. Each layer is a folder:
 
 - Layer 1: the contract (`Abstract/`). It states the goal. Some parts are parameters:
   what journals are, the good images (`Good`), what receipts claim (`claims`) and what
@@ -1428,6 +1432,8 @@ model and the independent reviews found.
   contract.
 - Layer 3: the concrete protocol (`Concrete/`). It has the roles as algorithms that
   run (`Algorithms/`), the bytes (`Formats/`), and lemmas between them (`Link/`).
+- Layer 4: the Rust code of the checks (`margin-core`, in `core/`), translated to Lean by
+  Aeneas. It is a refinement of layer 2 (`MarginCore.core`).
 
 The algorithms are a refinement of `margin` (`Algorithms.implementation`). Layer 2's
 guest can commit each journal that `run` commits. Layer 2's verifier accepts each
@@ -1459,14 +1465,19 @@ These parts are not composed yet:
 - the sizes of the hashed input sets: a tree with more than `2^256` leaves has a
   collision. Thus `root_inj` has meaning only for real tree sizes.
 
-A4 is Phase 2: in Phase 2, the Aeneas output of `margin-core` must refine layer 3.
+Layer 4 is not a refinement of layer 3, because the two do different work. The guest of
+layer 3 computes the journal and the interface. The Rust code checks a journal and an
+interface that the prover proposes. Thus the Rust code is smaller.
 
-Two parts are below layer 3. `margin-core` also implements them:
+`margin-core` gets the syntax, the hashes, the kernels, the receipts and the signatures
+from outside (the trait `Host`). The proof assumes that these functions are correct if
+they return a result (`Correct`), and that receipts and signatures are not invented
+(`Says`). `core/README.md` gives all the assumptions. These parts are not written yet:
 
-- `receiptOK`. (The model has the symbolic receipts of A1.)
-- The order of lists. Layers 2 and 3 use them as sets. The encoder writes `kernels` and
-  `uses` strictly sorted by encoding. The parser refuses an input whose `kernels` are
-  not strictly sorted (`Input.Canonical`).
+- the code outside: the CE decoder, the hashes of `Formats/`, the kernel adapters, the
+  signatures, and the zkVM program;
+- the encoder of the journal. It must refuse `kernels` that are not strictly sorted by
+  encoding. The layers of the model use `kernels` as a set.
 
 ## Decisions
 

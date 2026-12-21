@@ -127,6 +127,12 @@ verifier policy accepts.
 
 ## Phase 2 — Formal verification of Margin's code (months)
 
+> **State, 2026-12-21.** The spec is the model (`model/`), and the checks of the guest and of
+> the verifier are proved against it (`core/`, `MarginCore.core`). This is a new crate, not
+> the legacy guest: items 2.4.1, 2.4.2, 2.4.3 and 2.4.6 are done there, without the byte
+> formats. Not done: the decoder and encoder (2.4.4, which needs a final CE), the kernel
+> adapters (2.4.5), the zkVM program, and CI (2.5).
+
 Exit criterion: a Lean theorem that a valid journal implies the stated guarantee, under
 explicit assumptions on the kernel, hash and proof system; the guest code proved to
 implement the spec.
@@ -243,3 +249,4 @@ environment, and the reader.
 | 2026-12-15 | Kernel IDs gain a `config` hash; environment entries gain `checked_by`, exporter commit and Lake packages; policy gains `env_require`. |
 | 2026-12-15 | Trust lists expire after 90 days (`not_after`); releases carry `min_sequence`. |
 | 2026-12-15 | Next design session: environment receipts (con-ron's cost on large environments). |
+| 2026-12-21 | Phase 2 starts from the protocol model, in a new crate `margin-core` that only checks what the prover proposes; Aeneas is pinned to one release. |

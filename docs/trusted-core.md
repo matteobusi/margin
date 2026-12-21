@@ -1,6 +1,7 @@
 # Trusted core and verification route (draft for DESIGN.md v2)
 
-Status: draft, 2026-12-14.
+Status: draft, 2026-12-21. The checks of the guest and of the verifier are written and proved
+(`core/` on branch `phase2/core`, `core/README.md`). The other parts are not written.
 
 ## Decisions
 
@@ -10,12 +11,20 @@ Status: draft, 2026-12-14.
 | Lean-first stays the long-term preference | what is proved is what runs; spec, model and code in one language; con-leche in the guest |
 | The Lean-in-the-guest spike (roadmap Phase 2.3) runs later, to enable con-leche and lean4lean, and to revisit the route | the Lean runtime on riscv32 (single thread, no GMP, no libuv) is untested |
 | The trusted core has a route-independent interface: input bytes in, journal out; kernels behind one narrow interface | a later move to Lean-first replaces the core, not its callers |
-| One verified crate, `margin-core`: `no_std`, depends only on `sha2` | one boundary for review, extraction and proofs |
+| One verified crate, `margin-core`: `no_std`, no dependencies. Hashes, syntax, kernels and signatures come through one trait, `Host` | one boundary for review, extraction and proofs; the proof does not depend on the draft of CE |
+| The core checks; it does not compute. The prover proposes the journal, the interface and the cone | less trusted code, and shorter proofs |
+| The core refines layer 2 of the model, not layer 3 | layer 3 computes what the core checks |
 | The verifier's acceptance logic is in `margin-core` from the start | the verifier is trusted (roadmap T6) |
 | Overflow checks on in the release guest | Aeneas models arithmetic as checked: a panic (no receipt) where the model fails keeps the proofs about the binary |
-| con-ron's conventions: a lint for the Aeneas subset, own simple maps instead of `hashbrown`, generics instead of trait objects and closures | Aeneas handles a subset of safe Rust |
+| con-ron's conventions: a lint for the Aeneas subset, lists instead of `hashbrown`, generics instead of trait objects (small closures are allowed) | Aeneas handles a subset of safe Rust |
 
 ## Contents of `margin-core`
+
+Done, with a proof: Merkle paths and absence proofs, the axiom policy, the interface, the
+checks of `kernels`, `uses` and `owner`, the approvals (the signature check is in `Host`),
+and the verifier's rules. To do: the decoder, the encodings and the hashes.
+
+The plan for the full crate:
 
 - the canonical decoder (CE);
 - Merkle multi-proof verification and openings (environment, dependencies);
