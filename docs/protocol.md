@@ -1196,27 +1196,28 @@ The goal is still two independent kernels (roadmap Phase 1).
 
 The model is a strand space in Lean, on top of
 [StrandsLean](https://github.com/matteobusi/strandslean). It is on branch
-`model/strands`, in `model/`. Read these files in this order:
+`model/strands`, in `model/`.
 
-1. Layer 1, in `model/MarginModel/Abstract/`:
-   - `Protocol.lean`: the protocol as a strand space, on one page. Journals, trust
-     lists and statements are abstract. At the end, `Refinement`: the goal that a more
-     concrete layer must prove;
-   - `Properties.lean`: the properties of the abstract protocol. They are true for each
-     guest, and thus for each refinement.
-2. Layer 2, in `model/MarginModel/Spec/`:
-   - `Data.lean`: statements, names, declarations, journals, trust lists, the
-     commitment;
-   - `Guest.lean`: the checks of the guest (`Check`), and the invariant that Margin's
-     image keeps (`GoodTree`);
-   - `Verifier.lean`: the checks of the verifier (`VCheck`), and the trust lists (A4);
-   - `Meaning.lean`: kernels, what statements mean, and `Accepted`;
-   - `Refinement.lean`: what "the statements hold" means in layer 2 (`ShownTrue`), and
-     layer 2 as a refinement of layer 1 (`margin`);
-   - `Properties.lean`: the properties of Margin. Lean checks each against its proof.
+**What the model proves.** In each execution, if a verifier accepts a receipt that it
+received, the statements that it is shown are true. The attacker controls the network.
+It has the keys of the compromised principals. It runs each image that is not a build
+of Margin's guest.
 
-   `model/MarginModel/Spec.lean` gives this order.
-3. `model/README.md`: it explains the other parts.
+**What to read.** Lean checks each proof. To know what the model proves, read only
+these:
+
+1. `model/MarginModel/Abstract/Protocol.lean`: the contract. It gives the participants,
+   the attacker and the goal (`Refinement`).
+2. `ShownTrue` in `Spec/Refinement.lean`, and the definitions that it uses in
+   `Spec/Meaning.lean`: what "true" means, and the assumptions.
+3. The types of `margin` and `Algorithms.implementation`: each layer is a
+   `Refinement`.
+4. The output of `lake env lean Axioms.lean`: no `sorry`, and only the standard axioms
+   of Lean.
+
+Lean does not check two things: that the verifier of the model is the verifier of this
+document, and that the good images run the guest (A5). `model/README.md` explains the
+other parts of the model.
 
 **Correspondence.** Each check of "Run" is a constructor of `Check`. Each check of
 "Verification" is a constructor of `VCheck`. Each has the same name. This table gives
@@ -1306,26 +1307,23 @@ model and the independent reviews found.
 
 **Layers.** The model has three layers. Each layer is a folder:
 
-- Layer 1: the abstract protocol (`Abstract/`). It is the contract. Its goal: in each
-  execution, if a verifier accepts a receipt that it received, the statements that it
-  is shown hold. The good images (`Good`) and what "hold" means (`Holds`) are
-  parameters of the contract. A layer cannot change them. Each image outside `Good` is
-  an image of the attacker: it commits each plain journal (`Pen.forge`). Thus the guest
-  cannot make the attacker weaker. A refinement gives the decision of the verifier
-  (`Accepts`). It proves the goal for the decision (`sound`).
-- Layer 2: Margin's protocol (`Spec/`). It sets `Holds` to `ShownTrue`. It is a
-  refinement of layer 1 (`margin`). Its proof uses an invariant of the guest
-  (`GoodTree`). The invariant is not part of the contract.
+- Layer 1: the contract (`Abstract/`). It states the goal. Some parts are parameters:
+  what journals are, the good images (`Good`), what "true" means (`Holds`) and what the
+  verifier accepts (`Accepts`). A layer gives the parameters and proves the goal. It
+  cannot change the goal. Each image that is not good is an image of the attacker
+  (`Pen.forge`). Thus a layer cannot make the attacker weaker.
+- Layer 2: Margin's protocol (`Spec/`). It sets `Holds` to `ShownTrue` (`margin`). Its
+  proof uses an invariant of the guest (`GoodTree`). The invariant is not part of the
+  contract.
 - Layer 3: the concrete protocol (`Concrete/`). It has the roles as algorithms that
   run (`Algorithms/`), the bytes (`Formats/`), and lemmas between them (`Link/`).
 
 The algorithms are a refinement of `margin` (`Algorithms.implementation`). Layer 2's
 guest can commit each journal that `run` commits. Layer 2's verifier accepts each
 journal that `verify` accepts. Thus the algorithms prove the goal for the same
-`ShownTrue` (`Algorithms.system_true`), and `Accepted` (`Algorithms.system_sound`). `run` commits an
-honest input (`Algorithms.run_complete`). The attacker exists only in layer 1.
-
-If a lower layer does not obey the protocol, it cannot prove the goal.
+`ShownTrue` (`Algorithms.system_true`), and `Accepted` (`Algorithms.system_sound`).
+`run` commits an honest input (`Algorithms.run_complete`). The attacker exists only in
+layer 1.
 
 `Link/` has component lemmas. They are a part of a proof that layer 2 follows from the
 formats:
