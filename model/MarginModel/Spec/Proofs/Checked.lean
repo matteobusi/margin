@@ -298,7 +298,7 @@ theorem runOK_checked {e : Hash} {Ks : List Kernel} {k : Kernel} (hk : k ∈ Ks)
 /-- **An interface entry reads, as a reader reads it, as the run read it in full**: the
 names it reaches outside the environment are the interface's. -/
 theorem iface_close {inp : Input P} {w : Msg} (hc : ∀ c : Check, c.Needed → c.holds P w inp)
-    {x : Entry σ} (hx : x ∈ inp.iface) :
+    (hge : P.GoodEnv inp.env) {x : Entry σ} (hx : x ∈ inp.iface) :
     close P inp.env (readerMeaning P inp.env inp.iface) x = close P inp.env (inp.fullMeaning P) x := by
   have hnd := full_nodup (hc .namesUnique (by decide))
   have hpool : inp.iface ⊆ inp.pool := fun x hx ↦ (hc .ifaceCone (by decide) x hx).mem
@@ -312,12 +312,12 @@ theorem iface_close {inp : Input P} {w : Msg} (hc : ∀ c : Check, c.Needed → 
       ∃ x' ∈ inp.iface, n ∈ x'.names := by
     intro n hn
     induction hn with
-    | ref n hn he => exact iface_refs hc hx hn he
+    | ref n hn he => exact iface_refs hc hge hx hn he
     | step m n y hm hy hn he ih =>
       obtain ⟨x', hx', hm'⟩ := ih
       rw [(hread x' hx' m hm' hm.out).1] at hy
       cases hy
-      exact iface_refs hc hx' hn he
+      exact iface_refs hc hge hx' hn he
   refine close_congr fun n hn ↦ ?_
   obtain ⟨x', hx', hn'⟩ := hreach n hn
   rw [(hread x' hx' n hn' hn.out).1, (hread x' hx' n hn' hn.out).2]
@@ -365,14 +365,15 @@ theorem margin_claims_checked (hrun : ∀ c : Check, c.Needed → run c) {J : Jo
   swap
   · simp at hs
   rename_i hself
+  obtain ⟨hself, hge⟩ := hself
   obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hs
   obtain ⟨-, htree⟩ := valid_inv (guest_preserves hrun) hG hv J rfl hself
-  obtain ⟨inp, w, rfl, hc, hrunok, -⟩ := htree [k] (by simpa using hk)
+  obtain ⟨inp, w, rfl, hc, hrunok, -⟩ := htree hge [k] (by simpa using hk)
   have hc' : ∀ c : Check, c.Needed → c.holds P w inp := fun c h ↦ hc c (hrun c h)
   rcases ifaceOf_out inp with h | h
   · rw [h] at hx ⊢
     show Checked (kernels P) k (envBase P inp.env) (close P inp.env (readerMeaning P inp.env inp.iface) x)
-    rw [iface_close hc' hx]
+    rw [iface_close hc' hge hx]
     have hxp := hrunok.iface_pool hx
     exact runOK_checked (List.mem_singleton_self k) hrunok x hxp (hrunok.pool_axioms x hxp)
   · rw [h] at hx

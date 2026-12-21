@@ -257,12 +257,23 @@ theorem cone_ok {P : Params σ} {w : Msg} {inp : Input P}
 theorem mem_gchecks {c : Check} (h : c ∉ [Check.ifaceCone, .coneClosed]) : c ∈ gchecks := by
   cases c <;> simp_all [gchecks]
 
-/-- Each step decides its check of layer 2 (the kernels: soundly). -/
+/-- Each step decides its check of layer 2 (the kernels: soundly), over a correct
+environment. -/
 theorem gcheck_iff {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P} {c : Check}
-    (hc : c ∉ [Check.kernelsAccept, .ifaceCone, .coneClosed, .exportsIn]) :
+    (hc : c ∉ [Check.kernelsAccept, .ifaceCone, .coneClosed, .exportsIn]) (hge : P.GoodEnv inp.env) :
     gcheck P K w inp c = true ↔ c.holds P w inp := by
   cases c <;> simp_all [gcheck, Check.holds, allPrefix_iff, InOrder, Input.openedClosed,
     List.subset_def, imp_iff_not_or]
+
+/-- Over any environment, a step that passes gives its check of layer 2. -/
+theorem gcheck_sound {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P} {c : Check}
+    (hc : c ∉ [Check.kernelsAccept, .ifaceCone, .coneClosed, .exportsIn])
+    (h : gcheck P K w inp c = true) : c.holds P w inp := by
+  by_cases hge : P.GoodEnv inp.env
+  · exact (gcheck_iff hc hge).1 h
+  · cases c <;> simp_all [gcheck, Check.holds, allPrefix_iff, InOrder, Input.openedClosed,
+      List.subset_def, imp_iff_not_or]
+    exact fun d ↦ (h d).imp_right And.left
 
 theorem gcheck_kernels {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P}
     (h : gcheck P K w inp .kernelsAccept = true) : Check.kernelsAccept.holds P w inp := by
@@ -291,7 +302,7 @@ theorem run_sound {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P} {J :
       · exact h2
       · exact h3
       · exact h1
-    · exact (gcheck_iff hc).1 (pass c (mem_gchecks fun h ↦ hc (by simp_all)))
+    · exact gcheck_sound hc (pass c (mem_gchecks fun h ↦ hc (by simp_all)))
 
 /-- The image refines layer 2's: every run of it is a run of `guest P Good`, on the input
 with the interface it computes. -/
@@ -338,11 +349,11 @@ theorem journal_proof_free (P : Params σ) (inp : Input P) (user' : List (Decl �
 
 /-! ## Completeness -/
 
-/-- **Honest inputs are committed.** If an input passes layer 2's checks with the
+/-- **Honest inputs are committed.** If an input over a correct environment passes layer 2's checks with the
 computed interface (the cone checks hold by construction and need not be shown), and its
 chosen kernels accept its module, `run` commits its journal. -/
 theorem run_complete {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P}
-    (hk : ∀ k ∈ inp.kernels, K.check k inp.context inp.user = true)
+    (hge : P.GoodEnv inp.env) (hk : ∀ k ∈ inp.kernels, K.check k inp.context inp.user = true)
     (hc : ∀ c : Check, c ∉ [Check.kernelsAccept, .ifaceCone, .coneClosed] →
       c.holds P w (inp.withCone nh)) :
     run P K nh w inp = .ok (out P (inp.withCone nh)) := by
@@ -358,7 +369,7 @@ theorem run_complete {P : Params σ} {K : Kernels P} {w : Msg} {inp : Input P}
     by_cases h3 : c ∈ [Check.ifaceCone, .coneClosed]
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at h3
       rcases h3 with rfl | rfl <;> rfl
-    exact (gcheck_iff (by simp_all)).2 (hc c (by simp_all))
+    exact (gcheck_iff (by simp_all) (show P.GoodEnv (inp.withCone nh).env from hge)).2 (hc c (by simp_all))
   unfold run
   rw [List.find?_eq_none.2 fun c hc ↦ by simp [pass c hc]]
 

@@ -59,7 +59,7 @@ theorem margin_accepts_claims {X : Setting σ} (lists : TrustedLists X.KP X.Ap X
     obtain ⟨k, -, hk⟩ := hacc .policy (by decide) c hc
     exact List.ne_nil_of_mem hk
   have hself : J.self = i := hacc .selfId (by decide)
-  simp only [claims, hself, ↓reduceIte, ifaceOf_eq (hacc .allLeaves (by decide)), shownStmts]
+  simp only [claims, hself, accepts_goodEnv lists hauth hacc, and_self, ↓reduceIte, ifaceOf_eq (hacc .allLeaves (by decide)), shownStmts]
   congr
 
 /-- **A run names the owners of its dependencies**, and those they name. -/
@@ -98,24 +98,24 @@ theorem margin_sealed_blind {P : Params σ} {Good : Image → Prop} {run : Check
 
 /-- What the receipt of a public run claims: its interface, read as a reader reads it. -/
 theorem claims_out {P : Params σ} {i : Image} {inp : Input P} (hp : inp.isPublic = true)
-    (hs : (out P inp).self = i) :
+    (hs : (out P inp).self = i) (hge : P.GoodEnv (out P inp).env) :
     claims P i (out P inp) = shownStmts P (out P inp).env inp.iface := by
   have hroot : P.C.commit (inp.iface.map .pub) = (out P inp).iface := by
     simp [out, ifaceLeaves, hp]
-  simp only [claims, hs, ↓reduceIte, ifaceOf_eq hroot, shownStmts]
+  simp only [claims, hs, hge, and_self, ↓reduceIte, ifaceOf_eq hroot, shownStmts]
   congr
 
 /-- **The verifier is complete**: if every check but `allLeaves` holds of a journal that
-a run committed (whatever the leaves), the verifier accepts it, shown the run's
+a run over a correct environment committed (whatever the leaves), the verifier accepts it, shown the run's
 interface; so shown all that the receipt claims. -/
 theorem margin_admits_accepted {P : Params σ} {V : Policy} {L : TrustLists} {sigs : Msg} {i : Image}
     {inp : Input P} (run : VCheck → Prop)
     (hadm : ∀ c, run c → c ≠ .allLeaves → c.holds P V L sigs i (out P inp) []) (hpub : run .isPublic)
-    (hself : run .selfId) :
+    (hself : run .selfId) (hge : P.GoodEnv (out P inp).env) :
     ∃ shown, claims P i (out P inp) = shownStmts P (out P inp).env shown ∧
       ∀ c, run c → c.holds P V L sigs i (out P inp) shown := by
   have hp : inp.isPublic = true := hadm .isPublic hpub (by decide)
-  refine ⟨inp.iface, claims_out hp (hadm .selfId hself (by decide)), fun c hc ↦ ?_⟩
+  refine ⟨inp.iface, claims_out hp (hadm .selfId hself (by decide)) hge, fun c hc ↦ ?_⟩
   by_cases hne : c = .allLeaves
   · subst hne
     show P.C.commit _ = _
@@ -134,7 +134,7 @@ noncomputable def marginNeeded (X : Setting σ) (lists : TrustedLists X.KP X.Ap 
     ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown
   owner J := J.owner
   uses J := J.uses.map fun u ↦ (u.2.2, fun d ↦ (d.iface, d.module, d.owner) = u)
-  Admits L sigs i J := ∀ c : VCheck, c.Needed → c ≠ .allLeaves → c.holds X.P X.V L sigs i J []
+  Admits L sigs i J := X.GoodEnv J.env ∧ ∀ c : VCheck, c.Needed → c ≠ .allLeaves → c.holds X.P X.V L sigs i J []
   SameView := SameView
   Sealed := Sealed
   blind := blind X.P
@@ -147,7 +147,7 @@ noncomputable def marginNeeded (X : Setting σ) (lists : TrustedLists X.KP X.Ap 
     have hG := accepts_good lists hauth hc
     obtain ⟨hown, htree⟩ := valid_inv (guest_preserves fun _ h ↦ h) hG hv J rfl
       (hc .selfId (by decide))
-    obtain ⟨-, -, -, -, -, huses⟩ := htree [] (by simp)
+    obtain ⟨-, -, -, -, -, huses⟩ := htree (accepts_goodEnv lists hauth hc) [] (by simp)
     refine ⟨hown (hc .isPublic (by decide)), fun u hu hk ↦ ?_⟩
     obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hu
     obtain ⟨d, hd, hap⟩ := huses t ht hk
@@ -155,7 +155,7 @@ noncomputable def marginNeeded (X : Setting σ) (lists : TrustedLists X.KP X.Ap 
   admits_accepted hG hr hadm := by
     obtain ⟨hj, -⟩ := hr.2 hG
     cases hj
-    exact margin_admits_accepted _ hadm (by decide) (by decide)
+    exact margin_admits_accepted _ hadm.2 (by decide) (by decide) hadm.1
   run_names_deps hG hr d hd := by
     obtain ⟨hj, -⟩ := hr.2 hG
     cases hj
@@ -177,11 +177,11 @@ noncomputable def margin (X : Setting σ) (lists : TrustedLists X.KP X.Ap X.Good
     (fun _ _ _ _ h ↦ ⟨h.1, fun hi ↦ ⟨(h.2 hi).1, fun c _ ↦ (h.2 hi).2 c trivial⟩⟩)
     (fun _ _ _ _ _ ⟨shown, hs, h⟩ ↦ ⟨shown, hs, fun c _ ↦ h c⟩)
     (fun _ ↦ rfl)
-    (fun L sigs i J ↦ ∀ c : VCheck, c ≠ .allLeaves → c.holds X.P X.V L sigs i J [])
+    (fun L sigs i J ↦ X.GoodEnv J.env ∧ ∀ c : VCheck, c ≠ .allLeaves → c.holds X.P X.V L sigs i J [])
     (fun hG hr hadm ↦ by
       obtain ⟨hj, -⟩ := hr.2 hG
       cases hj
-      obtain ⟨shown, hs, hc⟩ := margin_admits_accepted (fun _ ↦ True) (fun c _ ↦ hadm c) trivial trivial
+      obtain ⟨shown, hs, hc⟩ := margin_admits_accepted (fun _ ↦ True) (fun c _ ↦ hadm.2 c) trivial trivial hadm.1
       exact ⟨shown, hs, fun c ↦ hc c trivial⟩)
 
 /-- **What layer 1's words mean for Margin**: everything `margin` fills in, on one page.
@@ -191,7 +191,7 @@ noncomputable def margin (X : Setting σ) (lists : TrustedLists X.KP X.Ap X.Good
   journal lists. What it is for them to accept a statement is `kernels X.P`.
 * P3, P4: the owner, and the modules of other owners, are those the journal names.
 * P1, P5: the verifier accepts if all its checks hold (`VAccepts`), and admits if all do
-  but the one that looks at the statements.
+  but the one that looks at the statements, and the environment is correct.
 * P6, P7: what runs show is `SameView`; what they show without the keys of some leaves is
   `Sealed` and `blind`. -/
 theorem margin_fills (X : Setting σ) (lists : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V) :
@@ -204,7 +204,7 @@ theorem margin_fills (X : Setting σ) (lists : TrustedLists X.KP X.Ap X.Good X.G
     (margin X lists).Accepts = (fun L stmts sigs i J ↦
       ∃ shown, stmts = shownStmts X.P J.env shown ∧ VAccepts X.P X.V L sigs i J shown) ∧
     (margin X lists).Admits = (fun L sigs i J ↦
-      ∀ c : VCheck, c ≠ .allLeaves → c.holds X.P X.V L sigs i J []) ∧
+      X.GoodEnv J.env ∧ ∀ c : VCheck, c ≠ .allLeaves → c.holds X.P X.V L sigs i J []) ∧
     (margin X lists).SameView = SameView ∧
     (margin X lists).Sealed = Sealed ∧
     (margin X lists).blind = blind X.P :=

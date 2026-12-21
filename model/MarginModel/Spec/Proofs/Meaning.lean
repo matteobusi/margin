@@ -123,11 +123,11 @@ theorem full_nodup {inp : Input P} (h : (inp.envNames ++ inp.names).Nodup) :
 
 /-- What an interface entry mentions outside the environment is in the interface. -/
 theorem iface_refs {inp : Input P} {w : Msg} (hc : ∀ c : Check, c.Needed → c.holds P w inp)
-    {x : Entry σ} (hx : x ∈ inp.iface) {n : σ.Name} (hn : n ∈ x.refs)
+    (hge : P.GoodEnv inp.env) {x : Entry σ} (hx : x ∈ inp.iface) {n : σ.Name} (hn : n ∈ x.refs)
     (he : P.envDecl inp.env n = none) : ∃ x' ∈ inp.iface, n ∈ x'.names := by
   apply hc .coneClosed (by decide) x hx n hn
   have hpool : x ∈ inp.pool := (hc .ifaceCone (by decide) x hx).mem
-  have henvd := fun d hd ↦ (hc .envOpened (by decide) d hd).2
+  have henvd := fun d hd ↦ (hc .envOpened (by decide) d hd).2 hge
   have notEnv : n ∉ inp.envNames := by
     intro hE
     simp only [Input.envNames, List.mem_flatMap] at hE
@@ -157,10 +157,10 @@ theorem iface_refs {inp : Input P} {w : Msg} (hc : ∀ c : Check, c.Needed → c
 
 /-- **The published leaves mean what the kernels checked**, if no declaration of the run is
 an environment declaration, and the environment is closed. -/
-theorem final_meaning {GoodEnv : Hash → Prop} {inp : Input P} {w : Msg}
+theorem final_meaning {inp : Input P} {w : Msg}
     (hc : ∀ c : Check, c.Needed → c.holds P w inp) (hpub : inp.isPublic = true)
     (hfresh : ∀ x ∈ inp.pool, ∀ n ∈ x.names, P.envDecl inp.env n = none)
-    (hge : GoodEnv inp.env) (hcl : EnvsClosed P GoodEnv) {shown : List (Entry σ)}
+    (hge : P.GoodEnv inp.env) (hcl : EnvsClosed P P.GoodEnv) {shown : List (Entry σ)}
     (hroot : P.C.commit (shown.map .pub) = (out P inp).iface) :
     SameMeaning P inp shown := by
   obtain rfl := shown_exact hpub hroot
@@ -175,7 +175,7 @@ theorem final_meaning {GoodEnv : Hash → Prop} {inp : Input P} {w : Msg}
     exact resolve_of_mem hnodup (List.mem_append_right _ (hpool hx)) hn
   have hFiface : ∀ x ∈ inp.iface, ∀ n ∈ x.names, inp.fullMeaning P n = some x :=
     fun x hx n hn ↦ fullMeaning_pool hnodF (hpool hx) hn
-  have henvd := fun d hd ↦ (hc .envOpened (by decide) d hd).2
+  have henvd := fun d hd ↦ (hc .envOpened (by decide) d hd).2 hge
   have hFenv : ∀ {n d}, P.envDecl inp.env n = some d → inp.fullMeaning P n = some (meaning d) :=
     fullMeaning_env hfresh henvd
   -- names the statements reach: interface names and environment names
@@ -190,7 +190,7 @@ theorem final_meaning {GoodEnv : Hash → Prop} {inp : Input P} {w : Msg}
   have hrefs : ∀ x ∈ inp.iface, ∀ n ∈ x.refs, Reach n := by
     intro x hx n hn
     by_cases he : P.envDecl inp.env n = none
-    · exact .inl (iface_refs hc hx hn he)
+    · exact .inl (iface_refs hc hge hx hn he)
     · exact .inr he
   have hreach : ∀ x ∈ inp.iface, ∀ n,
       n ∈ x.names ∨ DependsOn (inp.fullMeaning P) x n → Reach n := by

@@ -176,7 +176,7 @@ theorem stolen_seed : Execution (guest P Good0) Good0 KP0 (Ap apH) stealing ∧
 theorem honest_admitted :
     (margin (toySetting apH V0) (lists_trusted V0 rfl rfl rfl rfl (by simp [apH]))).Admits
       L0 (.sig 2 (.lists L0)) 7 JH := by
-  intro c hc
+  refine ⟨rfl, fun c hc ↦ ?_⟩
   have := acceptsH c
   cases c <;> first | exact absurd rfl hc | exact this
 

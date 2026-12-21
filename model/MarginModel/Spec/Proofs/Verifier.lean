@@ -12,20 +12,20 @@ variable {σ : Syntax}
 
 open StrandsLean Node Bundle
 
-variable {P : Params σ} {S : Semantics σ} {Good : Image → Prop} {GoodEnv : Hash → Prop} {KP : Principal → Prop}
+variable {P : Params σ} {S : Semantics σ} {Good : Image → Prop} {KP : Principal → Prop}
   {Ap : Principal → Msg → Prop}
   {B : Bundle Strand} {run : Check → Prop}
 
 /-- The entries a verifier trusts are correct: its pinned ones by A6, and the manifest's,
 if it uses it, because Margin's uncompromised list key signed it (its signatures are
 authentic) and it is recent enough. -/
-theorem trusted_ok {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
+theorem trusted_ok {V : Policy} (lists : TrustedLists KP Ap Good P.GoodEnv V)
     {L : TrustLists} {sigs : Msg} (hauth : Authentic KP Ap sigs)
     (hsig : V.useManifest = true → Msg.sig V.listKey (.lists L) ⊏ sigs)
     (hrec : V.useManifest = true → V.minSeq ≤ L.sequence) :
-    ListOK Good GoodEnv V.format ⟨0, 0, V.images L, V.envs L⟩ := by
+    ListOK Good P.GoodEnv V.format ⟨0, 0, V.images L, V.envs L⟩ := by
   obtain ⟨hpin, hman⟩ := lists
-  have hL : V.useManifest = true → ListOK Good GoodEnv V.format L := fun hu ↦
+  have hL : V.useManifest = true → ListOK Good P.GoodEnv V.format L := fun hu ↦
     (hman hu).2 L (hauth _ _ (hsig hu) (hman hu).1) (hrec hu)
   constructor
   · intro c hc hst hf
@@ -45,7 +45,7 @@ theorem trusted_ok {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
 
 /-- **The verifier trusts only good images**: under A6, with
 authentic signatures, an accepted receipt is of a good image. -/
-theorem accepts_good {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
+theorem accepts_good {V : Policy} (lists : TrustedLists KP Ap Good P.GoodEnv V)
     {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)}
     (hauth : Authentic KP Ap sigs)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) : Good i := by
@@ -56,10 +56,10 @@ theorem accepts_good {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
 
 /-- **The verifier trusts only correct environments**: under A6, with authentic
 signatures, an accepted receipt's environment is correct. -/
-theorem accepts_goodEnv {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
+theorem accepts_goodEnv {V : Policy} (lists : TrustedLists KP Ap Good P.GoodEnv V)
     {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)}
     (hauth : Authentic KP Ap sigs)
-    (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) : GoodEnv J.env := by
+    (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) : P.GoodEnv J.env := by
   have hok := trusted_ok lists hauth (hacc .signed (by decide)) (hacc .recent (by decide))
   have hfmt := hacc .formats (by decide)
   obtain ⟨⟨e, hel, he, hest, -⟩, -⟩ := hacc .envListed (by decide)
@@ -68,21 +68,21 @@ theorem accepts_goodEnv {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
 /-- **The invariant gives `Accepted`**, for an image that runs at
 least the needed checks and a verifier that runs at least the needed ones. -/
 theorem accepted_of_inv (hrun : ∀ c : Check, c.Needed → run c)
-    {V : Policy} (lists : TrustedLists KP Ap Good GoodEnv V)
+    {V : Policy} (lists : TrustedLists KP Ap Good P.GoodEnv V)
     {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)}
     (hauth : Authentic KP Ap sigs)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown)
     (hinv : GoodTree P run KP Ap i (.jr J)) :
-    Accepted ⟨P, Good, GoodEnv, KP, Ap, V⟩ i J shown := by
+    Accepted ⟨P, Good, KP, Ap, V⟩ i J shown := by
   have hok := trusted_ok lists hauth (hacc .signed (by decide)) (hacc .recent (by decide))
   have hfmt := hacc .formats (by decide)
   have hG : Good i := accepts_good lists hauth hacc
   obtain ⟨⟨e, hel, he, hest, -⟩, -⟩ := hacc .envListed (by decide)
-  have hGE : GoodEnv J.env := he ▸ hok.2 _ hel hest (hfmt.2 _ hel he)
+  have hGE : P.GoodEnv J.env := he ▸ hok.2 _ hel hest (hfmt.2 _ hel he)
   have hself : J.self = i := hacc .selfId (by decide)
   have hpub : J.isPublic = true := hacc .isPublic (by decide)
   obtain ⟨hfinal, htree⟩ := hinv J rfl hself
-  obtain ⟨inp, w, rfl, hc, hrunok, huses⟩ := htree _ (fun _ h ↦ h)
+  obtain ⟨inp, w, rfl, hc, hrunok, huses⟩ := htree hGE _ (fun _ h ↦ h)
   have hc' : ∀ c : Check, c.Needed → c.holds P w inp := fun c h ↦ hc c (hrun c h)
   have hroot := hacc .allLeaves (by decide)
   refine ⟨hG, hGE, hfinal hpub, huses,
@@ -96,11 +96,11 @@ authentic, so it trusts only a good image (`accepts_good`), whose journal keeps
 `GoodTree` (`received_inv`), which gives `Accepted` (`accepted_of_inv`). For an image
 that runs at least the needed checks and a verifier that runs at least the needed ones. -/
 theorem received_accepted (hrun : ∀ c : Check, c.Needed → run c) {V : Policy}
-    (lists : TrustedLists KP Ap Good GoodEnv V) (hE : Execution (guestWith P Good run) Good KP Ap B)
+    (lists : TrustedLists KP Ap Good P.GoodEnv V) (hE : Execution (guestWith P Good run) Good KP Ap B)
     {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)}
     (received : Received B sigs i J)
     (hacc : ∀ c : VCheck, c.Needed → c.holds P V L sigs i J shown) :
-    Accepted ⟨P, Good, GoodEnv, KP, Ap, V⟩ i J shown :=
+    Accepted ⟨P, Good, KP, Ap, V⟩ i J shown :=
   have hauth := received_authentic hE received
   accepted_of_inv hrun lists hauth hacc
     (received_inv hE (guest_preserves hrun) (accepts_good lists hauth hacc) received)

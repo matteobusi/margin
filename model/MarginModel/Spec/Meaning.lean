@@ -105,16 +105,18 @@ structure EnvsCorrect (P : Params σ) (S : Semantics σ) (GoodEnv : Hash → Pro
 /-! ## The setting and the assumptions -/
 
 /-- **A setting**: what the properties are about. The parameters of the protocol version
-(`P`); the images that are builds of Margin's guest (`Good`) and the correct environments
-(`GoodEnv`); the principals whose keys are compromised (`KP`); what each honest principal
+(`P`, with the correct environments, `P.GoodEnv`); the images that are builds of Margin's
+guest (`Good`); the principals whose keys are compromised (`KP`); what each honest principal
 decides to sign (`Ap`); and the verifier's configuration (`V`). -/
 structure Setting (σ : Syntax) where
   P : Params σ
   Good : Image → Prop
-  GoodEnv : Hash → Prop
   KP : Principal → Prop
   Ap : Principal → Msg → Prop
   V : Policy
+
+/-- The correct environments. -/
+abbrev Setting.GoodEnv (X : Setting σ) : Hash → Prop := X.P.GoodEnv
 
 /-- **The assumptions** about setting `X` that the properties need, for a semantics `S` of
 statements and the kernels in `Sound`. Each property takes only those it uses. -/

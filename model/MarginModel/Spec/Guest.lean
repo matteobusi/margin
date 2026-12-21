@@ -30,9 +30,12 @@ variable {σ : Syntax}
 * `Ax`: the allowed axioms.
 * `builtins`: the standard declarations of the names kernels compute on without reading
   their declarations, for every kernel.
+* `GoodEnv e`: `e` is the root of a correct environment (A6). The guest cannot tell: the
+  verifier accepts only such roots (`envListed`).
 * `envDecl e n`: the declaration of the environment with root `e` that defines `n`, if
-  any. That it is a function is part of A6: in a correct environment a name has at most
-  one declaration, and a run can show that a name has none (`fresh`).
+  any. It means something only if `GoodEnv e`: then a name has at most one declaration,
+  and a run can show that a name has none (`fresh`). What a run checks against any other
+  root shows nothing.
 * `C`: the commitment to interface leaves (A5).
 * `leafSalt m k`: the salt of leaf `k` of a private interface whose run has salt `m`.
 
@@ -42,6 +45,7 @@ structure Params (σ : Syntax) where
   Accepts : Kernel → List (Entry σ) → List (Decl σ) → Prop
   Ax : List σ.Name
   builtins : List (Decl σ)
+  GoodEnv : Hash → Prop
   envDecl : Hash → σ.Name → Option (Decl σ)
   C : Commitment σ
   leafSalt : ℕ → ℕ → Hash
@@ -157,11 +161,14 @@ inductive Check where
   | depApprovals | finalApproval
   deriving DecidableEq
 
-/-- What each check requires of input `inp`, on witness `w`. -/
+/-- What each check requires of input `inp`, on witness `w`. The checks against the
+environment's root (`envOpened`, `fresh`, `coneEnv`) tell something of the environment only
+if the root is a correct one. -/
 def Check.holds (P : Params σ) (w : Msg) (inp : Input P) : Check → Prop
   -- 1. The environment openings are safe and on `env_root`, in dependency order. (A6
   -- vouches only for safe declarations.)
-  | .envOpened => ∀ d ∈ inp.envOpened, d.safe = true ∧ ∀ n ∈ d.names, P.envDecl inp.env n = some d
+  | .envOpened => ∀ d ∈ inp.envOpened, d.safe = true ∧
+      (P.GoodEnv inp.env → ∀ n ∈ d.names, P.envDecl inp.env n = some d)
   | .envClosed => InOrder (inp.envOpened.map inp.envEntry)
   -- 2. Each dependency's receipt is in the witness; it was made by image `self`, over the
   -- same environment, and is private. Each opening is on the root of each of its
@@ -177,7 +184,7 @@ def Check.holds (P : Params σ) (w : Msg) (inp : Input P) : Check → Prop
   | .depsUsed => ∀ d ∈ inp.deps, ∃ o ∈ inp.opened, d ∈ o.sources.map (·.dep)
   -- 3. No name a module declaration defines is an environment name (absence proofs) or a
   -- built-in name; no name is defined twice.
-  | .fresh => ∀ d ∈ inp.user, ∀ n ∈ d.names, P.envDecl inp.env n = none
+  | .fresh => P.GoodEnv inp.env → ∀ d ∈ inp.user, ∀ n ∈ d.names, P.envDecl inp.env n = none
   | .notReserved => ∀ d ∈ inp.user, ∀ n ∈ d.names, n ∉ P.builtinNames
   | .namesUnique => (inp.envNames ++ inp.names).Nodup
   -- 4. Every module declaration is safe (A7 is only about safe modules), and none is
@@ -201,7 +208,7 @@ def Check.holds (P : Params σ) (w : Msg) (inp : Input P) : Check → Prop
   -- definition values, never proofs: proofs stay with their owner.
   | .coneClosed => ∀ x ∈ inp.iface, ∀ n ∈ x.refs,
       n ∈ inp.names → ∃ x' ∈ inp.iface, n ∈ x'.names
-  | .coneEnv => ∀ x ∈ inp.iface, ∀ n ∈ x.refs,
+  | .coneEnv => P.GoodEnv inp.env → ∀ x ∈ inp.iface, ∀ n ∈ x.refs,
       n ∉ inp.names → P.envDecl inp.env n ≠ none
   -- 8. Some kernel accepted every run of the tree.
   | .kernelsNonempty => (out P inp).kernels ≠ []
@@ -282,16 +289,16 @@ owner, if uncompromised. -/
 def UsesApproved (KP : Principal → Prop) (Ap : Principal → Msg → Prop) (J : Journal) : Prop :=
   ∀ u ∈ J.uses, ¬ KP u.2.2 → ∃ d : Journal, (d.iface, d.module, d.owner) = u ∧ Ap u.2.2 (approval .cite d)
 
-/-- **The invariant of Margin's image** (with checks `run`): a journal `J` of image `i`
-(with `J.self = i`) was committed by a run with input `inp`, on witness `w`, that passes
-the checks; its tree is good for every kernels `Ks` that `J` lists; every module of
-another owner in `uses` was approved; and, if `J` is public, its owner approved it. -/
+/-- **The invariant of Margin's image** (with checks `run`): a public journal's owner
+approved it; and a journal `J` of image `i` (with `J.self = i`), over a correct
+environment, was committed by a run with input `inp`, on witness `w`, that passes the checks; its tree is good for every kernels `Ks` that `J` lists; every module of
+another owner in `uses` was approved. -/
 def GoodTree (P : Params σ) (run : Check → Prop) (KP : Principal → Prop)
     (Ap : Principal → Msg → Prop) (i : Image) (j : Msg) : Prop :=
   ∀ J, j = .jr J → J.self = i →
     (J.isPublic = true → ¬ KP J.owner → Ap J.owner (approval .publish J)) ∧
-    ∀ Ks, Ks ⊆ J.kernels → ∃ inp w, J = out P inp ∧ (∀ c, run c → c.holds P w inp) ∧
-      RunOK P i KP Ap J.env Ks inp ∧ UsesApproved KP Ap J
+    (P.GoodEnv J.env → ∀ Ks, Ks ⊆ J.kernels → ∃ inp w, J = out P inp ∧ (∀ c, run c → c.holds P w inp) ∧
+      RunOK P i KP Ap J.env Ks inp ∧ UsesApproved KP Ap J)
 
 /-- **Keeping an invariant.** The images in `Good` keep `Inv`: a run of a good image `i`
 commits a message with `Inv i` if the signatures in its witness are authentic, and every

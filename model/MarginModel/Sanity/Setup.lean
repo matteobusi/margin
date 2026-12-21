@@ -423,6 +423,9 @@ def ToyAccepts (ctx : List Entry) (user : List Decl) : Prop :=
     ∃ n ∈ d.body.consts, ∃ y ∈ ctx, y.name = n ∧
       falseB (kview (resolve (ctx ++ user.map meaning))) y = true
 
+/-- The one correct environment. -/
+abbrev GoodEnv0 (e : Hash) : Prop := e = 5
+
 /-- The parameters. Like nanoda, every kernel trusts its context: given a context that
 is not well scoped, it may accept anything. Given a well-scoped one, it refuses a module
 that is not well scoped, and is sound (A7). -/
@@ -431,6 +434,7 @@ abbrev P : Params :=
       WellScoped ctx → WellScoped (ctx ++ user.map meaning) ∧ ToyAccepts ctx user
     Ax := []
     builtins := [seven]
+    GoodEnv := GoodEnv0
     envDecl := envDecl
     C := merkle hash
     leafSalt := fun a b ↦ ⟨Nat.pair a b⟩ }
@@ -440,7 +444,6 @@ abbrev Input := MarginModel.Input P
 abbrev Source := MarginModel.Source P
 
 def Good0 (i : Image) : Prop := i = 7
-def GoodEnv0 (e : Hash) : Prop := e = 5
 def KP0 : Principal → Prop := fun _ ↦ False
 
 /-- Every toy kernel is sound. -/
@@ -583,7 +586,7 @@ theorem lists_trusted (V : Policy) (hk : V.listKey = 2) (hf : V.format = 1)
 /-- The toy setting: parameters `P`, image `7`, environment `5`, nobody compromised, the
 honest signers `Ap extra`, and verifier `V`. -/
 def toySetting (extra : Principal → Msg → Prop) (V : Policy) : Setting Toy :=
-  { P := P, Good := Good0, GoodEnv := GoodEnv0, KP := KP0, Ap := Ap extra, V := V }
+  { P := P, Good := Good0, KP := KP0, Ap := Ap extra, V := V }
 
 /-- **The assumptions hold together**, for the toy semantics and kernels, for a verifier
 of version `1` with list key `2` that pins nothing and has a policy clause `c`, if `extra`

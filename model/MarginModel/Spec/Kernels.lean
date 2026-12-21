@@ -102,11 +102,11 @@ noncomputable def ifaceOf (P : Params σ) (J : Journal) : List (Entry σ) :=
   if h : ∃ E : List (Entry σ), P.C.commit (E.map .pub) = J.iface then h.choose else []
 
 /-- **What a receipt of image `i` with journal `J` claims**: if `J` is its own
-(`J.self = i`), the entries its interface root commits to, read in its environment as a
+(`J.self = i`) and over a correct environment, the entries its interface root commits to, read in its environment as a
 reader reads them: other names as the other entries. -/
 noncomputable def claims (P : Params σ) (i : Image) (J : Journal) : List (Stmt σ) :=
   open Classical in
-  if J.self = i then
+  if J.self = i ∧ P.GoodEnv J.env then
     (ifaceOf P J).map (close P J.env (readerMeaning P J.env (ifaceOf P J)))
   else []
 

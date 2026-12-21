@@ -124,19 +124,19 @@ noncomputable def implementation (X : Setting σ) (K : Kernels X.P) (nh : NameHa
     (fun _ _ _ _ h ↦ image_refines h)
     (fun _ _ _ _ _ ⟨hm, shown, hs, h⟩ ↦ ⟨shown, hs, hm ▸ verify_sound h⟩)
     (fun _ ↦ rfl)
-    (fun a m i J ↦ m = sigsMsg a.sigs ∧
+    (fun a m i J ↦ m = sigsMsg a.sigs ∧ X.GoodEnv J.env ∧
       ∀ c, c ≠ .allLeaves → vcheck X.P nh.name X.V a.now a.L a.sigs i J [] c = true)
     (fun {a m i w inp J} hG hr hadm ↦ by
       obtain ⟨J', hrun, hj⟩ := hr.2 hG
       obtain rfl : J = J' := by injection hj
-      obtain ⟨hm, hadm⟩ := hadm
+      obtain ⟨hm, hge, hadm⟩ := hadm
       have hJ := (run_sound hrun).1
       have hp : (inp.withCone nh).isPublic = true := by
         have := hadm .isPublic (by decide)
         simpa [vcheck, hJ, out] using this
       have hs : J.self = i := by simpa [vcheck] using hadm .selfId (by decide)
       have hs' : inp.self = i := by rw [← hs, hJ]; rfl
-      refine ⟨hm, (inp.withCone nh).iface, by rw [hJ] at hs ⊢; exact claims_out hp hs, ?_⟩
+      refine ⟨hm, (inp.withCone nh).iface, by rw [hJ] at hs hge ⊢; exact claims_out hp hs hge, ?_⟩
       refine List.find?_eq_none.2 fun c _ ↦ ?_
       simp only [Bool.not_eq_eq_eq_not, Bool.not_true, Bool.not_eq_false]
       by_cases hne : c = .allLeaves

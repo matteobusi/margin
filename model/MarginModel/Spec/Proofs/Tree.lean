@@ -51,7 +51,7 @@ theorem guest_preserves (hrun : ∀ c : Check, c.Needed → run c) :
   obtain ⟨rfl, hc⟩ := hr.2 hG
   cases hj
   have chk : ∀ c : Check, c.Needed → c.holds P w inp := fun c h ↦ hc c (hrun c h)
-  refine ⟨fun hpub ha ↦ hsig _ _ (chk .finalApproval (by decide) hpub) ha, fun Ks hK ↦ ?_⟩
+  refine ⟨fun hpub ha ↦ hsig _ _ (chk .finalApproval (by decide) hpub) ha, fun hge Ks hK ↦ ?_⟩
   have hi : inp.self = i := hself
   -- each dependency: a good run, as its receipt keeps the invariant
   have hdep : ∀ d ∈ inp.deps, ∃ dinp dw, d = out P dinp ∧
@@ -62,7 +62,7 @@ theorem guest_preserves (hrun : ∀ c : Check, c.Needed → run c) :
     have hds : d.self = i := (chk .depsSameImage (by decide) d hd).trans hi
     have hde : d.env = (out P inp).env := chk .depsSameEnv (by decide) d hd
     obtain ⟨dinp, dw, h1, h2, h3, h4⟩ :=
-      (ih (.jr d) hrec d rfl hds).2 Ks (fun k hk ↦ (mem_out_kernels (hK hk)).2 d hd)
+      (ih (.jr d) hrec d rfl hds).2 (hde ▸ hge) Ks (fun k hk ↦ (mem_out_kernels (hK hk)).2 d hd)
     exact ⟨dinp, dw, h1, h2, hde ▸ h3, h4⟩
   classical
   let below : Journal → Input P := fun d ↦
@@ -77,7 +77,7 @@ theorem guest_preserves (hrun : ∀ c : Check, c.Needed → run c) :
     simp only [below, h, ↓reduceDIte]
     exact h.choose_spec
   refine ⟨inp, w, rfl, hc, ?_, ?_⟩
-  · refine .mk inp below hi rfl (fun d hd ↦ (chk .envOpened (by decide) d hd).2)
+  · refine .mk inp below hi rfl (fun d hd ↦ (chk .envOpened (by decide) d hd).2 hge)
       (fun k hk ↦ chk .kernelsAccept (by decide) k (mem_out_kernels (hK hk)).1)
       (fun d hd ↦ ⟨(chk .axiomsOK (by decide) d hd).1, (chk .axiomsOK (by decide) d hd).2.1⟩)
       (fun d hd hne ha ↦ hsig _ _ (chk .depApprovals (by decide) d hd hne) ha)
@@ -85,7 +85,7 @@ theorem guest_preserves (hrun : ∀ c : Check, c.Needed → run c) :
       (context_scoped (chk .envClosed (by decide))
         (fun o ho ↦ (chk .openedOnRoot (by decide) o ho).1) (chk .openedClosed (by decide))
         (chk .namesUnique (by decide)))
-      (chk .openedClosed (by decide)) (chk .fresh (by decide)) (chk .notReserved (by decide))
+      (chk .openedClosed (by decide)) (chk .fresh (by decide) hge) (chk .notReserved (by decide))
       (fun x hx ↦ (chk .ifaceCone (by decide) x hx).mem)
       (fun d hd ↦ (hbelow d hd).choose_spec.2.2.1) ?_
       (fun d hd ↦ (chk .envOpened (by decide) d hd).1)
