@@ -1,26 +1,34 @@
 /-
 # Layer 1: what is proved
 
-The goal, for every refinement (`Refinement`, in `Protocol.lean`) and every execution:
+**Every guarantee of the model is here.** Lower layers only fill in `Refinement` and
+prove its facts; what else they hold is listed in the README as checks of the design or
+as steps of proofs, not as guarantees.
 
-* **Soundness** (`Refinement.sound`): if a verifier accepts a receipt it received, every
-  statement it is shown was checked by every kernel the receipt lists, from the
-  receipt's base.
+For every refinement (`Refinement`, in `Protocol.lean`) and every execution:
+
+* **Soundness** (`Refinement.sound`): if a verifier accepts a receipt it received, it is
+  shown exactly what the receipt claims, and every statement of it was checked by every
+  kernel the receipt lists, from the receipt's base.
 * **Truth** (`Refinement.true`): so, if one of these kernels is sound and the base is
   true, every statement shown is true, for any notion of truth.
 * **Approval** (`Refinement.approval`): the receipt's owner approved publishing it, and
   every owner whose modules it says it uses approved citing them, unless compromised.
+* **Attribution** (`Refinement.attribution`): every owner whose journal is in the
+  receipt's tree is named by the receipt.
 * **Completeness** (`Refinement.complete`, a fact the layer proves): a verifier accepts
   every receipt of a run of a good image that it admits, shown all it claims.
 * **Zero knowledge** (`Refinement.zero_knowledge`): a good image's journal does not
   depend on the proofs in its private input. So an honest prover sends the same message
   whatever proofs it used: no execution can tell them apart.
+* **Hiding** (`Refinement.hiding`): content sealed under a key that is never opened
+  does not change what anyone without the key learns (with A2h).
 * **Refinement keeps them** (`Refinement.restrict`): a layer with fewer runs and fewer
   acceptances than a refinement, which accepts what it admits, is a refinement, with the
-  same claims, kernels and shapes; so all of the above hold for it too.
+  same claims, kernels, owners, shapes and seals; so all of the above hold for it too.
 
-Then the other properties, of every execution whatever the layer, which the proofs use.
-They use only A1 and A3 (proofs in `Proofs.lean`).
+Then the properties of every execution that the proofs use, whatever the layer: keys,
+signatures, valid receipts, openings. They use only A1 and A3 (proofs in `Proofs.lean`).
 -/
 module
 

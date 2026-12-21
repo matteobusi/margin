@@ -1,19 +1,20 @@
 /-
-# Layer 2: the properties
+# Layer 2: what Margin's guarantees give, and checks of the design
 
-Margin's properties, with their complete statements, for a setting `X` (`Setting`).
-Layer 1's goal holds for Margin (`margin`, in `Refinement.lean`): soundness and zero
-knowledge. Its other properties (keys, signatures, valid receipts, openings) hold here
-too. Here, stated directly:
+Not new guarantees: those are all layer 1's, which hold for Margin because `margin`
+(`Refinement.lean`) is a refinement. Here, for a setting `X` (`Setting`):
 
-* `published_true`: what soundness gives a reader, published theorems are true;
-* `verifier_sound`: where an accepted receipt comes from (`Accepted`: images,
-  environment, approvals, the tree of runs), under A4 only.
+* `published_true`: layer 1's truth for Margin, under all the assumptions: published
+  theorems are true, read as a reader reads them;
+* `verifier_sound`, `published_attributed`, `entries_proof_free`: steps of the proofs,
+  in Margin's terms (`Accepted`: images, environment, approvals, the tree of runs);
+* `lists_satisfiable`, `…_needed_only`: checks of the design: A4 can hold, and the
+  checks the proofs do not need are not needed.
 
-Where the assumptions are: A1 and A3 in `Abstract/Protocol.lean`; A2 is `Commitment`
-(`Data.lean`), and A2h is `blind` (`Kernels.lean`); A5 is `guest` (`Guest.lean`); A4 and A7–A9 are `Assumptions`
-(`Meaning.lean`), of which `verifier_sound` takes only A4 (`lists`). The README says who
-guarantees each.
+Where the assumptions are: A1, A2h and A3 in `Abstract/Protocol.lean` (A2h is `blind`
+for Margin, `Kernels.lean`); A2 is `Commitment` (`Data.lean`); A5 is `guest`
+(`Guest.lean`); A4 and A7–A9 are `Assumptions` (`Meaning.lean`), of which
+`verifier_sound` takes only A4 (`lists`). The README says who guarantees each.
 -/
 module
 

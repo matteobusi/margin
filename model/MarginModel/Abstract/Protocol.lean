@@ -38,28 +38,14 @@ assumes A1. A5: the
 *good* images run the guest; every other image is the attacker's (`Pen.forge`).
 
 **What a layer gives** (`Refinement`): what journals, trust lists, private inputs and
-kernels are; what a receipt claims; what the verifier accepts, and which receipts it
-admits; who owns a journal and whose modules it uses; when two private inputs differ
-only in their proofs. And five facts, each about one role alone, with no attacker: the
-verifier accepts only what receipts of good images claim; it accepts only approved
-journals of valid receipts; it accepts every receipt of a good image that it admits, with all its claims; a
-tree of runs of a good image claims only checked statements; a good image's journal does
-not depend on its proofs.
+kernels are; what a receipt claims; who owns a journal and whose modules it uses; what
+the verifier accepts, and which receipts it admits; which inputs differ only in proofs,
+or only in content sealed under a key, and what a journal shows to someone without that
+key. And seven facts, each about one role alone, with no attacker (`Refinement`).
 
-**The goal** (`Properties.lean`), for every layer and every execution:
-
-* *soundness*: if a verifier accepts a receipt that it received, each statement it is
-  shown was checked by every kernel the receipt lists, from the receipt's base;
-* *truth*: so, if one of these kernels is sound and the base is true, each statement it
-  is shown is true, for any notion of truth;
-* *approval*: the receipt's owner approved publishing it, and every owner whose modules
-  it says it uses approved citing them;
-* *completeness*: a verifier accepts every receipt of a run of a good image that it
-  admits, shown all the receipt claims. So soundness is not had by accepting nothing;
-* *zero knowledge*: an honest prover sends the same message whatever proofs it used, so
-  no participant can tell them apart;
-* a more concrete layer, with fewer runs and fewer acceptances, that stays complete,
-  keeps all of these.
+**The goal** (`Properties.lean`), for every layer and every execution: soundness (with
+exactly the claims shown), truth, approval, attribution, completeness, zero knowledge
+and hiding; and a more concrete layer keeps them all.
 -/
 module
 

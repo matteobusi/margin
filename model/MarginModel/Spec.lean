@@ -23,7 +23,8 @@ To read all of layer 2, in this order:
    same shape.
 6. `Spec/Refinement.lean`: **the link to layer 1** (`margin`), and what soundness gives
    a reader (`shown_true`).
-7. `Spec/Properties.lean`: the properties, with their complete statements.
+7. `Spec/Properties.lean`: what layer 1's guarantees give for Margin, steps of the
+   proofs, and checks of the design.
 
 The proofs (`Spec/Proofs/`):
 
@@ -31,9 +32,11 @@ The proofs (`Spec/Proofs/`):
 * so a valid receipt of a good image claims only statements that every kernel it lists
   checked (`runs_checked`, `Proofs/Checked.lean`), and its journal is the same whatever
   the proofs (`guest_proof_free`);
-* under A4, the verifier accepts only claims of good images (`accepts_claims`), and
-  only approved journals (from `GoodTree`); it accepts every run's receipt that it
-  admits (`accepts_complete`);
+* under A4, the verifier accepts only receipts of good images, shown exactly their
+  claims (`accepts_claims`), and only approved journals (from `GoodTree`); it accepts
+  every run's receipt that it admits (`accepts_complete`);
+* a run names the owners of its dependencies (`out_attributed`); a sealed leaf leaves
+  the journal the same once blinded (`guest_hides`);
 * under A4 and A7–A9, sound kernels are sound in layer 1's sense (`kernels_sound`) and
   the base is true (`envBase_true`), so checked statements are true (`checked_true`).
 

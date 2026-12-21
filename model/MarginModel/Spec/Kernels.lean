@@ -1,5 +1,5 @@
 /-
-# Layer 2, part 5: layer 1's kernels, for Margin
+# Layer 2, part 5: layer 1's kernels and seals, for Margin
 
 Layer 1's soundness is about kernels: every statement a verifier accepts was checked by
 every kernel the receipt lists. Here is what that means for Margin:
@@ -12,6 +12,11 @@ every kernel the receipt lists. Here is what that means for Margin:
 * the base (`envBase`) is the environment's safe declarations with allowed axioms;
 * a receipt claims (`claims`) the entries its interface root commits to, read as a reader
   reads them.
+
+And the other parameters of layer 1 that are about inputs and journals: inputs that
+differ only in proofs (`SameShape`); inputs sealed under a leaf's key (`Sealed`: they
+differ only in that leaf of a module run); and what a journal shows to someone without
+that key (`blind`: the journal, with that leaf taken out of its root; A2h).
 
 `Proofs/Checked.lean` proves that runs of Margin's guest claim only checked statements,
 and that checked statements are true under the assumptions (`checked_true`).
