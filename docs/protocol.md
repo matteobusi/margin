@@ -1181,9 +1181,11 @@ the two journals are the same without these leaves. Thus a person cannot see a
 difference between the two runs (A3). P7 says nothing about a leaf that its owner opened
 to one person and not to another person.
 
-**P8 Composition.** Each receipt of Margin's guest that a person sees comes from a finite
-tree of runs of that guest. The signatures that these runs used are genuine. This is why
-a run can use receipts of other owners.
+**P8 Composition.** Each receipt of Margin's guest that a person sees comes from a run of
+that guest. The signatures that this run used are genuine. The receipts that it got are
+valid in the same way, down to the end of a finite tree. A receipt of an image of the
+attacker can be false: the guest refuses it (`depsSameImage`). This is why a run can use
+receipts of other owners.
 
 ## Authorship
 
