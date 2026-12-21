@@ -78,8 +78,8 @@ statement of layer 2 and the definitions it names.
    injective hash of names (`hH`, A5). Two things in these
    types are not checked by Lean: that the verifier they use (`VAccepts`, `verify`) is
    the one `docs/protocol.md` specifies, and accepts honest runs
-   (`Sanity.honest_accepted`); and that the good images run the guest (A4: in Phase 2,
-   the Rust code is to refine `image`, through Aeneas).
+   (`Sanity.honest_accepted`); and that the good images run the guest (A4). For the Rust
+   core, both are proved: see layer 4, `../core/README.md`.
 5. **`lake env lean Axioms.lean`**: no `sorry`, and only Lean's standard axioms
    (`propext`, `Classical.choice`, `Quot.sound`).
 
@@ -93,6 +93,7 @@ trusted").
 | 1, the contract | the participants, the attacker, abstract kernels, what a layer must give, and the goal: soundness and zero knowledge, kept by refinement; other properties of every execution | `Abstract/` |
 | 2, Margin's protocol | the data, Margin's guest and its checks, the verifier and its checks, kernels and claims, what statements mean; the refinement of layer 1 (`margin`) | `Spec/` |
 | 3, concrete | each role as a function that runs (`Algorithms/`), the bytes (`Formats/`), links between them (`Link/`); the refinement (`Algorithms.implementation`) | `Concrete/` |
+| 4, the Rust code | the guest's and the verifier's checks, translated by Aeneas; the refinement (`MarginCore.core`), of layer 2 directly | `../core` |
 
 A layer fixes layer 1's parameters (journals, private inputs, kernels, what receipts
 claim, owners and uses, what the verifier accepts and admits, which runs differ only in
@@ -112,8 +113,8 @@ layer 2's guest does (`image_refines`), and `verify` accepts only what layer 2's
 accepts (`verify_sound`), and accepts what it admits (`receipt_checks`, given the hash of
 names injective); zero knowledge carries over because a guest with fewer runs
 has fewer pairs of runs to compare. In the other direction, `Algorithms.run_complete`:
-an honest input is committed. The Rust code (`margin-core`, through Aeneas) is to refine
-layer 3.
+an honest input is committed. Layer 4, the Rust code (`../core`), refines layer 2 directly: it
+checks a proposed journal and interface where layer 3 computes them.
 
 `MarginModel/Sanity/` shows that the properties are not vacuous: an honest execution
 that meets every hypothesis, an admitted receipt (`Sanity.honest_admitted`), two runs
@@ -189,7 +190,7 @@ verifier's configuration); `shown_true` takes the assumptions bundled
 |---|---|---|---|
 | `Execution` | what principals can do (A1, A2) | cryptography, the roles | no |
 | `Refinement.KeysHide` (A3, only for P7) | someone without the keys `sealKey m k`, `k ∈ ks`, learns only `blind m ks j` of a journal `j`, and a key shows neither the seed nor another key; for Margin, a root, the audit paths and places of other leaves, and their salts show nothing of a leaf whose salt one lacks | the hash, salts of 32 random bytes, fresh for each run | no |
-| A4, good images run the guest (`guest`, `image`) | Margin's image | Phase 2: the Rust code refines `image`, through Aeneas | no |
+| A4, good images run the guest (`guest`, `image`) | Margin's image | for what the core checks, the proof of layer 4 (`../core`), if the code around it is correct (`MarginCore.Correct`); that code is not written yet | no |
 | `Commitment` (A5), `HashLaws` (layer 3) | roots bind their leaves | SHA-256, with the domains of `Formats/` | no |
 | `TrustedLists` (A6) | Margin's list key and the lists it signs, from the verifier's `minSeq` on (older ones may be wrong); the verifier's pinned entries | Margin (key kept secret, correct lists), or the verifier's operator, who recomputed the pinned entries (`--recheck`); non-vacuous (`lists_satisfiable`) | no: it can only recompute entries, which is pinning |
 | `SoundPolicy` (A7) | which kernels are sound | the verifier's choice of policy | no: trust in kernels |
@@ -332,6 +333,9 @@ Not needed (`…_needed_only`):
 - **Lean's axiom sets.** That an environment records the axioms its declarations really use
   is A6 in `docs/protocol.md`; no theorem here needs it or says that a shown axiom set is
   the right one, only that it holds allowed axioms.
+- **Roots that are not environments.** A guest cannot tell whether `env_root` is a correct
+  environment, so its checks against any other root show nothing (`Params.GoodEnv`). A
+  receipt over such a root claims nothing (`claims`), and no verifier accepts it (A6).
 - **The rest.** `note`; time and list expiry (`not_after`); revocation of owner keys.
 
 ## What else is trusted

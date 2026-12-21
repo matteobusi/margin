@@ -12,7 +12,7 @@ Layer 2 (`Spec.lean`) made concrete. Read in this order:
 3. `Concrete/Link.lean`: component lemmas reading layer 2's notions off the bytes (not
    yet a refinement: README, "What is not modelled").
 
-The Rust implementation, through Aeneas, is to refine this layer.
+The Rust code (`core/`, layer 4) refines layer 2 directly.
 -/
 module
 
