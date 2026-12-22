@@ -11,4 +11,5 @@ module
 
 public import MarginCore.Refinement
 public import MarginCore.Real.Properties
+public import MarginCore.Real.Tables
 public import MarginCore.Sanity

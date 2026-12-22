@@ -288,42 +288,6 @@ theorem add_name_ok {n : ce.Name} {o r : alloc.vec.Vec ce.Name} (h : ce.add_name
     simp only [List.mem_singleton]
     exact ⟨.inl, fun h ↦ h.elim id (· ▸ hb)⟩
 
-theorem expr_refs_ok {e : ce.Expr} {o r : alloc.vec.Vec ce.Name} (h : ce.add_refs e o = ok r) :
-    Has (CE.exprRefs e) o r := by
-  induction e generalizing o r with
-  | BVar i => rw [ce.add_refs.eq_def] at h; run at h; exact h ▸ has_nil o
-  | «Sort» l => rw [ce.add_refs.eq_def] at h; run at h; exact h ▸ has_nil o
-  | Const n us => rw [ce.add_refs.eq_def] at h; exact add_name_ok h
-  | App f a ihf iha =>
-    rw [ce.add_refs.eq_def] at h; run at h
-    obtain ⟨o1, h1, h2⟩ := h
-    exact (ihf h1).trans (iha h2)
-  | Lam n t b bi iht ihb | Forall n t b bi iht ihb =>
-    rw [ce.add_refs.eq_def] at h; run at h
-    obtain ⟨o1, h1, h2⟩ := h
-    exact (iht h1).trans (ihb h2)
-  | Let n t v b nd iht ihv ihb =>
-    rw [ce.add_refs.eq_def] at h; run at h
-    obtain ⟨o1, h1, o2, h2, h3⟩ := h
-    exact ((iht h1).trans (ihv h2)).trans (ihb h3)
-  | Lit l =>
-    rw [ce.add_refs.eq_def] at h
-    cases l with
-    | Nat v =>
-      run at h
-      obtain ⟨n, hn, h⟩ := h
-      have := add_name_ok h
-      rwa [top_ok (t := "Nat") hn] at this
-    | Str v =>
-      run at h
-      obtain ⟨n, hn, h⟩ := h
-      have := add_name_ok h
-      rwa [top_ok (t := "String") hn] at this
-  | Proj s i x ih =>
-    rw [ce.add_refs.eq_def] at h; run at h
-    obtain ⟨o1, h1, h2⟩ := h
-    exact (add_name_ok h1).trans (ih h2)
-
 theorem has_loop {α : Type} {l : Slice α} {f : α → alloc.vec.Vec ce.Name → Result (alloc.vec.Vec ce.Name)}
     {g : α → List ce.Name}
     {body : alloc.vec.Vec ce.Name × Usize → Result (ControlFlow (alloc.vec.Vec ce.Name × Usize) (alloc.vec.Vec ce.Name))}
@@ -336,6 +300,33 @@ theorem has_loop {α : Type} {l : Slice α} {f : α → alloc.vec.Vec ce.Name �
     (h : loop body (o, 0#usize) = ok r) : Has (l.val.flatMap g) o r :=
   each_loop (P := fun l o r ↦ Has (l.flatMap g) o r) has_nil
     (fun h h' ↦ by rw [List.flatMap_cons]; exact (hf h).trans h') hb h
+
+theorem node_refs_ok {n : ce.Node} {o r : alloc.vec.Vec ce.Name} (h : ce.add_node_refs n o = ok r) :
+    Has ((nodeOf n).refs CE.litType) o r := by
+  unfold ce.add_node_refs at h
+  cases n with
+  | Const n us => exact add_name_ok h
+  | Proj s i x => exact add_name_ok h
+  | Lit l =>
+    cases l with
+    | Nat v =>
+      run at h
+      obtain ⟨n, hn, h⟩ := h
+      have := add_name_ok h
+      rwa [top_ok (t := "Nat") hn] at this
+    | Str v =>
+      run at h
+      obtain ⟨n, hn, h⟩ := h
+      have := add_name_ok h
+      rwa [top_ok (t := "String") hn] at this
+  | _ => run at h; exact h ▸ has_nil o
+
+theorem expr_refs_ok {e : ce.Expr} {o r : alloc.vec.Vec ce.Name} (h : ce.add_refs e o = ok r) :
+    Has (CE.exprRefs e) o r := by
+  have := has_loop (l := e.nodes.slice) (f := ce.add_node_refs) (g := fun n ↦ (nodeOf n).refs CE.litType)
+    node_refs_ok (fun _ _ ↦ rfl) h
+  rw [CE.exprRefs, table, List.flatMap_map]
+  exact this
 
 theorem ctor_refs_ok {l : alloc.vec.Vec ce.Ctor} {o r : alloc.vec.Vec ce.Name}
     (h : ce.add_ctor_refs l.deref o = ok r) : Has (l.val.flatMap (CE.exprRefs ·.ty)) o r := by

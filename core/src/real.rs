@@ -2,10 +2,11 @@
 //!
 //! It computes the syntax, the encodings and the hash inputs itself. From outside it needs
 //! only what [`Outside`] names: SHA-256, the kernels, and what was verified.
-use crate::ce::{self, bytes_eq, Decl, Name};
+use crate::ce::{self, bytes_eq, bytes_lt, Decl, Name};
 use crate::data::{Item, Journal, Own, Purpose, TrustLists, Use};
 use crate::encode::{self, Digest, KernelId};
 use crate::host::Host;
+use crate::table;
 use alloc::vec::Vec;
 
 pub type Module = Vec<u8>;
@@ -98,21 +99,6 @@ pub fn approval_message<O: Outside>(
     x
 }
 
-/// Whether `a` comes before `b`: byte by byte, a proper prefix first.
-pub fn bytes_lt(a: &[u8], b: &[u8]) -> bool {
-    let mut i = 0;
-    while i < a.len() && i < b.len() {
-        if a[i] < b[i] {
-            return true;
-        }
-        if a[i] > b[i] {
-            return false;
-        }
-        i += 1;
-    }
-    a.len() < b.len()
-}
-
 impl<O: Outside> Host for Real<O> {
     type Name = Name;
     type Decl = Decl;
@@ -143,10 +129,10 @@ impl<O: Outside> Host for Real<O> {
         ce::is_statement(d)
     }
     fn is_safe(d: &Decl) -> bool {
-        ce::is_safe(d)
+        ce::is_safe(d) && table::decl_ok(d)
     }
     fn is_module_kind(d: &Decl) -> bool {
-        ce::is_module_kind(d)
+        ce::is_module_kind(d) && table::decl_ok(d)
     }
     fn allowed_axioms() -> Vec<Name> {
         ce::allowed_axioms()

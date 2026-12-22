@@ -8,8 +8,7 @@ module
 
 public import MarginCore.Real.Host
 public import MarginCore.Hashing
-public import MarginCore.Proofs.Syntax
-public import Mathlib.Data.List.Lex
+public import MarginCore.Proofs.Table
 
 @[expose] public noncomputable section
 
@@ -20,63 +19,7 @@ open MarginModel hiding Input Opening Source Journal
 open MarginModel.Formats
 open margin_core
 
-/-! ## Order -/
-
-/-- `a` comes before `b`: byte by byte, a proper prefix first. -/
-def Before (a b : Bytes) : Prop := a.map UInt8.toNat < b.map UInt8.toNat
-
-theorem byte_toNat (x : Std.U8) : (byte x).toNat = x.val := by
-  simp only [byte, UInt8.toNat_ofNat']
-  exact Nat.mod_eq_of_lt (by scalar_tac)
-
-theorem cons_before {x y : UInt8} {a b : Bytes} :
-    Before (x :: a) (y :: b) ↔ x.toNat < y.toNat ∨ x.toNat = y.toNat ∧ Before a b := by
-  simp only [Before, List.map_cons]
-  exact List.cons_lt_cons_iff
-
-/-- `bytes_lt` is the order of byte strings. -/
-theorem bytes_lt_ok {a b : Slice Std.U8} (h : real.bytes_lt a b = ok true) :
-    Before (toBytes a.val) (toBytes b.val) := by
-  have key : ∀ (k : ℕ) (i : Usize), a.val.length - i.val = k → i.val ≤ a.val.length →
-      i.val ≤ b.val.length → loop (real.bytes_lt_loop.body a b) i = ok true →
-      Before (toBytes (a.val.drop i.val)) (toBytes (b.val.drop i.val)) := by
-    intro k
-    induction k using Nat.strong_induction_on with
-    | _ k ih =>
-    intro i hk hia hib h
-    rw [loop_step] at h
-    by_cases ha : i.val < a.val.length <;> by_cases hb : i.val < b.val.length
-    · have h1 : i < Slice.len a := by scalar_tac
-      have h2 : i < Slice.len b := by scalar_tac
-      obtain ⟨j, hj, hjv⟩ := succ_ok (i := i) (n := Slice.len a) (by scalar_tac)
-      rw [List.drop_eq_getElem_cons ha, List.drop_eq_getElem_cons hb]
-      simp only [toBytes, List.map_cons]
-      rw [cons_before, byte_toNat, byte_toNat]
-      simp only [real.bytes_lt_loop.body, h1, h2, ↓reduceIte, bind_eq_ok, index_ok,
-        List.getElem?_eq_getElem ha, List.getElem?_eq_getElem hb, Option.some.injEq,
-        exists_eq_left'] at h
-      rcases h with h | ⟨y, h, h'⟩ <;> split at h
-      · exact .inl (by scalar_tac)
-      · split at h <;> simp [bind_eq_ok] at h
-      · simp at h
-      · split at h
-        · simp at h
-        · simp only [hj, Std.bind_ok, ok_eq_ok, ControlFlow.cont.injEq] at h
-          subst h
-          refine .inr ⟨by scalar_tac, ?_⟩
-          have := ih _ (by omega) j rfl (by omega) (by omega) h'
-          rwa [hjv] at this
-    · have h1 : i < Slice.len a := by scalar_tac
-      have h2 : ¬ i < Slice.len b := by scalar_tac
-      have h3 : ¬ b.val.length > a.val.length := by omega
-      simp [real.bytes_lt_loop.body, h1, h2] at h
-      omega
-    · rw [List.drop_eq_nil_of_le (by omega), List.drop_eq_getElem_cons hb]
-      exact List.nil_lt_cons _ _
-    · have h1 : ¬ i < Slice.len a := by scalar_tac
-      simp [real.bytes_lt_loop.body, h1] at h
-      omega
-  simpa using key _ 0#usize rfl (by simp) (by simp) h
+/-! ## Digests as numbers -/
 
 /-- A digest as a number, high byte first. -/
 def number : Bytes → ℕ
@@ -314,8 +257,8 @@ theorem real_basics (O : real.Outside S) {builtins : List (Decl (syn ce.Name ce.
     obtain ⟨x, hx, y, hy, h⟩ := h
     exact ((enc_eq_ok (entry_adds hx) (decl_adds hy) h).1 rfl).symm
   is_statement := is_statement_ok
-  is_safe := fun h ↦ (is_safe_ok h).symm
-  is_module_kind := is_module_kind_ok
+  is_safe := fun h ↦ (is_safe_ok (and_ok.1 h).1).symm
+  is_module_kind := fun h ↦ is_module_kind_ok (and_ok.1 h).1
   allowed_axioms := allowed_ok
   builtin_names := fun h d hd n hn ↦ builtin_ok h ▸ hb d hd n hn
   digest_eq := by

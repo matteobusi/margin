@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace margin_core
 
 /-- [margin_core::ce::Name]
-    Source: 'src/ce.rs', lines 11:0-15:1
+    Source: 'src/ce.rs', lines 12:0-16:1
     Visibility: public -/
 @[discriminant isize]
 inductive ce.Name where
@@ -30,7 +30,7 @@ inductive ce.Name where
 | Num : ce.Name → Std.U64 → ce.Name
 
 /-- [margin_core::ce::Level]
-    Source: 'src/ce.rs', lines 18:0-24:1
+    Source: 'src/ce.rs', lines 19:0-25:1
     Visibility: public -/
 @[discriminant isize]
 inductive ce.Level where
@@ -40,41 +40,37 @@ inductive ce.Level where
 | IMax : ce.Level → ce.Level → ce.Level
 | Param : ce.Name → ce.Level
 
-/-- [margin_core::ce::BinderInfo]
-    Source: 'src/ce.rs', lines 27:0-32:1
-    Visibility: public -/
-@[discriminant isize]
-inductive ce.BinderInfo where
-| Default : ce.BinderInfo
-| Implicit : ce.BinderInfo
-| StrictImplicit : ce.BinderInfo
-| InstImplicit : ce.BinderInfo
-
 /-- [margin_core::ce::Literal]
-    Source: 'src/ce.rs', lines 35:0-38:1
+    Source: 'src/ce.rs', lines 28:0-31:1
     Visibility: public -/
 @[discriminant isize]
 inductive ce.Literal where
 | Nat : alloc.vec.Vec Std.U8 → ce.Literal
 | Str : alloc.vec.Vec Std.U8 → ce.Literal
 
-/-- [margin_core::ce::Expr]
-    Source: 'src/ce.rs', lines 41:0-52:1
+/-- [margin_core::ce::Node]
+    Source: 'src/ce.rs', lines 35:0-47:1
     Visibility: public -/
 @[discriminant isize]
-inductive ce.Expr where
-| BVar : Std.U64 → ce.Expr
-| «Sort» : ce.Level → ce.Expr
-| Const : ce.Name → alloc.vec.Vec ce.Level → ce.Expr
-| App : ce.Expr → ce.Expr → ce.Expr
-| Lam : ce.Name → ce.Expr → ce.Expr → ce.BinderInfo → ce.Expr
-| Forall : ce.Name → ce.Expr → ce.Expr → ce.BinderInfo → ce.Expr
-| Let : ce.Name → ce.Expr → ce.Expr → ce.Expr → Bool → ce.Expr
-| Lit : ce.Literal → ce.Expr
-| Proj : ce.Name → Std.U64 → ce.Expr → ce.Expr
+inductive ce.Node where
+| BVar : Std.U64 → ce.Node
+| «Sort» : ce.Level → ce.Node
+| Const : ce.Name → alloc.vec.Vec ce.Level → ce.Node
+| App : Std.U32 → Std.U32 → ce.Node
+| Lam : Std.U32 → Std.U32 → ce.Node
+| Forall : Std.U32 → Std.U32 → ce.Node
+| Let : Std.U32 → Std.U32 → Std.U32 → Bool → ce.Node
+| Lit : ce.Literal → ce.Node
+| Proj : ce.Name → Std.U64 → Std.U32 → ce.Node
+
+/-- [margin_core::ce::Expr]
+    Source: 'src/ce.rs', lines 52:0-54:1
+    Visibility: public -/
+structure ce.Expr where
+  nodes : alloc.vec.Vec ce.Node
 
 /-- [margin_core::ce::ConstVal]
-    Source: 'src/ce.rs', lines 56:0-60:1
+    Source: 'src/ce.rs', lines 58:0-62:1
     Visibility: public -/
 structure ce.ConstVal where
   «name» : ce.Name
@@ -82,7 +78,7 @@ structure ce.ConstVal where
   ty : ce.Expr
 
 /-- [margin_core::ce::Hints]
-    Source: 'src/ce.rs', lines 63:0-67:1
+    Source: 'src/ce.rs', lines 65:0-69:1
     Visibility: public -/
 @[discriminant isize]
 inductive ce.Hints where
@@ -91,7 +87,7 @@ inductive ce.Hints where
 | Regular : Std.U32 → ce.Hints
 
 /-- [margin_core::ce::Safety]
-    Source: 'src/ce.rs', lines 70:0-74:1
+    Source: 'src/ce.rs', lines 72:0-76:1
     Visibility: public -/
 @[discriminant isize]
 inductive ce.Safety where
@@ -100,14 +96,14 @@ inductive ce.Safety where
 | Partial : ce.Safety
 
 /-- [margin_core::ce::Ctor]
-    Source: 'src/ce.rs', lines 77:0-80:1
+    Source: 'src/ce.rs', lines 79:0-82:1
     Visibility: public -/
 structure ce.Ctor where
   «name» : ce.Name
   ty : ce.Expr
 
 /-- [margin_core::ce::IndType]
-    Source: 'src/ce.rs', lines 84:0-88:1
+    Source: 'src/ce.rs', lines 86:0-90:1
     Visibility: public -/
 structure ce.IndType where
   «name» : ce.Name
@@ -115,7 +111,7 @@ structure ce.IndType where
   ctors : alloc.vec.Vec ce.Ctor
 
 /-- [margin_core::ce::StmtKind]
-    Source: 'src/ce.rs', lines 92:0-96:1
+    Source: 'src/ce.rs', lines 94:0-98:1
     Visibility: public -/
 @[discriminant isize]
 inductive ce.StmtKind where
@@ -124,7 +120,7 @@ inductive ce.StmtKind where
 | Opaque : ce.StmtKind
 
 /-- [margin_core::ce::Decl]
-    Source: 'src/ce.rs', lines 102:0-110:1
+    Source: 'src/ce.rs', lines 104:0-112:1
     Visibility: public -/
 @[discriminant isize]
 inductive ce.Decl where
@@ -153,7 +149,7 @@ inductive ce.Decl where
 | Stmt : ce.StmtKind → ce.ConstVal → ce.Decl
 
 /-- [margin_core::ce::bytes_eq]: loop body 0:
-    Source: 'src/ce.rs', lines 119:4-126:1
+    Source: 'src/ce.rs', lines 121:4-128:1
     Visibility: public -/
 @[rust_loop_body]
 def ce.bytes_eq_loop.body
@@ -172,7 +168,7 @@ def ce.bytes_eq_loop.body
   else ok (done true)
 
 /-- [margin_core::ce::bytes_eq]: loop 0:
-    Source: 'src/ce.rs', lines 119:4-126:1
+    Source: 'src/ce.rs', lines 121:4-128:1
     Visibility: public -/
 @[rust_loop]
 def ce.bytes_eq_loop
@@ -182,7 +178,7 @@ def ce.bytes_eq_loop
     i
 
 /-- [margin_core::ce::bytes_eq]:
-    Source: 'src/ce.rs', lines 114:0-126:1
+    Source: 'src/ce.rs', lines 116:0-128:1
     Visibility: public -/
 def ce.bytes_eq (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
   let i := Slice.len a
@@ -191,15 +187,62 @@ def ce.bytes_eq (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
   then ok false
   else ce.bytes_eq_loop a b 0#usize
 
+/-- [margin_core::ce::bytes_lt]: loop body 0:
+    Source: 'src/ce.rs', lines 133:4-143:1
+    Visibility: public -/
+@[rust_loop_body]
+def ce.bytes_lt_loop.body
+  (a : Slice Std.U8) (b : Slice Std.U8) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len a
+  if i < i1
+  then
+    let i2 := Slice.len b
+    if i < i2
+    then
+      let i3 ← Slice.index_usize a i
+      let i4 ← Slice.index_usize b i
+      if i3 < i4
+      then ok (done true)
+      else
+        if i3 > i4
+        then ok (done false)
+        else let i5 ← i + 1#usize
+             ok (cont i5)
+    else let i3 := Slice.len a
+         let i4 := Slice.len b
+         ok (done (i3 < i4))
+  else let i2 := Slice.len a
+       let i3 := Slice.len b
+       ok (done (i2 < i3))
+
+/-- [margin_core::ce::bytes_lt]: loop 0:
+    Source: 'src/ce.rs', lines 133:4-143:1
+    Visibility: public -/
+@[rust_loop]
+def ce.bytes_lt_loop
+  (a : Slice Std.U8) (b : Slice Std.U8) (i : Std.Usize) : Result Bool := do
+  loop
+    (fun i1 => ce.bytes_lt_loop.body a b i1)
+    i
+
+/-- [margin_core::ce::bytes_lt]:
+    Source: 'src/ce.rs', lines 131:0-143:1
+    Visibility: public -/
+@[reducible]
+def ce.bytes_lt (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
+  ce.bytes_lt_loop a b 0#usize
+
 /-- [margin_core::ce::copy_bytes]:
-    Source: 'src/ce.rs', lines 128:0-132:1
+    Source: 'src/ce.rs', lines 145:0-149:1
     Visibility: public -/
 def ce.copy_bytes (a : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new Std.U8)
     a
 
 /-- [margin_core::ce::name_eq]:
-    Source: 'src/ce.rs', lines 134:0-142:1
+    Source: 'src/ce.rs', lines 151:0-159:1
     Visibility: public -/
 def ce.name_eq (a : ce.Name) (b : ce.Name) : Result Bool := do
   match a with
@@ -229,7 +272,7 @@ def ce.name_eq (a : ce.Name) (b : ce.Name) : Result Bool := do
 partial_fixpoint
 
 /-- [margin_core::ce::copy_name]:
-    Source: 'src/ce.rs', lines 144:0-150:1
+    Source: 'src/ce.rs', lines 161:0-167:1
     Visibility: public -/
 def ce.copy_name (n : ce.Name) : Result ce.Name := do
   match n with
@@ -244,18 +287,18 @@ def ce.copy_name (n : ce.Name) : Result ce.Name := do
 partial_fixpoint
 
 /-- [margin_core::ce::dot]:
-    Source: 'src/ce.rs', lines 153:0-155:1 -/
+    Source: 'src/ce.rs', lines 170:0-172:1 -/
 def ce.dot (n : ce.Name) (s : Slice Std.U8) : Result ce.Name := do
   let v ← ce.copy_bytes s
   ok (ce.Name.Str n v)
 
 /-- [margin_core::ce::top]:
-    Source: 'src/ce.rs', lines 157:0-159:1 -/
+    Source: 'src/ce.rs', lines 174:0-176:1 -/
 def ce.top (s : Slice Std.U8) : Result ce.Name := do
   ce.dot ce.Name.Anonymous s
 
 /-- [margin_core::ce::has_name]: loop body 0:
-    Source: 'src/ce.rs', lines 163:4-170:1 -/
+    Source: 'src/ce.rs', lines 180:4-187:1 -/
 @[rust_loop_body]
 def ce.has_name_loop.body
   (n : ce.Name) (l : Slice ce.Name) (i : Std.Usize) :
@@ -273,7 +316,7 @@ def ce.has_name_loop.body
   else ok (done false)
 
 /-- [margin_core::ce::has_name]: loop 0:
-    Source: 'src/ce.rs', lines 163:4-170:1 -/
+    Source: 'src/ce.rs', lines 180:4-187:1 -/
 @[rust_loop]
 def ce.has_name_loop
   (n : ce.Name) (l : Slice ce.Name) (i : Std.Usize) : Result Bool := do
@@ -282,13 +325,13 @@ def ce.has_name_loop
     i
 
 /-- [margin_core::ce::has_name]:
-    Source: 'src/ce.rs', lines 161:0-170:1 -/
+    Source: 'src/ce.rs', lines 178:0-187:1 -/
 @[reducible]
 def ce.has_name (n : ce.Name) (l : Slice ce.Name) : Result Bool := do
   ce.has_name_loop n l 0#usize
 
 /-- [margin_core::ce::key]:
-    Source: 'src/ce.rs', lines 175:0-191:1
+    Source: 'src/ce.rs', lines 192:0-208:1
     Visibility: public -/
 def ce.key (d : ce.Decl) : Result ce.Name := do
   match d with
@@ -313,7 +356,7 @@ def ce.key (d : ce.Decl) : Result ce.Name := do
   | ce.Decl.Stmt _ c => ce.copy_name c.name
 
 /-- [margin_core::ce::add_type_names]: loop body 0:
-    Source: 'src/ce.rs', lines 195:4-198:5 -/
+    Source: 'src/ce.rs', lines 212:4-215:5 -/
 @[rust_loop_body]
 def ce.add_type_names_loop.body
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -331,7 +374,7 @@ def ce.add_type_names_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::add_type_names]: loop 0:
-    Source: 'src/ce.rs', lines 195:4-198:5 -/
+    Source: 'src/ce.rs', lines 212:4-215:5 -/
 @[rust_loop]
 def ce.add_type_names_loop
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -342,7 +385,7 @@ def ce.add_type_names_loop
     (out, i)
 
 /-- [margin_core::ce::add_type_names]:
-    Source: 'src/ce.rs', lines 193:0-199:1 -/
+    Source: 'src/ce.rs', lines 210:0-216:1 -/
 @[reducible]
 def ce.add_type_names
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) :
@@ -351,7 +394,7 @@ def ce.add_type_names
   ce.add_type_names_loop types out 0#usize
 
 /-- [margin_core::ce::add_ctor_names]: loop body 0:
-    Source: 'src/ce.rs', lines 203:4-206:5 -/
+    Source: 'src/ce.rs', lines 220:4-223:5 -/
 @[rust_loop_body]
 def ce.add_ctor_names_loop.body
   (ctors : Slice ce.Ctor) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -369,7 +412,7 @@ def ce.add_ctor_names_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::add_ctor_names]: loop 0:
-    Source: 'src/ce.rs', lines 203:4-206:5 -/
+    Source: 'src/ce.rs', lines 220:4-223:5 -/
 @[rust_loop]
 def ce.add_ctor_names_loop
   (ctors : Slice ce.Ctor) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -380,7 +423,7 @@ def ce.add_ctor_names_loop
     (out, i)
 
 /-- [margin_core::ce::add_ctor_names]:
-    Source: 'src/ce.rs', lines 201:0-207:1 -/
+    Source: 'src/ce.rs', lines 218:0-224:1 -/
 @[reducible]
 def ce.add_ctor_names
   (ctors : Slice ce.Ctor) (out : alloc.vec.Vec ce.Name) :
@@ -389,7 +432,7 @@ def ce.add_ctor_names
   ce.add_ctor_names_loop ctors out 0#usize
 
 /-- [margin_core::ce::add_all_ctor_names]: loop body 0:
-    Source: 'src/ce.rs', lines 211:4-214:5 -/
+    Source: 'src/ce.rs', lines 228:4-231:5 -/
 @[rust_loop_body]
 def ce.add_all_ctor_names_loop.body
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -407,7 +450,7 @@ def ce.add_all_ctor_names_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::add_all_ctor_names]: loop 0:
-    Source: 'src/ce.rs', lines 211:4-214:5 -/
+    Source: 'src/ce.rs', lines 228:4-231:5 -/
 @[rust_loop]
 def ce.add_all_ctor_names_loop
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -418,7 +461,7 @@ def ce.add_all_ctor_names_loop
     (out, i)
 
 /-- [margin_core::ce::add_all_ctor_names]:
-    Source: 'src/ce.rs', lines 209:0-215:1 -/
+    Source: 'src/ce.rs', lines 226:0-232:1 -/
 @[reducible]
 def ce.add_all_ctor_names
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) :
@@ -427,7 +470,7 @@ def ce.add_all_ctor_names
   ce.add_all_ctor_names_loop types out 0#usize
 
 /-- [margin_core::ce::add_rec_names]: loop body 0:
-    Source: 'src/ce.rs', lines 219:4-222:5 -/
+    Source: 'src/ce.rs', lines 236:4-239:5 -/
 @[rust_loop_body]
 def ce.add_rec_names_loop.body
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -448,7 +491,7 @@ def ce.add_rec_names_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::add_rec_names]: loop 0:
-    Source: 'src/ce.rs', lines 219:4-222:5 -/
+    Source: 'src/ce.rs', lines 236:4-239:5 -/
 @[rust_loop]
 def ce.add_rec_names_loop
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -459,7 +502,7 @@ def ce.add_rec_names_loop
     (out, i)
 
 /-- [margin_core::ce::add_rec_names]:
-    Source: 'src/ce.rs', lines 217:0-223:1 -/
+    Source: 'src/ce.rs', lines 234:0-240:1 -/
 @[reducible]
 def ce.add_rec_names
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) :
@@ -468,7 +511,7 @@ def ce.add_rec_names
   ce.add_rec_names_loop types out 0#usize
 
 /-- [margin_core::ce::names]:
-    Source: 'src/ce.rs', lines 227:0-244:1
+    Source: 'src/ce.rs', lines 244:0-261:1
     Visibility: public -/
 def ce.names (d : ce.Decl) : Result (alloc.vec.Vec ce.Name) := do
   match d with
@@ -526,7 +569,7 @@ def ce.names (d : ce.Decl) : Result (alloc.vec.Vec ce.Name) := do
     alloc.vec.Vec.push (alloc.vec.Vec.new ce.Name) n
 
 /-- [margin_core::ce::add_name]:
-    Source: 'src/ce.rs', lines 249:0-253:1 -/
+    Source: 'src/ce.rs', lines 266:0-270:1 -/
 def ce.add_name
   (n : ce.Name) (out : alloc.vec.Vec ce.Name) :
   Result (alloc.vec.Vec ce.Name)
@@ -538,48 +581,81 @@ def ce.add_name
   else let n1 ← ce.copy_name n
        alloc.vec.Vec.push out n1
 
-/-- [margin_core::ce::add_refs]:
-    Source: 'src/ce.rs', lines 257:0-286:1
-    Visibility: public -/
-def ce.add_refs
-  (e : ce.Expr) (out : alloc.vec.Vec ce.Name) :
+/-- [margin_core::ce::add_node_refs]:
+    Source: 'src/ce.rs', lines 273:0-281:1 -/
+def ce.add_node_refs
+  (n : ce.Node) (out : alloc.vec.Vec ce.Name) :
   Result (alloc.vec.Vec ce.Name)
   := do
-  match e with
-  | ce.Expr.BVar _ => ok out
-  | ce.Expr.Sort _ => ok out
-  | ce.Expr.Const n _ => ce.add_name n out
-  | ce.Expr.App f a => let out1 ← ce.add_refs f out
-                       ce.add_refs a out1
-  | ce.Expr.Lam _ t b _ => let out1 ← ce.add_refs t out
-                           ce.add_refs b out1
-  | ce.Expr.Forall _ t b _ => let out1 ← ce.add_refs t out
-                              ce.add_refs b out1
-  | ce.Expr.Let _ t v b _ =>
-    let out1 ← ce.add_refs t out
-    let out2 ← ce.add_refs v out1
-    ce.add_refs b out2
-  | ce.Expr.Lit l =>
+  match n with
+  | ce.Node.BVar _ => ok out
+  | ce.Node.Sort _ => ok out
+  | ce.Node.Const n1 _ => ce.add_name n1 out
+  | ce.Node.App _ _ => ok out
+  | ce.Node.Lam _ _ => ok out
+  | ce.Node.Forall _ _ => ok out
+  | ce.Node.Let _ _ _ _ => ok out
+  | ce.Node.Lit l =>
     match l with
     | ce.Literal.Nat _ =>
       let s ←
         lift (Array.to_slice (Array.make 3#usize [ 78#u8, 97#u8, 116#u8 ]))
-      let n ← ce.top s
-      ce.add_name n out
+      let n1 ← ce.top s
+      ce.add_name n1 out
     | ce.Literal.Str _ =>
       let s ←
         lift (Array.to_slice
           (Array.make 6#usize [
             83#u8, 116#u8, 114#u8, 105#u8, 110#u8, 103#u8
             ]))
-      let n ← ce.top s
-      ce.add_name n out
-  | ce.Expr.Proj s _ x => let out1 ← ce.add_name s out
-                          ce.add_refs x out1
-partial_fixpoint
+      let n1 ← ce.top s
+      ce.add_name n1 out
+  | ce.Node.Proj s _ _ => ce.add_name s out
+
+/-- [margin_core::ce::add_refs]: loop body 0:
+    Source: 'src/ce.rs', lines 286:4-289:5
+    Visibility: public -/
+@[rust_loop_body]
+def ce.add_refs_loop.body
+  (e : ce.Expr) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec ce.Name) × Std.Usize) (alloc.vec.Vec
+    ce.Name))
+  := do
+  let i1 := alloc.vec.Vec.len e.nodes
+  if i < i1
+  then
+    let n ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice ce.Node)
+        e.nodes i
+    let out1 ← ce.add_node_refs n out
+    let i2 ← i + 1#usize
+    ok (cont (out1, i2))
+  else ok (done out)
+
+/-- [margin_core::ce::add_refs]: loop 0:
+    Source: 'src/ce.rs', lines 286:4-289:5
+    Visibility: public -/
+@[rust_loop]
+def ce.add_refs_loop
+  (e : ce.Expr) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
+  Result (alloc.vec.Vec ce.Name)
+  := do
+  loop
+    (fun (out1, i1) => ce.add_refs_loop.body e out1 i1)
+    (out, i)
+
+/-- [margin_core::ce::add_refs]:
+    Source: 'src/ce.rs', lines 284:0-290:1
+    Visibility: public -/
+@[reducible]
+def ce.add_refs
+  (e : ce.Expr) (out : alloc.vec.Vec ce.Name) :
+  Result (alloc.vec.Vec ce.Name)
+  := do
+  ce.add_refs_loop e out 0#usize
 
 /-- [margin_core::ce::add_ctor_refs]: loop body 0:
-    Source: 'src/ce.rs', lines 290:4-293:5 -/
+    Source: 'src/ce.rs', lines 294:4-297:5 -/
 @[rust_loop_body]
 def ce.add_ctor_refs_loop.body
   (ctors : Slice ce.Ctor) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -596,7 +672,7 @@ def ce.add_ctor_refs_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::add_ctor_refs]: loop 0:
-    Source: 'src/ce.rs', lines 290:4-293:5 -/
+    Source: 'src/ce.rs', lines 294:4-297:5 -/
 @[rust_loop]
 def ce.add_ctor_refs_loop
   (ctors : Slice ce.Ctor) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -607,7 +683,7 @@ def ce.add_ctor_refs_loop
     (out, i)
 
 /-- [margin_core::ce::add_ctor_refs]:
-    Source: 'src/ce.rs', lines 288:0-294:1 -/
+    Source: 'src/ce.rs', lines 292:0-298:1 -/
 @[reducible]
 def ce.add_ctor_refs
   (ctors : Slice ce.Ctor) (out : alloc.vec.Vec ce.Name) :
@@ -616,7 +692,7 @@ def ce.add_ctor_refs
   ce.add_ctor_refs_loop ctors out 0#usize
 
 /-- [margin_core::ce::add_type_refs]: loop body 0:
-    Source: 'src/ce.rs', lines 298:4-302:5 -/
+    Source: 'src/ce.rs', lines 302:4-306:5 -/
 @[rust_loop_body]
 def ce.add_type_refs_loop.body
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -635,7 +711,7 @@ def ce.add_type_refs_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::add_type_refs]: loop 0:
-    Source: 'src/ce.rs', lines 298:4-302:5 -/
+    Source: 'src/ce.rs', lines 302:4-306:5 -/
 @[rust_loop]
 def ce.add_type_refs_loop
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -646,7 +722,7 @@ def ce.add_type_refs_loop
     (out, i)
 
 /-- [margin_core::ce::add_type_refs]:
-    Source: 'src/ce.rs', lines 296:0-303:1 -/
+    Source: 'src/ce.rs', lines 300:0-307:1 -/
 @[reducible]
 def ce.add_type_refs
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) :
@@ -655,7 +731,7 @@ def ce.add_type_refs
   ce.add_type_refs_loop types out 0#usize
 
 /-- [margin_core::ce::without]: loop body 0:
-    Source: 'src/ce.rs', lines 309:4-314:5 -/
+    Source: 'src/ce.rs', lines 313:4-318:5 -/
 @[rust_loop_body]
 def ce.without_loop.body
   (l : Slice ce.Name) (own : Slice ce.Name) (out : alloc.vec.Vec ce.Name)
@@ -679,7 +755,7 @@ def ce.without_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::without]: loop 0:
-    Source: 'src/ce.rs', lines 309:4-314:5 -/
+    Source: 'src/ce.rs', lines 313:4-318:5 -/
 @[rust_loop]
 def ce.without_loop
   (l : Slice ce.Name) (own : Slice ce.Name) (out : alloc.vec.Vec ce.Name)
@@ -691,7 +767,7 @@ def ce.without_loop
     (out, i)
 
 /-- [margin_core::ce::without]:
-    Source: 'src/ce.rs', lines 306:0-316:1 -/
+    Source: 'src/ce.rs', lines 310:0-320:1 -/
 @[reducible]
 def ce.without
   (l : Slice ce.Name) (own : Slice ce.Name) :
@@ -700,7 +776,7 @@ def ce.without
   ce.without_loop l own (alloc.vec.Vec.new ce.Name) 0#usize
 
 /-- [margin_core::ce::refs]:
-    Source: 'src/ce.rs', lines 320:0-344:1
+    Source: 'src/ce.rs', lines 324:0-348:1
     Visibility: public -/
 def ce.refs (d : ce.Decl) : Result (alloc.vec.Vec ce.Name) := do
   match d with
@@ -728,7 +804,7 @@ def ce.refs (d : ce.Decl) : Result (alloc.vec.Vec ce.Name) := do
   | ce.Decl.Stmt _ c => ce.add_refs c.ty (alloc.vec.Vec.new ce.Name)
 
 /-- [margin_core::ce::is_statement]:
-    Source: 'src/ce.rs', lines 348:0-353:1
+    Source: 'src/ce.rs', lines 352:0-357:1
     Visibility: public -/
 def ce.is_statement (d : ce.Decl) : Result Bool := do
   match d with
@@ -741,7 +817,7 @@ def ce.is_statement (d : ce.Decl) : Result Bool := do
   | ce.Decl.Stmt _ _ => ok true
 
 /-- [margin_core::ce::is_safe]:
-    Source: 'src/ce.rs', lines 355:0-364:1
+    Source: 'src/ce.rs', lines 359:0-368:1
     Visibility: public -/
 def ce.is_safe (d : ce.Decl) : Result Bool := do
   match d with
@@ -758,7 +834,7 @@ def ce.is_safe (d : ce.Decl) : Result Bool := do
   | ce.Decl.Stmt _ _ => ok true
 
 /-- [margin_core::ce::is_module_kind]:
-    Source: 'src/ce.rs', lines 368:0-375:1
+    Source: 'src/ce.rs', lines 372:0-379:1
     Visibility: public -/
 def ce.is_module_kind (d : ce.Decl) : Result Bool := do
   match d with
@@ -771,7 +847,7 @@ def ce.is_module_kind (d : ce.Decl) : Result Bool := do
   | ce.Decl.Stmt _ _ => ok false
 
 /-- [margin_core::ce::allowed_axioms]:
-    Source: 'src/ce.rs', lines 380:0-386:1
+    Source: 'src/ce.rs', lines 384:0-390:1
     Visibility: public -/
 def ce.allowed_axioms : Result (alloc.vec.Vec ce.Name) := do
   let s ←
@@ -803,7 +879,7 @@ def ce.allowed_axioms : Result (alloc.vec.Vec ce.Name) := do
   alloc.vec.Vec.push out1 n4
 
 /-- [margin_core::ce::builtin_names]:
-    Source: 'src/ce.rs', lines 389:0-424:1
+    Source: 'src/ce.rs', lines 393:0-428:1
     Visibility: public -/
 def ce.builtin_names : Result (alloc.vec.Vec ce.Name) := do
   let s ←
@@ -1422,21 +1498,8 @@ def encode.levels
   let out1 ← encode.uvar i1 out
   encode.levels_loop l out1 0#usize
 
-/-- [margin_core::encode::binder_info]:
-    Source: 'src/encode.rs', lines 113:0-120:1
-    Visibility: public -/
-def encode.binder_info
-  (b : ce.BinderInfo) (out : alloc.vec.Vec Std.U8) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  match b with
-  | ce.BinderInfo.Default => alloc.vec.Vec.push out 0#u8
-  | ce.BinderInfo.Implicit => alloc.vec.Vec.push out 1#u8
-  | ce.BinderInfo.StrictImplicit => alloc.vec.Vec.push out 2#u8
-  | ce.BinderInfo.InstImplicit => alloc.vec.Vec.push out 3#u8
-
 /-- [margin_core::encode::literal]:
-    Source: 'src/encode.rs', lines 122:0-133:1
+    Source: 'src/encode.rs', lines 113:0-124:1
     Visibility: public -/
 def encode.literal
   (l : ce.Literal) (out : alloc.vec.Vec Std.U8) :
@@ -1452,60 +1515,106 @@ def encode.literal
     let s1 := alloc.vec.Vec.deref s
     encode.bytes s1 out1
 
+/-- [margin_core::encode::child]:
+    Source: 'src/encode.rs', lines 127:0-129:1 -/
+def encode.child
+  (c : Std.U32) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (UScalar.cast .U64 c)
+  encode.uvar i out
+
+/-- [margin_core::encode::node]:
+    Source: 'src/encode.rs', lines 131:0-179:1
+    Visibility: public -/
+def encode.node
+  (n : ce.Node) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  match n with
+  | ce.Node.BVar i =>
+    let out1 ← alloc.vec.Vec.push out 0#u8
+    encode.uvar i out1
+  | ce.Node.Sort l =>
+    let out1 ← alloc.vec.Vec.push out 1#u8
+    encode.level l out1
+  | ce.Node.Const n1 us =>
+    let out1 ← alloc.vec.Vec.push out 2#u8
+    let out2 ← encode.name n1 out1
+    let s := alloc.vec.Vec.deref us
+    encode.levels s out2
+  | ce.Node.App f a =>
+    let out1 ← alloc.vec.Vec.push out 3#u8
+    let out2 ← encode.child f out1
+    encode.child a out2
+  | ce.Node.Lam t b =>
+    let out1 ← alloc.vec.Vec.push out 4#u8
+    let out2 ← encode.child t out1
+    encode.child b out2
+  | ce.Node.Forall t b =>
+    let out1 ← alloc.vec.Vec.push out 5#u8
+    let out2 ← encode.child t out1
+    encode.child b out2
+  | ce.Node.Let t v b nondep =>
+    let out1 ← alloc.vec.Vec.push out 6#u8
+    let out2 ← encode.child t out1
+    let out3 ← encode.child v out2
+    let out4 ← encode.child b out3
+    encode.boolean nondep out4
+  | ce.Node.Lit l =>
+    let out1 ← alloc.vec.Vec.push out 7#u8
+    encode.literal l out1
+  | ce.Node.Proj s i x =>
+    let out1 ← alloc.vec.Vec.push out 8#u8
+    let out2 ← encode.name s out1
+    let out3 ← encode.uvar i out2
+    encode.child x out3
+
+/-- [margin_core::encode::expr]: loop body 0:
+    Source: 'src/encode.rs', lines 185:4-188:5
+    Visibility: public -/
+@[rust_loop_body]
+def encode.expr_loop.body
+  (v : alloc.vec.Vec ce.Node) (out : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i1 := alloc.vec.Vec.len v
+  if i < i1
+  then
+    let n ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice ce.Node) v i
+    let out1 ← encode.node n out
+    let i2 ← i + 1#usize
+    ok (cont (out1, i2))
+  else ok (done out)
+
+/-- [margin_core::encode::expr]: loop 0:
+    Source: 'src/encode.rs', lines 185:4-188:5
+    Visibility: public -/
+@[rust_loop]
+def encode.expr_loop
+  (v : alloc.vec.Vec ce.Node) (out : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, i1) => encode.expr_loop.body v out1 i1)
+    (out, i)
+
 /-- [margin_core::encode::expr]:
-    Source: 'src/encode.rs', lines 135:0-188:1
+    Source: 'src/encode.rs', lines 182:0-189:1
     Visibility: public -/
 def encode.expr
   (e : ce.Expr) (out : alloc.vec.Vec Std.U8) :
   Result (alloc.vec.Vec Std.U8)
   := do
-  match e with
-  | ce.Expr.BVar i =>
-    let out1 ← alloc.vec.Vec.push out 0#u8
-    encode.uvar i out1
-  | ce.Expr.Sort l =>
-    let out1 ← alloc.vec.Vec.push out 1#u8
-    encode.level l out1
-  | ce.Expr.Const n us =>
-    let out1 ← alloc.vec.Vec.push out 2#u8
-    let out2 ← encode.name n out1
-    let s := alloc.vec.Vec.deref us
-    encode.levels s out2
-  | ce.Expr.App f a =>
-    let out1 ← alloc.vec.Vec.push out 3#u8
-    let out2 ← encode.expr f out1
-    encode.expr a out2
-  | ce.Expr.Lam n t b bi =>
-    let out1 ← alloc.vec.Vec.push out 4#u8
-    let out2 ← encode.name n out1
-    let out3 ← encode.expr t out2
-    let out4 ← encode.expr b out3
-    encode.binder_info bi out4
-  | ce.Expr.Forall n t b bi =>
-    let out1 ← alloc.vec.Vec.push out 5#u8
-    let out2 ← encode.name n out1
-    let out3 ← encode.expr t out2
-    let out4 ← encode.expr b out3
-    encode.binder_info bi out4
-  | ce.Expr.Let n t v b nondep =>
-    let out1 ← alloc.vec.Vec.push out 6#u8
-    let out2 ← encode.name n out1
-    let out3 ← encode.expr t out2
-    let out4 ← encode.expr v out3
-    let out5 ← encode.expr b out4
-    encode.boolean nondep out5
-  | ce.Expr.Lit l =>
-    let out1 ← alloc.vec.Vec.push out 7#u8
-    encode.literal l out1
-  | ce.Expr.Proj s i x =>
-    let out1 ← alloc.vec.Vec.push out 8#u8
-    let out2 ← encode.name s out1
-    let out3 ← encode.uvar i out2
-    encode.expr x out3
-partial_fixpoint
+  let i := alloc.vec.Vec.len e.nodes
+  let i1 ← lift (UScalar.cast .U64 i)
+  let out1 ← encode.uvar i1 out
+  encode.expr_loop e.nodes out1 0#usize
 
 /-- [margin_core::encode::const_val]:
-    Source: 'src/encode.rs', lines 192:0-196:1
+    Source: 'src/encode.rs', lines 193:0-197:1
     Visibility: public -/
 def encode.const_val
   (c : ce.ConstVal) (out : alloc.vec.Vec Std.U8) :
@@ -1517,7 +1626,7 @@ def encode.const_val
   encode.expr c.ty out2
 
 /-- [margin_core::encode::hints]:
-    Source: 'src/encode.rs', lines 198:0-207:1
+    Source: 'src/encode.rs', lines 199:0-208:1
     Visibility: public -/
 def encode.hints
   (h : ce.Hints) (out : alloc.vec.Vec Std.U8) :
@@ -1531,7 +1640,7 @@ def encode.hints
     encode.u32_le n out1
 
 /-- [margin_core::encode::safety]:
-    Source: 'src/encode.rs', lines 209:0-215:1
+    Source: 'src/encode.rs', lines 210:0-216:1
     Visibility: public -/
 def encode.safety
   (s : ce.Safety) (out : alloc.vec.Vec Std.U8) :
@@ -1543,7 +1652,7 @@ def encode.safety
   | ce.Safety.Partial => alloc.vec.Vec.push out 2#u8
 
 /-- [margin_core::encode::ctors]: loop body 0:
-    Source: 'src/encode.rs', lines 220:4-224:5
+    Source: 'src/encode.rs', lines 221:4-225:5
     Visibility: public -/
 @[rust_loop_body]
 def encode.ctors_loop.body
@@ -1562,7 +1671,7 @@ def encode.ctors_loop.body
   else ok (done out)
 
 /-- [margin_core::encode::ctors]: loop 0:
-    Source: 'src/encode.rs', lines 220:4-224:5
+    Source: 'src/encode.rs', lines 221:4-225:5
     Visibility: public -/
 @[rust_loop]
 def encode.ctors_loop
@@ -1574,7 +1683,7 @@ def encode.ctors_loop
     (out, i)
 
 /-- [margin_core::encode::ctors]:
-    Source: 'src/encode.rs', lines 217:0-225:1
+    Source: 'src/encode.rs', lines 218:0-226:1
     Visibility: public -/
 def encode.ctors
   (l : Slice ce.Ctor) (out : alloc.vec.Vec Std.U8) :
@@ -1586,7 +1695,7 @@ def encode.ctors
   encode.ctors_loop l out1 0#usize
 
 /-- [margin_core::encode::ind_types]: loop body 0:
-    Source: 'src/encode.rs', lines 230:4-235:5
+    Source: 'src/encode.rs', lines 231:4-236:5
     Visibility: public -/
 @[rust_loop_body]
 def encode.ind_types_loop.body
@@ -1607,7 +1716,7 @@ def encode.ind_types_loop.body
   else ok (done out)
 
 /-- [margin_core::encode::ind_types]: loop 0:
-    Source: 'src/encode.rs', lines 230:4-235:5
+    Source: 'src/encode.rs', lines 231:4-236:5
     Visibility: public -/
 @[rust_loop]
 def encode.ind_types_loop
@@ -1619,7 +1728,7 @@ def encode.ind_types_loop
     (out, i)
 
 /-- [margin_core::encode::ind_types]:
-    Source: 'src/encode.rs', lines 227:0-236:1
+    Source: 'src/encode.rs', lines 228:0-237:1
     Visibility: public -/
 def encode.ind_types
   (l : Slice ce.IndType) (out : alloc.vec.Vec Std.U8) :
@@ -1631,7 +1740,7 @@ def encode.ind_types
   encode.ind_types_loop l out1 0#usize
 
 /-- [margin_core::encode::statement]:
-    Source: 'src/encode.rs', lines 239:0-247:1
+    Source: 'src/encode.rs', lines 240:0-248:1
     Visibility: public -/
 def encode.statement
   (k : ce.StmtKind) (c : ce.ConstVal) (out : alloc.vec.Vec Std.U8) :
@@ -1646,7 +1755,7 @@ def encode.statement
   encode.const_val c out2
 
 /-- [margin_core::encode::decl]:
-    Source: 'src/encode.rs', lines 249:0-287:1
+    Source: 'src/encode.rs', lines 250:0-288:1
     Visibility: public -/
 def encode.decl
   (d : ce.Decl) (out : alloc.vec.Vec Std.U8) :
@@ -1690,7 +1799,7 @@ def encode.decl
   | ce.Decl.Stmt k c => encode.statement k c out
 
 /-- [margin_core::encode::header]:
-    Source: 'src/encode.rs', lines 291:0-298:1
+    Source: 'src/encode.rs', lines 292:0-299:1
     Visibility: public -/
 def encode.header
   (d : ce.Decl) (out : alloc.vec.Vec Std.U8) :
@@ -1713,7 +1822,7 @@ def encode.header
   | ce.Decl.Stmt _ _ => encode.decl d out
 
 /-- [margin_core::encode::entry]:
-    Source: 'src/encode.rs', lines 301:0-306:1
+    Source: 'src/encode.rs', lines 302:0-307:1
     Visibility: public -/
 def encode.entry
   (d : ce.Decl) (out : alloc.vec.Vec Std.U8) :
@@ -1729,7 +1838,7 @@ def encode.entry
   | ce.Decl.Stmt _ _ => encode.decl d out
 
 /-- [margin_core::encode::kernel_id]:
-    Source: 'src/encode.rs', lines 310:0-316:1
+    Source: 'src/encode.rs', lines 311:0-317:1
     Visibility: public -/
 def encode.kernel_id
   (k : encode.KernelId) (out : alloc.vec.Vec Std.U8) :
@@ -1745,7 +1854,7 @@ def encode.kernel_id
   encode.digest k.config out4
 
 /-- [margin_core::encode::kernel_ids]: loop body 0:
-    Source: 'src/encode.rs', lines 321:4-324:5
+    Source: 'src/encode.rs', lines 322:4-325:5
     Visibility: public -/
 @[rust_loop_body]
 def encode.kernel_ids_loop.body
@@ -1763,7 +1872,7 @@ def encode.kernel_ids_loop.body
   else ok (done out)
 
 /-- [margin_core::encode::kernel_ids]: loop 0:
-    Source: 'src/encode.rs', lines 321:4-324:5
+    Source: 'src/encode.rs', lines 322:4-325:5
     Visibility: public -/
 @[rust_loop]
 def encode.kernel_ids_loop
@@ -1775,7 +1884,7 @@ def encode.kernel_ids_loop
     (out, i)
 
 /-- [margin_core::encode::kernel_ids]:
-    Source: 'src/encode.rs', lines 318:0-325:1
+    Source: 'src/encode.rs', lines 319:0-326:1
     Visibility: public -/
 def encode.kernel_ids
   (l : Slice encode.KernelId) (out : alloc.vec.Vec Std.U8) :
@@ -1787,7 +1896,7 @@ def encode.kernel_ids
   encode.kernel_ids_loop l out1 0#usize
 
 /-- [margin_core::encode::one_use]:
-    Source: 'src/encode.rs', lines 327:0-331:1
+    Source: 'src/encode.rs', lines 328:0-332:1
     Visibility: public -/
 def encode.one_use
   (u : data.Use (Array Std.U8 32#usize) (alloc.vec.Vec Std.U8))
@@ -1800,7 +1909,7 @@ def encode.one_use
   encode.digest u.owner out2
 
 /-- [margin_core::encode::uses]: loop body 0:
-    Source: 'src/encode.rs', lines 336:4-339:5
+    Source: 'src/encode.rs', lines 337:4-340:5
     Visibility: public -/
 @[rust_loop_body]
 def encode.uses_loop.body
@@ -1819,7 +1928,7 @@ def encode.uses_loop.body
   else ok (done out)
 
 /-- [margin_core::encode::uses]: loop 0:
-    Source: 'src/encode.rs', lines 336:4-339:5
+    Source: 'src/encode.rs', lines 337:4-340:5
     Visibility: public -/
 @[rust_loop]
 def encode.uses_loop
@@ -1832,7 +1941,7 @@ def encode.uses_loop
     (out, i)
 
 /-- [margin_core::encode::uses]:
-    Source: 'src/encode.rs', lines 333:0-340:1
+    Source: 'src/encode.rs', lines 334:0-341:1
     Visibility: public -/
 def encode.uses
   (l : Slice (data.Use (Array Std.U8 32#usize) (alloc.vec.Vec Std.U8)))
@@ -1845,7 +1954,7 @@ def encode.uses
   encode.uses_loop l out1 0#usize
 
 /-- [margin_core::encode::journal]:
-    Source: 'src/encode.rs', lines 342:0-354:1
+    Source: 'src/encode.rs', lines 343:0-355:1
     Visibility: public -/
 def encode.journal
   (j : data.Journal (Array Std.U8 32#usize) encode.KernelId (alloc.vec.Vec
@@ -11016,7 +11125,7 @@ def guest.check
   else ok (core.result.Result.Err guest.Check.Shape)
 
 /-- Trait declaration: [margin_core::real::Outside]
-    Source: 'src/real.rs', lines 14:0-28:1
+    Source: 'src/real.rs', lines 15:0-29:1
     Visibility: public -/
 structure real.Outside (Self : Type _) where
   sha256 : Slice Std.U8 → Result (Array Std.U8 32#usize)
@@ -11028,18 +11137,18 @@ structure real.Outside (Self : Type _) where
     Std.U8 32#usize) encode.KernelId → Result Bool
 
 /-- [margin_core::real::Real]
-    Source: 'src/real.rs', lines 30:0-32:1
+    Source: 'src/real.rs', lines 31:0-33:1
     Visibility: public -/
 structure real.Real (O : Type _) where
   outside : O
 
 /-- [margin_core::real::domain]:
-    Source: 'src/real.rs', lines 35:0-39:1 -/
+    Source: 'src/real.rs', lines 36:0-40:1 -/
 def real.domain (dom : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
   encode.bytes dom (alloc.vec.Vec.new Std.U8)
 
 /-- [margin_core::real::name_hash]:
-    Source: 'src/real.rs', lines 41:0-45:1
+    Source: 'src/real.rs', lines 42:0-46:1
     Visibility: public -/
 def real.name_hash
   {O : Type _} (OutsideInst : real.Outside O) (n : ce.Name) :
@@ -11056,7 +11165,7 @@ def real.name_hash
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::decl_hash]:
-    Source: 'src/real.rs', lines 47:0-51:1
+    Source: 'src/real.rs', lines 48:0-52:1
     Visibility: public -/
 def real.decl_hash
   {O : Type _} (OutsideInst : real.Outside O) (d : ce.Decl) :
@@ -11073,7 +11182,7 @@ def real.decl_hash
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::header_hash]:
-    Source: 'src/real.rs', lines 53:0-57:1
+    Source: 'src/real.rs', lines 54:0-58:1
     Visibility: public -/
 def real.header_hash
   {O : Type _} (OutsideInst : real.Outside O) (d : ce.Decl) :
@@ -11090,7 +11199,7 @@ def real.header_hash
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::axioms_hash]:
-    Source: 'src/real.rs', lines 59:0-63:1
+    Source: 'src/real.rs', lines 60:0-64:1
     Visibility: public -/
 def real.axioms_hash
   {O : Type _} (OutsideInst : real.Outside O) (l : Slice ce.Name) :
@@ -11108,7 +11217,7 @@ def real.axioms_hash
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::names_hash]:
-    Source: 'src/real.rs', lines 65:0-69:1
+    Source: 'src/real.rs', lines 66:0-70:1
     Visibility: public -/
 def real.names_hash
   {O : Type _} (OutsideInst : real.Outside O) (l : Slice ce.Name) :
@@ -11125,7 +11234,7 @@ def real.names_hash
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::env_leaf]:
-    Source: 'src/real.rs', lines 72:0-80:1 -/
+    Source: 'src/real.rs', lines 73:0-81:1 -/
 def real.env_leaf
   {O : Type _} (OutsideInst : real.Outside O) (key : Array Std.U8 32#usize)
   (header : Array Std.U8 32#usize) (full : Array Std.U8 32#usize)
@@ -11148,7 +11257,7 @@ def real.env_leaf
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::journal_hash]:
-    Source: 'src/real.rs', lines 82:0-86:1
+    Source: 'src/real.rs', lines 83:0-87:1
     Visibility: public -/
 def real.journal_hash
   {O : Type _} (OutsideInst : real.Outside O)
@@ -11168,7 +11277,7 @@ def real.journal_hash
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::approval_message]:
-    Source: 'src/real.rs', lines 89:0-99:1
+    Source: 'src/real.rs', lines 90:0-100:1
     Visibility: public -/
 def real.approval_message
   {O : Type _} (OutsideInst : real.Outside O) (purpose : data.Purpose)
@@ -11199,55 +11308,8 @@ def real.approval_message
   let a ← real.journal_hash OutsideInst j
   encode.digest a x
 
-/-- [margin_core::real::bytes_lt]: loop body 0:
-    Source: 'src/real.rs', lines 104:4-114:1
-    Visibility: public -/
-@[rust_loop_body]
-def real.bytes_lt_loop.body
-  (a : Slice Std.U8) (b : Slice Std.U8) (i : Std.Usize) :
-  Result (ControlFlow Std.Usize Bool)
-  := do
-  let i1 := Slice.len a
-  if i < i1
-  then
-    let i2 := Slice.len b
-    if i < i2
-    then
-      let i3 ← Slice.index_usize a i
-      let i4 ← Slice.index_usize b i
-      if i3 < i4
-      then ok (done true)
-      else
-        if i3 > i4
-        then ok (done false)
-        else let i5 ← i + 1#usize
-             ok (cont i5)
-    else let i3 := Slice.len a
-         let i4 := Slice.len b
-         ok (done (i3 < i4))
-  else let i2 := Slice.len a
-       let i3 := Slice.len b
-       ok (done (i2 < i3))
-
-/-- [margin_core::real::bytes_lt]: loop 0:
-    Source: 'src/real.rs', lines 104:4-114:1
-    Visibility: public -/
-@[rust_loop]
-def real.bytes_lt_loop
-  (a : Slice Std.U8) (b : Slice Std.U8) (i : Std.Usize) : Result Bool := do
-  loop
-    (fun i1 => real.bytes_lt_loop.body a b i1)
-    i
-
-/-- [margin_core::real::bytes_lt]:
-    Source: 'src/real.rs', lines 102:0-114:1
-    Visibility: public -/
-@[reducible]
-def real.bytes_lt (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
-  real.bytes_lt_loop a b 0#usize
-
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::lists_signed]:
-    Source: 'src/real.rs', lines 271:4-273:5
+    Source: 'src/real.rs', lines 257:4-259:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.lists_signed
@@ -11259,7 +11321,7 @@ def
   OutsideInst.lists_signed self.outside key l
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::approved]:
-    Source: 'src/real.rs', lines 268:4-270:5
+    Source: 'src/real.rs', lines 254:4-256:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.approved
   {O : Type _} (OutsideInst : real.Outside O) (self : real.Real O)
@@ -11273,7 +11335,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.approved
   OutsideInst.signed self.outside owner s
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::receipt]:
-    Source: 'src/real.rs', lines 263:4-267:5
+    Source: 'src/real.rs', lines 249:4-253:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.receipt
   {O : Type _} (OutsideInst : real.Outside O) (self : real.Real O)
@@ -11286,7 +11348,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.receipt
   OutsideInst.receipt self.outside j.self_id s
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::use_lt]:
-    Source: 'src/real.rs', lines 256:4-262:5
+    Source: 'src/real.rs', lines 242:4-248:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.use_lt
   {O : Type _} (OutsideInst : real.Outside O)
@@ -11298,10 +11360,10 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.use_lt
   let y ← encode.one_use b (alloc.vec.Vec.new Std.U8)
   let s := alloc.vec.Vec.deref x
   let s1 := alloc.vec.Vec.deref y
-  real.bytes_lt s s1
+  ce.bytes_lt s s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::module_eq]:
-    Source: 'src/real.rs', lines 253:4-255:5
+    Source: 'src/real.rs', lines 239:4-241:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.module_eq
   {O : Type _} (OutsideInst : real.Outside O) (a : alloc.vec.Vec Std.U8)
@@ -11313,7 +11375,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.module_eq
   ce.bytes_eq s s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::kernel_accepts]:
-    Source: 'src/real.rs', lines 245:4-251:5
+    Source: 'src/real.rs', lines 231:4-237:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.kernel_accepts
@@ -11325,7 +11387,7 @@ def
   OutsideInst.kernel_accepts k context own
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::kernel_eq]:
-    Source: 'src/real.rs', lines 238:4-244:5
+    Source: 'src/real.rs', lines 224:4-230:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.kernel_eq
   {O : Type _} (OutsideInst : real.Outside O) (a : encode.KernelId)
@@ -11339,7 +11401,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.kernel_eq
   ce.bytes_eq s s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_env_root]:
-    Source: 'src/real.rs', lines 229:4-236:5
+    Source: 'src/real.rs', lines 215:4-222:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_env_root
@@ -11365,7 +11427,7 @@ def
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_env_name]:
-    Source: 'src/real.rs', lines 223:4-228:5
+    Source: 'src/real.rs', lines 209:4-214:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_env_name
@@ -11386,7 +11448,7 @@ def
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_env_statement]:
-    Source: 'src/real.rs', lines 214:4-222:5
+    Source: 'src/real.rs', lines 200:4-208:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_env_statement
@@ -11402,7 +11464,7 @@ def
   real.env_leaf OutsideInst a a1 full a2 a3
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_env_decl]:
-    Source: 'src/real.rs', lines 205:4-213:5
+    Source: 'src/real.rs', lines 191:4-199:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_env_decl
@@ -11419,7 +11481,7 @@ def
   real.env_leaf OutsideInst a a1 a2 a3 a4
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_public_leaf]:
-    Source: 'src/real.rs', lines 198:4-204:5
+    Source: 'src/real.rs', lines 184:4-190:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_public_leaf
@@ -11445,7 +11507,7 @@ def
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_private_leaf]:
-    Source: 'src/real.rs', lines 190:4-197:5
+    Source: 'src/real.rs', lines 176:4-183:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_private_leaf
@@ -11472,7 +11534,7 @@ def
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_leaf_order]:
-    Source: 'src/real.rs', lines 184:4-189:5
+    Source: 'src/real.rs', lines 170:4-175:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_leaf_order
@@ -11493,7 +11555,7 @@ def
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_leaf_salt]:
-    Source: 'src/real.rs', lines 176:4-183:5
+    Source: 'src/real.rs', lines 162:4-169:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_leaf_salt
@@ -11517,7 +11579,7 @@ def
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_name]:
-    Source: 'src/real.rs', lines 173:4-175:5
+    Source: 'src/real.rs', lines 159:4-161:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_name
   {O : Type _} (OutsideInst : real.Outside O) (n : ce.Name) :
@@ -11526,7 +11588,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_name
   real.name_hash OutsideInst n
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_node]:
-    Source: 'src/real.rs', lines 167:4-172:5
+    Source: 'src/real.rs', lines 153:4-158:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_node
   {O : Type _} (OutsideInst : real.Outside O) (a : Array Std.U8 32#usize)
@@ -11545,7 +11607,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_node
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_empty]:
-    Source: 'src/real.rs', lines 164:4-166:5
+    Source: 'src/real.rs', lines 150:4-152:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_empty
@@ -11562,7 +11624,7 @@ def
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::digest_lt]:
-    Source: 'src/real.rs', lines 161:4-163:5
+    Source: 'src/real.rs', lines 147:4-149:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.digest_lt
   {O : Type _} (OutsideInst : real.Outside O) (a : Array Std.U8 32#usize)
@@ -11571,10 +11633,10 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.digest_lt
   := do
   let s ← lift (Array.to_slice a)
   let s1 ← lift (Array.to_slice b)
-  real.bytes_lt s s1
+  ce.bytes_lt s s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::digest_eq]:
-    Source: 'src/real.rs', lines 158:4-160:5
+    Source: 'src/real.rs', lines 144:4-146:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.digest_eq
   {O : Type _} (OutsideInst : real.Outside O) (a : Array Std.U8 32#usize)
@@ -11586,7 +11648,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.digest_eq
   ce.bytes_eq s s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::builtin_names]:
-    Source: 'src/real.rs', lines 154:4-156:5
+    Source: 'src/real.rs', lines 140:4-142:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.builtin_names
@@ -11596,7 +11658,7 @@ def
   ce.builtin_names
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::allowed_axioms]:
-    Source: 'src/real.rs', lines 151:4-153:5
+    Source: 'src/real.rs', lines 137:4-139:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.allowed_axioms
@@ -11605,23 +11667,400 @@ def
   := do
   ce.allowed_axioms
 
+/-- [margin_core::table::all_used]: loop body 0:
+    Source: 'src/table.rs', lines 109:4-116:1 -/
+@[rust_loop_body]
+def table.all_used_loop.body
+  (used : Slice Bool) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len used
+  if i < i1
+  then
+    let i2 ← i - 1#usize
+    let b ← Slice.index_usize used i2
+    if b
+    then let i3 ← i + 1#usize
+         ok (cont i3)
+    else ok (done false)
+  else ok (done true)
+
+/-- [margin_core::table::all_used]: loop 0:
+    Source: 'src/table.rs', lines 109:4-116:1 -/
+@[rust_loop]
+def table.all_used_loop (used : Slice Bool) (i : Std.Usize) : Result Bool := do
+  loop
+    (fun i1 => table.all_used_loop.body used i1)
+    i
+
+/-- [margin_core::table::all_used]:
+    Source: 'src/table.rs', lines 107:0-116:1 -/
+@[reducible]
+def table.all_used (used : Slice Bool) : Result Bool := do
+  table.all_used_loop used 1#usize
+
+/-- [margin_core::table::Seen]
+    Source: 'src/table.rs', lines 72:0-76:1 -/
+structure table.Seen where
+  heights : alloc.vec.Vec Std.U32
+  used : alloc.vec.Vec Bool
+  last : alloc.vec.Vec Std.U8
+
+/-- [margin_core::table::follows]:
+    Source: 'src/table.rs', lines 79:0-86:1 -/
+def table.follows
+  (seen : table.Seen) (h : Std.U32) (b : Slice Std.U8) : Result Bool := do
+  let n := alloc.vec.Vec.len seen.heights
+  if n = 0#usize
+  then ok true
+  else
+    let i ← n - 1#usize
+    let last ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        seen.heights i
+    if last < h
+    then ok true
+    else
+      if last = h
+      then let s := alloc.vec.Vec.deref seen.last
+           ce.bytes_lt s b
+      else ok false
+
+/-- [margin_core::table::mark]: loop body 0:
+    Source: 'src/table.rs', lines 64:4-67:5 -/
+@[rust_loop_body]
+def table.mark_loop.body
+  (children : Slice Std.U32) (used : alloc.vec.Vec Bool) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Bool) × Std.Usize) (alloc.vec.Vec Bool))
+  := do
+  let i1 := Slice.len children
+  if i < i1
+  then
+    let i2 ← Slice.index_usize children i
+    let i3 ← lift (UScalar.cast .Usize i2)
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Bool) used
+        i3
+    let i4 ← i + 1#usize
+    let used1 := index_mut_back true
+    ok (cont (used1, i4))
+  else ok (done used)
+
+/-- [margin_core::table::mark]: loop 0:
+    Source: 'src/table.rs', lines 64:4-67:5 -/
+@[rust_loop]
+def table.mark_loop
+  (children : Slice Std.U32) (used : alloc.vec.Vec Bool) (i : Std.Usize) :
+  Result (alloc.vec.Vec Bool)
+  := do
+  loop
+    (fun (used1, i1) => table.mark_loop.body children used1 i1)
+    (used, i)
+
+/-- [margin_core::table::mark]:
+    Source: 'src/table.rs', lines 62:0-68:1 -/
+@[reducible]
+def table.mark
+  (children : Slice Std.U32) (used : alloc.vec.Vec Bool) :
+  Result (alloc.vec.Vec Bool)
+  := do
+  table.mark_loop children used 0#usize
+
+/-- [margin_core::table::height]: loop body 0:
+    Source: 'src/table.rs', lines 52:4-58:5 -/
+@[rust_loop_body]
+def table.height_loop.body
+  (children : Slice Std.U32) (heights : Slice Std.U32) (h : Std.U32)
+  (i : Std.Usize) :
+  Result (ControlFlow (Std.U32 × Std.Usize) Std.U32)
+  := do
+  let i1 := Slice.len children
+  if i < i1
+  then
+    let i2 ← Slice.index_usize children i
+    let i3 ← lift (UScalar.cast .Usize i2)
+    let c ← Slice.index_usize heights i3
+    let h1 ← if c >= h
+               then c + 1#u32
+               else ok h
+    let i4 ← i + 1#usize
+    ok (cont (h1, i4))
+  else ok (done h)
+
+/-- [margin_core::table::height]: loop 0:
+    Source: 'src/table.rs', lines 52:4-58:5 -/
+@[rust_loop]
+def table.height_loop
+  (children : Slice Std.U32) (heights : Slice Std.U32) (h : Std.U32)
+  (i : Std.Usize) :
+  Result Std.U32
+  := do
+  loop
+    (fun (h1, i1) => table.height_loop.body children heights h1 i1)
+    (h, i)
+
+/-- [margin_core::table::height]:
+    Source: 'src/table.rs', lines 49:0-60:1 -/
+@[reducible]
+def table.height
+  (children : Slice Std.U32) (heights : Slice Std.U32) : Result Std.U32 := do
+  table.height_loop children heights 0#u32 0#usize
+
+/-- [margin_core::table::earlier]: loop body 0:
+    Source: 'src/table.rs', lines 39:4-46:1 -/
+@[rust_loop_body]
+def table.earlier_loop.body
+  (children : Slice Std.U32) (n : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len children
+  if i < i1
+  then
+    let i2 ← Slice.index_usize children i
+    let i3 ← lift (UScalar.cast .Usize i2)
+    if i3 >= n
+    then ok (done false)
+    else let i4 ← i + 1#usize
+         ok (cont i4)
+  else ok (done true)
+
+/-- [margin_core::table::earlier]: loop 0:
+    Source: 'src/table.rs', lines 39:4-46:1 -/
+@[rust_loop]
+def table.earlier_loop
+  (children : Slice Std.U32) (n : Std.Usize) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => table.earlier_loop.body children n i1)
+    i
+
+/-- [margin_core::table::earlier]:
+    Source: 'src/table.rs', lines 37:0-46:1 -/
+@[reducible]
+def table.earlier
+  (children : Slice Std.U32) (n : Std.Usize) : Result Bool := do
+  table.earlier_loop children n 0#usize
+
+/-- [margin_core::table::children]:
+    Source: 'src/table.rs', lines 10:0-34:1 -/
+def table.children (n : ce.Node) : Result (alloc.vec.Vec Std.U32) := do
+  match n with
+  | ce.Node.BVar _ => ok (alloc.vec.Vec.new Std.U32)
+  | ce.Node.Sort _ => ok (alloc.vec.Vec.new Std.U32)
+  | ce.Node.Const _ _ => ok (alloc.vec.Vec.new Std.U32)
+  | ce.Node.App a b =>
+    let out ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U32) a
+    alloc.vec.Vec.push out b
+  | ce.Node.Lam a b =>
+    let out ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U32) a
+    alloc.vec.Vec.push out b
+  | ce.Node.Forall a b =>
+    let out ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U32) a
+    alloc.vec.Vec.push out b
+  | ce.Node.Let a b c _ =>
+    let out ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U32) a
+    let out1 ← alloc.vec.Vec.push out b
+    alloc.vec.Vec.push out1 c
+  | ce.Node.Lit _ => ok (alloc.vec.Vec.new Std.U32)
+  | ce.Node.Proj _ _ a => alloc.vec.Vec.push (alloc.vec.Vec.new Std.U32) a
+
+/-- [margin_core::table::read]:
+    Source: 'src/table.rs', lines 89:0-105:1 -/
+def table.read
+  (n : ce.Node) (seen : table.Seen) : Result (Bool × table.Seen) := do
+  let c ← table.children n
+  let s := alloc.vec.Vec.deref c
+  let i := alloc.vec.Vec.len seen.heights
+  let b ← table.earlier s i
+  if b
+  then
+    let s1 := alloc.vec.Vec.deref c
+    let s2 := alloc.vec.Vec.deref seen.heights
+    let h ← table.height s1 s2
+    let b1 ← encode.node n (alloc.vec.Vec.new Std.U8)
+    let s3 := alloc.vec.Vec.deref b1
+    let b2 ← table.follows seen h s3
+    if b2
+    then
+      let s4 := alloc.vec.Vec.deref c
+      let v ← table.mark s4 seen.used
+      let v1 ← alloc.vec.Vec.push seen.heights h
+      let v2 ← alloc.vec.Vec.push v false
+      ok (true, { heights := v1, used := v2, last := b1 })
+    else ok (false, seen)
+  else ok (false, seen)
+
+/-- [margin_core::table::expr_ok]: loop body 0:
+    Source: 'src/table.rs', lines 122:4-129:1
+    Visibility: public -/
+@[rust_loop_body]
+def table.expr_ok_loop.body
+  (e : ce.Expr) (seen : table.Seen) (i : Std.Usize) :
+  Result (ControlFlow (table.Seen × Std.Usize) Bool)
+  := do
+  let i1 := alloc.vec.Vec.len e.nodes
+  if i < i1
+  then
+    let n ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice ce.Node)
+        e.nodes i
+    let (b, seen1) ← table.read n seen
+    if b
+    then let i2 ← i + 1#usize
+         ok (cont (seen1, i2))
+    else ok (done false)
+  else
+    let i2 := alloc.vec.Vec.len e.nodes
+    if i2 > 0#usize
+    then
+      let s := alloc.vec.Vec.deref seen.used
+      let b ← table.all_used s
+      ok (done b)
+    else ok (done false)
+
+/-- [margin_core::table::expr_ok]: loop 0:
+    Source: 'src/table.rs', lines 122:4-129:1
+    Visibility: public -/
+@[rust_loop]
+def table.expr_ok_loop
+  (e : ce.Expr) (seen : table.Seen) (i : Std.Usize) : Result Bool := do
+  loop
+    (fun (seen1, i1) => table.expr_ok_loop.body e seen1 i1)
+    (seen, i)
+
+/-- [margin_core::table::expr_ok]:
+    Source: 'src/table.rs', lines 119:0-129:1
+    Visibility: public -/
+@[reducible]
+def table.expr_ok (e : ce.Expr) : Result Bool := do
+  table.expr_ok_loop e
+    {
+      heights := (alloc.vec.Vec.new Std.U32),
+      used := (alloc.vec.Vec.new Bool),
+      last := (alloc.vec.Vec.new Std.U8)
+    } 0#usize
+
+/-- [margin_core::table::ctors_ok]: loop body 0:
+    Source: 'src/table.rs', lines 133:4-140:1 -/
+@[rust_loop_body]
+def table.ctors_ok_loop.body
+  (l : Slice ce.Ctor) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len l
+  if i < i1
+  then
+    let c ← Slice.index_usize l i
+    let b ← table.expr_ok c.ty
+    if b
+    then let i2 ← i + 1#usize
+         ok (cont i2)
+    else ok (done false)
+  else ok (done true)
+
+/-- [margin_core::table::ctors_ok]: loop 0:
+    Source: 'src/table.rs', lines 133:4-140:1 -/
+@[rust_loop]
+def table.ctors_ok_loop (l : Slice ce.Ctor) (i : Std.Usize) : Result Bool := do
+  loop
+    (fun i1 => table.ctors_ok_loop.body l i1)
+    i
+
+/-- [margin_core::table::ctors_ok]:
+    Source: 'src/table.rs', lines 131:0-140:1 -/
+@[reducible]
+def table.ctors_ok (l : Slice ce.Ctor) : Result Bool := do
+  table.ctors_ok_loop l 0#usize
+
+/-- [margin_core::table::types_ok]: loop body 0:
+    Source: 'src/table.rs', lines 144:4-151:1 -/
+@[rust_loop_body]
+def table.types_ok_loop.body
+  (l : Slice ce.IndType) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len l
+  if i < i1
+  then
+    let it ← Slice.index_usize l i
+    let b ← table.expr_ok it.ty
+    if b
+    then
+      let s := alloc.vec.Vec.deref it.ctors
+      let b1 ← table.ctors_ok s
+      if b1
+      then let i2 ← i + 1#usize
+           ok (cont i2)
+      else ok (done false)
+    else ok (done false)
+  else ok (done true)
+
+/-- [margin_core::table::types_ok]: loop 0:
+    Source: 'src/table.rs', lines 144:4-151:1 -/
+@[rust_loop]
+def table.types_ok_loop
+  (l : Slice ce.IndType) (i : Std.Usize) : Result Bool := do
+  loop
+    (fun i1 => table.types_ok_loop.body l i1)
+    i
+
+/-- [margin_core::table::types_ok]:
+    Source: 'src/table.rs', lines 142:0-151:1 -/
+@[reducible]
+def table.types_ok (l : Slice ce.IndType) : Result Bool := do
+  table.types_ok_loop l 0#usize
+
+/-- [margin_core::table::decl_ok]:
+    Source: 'src/table.rs', lines 154:0-164:1
+    Visibility: public -/
+def table.decl_ok (d : ce.Decl) : Result Bool := do
+  match d with
+  | ce.Decl.Axiom c _ => table.expr_ok c.ty
+  | ce.Decl.Defn c v _ _ _ =>
+    let b ← table.expr_ok c.ty
+    if b
+    then table.expr_ok v
+    else ok false
+  | ce.Decl.Thm c v _ =>
+    let b ← table.expr_ok c.ty
+    if b
+    then table.expr_ok v
+    else ok false
+  | ce.Decl.Opaque c v _ _ =>
+    let b ← table.expr_ok c.ty
+    if b
+    then table.expr_ok v
+    else ok false
+  | ce.Decl.Quot => ok true
+  | ce.Decl.Induct _ _ types _ =>
+    let s := alloc.vec.Vec.deref types
+    table.types_ok s
+  | ce.Decl.Stmt _ c => table.expr_ok c.ty
+
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::is_module_kind]:
-    Source: 'src/real.rs', lines 148:4-150:5
+    Source: 'src/real.rs', lines 134:4-136:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.is_module_kind
   {O : Type _} (OutsideInst : real.Outside O) (d : ce.Decl) : Result Bool := do
-  ce.is_module_kind d
+  let b ← ce.is_module_kind d
+  if b
+  then table.decl_ok d
+  else ok false
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::is_safe]:
-    Source: 'src/real.rs', lines 145:4-147:5
+    Source: 'src/real.rs', lines 131:4-133:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.is_safe
   {O : Type _} (OutsideInst : real.Outside O) (d : ce.Decl) : Result Bool := do
-  ce.is_safe d
+  let b ← ce.is_safe d
+  if b
+  then table.decl_ok d
+  else ok false
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::is_statement]:
-    Source: 'src/real.rs', lines 142:4-144:5
+    Source: 'src/real.rs', lines 128:4-130:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.is_statement
@@ -11629,7 +12068,7 @@ def
   ce.is_statement d
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::is_entry]:
-    Source: 'src/real.rs', lines 135:4-141:5
+    Source: 'src/real.rs', lines 121:4-127:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.is_entry
   {O : Type _} (OutsideInst : real.Outside O) (d : ce.Decl) (e : ce.Decl) :
@@ -11642,7 +12081,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.is_entry
   ce.bytes_eq s s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::refs]:
-    Source: 'src/real.rs', lines 132:4-134:5
+    Source: 'src/real.rs', lines 118:4-120:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.refs
   {O : Type _} (OutsideInst : real.Outside O) (d : ce.Decl) :
@@ -11651,7 +12090,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.refs
   ce.refs d
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::names]:
-    Source: 'src/real.rs', lines 129:4-131:5
+    Source: 'src/real.rs', lines 115:4-117:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.names
   {O : Type _} (OutsideInst : real.Outside O) (d : ce.Decl) :
@@ -11660,7 +12099,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.names
   ce.names d
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::key]:
-    Source: 'src/real.rs', lines 126:4-128:5
+    Source: 'src/real.rs', lines 112:4-114:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.key
   {O : Type _} (OutsideInst : real.Outside O) (d : ce.Decl) :
@@ -11669,7 +12108,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.key
   ce.key d
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::name_eq]:
-    Source: 'src/real.rs', lines 123:4-125:5
+    Source: 'src/real.rs', lines 109:4-111:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.name_eq
   {O : Type _} (OutsideInst : real.Outside O) (a : ce.Name) (b : ce.Name) :
@@ -11678,7 +12117,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.name_eq
   ce.name_eq a b
 
 /-- Trait implementation: [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}]
-    Source: 'src/real.rs', lines 116:0-274:1 -/
+    Source: 'src/real.rs', lines 102:0-260:1 -/
 @[reducible]
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8 {O :
   Type _} (OutsideInst : real.Outside O) : host.Host (real.Real O) ce.Name
