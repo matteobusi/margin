@@ -338,6 +338,11 @@ pub fn read_lists(f: &ListFiles, extra: &mut Extra) -> Result<SignedLists, Error
     if !signed(&signer, &message, &s) {
         return Err("the signature of the lists does not verify".into());
     }
+    Ok(SignedLists { lists: read_unsigned(f, extra)?, signer })
+}
+
+/// What the files say, whoever signed them: for the tool that makes them.
+pub fn read_unsigned(f: &ListFiles, extra: &mut Extra) -> Result<Lists, Error> {
     let m: ManifestJson = parse("manifest.json", &f.manifest)?;
     format_is_2(m.format)?;
     if hex(&m.checkers)? != margin_run::sha256(&f.checkers) || hex(&m.envs)? != margin_run::sha256(&f.envs) {
@@ -349,13 +354,12 @@ pub fn read_lists(f: &ListFiles, extra: &mut Extra) -> Result<SignedLists, Error
     clauses(&c.default_policy.env_require)?;
     let e: EnvsJson = parse("envs.json", &f.envs)?;
     format_is_2(e.format)?;
-    let lists = TrustLists {
+    Ok(TrustLists {
         sequence: number(m.sequence)?,
         not_after: instant(&m.not_after)?,
         images: c.checkers.iter().map(|c| image_entry(c, extra)).collect::<Result<_, _>>()?,
         envs: e.envs.iter().map(|e| env_entry(e, extra)).collect::<Result<_, _>>()?,
-    };
-    Ok(SignedLists { lists, signer })
+    })
 }
 
 /// Read the configuration, and the pinned entries, if there are some.

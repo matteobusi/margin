@@ -55,3 +55,6 @@ jobs:
         working-directory: model
       - run: lake build && ../check-axioms.sh
         working-directory: core/lean
+      - name: The list builder, against Lean's kernel
+        run: LEAN="$(cd ../model && elan which lean)" cargo test --release -p margin-lists -- --ignored
+        working-directory: shell

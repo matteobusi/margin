@@ -2,7 +2,7 @@
 # of its own: it needs the RISC Zero toolchain.
 [workspace]
 resolver = "2"
-members = ["nanoda", "run", "prover", "verifier"]
+members = ["nanoda", "run", "prover", "verifier", "lists"]
 exclude = ["zkvm"]
 
 # As in `core/Cargo.toml`: the proofs are about code that stops on overflow.

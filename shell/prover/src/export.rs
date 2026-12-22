@@ -138,9 +138,19 @@ impl Reader {
         }
         let names = out.iter().map(|t| t.name.clone());
         let names = names.chain(out.iter().flat_map(|t| t.ctors.iter().map(|c| c.name.clone())));
-        // `names(d)`: `T.rec` for each type, in order; then those of a nested block.
-        let rec = |t: &IndType| Name::Str(Box::new(t.name.clone()), b"rec".to_vec());
-        hint.recs.sort_by_key(|r| out.iter().position(|t| name_eq(&r.name, &rec(t))).unwrap_or(usize::MAX));
+        // `names(d)`: `T.rec` for each type, in order; then `T.rec_1`, … of the first type, for a
+        // nested block. (The export has them in another order.)
+        let rec = |t: &IndType, s: String| Name::Str(Box::new(t.name.clone()), s.into_bytes());
+        let rec = |i: usize| match out.get(i) {
+            Some(t) => rec(t, "rec".into()),
+            None => rec(&out[0], format!("rec_{}", i - out.len() + 1)),
+        };
+        let mut recs = Vec::new();
+        for i in 0..hint.recs.len() {
+            let at = hint.recs.iter().position(|r| name_eq(&r.name, &rec(i)));
+            recs.push(hint.recs.swap_remove(at.ok_or("other recursors than those of the block")?));
+        }
+        hint.recs = recs;
         let names = names.chain(hint.recs.iter().map(|r| r.name.clone())).collect();
         let decl =
             Decl::Induct(self.names(first, "levelParams")?, field(first, "numParams")?, out, field(first, "isUnsafe")?);
@@ -150,6 +160,12 @@ impl Reader {
 
 /// The declarations of an export, in its order.
 pub fn read(input: impl BufRead) -> Result<Vec<Exported>, Error> {
+    Ok(read_with_meta(input)?.1)
+}
+
+/// What the export says of the exporter and of Lean, and its declarations, in its order.
+pub fn read_with_meta(input: impl BufRead) -> Result<(Value, Vec<Exported>), Error> {
+    let mut meta = Value::Null;
     let mut r = Reader { names: vec![Name::Anonymous], levels: vec![Level::Zero], ..Reader::default() };
     let mut out = Vec::new();
     let mut quot = Vec::new();
@@ -159,6 +175,12 @@ pub fn read(input: impl BufRead) -> Result<Vec<Exported>, Error> {
             continue;
         }
         let v: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
+        // Each line has the number that a reader who counts gives it.
+        for (k, next) in [("in", r.names.len()), ("il", r.levels.len()), ("ie", r.exprs.len())] {
+            if v.get(k).is_some_and(|i| *i != next) {
+                return Err(format!("not number {next}: {line}"));
+            }
+        }
         if v.get("ie").is_some() {
             r.add_expr(&v)?;
             continue;
@@ -172,7 +194,10 @@ pub fn read(input: impl BufRead) -> Result<Vec<Exported>, Error> {
             Ok((Box::new(r.level(a)?), Box::new(r.level(b)?)))
         };
         let decl = match kind.as_str() {
-            "meta" => continue,
+            "meta" => {
+                meta = x.clone();
+                continue;
+            }
             "str" => {
                 let n = Name::Str(Box::new(r.field_name(x, "pre")?), field::<String>(x, "str")?.into_bytes());
                 r.names.push(n);
@@ -239,5 +264,5 @@ pub fn read(input: impl BufRead) -> Result<Vec<Exported>, Error> {
         };
         out.push(Exported { names: names(&decl), decl, hint: None });
     }
-    Ok(out)
+    Ok((meta, out))
 }

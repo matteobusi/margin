@@ -45,10 +45,38 @@ which its checks do not read, and a reader sees `x0`, `x1`, …
 ## Not trusted
 
 - `prover/`, `zkvm/host/` and `zkvm/prove/`: they propose the input of a run. A wrong input is refused.
+  (But whoever signs the lists trusts `prover/` for the environment root: see "The trust lists".)
 - What a run reads that CE does not hold (`Hint`: recursors, counts, types of `Quot`): nanoda
   derives it again and compares.
 - `postcard`, which carries inputs and leaves: the core encodes again all that it hashes. A
   wrong value is one that somebody could have sent.
+
+## The trust lists
+
+`lists/` makes them (A6). It keeps one file for each entry, in a directory `DIR` with `images/`,
+`envs/` and `policy.json` (the default policy):
+
+```sh
+margin-lists env EXPORT --lean LEAN --rebuild TEXT [--lake-manifest FILE]   > DIR/envs/NAME.json
+margin-lists image GUEST --release NAME --since INSTANT --docker DIGEST     > DIR/images/NAME.json
+margin-lists make DIR --sequence N --not-after INSTANT                      # checkers, envs, manifest
+margin-lists sign DIR --key PRIVATE.pem --public LIST-KEY.json              # manifest.sig.json
+```
+
+`env` gives an entry only if:
+
+- Lean's kernel accepts every declaration again, from the bytes of the export, in a new process
+  that starts from an empty environment;
+- for each declaration, the names and the axioms that `lists/Check.lean` finds there are those that
+  the environment root commits. That program is the second tool: it shares no code with the first;
+- the names are unique, `Ax` and the names that kernels expand literals into are defined, and no
+  declaration is `unsafe` or `partial`;
+- our nanoda accepts each nested block with exactly these names. `make` refuses an image whose
+  kernel was not tested so on each listed environment.
+
+**The entries are right only if the exporter ran on a clean build, and the guest is the
+reproducible build of the commit.** The tool cannot see that: whoever signs must. It also trusts
+`prover/src/export.rs` to read each term as Lean does.
 
 ## Limits
 
@@ -64,6 +92,7 @@ which its checks do not read, and a reader sees `x0`, `x1`, …
 
 ```sh
 cargo test --release                   # natively: nanoda, hashes, signatures, lists
+LEAN=… cargo test --release -p margin-lists -- --ignored   # against Lean 4.36.0's kernel
 cd zkvm && cargo test --release        # the guest in the zkVM's executor (needs `rzup install`)
 cd zkvm && cargo test --release -p margin-host --test proof versions_agree -- --ignored    # a short proof (minutes)
 cd zkvm && cargo test --release -p margin-host --test proof prove_and_verify -- --ignored  # a proof, and the verifier on it

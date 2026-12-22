@@ -155,6 +155,17 @@ impl Env {
         H::hash_env_root(t.decls, t.decl_count, t.names, t.name_count)
     }
 
+    /// The declarations, in the export's order, with their hints.
+    pub fn decls(&self) -> &[(It, Option<Hint>)] {
+        &self.decls
+    }
+
+    /// The declaration of `n` and all that it needs, for a kernel; with their hints.
+    pub fn context(&self, n: &Name) -> (Vec<It>, Vec<Hint>) {
+        let (items, hints): (Vec<_>, Vec<_>) = self.open([n.clone()]).into_iter().map(|(x, _, h)| (x, h)).unzip();
+        (items, hints.into_iter().flatten().collect())
+    }
+
     pub fn defines(&self, n: &Name) -> bool {
         self.defined.contains_key(&bytes(n))
     }

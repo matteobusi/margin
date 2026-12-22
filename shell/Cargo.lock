@@ -846,6 +846,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "margin-lists"
+version = "0.1.0"
+dependencies = [
+ "margin-core",
+ "margin-nanoda",
+ "margin-prover",
+ "margin-run",
+ "margin-verifier",
+ "risc0-zkvm",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "margin-nanoda"
 version = "0.1.0"
 dependencies = [
