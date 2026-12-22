@@ -1347,7 +1347,7 @@ the exceptions:
 | the limit of `2^32` interface leaves | not in the model: a format limit (the leaf index is a `u32`) |
 | checks against `env_root` (`envOpened`, `fresh`, `coneEnv`) | the guest cannot know if `env_root` is a correct environment. In the model, these checks tell something only if it is (`Params.GoodEnv`). A receipt with a different root claims nothing (`claims`), and `envListed` refuses it |
 | the order of `uses` | a parameter of layer 2 (`Params.arrange`). Layer 4 checks that `uses` is strictly sorted |
-| `note` | not in layer 2: the model's `Journal` has no `note`. Thus P3 in the model says nothing about `note`. Only the formats put `note` in the approved `journal_hash` |
+| `note` | not in layer 2: the model's `Journal` has no `note`. Thus P3, P6 and P7 in the model say nothing about `note`. It is public: an owner must not write a secret in it. Only the formats put `note` in the approved `journal_hash` |
 | the names that a kernel adds (K6, and A6 for nested blocks) | by construction: the guest and the kernels use the same `names` (in the model, this is a part of A7). The model cannot show an attack on this |
 | A7: the context satisfies K1–K5 | the model's A7 (`KernelsSound`) has K1, K3 and K4 as hypotheses. It does not have the safety of the context (K4) or the faithful openings (K2). Thus the model asks a little more of a kernel. For Margin, the guest guarantees K2 and K4 (`envOpened`, `openedOnRoot`) |
 | A6: a declaration leaf commits the exact `ax(d)` | not in the model: no proof uses it. The model does not say that a shown axiom set is the correct one |
