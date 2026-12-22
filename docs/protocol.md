@@ -272,6 +272,12 @@ The protocol fixes only the requirements for CE. These are `DeclForm` in
 `Formats/Hash.lean`, with its laws:
 
 - The encodings of names and declarations read back in one way only.
+- A term is a table of nodes. Each different subterm is one node, and a node names its
+  children by their places. Children come before their parents. The nodes strictly
+  increase: by height, then by their bytes. Each node but the last is a child. Thus a
+  term has one table only. The statement and the body have separate tables. The guest
+  refuses other tables.
+- A term has no names of bound variables and no binder kinds.
 - CE holds all that a kernel checks, in the form that a kernel receives it. CE holds
   no recursors, because kernels make them.
 - CE has a statement form for `header(d)`. The key, the universe parameters, the type
@@ -933,6 +939,11 @@ With `--recheck`, the verifier still trusts:
 The list key signs the verifier release. Thus, if the list key is stolen, `--recheck`
 gives protection only with a verifier release from before the theft, or with a
 verifier built from source at a commit that the operator examined.
+
+**How the verifier shows terms.** CE has no names of bound variables. The verifier
+shows them as `x0`, `x1`, … It must show each term whole. If a term is too long, the
+verifier can write each repeated part one time, with a name. It must show which
+variables a part mentions at each place that uses the part.
 
 **How the verifier shows names.** A verifier reads a name as the declaration that
 defines it. This is a declaration of the environment, or the published leaf whose
