@@ -41,7 +41,8 @@ which its checks do not read, and a reader sees `x0`, `x1`, …
 ## Limits
 
 - CE is a draft, and so are the `postcard` files. No receipt made now stays valid.
-- The verifier shows at most 20,000 characters of a term, and says so when it cuts one.
+- The verifier shows every term whole. One that is long because it repeats its parts is shown with
+  the parts written once, under names.
 - One kernel, nanoda. `--recheck` and the pins' build are not here.
 - The environment is opened with theorems as statements. A proof that unfolds a theorem
   of the environment is refused by nanoda.
