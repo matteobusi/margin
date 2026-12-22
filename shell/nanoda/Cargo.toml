@@ -2,7 +2,7 @@
 name = "margin-nanoda"
 version = "0.1.0"
 edition = "2021"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 description = "nanoda_lib as a kernel of margin-core."
 
 [dependencies]
