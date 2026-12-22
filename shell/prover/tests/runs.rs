@@ -50,6 +50,22 @@ fn sorry_is_refused() {
     assert_eq!(go(bad.run, &[]).unwrap_err(), "AxiomsOK");
 }
 
+/// What the formats want and the core does not check.
+#[test]
+fn formats() {
+    let (env, own) = demo();
+    let good = || build(job(&env, pick(&own, &["double"]), &[], &["double"])).unwrap().run;
+    let refused = |change: fn(&mut RunInput), why: &str| {
+        let mut r = good();
+        change(&mut r);
+        assert!(go(r, &[]).unwrap_err().contains(why));
+    };
+    go(good(), &[]).unwrap();
+    refused(|r| r.journal.note = vec![0xff], "UTF-8");
+    refused(|r| r.journal.kernels.push(margin_nanoda::id()), "kernels are not sorted");
+    refused(|r| r.input.items[0].axioms = vec![name("b"), name("a")], "axioms are not sorted");
+}
+
 /// Ann's module has `double`; Bob's development builds on it.
 #[test]
 fn two_owners() {

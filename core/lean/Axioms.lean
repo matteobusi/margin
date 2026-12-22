@@ -14,3 +14,11 @@ open MarginCore
 #print axioms real_correct
 #print axioms real
 #print axioms real_shown_true
+#print axioms real_soundness
+#print axioms real_truth
+#print axioms real_approval
+#print axioms real_attribution
+#print axioms real_completeness
+#print axioms real_zero_knowledge
+#print axioms real_hiding
+#print axioms real_composition

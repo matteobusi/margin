@@ -73,14 +73,16 @@ theorem core_fills (C : Correct H W)
 variable {B : Bundle Strand}
 
 /-- **What the core gives a reader**: if `verifier::verify` accepts a received receipt,
-shown `leaves`, the statements shown are true, read as a reader reads them. -/
+shown `leaves`, the statements shown are true, read as a reader reads them. (Layer 1's truth,
+for the refinement `core`.) -/
 theorem core_shown_true (C : Correct H W) (hE : Execution (coreGuest H W Good) Good KP Ap B)
     {h : S} {now : Aeneas.Std.U64} {l : margin_core.data.TrustLists D K} {d : D}
     {j : margin_core.data.Journal D K M} {leaves : Aeneas.Std.Slice (margin_core.data.Item N T)}
     {sigs : Msg} (received : Received B sigs (W.image d) (W.journal j)) (hs : Says H W h sigs)
     (hacc : margin_core.verifier.verify H h v now l d j leaves = .ok (.Ok ())) :
     ShownTrue (setting H W Good KP Ap v) (W.journal j) (leaves.val.map itemEntry) :=
-  shown_true (setting H W Good KP Ap v) (hE.mono (g := RunInput.read H W) fun _ _ _ _ h ↦ run_read C h)
-    received (verify_holds C hs hacc)
+  refinement_shown_true (setting H W Good KP Ap v) (core C) (fun _ ↦ rfl) (fun _ ↦ rfl) hE
+    (a := ⟨now, l⟩) received (fun _ ↦ ⟨h, d, j, leaves, hs, hacc, rfl, rfl, rfl⟩)
+    fun c _ ↦ verify_holds C hs hacc c
 
 end MarginCore

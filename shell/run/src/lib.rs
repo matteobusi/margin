@@ -97,12 +97,16 @@ fn strictly_sorted<T>(l: &[T], bytes: impl Fn(&T) -> Vec<u8>) -> bool {
 /// `verified` says whether a receipt of an image with these journal bytes was verified.
 pub fn run(x: RunInput, verified: impl Fn(&Digest, &[u8]) -> bool) -> Result<Vec<u8>, String> {
     let RunInput { journal, input, hints, approvals } = x;
-    // The core reads `kernels` and `ax(d)` as sets; the formats want them sorted.
+    // What the formats want and the core does not check: it reads `kernels` and `ax(d)` as
+    // sets, and text as bytes. (nanoda's adapter refuses names that are not UTF-8.)
     if !strictly_sorted(&journal.kernels, encoded) {
         return Err("kernels are not sorted".into());
     }
     if !input.items.iter().all(|x| strictly_sorted(&x.axioms, encoded_name)) {
         return Err("axioms are not sorted".into());
+    }
+    if std::str::from_utf8(&journal.module).is_err() || std::str::from_utf8(&journal.note).is_err() {
+        return Err("the module's name or the note is not UTF-8".into());
     }
     HINTS.set(hints);
     let host = Real { outside: Guest { approvals: &approvals, verified } };

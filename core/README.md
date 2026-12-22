@@ -16,8 +16,13 @@ signatures. `../shell` has that code.
 `real` (`lean/MarginCore/Real/Refinement.lean`): this code, with its real declarations, bytes
 and hash inputs, is a `Refinement` of layer 1 of the model. So the model's P1–P8 (soundness,
 truth, approval, attribution, completeness, zero knowledge, hiding, composition) hold for it,
-for every execution, attacker included. `real_shown_true` is what a reader gets: if `verify`
-accepts, the statements shown are true.
+for every execution, attacker included.
+
+`lean/MarginCore/Real/Properties.lean` states each one for the Rust functions. They are
+**results of the refinement**: P1–P7 are layer 1's theorems applied to `real`, with no further
+proof about the code; P8 is layer 1's theorem about any guest. `real_shown_true` is what a reader
+gets: if `verify` accepts, the statements shown are true. It is P2 for `real`, with Margin's
+assumptions A6–A8.
 
 It is proved in two steps. `core`: `check` and `verify` refine layer 1 with any host that is
 `Correct`. `real_correct`: the real host is, if SHA-256 has no collision among the inputs hashed.
@@ -27,11 +32,12 @@ It is proved in two steps. `core`: `check` and `verify` refine layer 1 with any 
 1. Layer 1 of the model, and `margin_fills` (`../model/README.md`, "How to check it").
 2. `lean/MarginCore/Real/Refinement.lean`: `Assumed`, `realGuest`, `RealAccepts` and `real`.
    They call the Rust functions by name.
-3. `lean/MarginCore/Real/Host.lean`: `Hashes` and `OutsideSays`, all that is assumed of the
+3. `lean/MarginCore/Real/Properties.lean`: P1–P8, as statements about the Rust code.
+4. `lean/MarginCore/Real/Host.lean`: `Hashes` and `OutsideSays`, all that is assumed of the
    code outside the crate.
-4. `lean/MarginCore/Refinement.lean`: `core_fills`, which says what the words of layer 1 mean
+5. `lean/MarginCore/Refinement.lean`: `core_fills`, which says what the words of layer 1 mean
    here.
-5. The output of `cd lean && lake env lean Axioms.lean`: only Lean's standard axioms.
+6. The output of `cd lean && lake env lean Axioms.lean`: only Lean's standard axioms.
 
 The Rust code need not be read to believe the guarantees; nor `Proofs/`, nor
 `Extracted.lean` (Aeneas's output).

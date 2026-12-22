@@ -221,24 +221,37 @@ def ShownTrue (X : Setting σ) (J : Journal) (shown : List (Entry σ)) : Prop :=
 
 variable {B : Bundle Strand}
 
-/-- **What soundness gives a reader**, for an image that runs at least the needed checks
-and a verifier that runs at least the needed ones: if a verifier accepts, the shown
-statements are true. Layer 1's soundness says each was checked by every kernel the
-journal lists; the policy makes one of them sound (A7, `kernels_sound`); the base is
-true (A6, `envBase_true`); so layer 1's truth (`Refinement.truth`) applies. -/
+/-- **What a refinement gives a reader.** Let `R` be any refinement of layer 1 with Margin's
+kernels and base: this layer's, or a lower one's. If its verifier accepts, and the needed
+checks hold, then the shown statements are true. This is layer 1's truth
+(`Refinement.truth`) for `R`: the policy makes one kernel sound (A7, `kernels_sound`), and the
+base is true (A6, `envBase_true`). -/
+theorem refinement_shown_true (X : Setting σ) {I A : Type} {G : Guest I}
+    (R : TrustedLists X.KP X.Ap X.Good X.GoodEnv X.V → Refinement G X.Good X.KP X.Ap (kernels X.P) A)
+    (hkernels : ∀ l, (R l).kernels = Journal.kernels)
+    (hbase : ∀ l, (R l).base = fun J ↦ envBase X.P J.env)
+    (hE : Execution G X.Good X.KP X.Ap B) {a : A} {L : TrustLists} {sigs : Msg} {i : Image}
+    {J : Journal} {shown : List (Entry σ)} (received : Received B sigs i J)
+    (hacc : ∀ l, (R l).Accepts a (shownStmts X.P J.env shown) sigs i J)
+    (hchecks : ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown) : ShownTrue X J shown := by
+  intro S Sound A e he
+  obtain ⟨c, hc, hcs⟩ := A.sound_policy
+  obtain ⟨k, hkc, hk⟩ := hchecks .policy (by decide) c hc
+  have hge := accepts_goodEnv A.lists (received_authentic hE received) hchecks
+  have htrue := (R A.lists).truth hE received (hacc A.lists)
+    ⟨k, hkernels A.lists ▸ hk, kernels_sound A.meaning_local A.envs_correct A.kernels_sound hge (hcs k hkc)⟩
+    (hbase A.lists ▸ fun _ ↦ envBase_true A.meaning_local A.envs_correct hge)
+  exact shown_holds A.meaning_local A.envs_correct.closed hge
+    (htrue _ (List.mem_map_of_mem he) rfl)
+
+/-- For an image that runs at least the needed checks and a verifier that runs at least the
+needed ones. -/
 theorem shown_true_needed (X : Setting σ)
     (hE : Execution (guestWith X.P X.Good Check.Needed) X.Good X.KP X.Ap B) {L : TrustLists}
     {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)} (received : Received B sigs i J)
-    (hacc : ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown) : ShownTrue X J shown := by
-  intro S Sound A e he
-  obtain ⟨c, hc, hcs⟩ := A.sound_policy
-  obtain ⟨k, hkc, hk⟩ := hacc .policy (by decide) c hc
-  have hge := accepts_goodEnv A.lists (received_authentic hE received) hacc
-  have htrue := (marginNeeded X A.lists).truth hE received ⟨shown, rfl, hacc⟩
-    ⟨k, hk, kernels_sound A.meaning_local A.envs_correct A.kernels_sound hge (hcs k hkc)⟩
-    (fun _ ↦ envBase_true A.meaning_local A.envs_correct hge)
-  exact shown_holds A.meaning_local A.envs_correct.closed hge
-    (htrue _ (List.mem_map_of_mem he) rfl)
+    (hacc : ∀ c : VCheck, c.Needed → c.holds X.P X.V L sigs i J shown) : ShownTrue X J shown :=
+  refinement_shown_true X (marginNeeded X) (fun _ ↦ rfl) (fun _ ↦ rfl) hE received
+    (fun _ ↦ ⟨shown, rfl, hacc⟩) hacc
 
 /-- **What soundness gives a reader**: if a verifier accepts, the shown statements are
 true. -/
@@ -246,8 +259,7 @@ theorem shown_true (X : Setting σ) (hE : Execution (guest X.P X.Good) X.Good X.
     {L : TrustLists} {sigs : Msg} {i : Image} {J : Journal} {shown : List (Entry σ)}
     (received : Received B sigs i J) (hacc : VAccepts X.P X.V L sigs i J shown) :
     ShownTrue X J shown :=
-  shown_true_needed X (hE.mono (g := id) fun _ _ _ _ (h : (guest X.P X.Good).Run _ _ _ _) ↦
-      ⟨h.1, fun hi ↦ ⟨(h.2 hi).1, fun c _ ↦ (h.2 hi).2 c trivial⟩⟩)
-    received fun c _ ↦ hacc c
+  refinement_shown_true X (margin X) (fun _ ↦ rfl) (fun _ ↦ rfl) hE received
+    (fun _ ↦ ⟨shown, rfl, hacc⟩) fun c _ ↦ hacc c
 
 end MarginModel

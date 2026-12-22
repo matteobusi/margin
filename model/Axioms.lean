@@ -28,6 +28,7 @@ open MarginModel
 #print axioms MarginModel.kernels_sound
 #print axioms MarginModel.envBase_true
 #print axioms MarginModel.checked_true
+#print axioms MarginModel.refinement_shown_true
 #print axioms MarginModel.shown_true
 #print axioms Algorithms.implementation
 -- The rest: steps, design checks, sanity, formats, links

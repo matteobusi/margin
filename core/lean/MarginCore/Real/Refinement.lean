@@ -3,7 +3,7 @@
 
 **The end of the chain.** `real` is layer 1's `Refinement` for the Rust code with its real
 host (`core/src/real.rs`): the declarations, the bytes and the hash inputs are the real
-ones. So P1–P8 hold for it: they are `(real A …).soundness`, and so on.
+ones. So P1–P8 hold for it: `Real/Properties.lean` states each one.
 
 What it assumes of the code outside the crate is `Outside`:
 
@@ -111,18 +111,5 @@ def real {Good : Image → Prop} {KP : Principal → Prop} {Ap : Principal → M
       subst hi hJ
       obtain ⟨leaves, hv, hc⟩ := admit_verifies A.correct hG (realGuest_run A hr) hge ha
       exact ⟨h, d, j, leaves, hs, hv, rfl, rfl, hc⟩)
-
-/-- **What the real code gives a reader**: if `verifier::verify` accepts a received
-receipt, shown `leaves`, the statements shown are true, read as a reader reads them. -/
-theorem real_shown_true {Good : Image → Prop} {KP : Principal → Prop} {Ap : Principal → Msg → Prop}
-    {B : Bundle Strand} (hE : Execution (realGuest A Good) Good KP Ap B) {h : S} {now : Std.U64}
-    {l : data.TrustLists D32 KId} {d : D32} {j : Jr} {leaves : Slice (data.Item ce.Name ce.Decl)}
-    {sigs : Msg} (received : Received B sigs (A.ideal.image d) (A.ideal.journal j))
-    (hs : OutsideSays A.outside A.sha A.inputs A.ideal h sigs)
-    (hacc : verifier.verify (realHost A.outside) ⟨h⟩ v now l d j leaves = ok (.Ok ())) :
-    ShownTrue (setting (realHost A.outside) A.ideal Good KP Ap v) (A.ideal.journal j)
-      (leaves.val.map itemEntry) :=
-  core_shown_true A.correct (hE.mono (g := id) fun _ _ _ _ h ↦ realGuest_run A h) received
-    (A.says hs) hacc
 
 end MarginCore
