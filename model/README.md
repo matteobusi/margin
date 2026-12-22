@@ -1,7 +1,6 @@
 # Margin protocol model
 
-A machine-checked model of Margin's protocol (`docs/protocol.md` on branch
-`design/protocol`; the copy on this branch is an older draft), in Lean, on top of
+A machine-checked model of Margin's protocol (`../docs/protocol.md`), in Lean, on top of
 [StrandsLean](https://github.com/matteobusi/strandslean).
 
 ## What is proved
