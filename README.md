@@ -4,6 +4,15 @@
 >
 > Status: **pre-alpha**. The checker is not formally verified.
 
+> [!WARNING]
+> **Known flaw in v0.0.9 and earlier: do not rely on their receipts.** A malicious prover can
+> leave out a definition that an environment definition uses, and declare another one with the
+> same name. For example, a private `Real.pi` can take the place of the one that `Real.sin` uses.
+> The kernel then checks a statement that means something else than it seems to, so a receipt can
+> show a false statement as proved. The receipt does not show that this was done. No release has
+> a fix yet. The new design ([`phase2/core`](https://github.com/matteobusi/margin/tree/phase2/core))
+> excludes this.
+
 Prove that a Lean 4 kernel accepts your proof, without showing the proof.
 
 You run one script in your Lean project. It type-checks your theorems inside the RISC Zero
