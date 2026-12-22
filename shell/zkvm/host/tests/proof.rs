@@ -1,8 +1,8 @@
 //! From Lean's export to an accepted receipt: prove, then verify with signed lists; and what
-//! the verifier refuses. Slow: `cargo test --release -- --ignored`.
+//! the verifier refuses. See `../../README.md`.
 //!
 //! The files of the receipt go to `target/demo`, for `margin-verify` to read.
-use margin_host::{image, prove};
+use margin_host::{image, prove, prove_tiny};
 use margin_prover::{build, export::read, name, show, Env, Job};
 use margin_run::sha256;
 use margin_verifier::lists::{read_lists, read_policy, Extra, ListFiles};
@@ -57,6 +57,15 @@ fn policy_json() -> String {
         hex(&k.patches),
         hex(&k.config)
     )
+}
+
+/// The short proof: run it before a long one.
+#[test]
+#[ignore = "makes a proof"]
+fn versions_agree() {
+    let r = prove_tiny().unwrap();
+    r.verify(margin_guest_methods::MARGIN_TINY_ID).unwrap();
+    assert!(r.verify(image()).is_err());
 }
 
 #[test]

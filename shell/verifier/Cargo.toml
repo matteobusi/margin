@@ -12,5 +12,10 @@ margin-run = { path = "../run" }
 postcard = { version = "1", default-features = false, features = ["alloc"] }
 # disable-dev-mode: a receipt without a proof never verifies, whatever the environment says.
 risc0-zkvm = { version = "=3.1.0", default-features = false, features = ["std", "disable-dev-mode"] }
+# The circuits set the verifier's parameters, and `risc0-zkvm` does not fix their versions.
+risc0-circuit-keccak = { version = "=4.1.0", default-features = false }
+risc0-circuit-recursion = { version = "=4.1.0", default-features = false }
+risc0-circuit-rv32im = { version = "=4.1.0", default-features = false }
+risc0-groth16 = { version = "=3.0.6", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

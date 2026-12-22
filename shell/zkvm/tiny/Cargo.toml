@@ -1,0 +1,11 @@
+# A guest that does nothing, for a short proof: see `versions_agree` in `../host/tests/proof.rs`.
+[package]
+name = "margin-tiny"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+
+[workspace]
+
+[dependencies]
+risc0-zkvm = { version = "=3.1.0", default-features = false, features = ["std"] }

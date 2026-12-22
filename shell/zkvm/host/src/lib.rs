@@ -1,5 +1,5 @@
 //! Runs and proves the guest. Nothing here is trusted.
-use margin_guest_methods::{MARGIN_GUEST_ELF, MARGIN_GUEST_ID};
+use margin_guest_methods::{MARGIN_GUEST_ELF, MARGIN_GUEST_ID, MARGIN_TINY_ELF};
 use margin_run::RunInput;
 use risc0_zkvm::{default_executor, default_prover, ExecutorEnv, ProverOpts, Receipt};
 
@@ -28,5 +28,13 @@ pub fn execute(input: &RunInput, deps: &[Receipt]) -> Result<(Vec<u8>, u64), Str
 /// Prove a run, given the receipts of its dependencies: a succinct receipt.
 pub fn prove(input: &RunInput, deps: &[Receipt]) -> Result<Receipt, String> {
     let p = default_prover().prove_with_opts(env(input, deps)?, MARGIN_GUEST_ELF, &ProverOpts::succinct());
+    Ok(p.map_err(|e| format!("{e:#}"))?.receipt)
+}
+
+/// Prove `tiny`, a guest that does nothing. This shows that the library and `r0vm` agree on the
+/// verifier's parameters: a proof with other versions fails only at its end.
+pub fn prove_tiny() -> Result<Receipt, String> {
+    let env = ExecutorEnv::builder().build().map_err(|e| e.to_string())?;
+    let p = default_prover().prove_with_opts(env, MARGIN_TINY_ELF, &ProverOpts::succinct());
     Ok(p.map_err(|e| format!("{e:#}"))?.receipt)
 }

@@ -45,5 +45,11 @@ Also trusted: `verifier/src/show.rs` (what a reader sees), the Rust compiler, RI
 ```sh
 cargo test --release                   # natively: nanoda, hashes, signatures, lists
 cd zkvm && cargo test --release        # the guest in the zkVM's executor (needs `rzup install`)
-cd zkvm && cargo test --release -- --ignored   # a proof, and the verifier on its receipt (slow)
+cd zkvm && cargo test --release -p margin-host --test proof versions_agree -- --ignored    # a short proof (minutes)
+cd zkvm && cargo test --release -p margin-host --test proof prove_and_verify -- --ignored  # a proof, and the verifier on it
 ```
+
+Run `versions_agree` on each new machine before a long proof: the library and `r0vm` must have
+the same circuits, and a proof shows a difference only at its end. (So the circuits' crates are pinned
+too.) `prove_and_verify` took 7 hours on a laptop with 8 threads, with other circuit versions; its
+receipt was refused for that. **It has not passed yet.**
