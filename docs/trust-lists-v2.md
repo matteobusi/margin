@@ -169,6 +169,8 @@ shipped with a release.
   rebuilds from the export; for a block, the union over `names(d)`). Every set must equal
   the one its declaration leaf commits. If one differs, the environment is not listed.
   Pinning and `--recheck` do not need the second tool: they rely on the accepted envbuild.
+  In the code: envbuild is `margin-lists` (`shell/lists`), and the second tool is its
+  `Check.lean`, which also compares `names(d)`.
 - **Nested blocks (A6).** Before signing a list, Margin checks, for every pair of a
   listed image and a listed environment of the same format version, that each kernel of
   the image adds, for every nested inductive block of the environment, exactly the
