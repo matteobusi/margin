@@ -11,8 +11,9 @@ pub fn image() -> [u8; 32] {
 fn env(input: &RunInput, deps: &[Receipt]) -> Result<ExecutorEnv<'static>, String> {
     let bytes = postcard::to_allocvec(input).map_err(|e| e.to_string())?;
     let mut env = ExecutorEnv::builder();
-    // Segments of 2^19 cycles: a proof then needs less memory.
-    env.segment_limit_po2(19).write_slice(&[bytes.len() as u32]).write_slice(&bytes);
+    // Segments of 2^19 cycles: a proof then needs less memory. A GPU is faster with more.
+    let po2 = std::env::var("MARGIN_SEGMENT_PO2").ok().and_then(|v| v.parse().ok()).unwrap_or(19);
+    env.segment_limit_po2(po2).write_slice(&[bytes.len() as u32]).write_slice(&bytes);
     for d in deps {
         env.add_assumption(d.clone());
     }

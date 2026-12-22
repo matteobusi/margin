@@ -12,6 +12,3 @@ margin-run = { path = "../run" }
 num-bigint = "0.5.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-
-[dev-dependencies]
-postcard = { version = "1", default-features = false, features = ["alloc"] }

@@ -5,6 +5,10 @@ edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Runs and proves the guest. Not trusted."
 
+[features]
+# Proves in this process, on an NVIDIA GPU. To build, it needs the CUDA toolkit (`nvcc`).
+cuda = ["risc0-zkvm/cuda"]
+
 [dependencies]
 margin-guest-methods = { path = "../methods" }
 margin-run = { path = "../../run" }

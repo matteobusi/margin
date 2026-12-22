@@ -865,7 +865,6 @@ dependencies = [
  "margin-nanoda",
  "margin-run",
  "num-bigint 0.5.1",
- "postcard",
  "serde",
  "serde_json",
 ]

@@ -49,7 +49,24 @@ cd zkvm && cargo test --release -p margin-host --test proof versions_agree -- --
 cd zkvm && cargo test --release -p margin-host --test proof prove_and_verify -- --ignored  # a proof, and the verifier on it
 ```
 
-Run `versions_agree` on each new machine before a long proof: the library and `r0vm` must have
-the same circuits, and a proof shows a difference only at its end. (So the circuits' crates are pinned
-too.) `prove_and_verify` took 7 hours on a laptop with 8 threads, with other circuit versions; its
-receipt was refused for that. **It has not passed yet.**
+Run `versions_agree` on each new machine before a long proof: the library and the prover must have
+the same circuits, and a proof shows a difference only at its end. (So the circuits' crates are
+pinned too.)
+
+`prove_and_verify` passes: from Lean's export to a receipt that the verifier accepts, and altered
+receipts, leaves and lists that it refuses. The demo is 20 million cycles; the receipt is 224 kB.
+It took 33 seconds on an RTX 4090 (24 GB), after a build of 23 minutes; a CPU with 8 threads needs
+about 7 hours. The files go to `zkvm/target/demo`, for `margin-verify`:
+
+```sh
+D=zkvm/target/demo
+cargo run --release --bin margin-verify -- $D/config.json $D/receipt.bin $D/published.bin --lists $D
+```
+
+**On a GPU** (needs `nvcc`, CUDA 12): add `--features cuda`, and set `MARGIN_SEGMENT_PO2=21`.
+
+**The same image ID everywhere.** The guest holds paths of the machine that built it, so its image
+ID depends on the machine. `MARGIN_REPRODUCIBLE=1 cargo build --release -p margin-guest-methods`
+builds it in RISC Zero's pinned Docker image instead. To use guests built so on another machine, put
+`margin-guest.bin` and `margin-tiny.bin` in a directory, and set `MARGIN_PREBUILT` to it. A machine
+that proves is not trusted: check its receipt against an image ID that you built.
