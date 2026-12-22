@@ -74,9 +74,15 @@ the same circuits, and a proof shows a difference only at its end. (So the circu
 pinned too.)
 
 `prove_and_verify` passes: from Lean's export to a receipt that the verifier accepts, and altered
-receipts, leaves and lists that it refuses. The demo is 18 million cycles; its receipt is 224 kB. On an
-NVIDIA L4 (24 GB) the test took 64 seconds, after a build of 28 minutes; a CPU with 8 threads needs about
-7 hours. **[`demo/`](demo/README.md) has this receipt, and how to check it.** A new one goes to
+receipts, leaves and lists that it refuses. Its receipt is 224 kB. A CPU
+with 8 threads needs about 7 hours for it. On an NVIDIA RTX 4090, after a build of 17 minutes:
+
+| Run | Declarations of the environment | Cycles | Proof |
+|---|---|---|---|
+| the demo | 23 | 18 million | 23 s |
+| Mathlib's `irrational_sqrt_two` | 1,160 | 648 million | 15 minutes |
+
+**[`demo/`](demo/README.md) has this receipt, and how to check it.** A new one goes to
 `zkvm/target/demo`.
 
 **On a GPU** (needs `nvcc`, CUDA 12): add `--features cuda`, and set `MARGIN_SEGMENT_PO2=21`.

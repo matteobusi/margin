@@ -23,10 +23,18 @@ are good. They come from the prover, so this check alone is not enough.
 
 ## Full check
 
-Compute them yourself from the sources **of commit `8cd0679`** (`git checkout 8cd0679`): the program
-of a later commit can differ, and then it has another image ID. This needs Docker and
+Compute them yourself from the sources **of the commit that made this receipt**: the program of a
+later commit can differ, and then it has another image ID. To go there, in the top directory:
+
+```sh
+git checkout $(git log -1 --format=%H -- shell/demo/receipt.bin)
+```
+
+This needs Docker and
 [`rzup install`](https://dev.risczero.com/api/zkvm/install), and it is slow: the build of the guest
 took 64 minutes on a laptop.
+
+Then, in `shell/`:
 
 ```sh
 cd zkvm
