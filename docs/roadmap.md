@@ -1,5 +1,9 @@
 # Roadmap to a production Margin
 
+> **Partly legacy.** Parts of this document describe the legacy implementation
+> (`assumed_id`, claims, the legacy `env_root` format). The protocol being designed is in
+> `docs/protocol.md`; where the two differ, `docs/protocol.md` holds.
+
 Status: draft, 2026-12-11. Margin is pre-alpha and unaudited (`docs/security.md`).
 
 A Margin receipt may back a high-stakes claim, so the goal is to shrink the trusted
@@ -34,7 +38,8 @@ small, and the most practical to verify formally.
 ## Phase 0 — Shrink and harden (weeks)
 
 Exit criterion: every trusted component is either byte-identical to upstream or ours and
-covered by adversarial tests; trusted lists are reproduced by a second party.
+covered by adversarial tests; the image IDs and environment roots of the
+trusted lists are reproduced by a second party (`--recheck`).
 
 1. **Stock allocator.** Drop `third_party/risc0-zkvm-platform` and the `[patch.crates-io]`
    entry; use upstream TLSF. Costs about 18% of guest cycles. Same principle as nanoda:
@@ -44,13 +49,15 @@ covered by adversarial tests; trusted lists are reproduced by a second party.
      `zkvm/methods/guest/src/main.rs`, plus dependencies). Document each invariant.
    - `cargo tree` of the guest: remove what the guest does not need; review the remainder
      (`cargo vet` or `cargo crev`); CI fails on any lockfile change without review.
+   - The release build runs `check-frames.py` on the guest: the two largest stack
+     frames are together smaller than the guard zone.
    - CI asserts the release image is built with `disable-dev-mode` and without
      `unsound-skip-typecheck` (the image ID already pins this; add the explicit check).
-3. **Independent rebuilds.** Rebuilders rebuild the guest image ID and each `env_root`
-   from a tag and sign the results; verifiers accept only entries with k-of-n
-   signatures. Start with n = 1 (the maintainer) and raise it as independent rebuilders
-   join; the format and the verifier support k-of-n from the start. Margin defines the
-   format and `crates/verify` checks it; the lists themselves live elsewhere.
+3. **Independent rebuilds.** Anyone can rebuild the guest image ID and each `env_root`
+   from the sources that the verifier release names, and pin the result; `margin verify --recheck` does it
+   for one receipt (`docs/trust-lists-v2.md`, "Pinning and recheck"). The lists are
+   signed by one Margin key; there are no other signers. Margin defines the format and
+   `crates/verify` checks it; the lists themselves live elsewhere.
 4. **Adversarial tests for T1.** A negative suite, each case expected to be rejected:
    - claim whose statement differs from the checked declaration;
    - shadowed and duplicate names, between user, dependency and environment declarations;
@@ -121,6 +128,14 @@ verifier policy accepts.
    where the checked term can differ from the claimed one.
 
 ## Phase 2 — Formal verification of Margin's code (months)
+
+> **State, 2026-12-22.** The spec is the model (`model/`). The new crate `core/` has the checks
+> of the guest and of the verifier, the syntax, the encoders and the hash inputs, proved against
+> it (`MarginCore.real`): items 2.4.1–2.4.4 and 2.4.6, but for the `lean4export` writer, which
+> is not needed with nanoda. `shell/` has the zkVM program, the nanoda adapter (2.4.5: tested,
+> not proved) and the verifier. CI checks the proofs and the translation (2.5). This code
+> replaces the legacy guest when CE is final (terms with sharing) and its cost is measured on
+> large developments.
 
 Exit criterion: a Lean theorem that a valid journal implies the stated guarantee, under
 explicit assumptions on the kernel, hash and proof system; the guest code proved to
@@ -201,7 +216,7 @@ implement the spec.
 | Our guest code, unverified | proved against a Lean spec |
 | One kernel, unverified | k-of-n independent kernels; later lean4lean |
 | Patched allocator | stock upstream |
-| Trust lists from one maintainer | k-of-n independent rebuilds and signatures |
+| Trust lists from one maintainer | the same, plus reproducible rebuilds that anyone can pin (`--recheck`) |
 | RISC Zero, conjectured soundness | same, plus audits and upstream verification |
 | Reading the statement | `margin match`, or importing the journal on the Lean side |
 
@@ -223,7 +238,7 @@ environment, and the reader.
 | Date | Decision |
 |---|---|
 | 2026-12-11 | Upstreams stay pinned; a pin moves only for a soundness or security fix, or a needed change (Phase 0.7). |
-| 2026-12-12 | Two kernels must agree (Phase 1.1). |
+| 2026-12-12 | Two kernels must agree (Phase 1.1). Superseded in part on 2026-12-15: the goal; the default policy is nanoda until con-ron's cost is down. |
 | 2026-12-12 | Rebuilders: one (the maintainer) to start; raise when others join (Phase 0.3). |
 | 2026-12-12 | Soundness fixes: released as soon as possible, with manual approval (Phase 0.7). |
 | 2026-12-12 | Production needs Phases 0, 1, 2 and 4; Phase 3 is deferred. |
@@ -234,3 +249,8 @@ environment, and the reader.
 | 2026-12-14 | Input path: CE stays the committed format; con-ron gets NDJSON from a proved writer (Phase 1.2). |
 | 2026-12-14 | Trust lists format 2; unsigned external lists refused by default (`docs/trust-lists-v2.md`). |
 | 2026-12-14 | The browser verifies only. |
+| 2026-12-15 | Review fixes: cone through dependencies, absence proofs, salted private roots (`docs/protocol.md`). |
+| 2026-12-15 | Kernel IDs gain a `config` hash; environment entries gain `checked_by`, exporter commit and Lake packages; policy gains `env_require`. |
+| 2026-12-15 | Trust lists expire after 90 days (`not_after`); releases carry `min_sequence`. |
+| 2026-12-15 | Next design session: environment receipts (con-ron's cost on large environments). |
+| 2026-12-21 | Phase 2 starts from the protocol model, in a new crate `margin-core` that only checks what the prover proposes; Aeneas is pinned to one release. |

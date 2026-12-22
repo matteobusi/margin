@@ -1,5 +1,9 @@
 # Environments
 
+> **Partly legacy.** Parts of this document describe the legacy implementation
+> (`assumed_id`, claims, the legacy `env_root` format). The protocol being designed is in
+> `docs/protocol.md`; where the two differ, `docs/protocol.md` holds.
+
 An environment is the trusted library your proof builds on, committed to by `env_root`
 (see `spec/env_root.md`). Accepted environments are listed in `web/public/envs.json`.
 
