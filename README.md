@@ -93,4 +93,9 @@ scripts/rename.sh <slug> "Display Name"
 
 ## License
 
-Apache-2.0 OR MIT.
+- Author: Matteo Busi.
+- Copyright: © 2026 Università Ca' Foscari Venezia.
+- License: [MIT](LICENSE).
+
+`third_party/nanoda_lib` is a modified copy of nanoda, by its own authors, under
+[Apache-2.0](third_party/nanoda_lib/LICENSE).
