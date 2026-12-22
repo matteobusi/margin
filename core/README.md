@@ -59,7 +59,8 @@ kernel's "yes" is worth is A7: nothing is assumed of `kernel_accepts`.
 
 Two things are read, not proved in Lean:
 
-- `Assumed.inputs` stands for all that an execution hashed. `keep O inputs` is `O` with a hash
+- `Assumed.inputs` stands for all that an execution hashed: in the runs, in the verifiers, and
+  when the listed environments were built. `keep O inputs` is `O` with a hash
   that fails on other inputs: a run that hashes only `inputs` returns the same with both.
 - Aeneas's arithmetic fails on overflow. So the profile of each program's root crate must have
   `overflow-checks = true`.
