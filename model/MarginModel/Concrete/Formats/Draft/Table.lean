@@ -1,9 +1,9 @@
 /-
 # Formats, draft: terms as tables
 
-`CE.lean` writes a term as a tree, so a subterm used twice is written twice. Here a term is
-a **table**: each distinct subterm once, as a node whose children are indices of earlier
-nodes; the last node is the term itself (the root).
+A term written as a tree writes a subterm used twice twice. Here a term is a **table**: each
+distinct subterm once, as a node whose children are indices of earlier nodes; the last node
+is the term itself (the root). `CE.lean` writes the terms of declarations so.
 
 A term has many tables; exactly one is `Valid`:
 
@@ -24,11 +24,17 @@ valid table is the table of the term it stands for (`table_expand`), so tables t
 for the same term are equal (`valid_unique`); a term's bytes read back in one way only
 (the last `Codec` instance).
 
-Names of bound variables and binder kinds are left out (`Expr.erase`): kernels ignore them.
+The names a term mentions can be read off the nodes of its table (`Table.mem_refs`).
+
+Names of bound variables and binder kinds are left out: kernels ignore them, and Lean's
+exporter does not keep them reliably. The types of names (`N`), universe levels (`L`) and
+literals (`V`) are parameters: those of `CE.lean`, or those of `margin-core`.
 -/
 module
 
-public import MarginModel.Concrete.Formats.Draft.CE
+public import MarginModel.Concrete.Formats.Codec
+public import Mathlib.Data.List.Dedup
+public import Mathlib.Data.List.Induction
 public import Mathlib.Data.List.Sort
 public import Mathlib.Data.List.Lex
 
@@ -39,45 +45,36 @@ namespace MarginModel.Formats.Draft
 /-! ## Nodes and terms -/
 
 /-- One node of a term, with children in `α`: terms in a term, indices in a table. -/
-inductive Node (α : Type) where
-  | bvar : ℕ → Node α
-  | sort : Level → Node α
-  | const : Name → List Level → Node α
-  | app : α → α → Node α
-  | lam : α → α → Node α
-  | forallE : α → α → Node α
-  | letE : α → α → α → (nondep : Bool) → Node α
-  | lit : Literal → Node α
-  | proj : Name → ℕ → α → Node α
+inductive Node (N L V α : Type) where
+  | bvar : ℕ → Node N L V α
+  | sort : L → Node N L V α
+  | const : N → List L → Node N L V α
+  | app : α → α → Node N L V α
+  | lam : α → α → Node N L V α
+  | forallE : α → α → Node N L V α
+  | letE : α → α → α → (nondep : Bool) → Node N L V α
+  | lit : V → Node N L V α
+  | proj : N → ℕ → α → Node N L V α
   deriving DecidableEq, Repr
 
-/-- A term: `Expr` without the names of bound variables and binder kinds. -/
-inductive Term where
-  | mk : Node Term → Term
+/-- A term. -/
+inductive Term (N L V : Type) where
+  | mk : Node N L V (Term N L V) → Term N L V
   deriving Repr
 
-def Expr.erase : Expr → Term
-  | .bvar i => ⟨.bvar i⟩
-  | .sort l => ⟨.sort l⟩
-  | .const n us => ⟨.const n us⟩
-  | .app f a => ⟨.app f.erase a.erase⟩
-  | .lam _ t b _ => ⟨.lam t.erase b.erase⟩
-  | .forallE _ t b _ => ⟨.forallE t.erase b.erase⟩
-  | .letE _ t v b nd => ⟨.letE t.erase v.erase b.erase nd⟩
-  | .lit l => ⟨.lit l⟩
-  | .proj s i e => ⟨.proj s i e.erase⟩
+variable {N L V : Type}
 
 namespace Node
 
 variable {α β γ : Type}
 
-def children : Node α → List α
+def children : Node N L V α → List α
   | .bvar _ | .sort _ | .const _ _ | .lit _ => []
   | .app a b | .lam a b | .forallE a b => [a, b]
   | .letE a b c _ => [a, b, c]
   | .proj _ _ a => [a]
 
-def map (f : α → β) : Node α → Node β
+def map (f : α → β) : Node N L V α → Node N L V β
   | .bvar i => .bvar i
   | .sort l => .sort l
   | .const n us => .const n us
@@ -90,10 +87,25 @@ def map (f : α → β) : Node α → Node β
 
 /-- The height of a node, from its children's: 0 without children, otherwise one more than
 the highest child. -/
-def height (n : Node ℕ) : ℕ := (n.children.map (· + 1)).foldr max 0
+def height (n : Node N L V ℕ) : ℕ := (n.children.map (· + 1)).foldr max 0
 
-/-- A tag (as for `Expr`), then the fields in order. -/
-def enc [Codec α] : Node α → Bytes
+theorem children_map (f : α → β) (n : Node N L V α) : (n.map f).children = n.children.map f := by
+  cases n <;> rfl
+
+theorem map_map (f : α → β) (g : β → γ) (n : Node N L V α) :
+    (n.map f).map g = n.map (g ∘ f) := by cases n <;> rfl
+
+theorem map_congr {f g : α → β} {n : Node N L V α} (h : ∀ c ∈ n.children, f c = g c) :
+    n.map f = n.map g := by cases n <;> simp_all [children, map]
+
+theorem map_id (n : Node N L V α) : n.map id = n := by cases n <;> rfl
+
+theorem map_inj {f g : α → β} {n m : Node N L V α} (h : n.map f = m.map g)
+    (hc : ∀ c ∈ n.children, ∀ d ∈ m.children, f c = g d → c = d) : n = m := by
+  cases n <;> cases m <;> simp_all [children, map]
+
+/-- A tag, then the fields in order. -/
+def enc [Codec N] [Codec L] [Codec V] [Codec α] : Node N L V α → Bytes
   | .bvar i => 0 :: Codec.enc i
   | .sort l => 1 :: Codec.enc l
   | .const n us => 2 :: (Codec.enc n ++ Codec.enc us)
@@ -104,53 +116,38 @@ def enc [Codec α] : Node α → Bytes
   | .lit l => 7 :: Codec.enc l
   | .proj s i a => 8 :: (Codec.enc s ++ Codec.enc i ++ Codec.enc a)
 
-instance [Codec α] : Codec (Node α) where
+instance [Codec N] [Codec L] [Codec V] [Codec α] : Codec (Node N L V α) where
   enc := Node.enc
   unamb {a a' r r'} h := by
     cases a <;> cases a' <;> simp only [Node.enc] at h <;> peel <;> simp_all
 
-theorem children_map (f : α → β) (n : Node α) : (n.map f).children = n.children.map f := by
-  cases n <;> rfl
-
-theorem map_map (f : α → β) (g : β → γ) (n : Node α) :
-    (n.map f).map g = n.map (g ∘ f) := by cases n <;> rfl
-
-theorem map_congr {f g : α → β} {n : Node α} (h : ∀ c ∈ n.children, f c = g c) :
-    n.map f = n.map g := by cases n <;> simp_all [children, map]
-
-theorem map_id (n : Node α) : n.map id = n := by cases n <;> rfl
-
-theorem map_inj {f g : α → β} {n m : Node α} (h : n.map f = m.map g)
-    (hc : ∀ c ∈ n.children, ∀ d ∈ m.children, f c = g d → c = d) : n = m := by
-  cases n <;> cases m <;> simp_all [children, map]
-
-theorem lt_height {n : Node ℕ} {c : ℕ} (h : c ∈ n.children) : c < n.height := by
+theorem lt_height {n : Node N L V ℕ} {c : ℕ} (h : c ∈ n.children) : c < n.height := by
   cases n <;> simp_all [children, height] <;> omega
 
 end Node
 
 namespace Term
 
-def node : Term → Node Term | ⟨n⟩ => n
+def node : Term N L V → Node N L V (Term N L V) | ⟨n⟩ => n
 
-theorem mk_node (t : Term) : ⟨t.node⟩ = t := by cases t; rfl
+theorem mk_node (t : Term N L V) : ⟨t.node⟩ = t := by cases t; rfl
 
 /-- The height of the tree: 0 for a leaf. -/
-def height : Term → ℕ
+def height : Term N L V → ℕ
   | ⟨.bvar _⟩ | ⟨.sort _⟩ | ⟨.const _ _⟩ | ⟨.lit _⟩ => 0
   | ⟨.app a b⟩ | ⟨.lam a b⟩ | ⟨.forallE a b⟩ => max a.height b.height + 1
   | ⟨.letE a b c _⟩ => max a.height (max b.height c.height) + 1
   | ⟨.proj _ _ a⟩ => a.height + 1
 
 /-- The term and everything below it, with repetitions. -/
-def subterms : Term → List Term
+def subterms : Term N L V → List (Term N L V)
   | t@⟨.bvar _⟩ | t@⟨.sort _⟩ | t@⟨.const _ _⟩ | t@⟨.lit _⟩ => [t]
   | t@⟨.app a b⟩ | t@⟨.lam a b⟩ | t@⟨.forallE a b⟩ => t :: (a.subterms ++ b.subterms)
   | t@⟨.letE a b c _⟩ => t :: (a.subterms ++ b.subterms ++ c.subterms)
   | t@⟨.proj _ _ a⟩ => t :: a.subterms
 
 /-- Equality, as a program (Lean does not derive it for a type nested like `Term`). -/
-def same : Term → Term → Bool
+def same [DecidableEq N] [DecidableEq L] [DecidableEq V] : Term N L V → Term N L V → Bool
   | ⟨.bvar i⟩, ⟨.bvar i'⟩ => i = i'
   | ⟨.sort l⟩, ⟨.sort l'⟩ => l = l'
   | ⟨.const n us⟩, ⟨.const n' us'⟩ => n = n' ∧ us = us'
@@ -162,25 +159,25 @@ def same : Term → Term → Bool
   | ⟨.proj s i a⟩, ⟨.proj s' i' a'⟩ => decide (s = s' ∧ i = i') && a.same a'
   | _, _ => false
 
-theorem same_iff : ∀ {s t : Term}, s.same t = true ↔ s = t
+theorem same_iff [DecidableEq N] [DecidableEq L] [DecidableEq V] : ∀ {s t : Term N L V}, s.same t = true ↔ s = t
   | ⟨n⟩, ⟨m⟩ => by cases n <;> cases m <;> simp [same, same_iff, and_assoc]
 
-instance : DecidableEq Term := fun _ _ ↦ decidable_of_iff _ same_iff
+instance [DecidableEq N] [DecidableEq L] [DecidableEq V] : DecidableEq (Term N L V) := fun _ _ ↦ decidable_of_iff _ same_iff
 
-theorem height_eq (t : Term) : t.height = (t.node.map height).height := by
+theorem height_eq (t : Term N L V) : t.height = (t.node.map height).height := by
   obtain ⟨n⟩ := t
   cases n <;> simp [height, node, Node.map, Node.height, Node.children]
 
-theorem mem_subterms {s t : Term} :
+theorem mem_subterms {s t : Term N L V} :
     s ∈ t.subterms ↔ s = t ∨ ∃ c ∈ t.node.children, s ∈ c.subterms := by
   obtain ⟨n⟩ := t
   cases n <;> simp [subterms, node, Node.children]
 
-theorem height_child {c t : Term} (h : c ∈ t.node.children) : c.height < t.height := by
+theorem height_child {c t : Term N L V} (h : c ∈ t.node.children) : c.height < t.height := by
   rw [height_eq t]
   exact Node.lt_height (by rw [Node.children_map]; exact List.mem_map_of_mem h)
 
-theorem subterms_trans {r s t : Term} (h : r ∈ s.subterms) (h' : s ∈ t.subterms) :
+theorem subterms_trans {r s t : Term N L V} (h : r ∈ s.subterms) (h' : s ∈ t.subterms) :
     r ∈ t.subterms := by
   obtain ⟨k, hk⟩ : ∃ k, k = t.height := ⟨_, rfl⟩
   induction k using Nat.strongRecOn generalizing t with
@@ -189,7 +186,7 @@ theorem subterms_trans {r s t : Term} (h : r ∈ s.subterms) (h' : s ∈ t.subte
   · exact h
   · exact mem_subterms.2 (.inr ⟨c, hc, ih _ (hk ▸ height_child hc) h' rfl⟩)
 
-theorem height_subterm {s t : Term} (h : s ∈ t.subterms) : s.height ≤ t.height := by
+theorem height_subterm {s t : Term N L V} (h : s ∈ t.subterms) : s.height ≤ t.height := by
   obtain ⟨k, hk⟩ : ∃ k, k = t.height := ⟨_, rfl⟩
   induction k using Nat.strongRecOn generalizing t with
   | ind k ih =>
@@ -199,7 +196,7 @@ theorem height_subterm {s t : Term} (h : s ∈ t.subterms) : s.height ≤ t.heig
     exact (ih _ (hk ▸ this) h rfl).trans this.le
 
 /-- A subterm other than the term itself is a child of a subterm. -/
-theorem parent {s t : Term} (h : s ∈ t.subterms) (hne : s ≠ t) :
+theorem parent {s t : Term N L V} (h : s ∈ t.subterms) (hne : s ≠ t) :
     ∃ p ∈ t.subterms, s ∈ p.node.children := by
   obtain ⟨k, hk⟩ : ∃ k, k = t.height := ⟨_, rfl⟩
   induction k using Nat.strongRecOn generalizing t with
@@ -212,26 +209,54 @@ theorem parent {s t : Term} (h : s ∈ t.subterms) (hne : s ≠ t) :
 
 end Term
 
+/-! ## The names a term mentions
+
+`lit v` is the type of literal `v`, which a term mentions too. -/
+
+/-- The names in a node: a constant, the structure of a projection, the type of a literal. -/
+def Node.refs {α : Type} (lit : V → N) : Node N L V α → List N
+  | .const n _ | .proj n _ _ => [n]
+  | .lit v => [lit v]
+  | _ => []
+
+/-- The names a term mentions. -/
+def Term.refs (lit : V → N) : Term N L V → List N
+  | ⟨.bvar _⟩ | ⟨.sort _⟩ => []
+  | ⟨.const n _⟩ => [n]
+  | ⟨.app a b⟩ | ⟨.lam a b⟩ | ⟨.forallE a b⟩ => a.refs lit ++ b.refs lit
+  | ⟨.letE a b c _⟩ => a.refs lit ++ b.refs lit ++ c.refs lit
+  | ⟨.lit v⟩ => [lit v]
+  | ⟨.proj s _ a⟩ => s :: a.refs lit
+
+theorem Term.mem_refs {lit : V → N} {n : N} (t : Term N L V) :
+    n ∈ t.refs lit ↔ ∃ s ∈ t.subterms, n ∈ s.node.refs lit := by
+  obtain ⟨k, hk⟩ : ∃ k, k = t.height := ⟨_, rfl⟩
+  induction k using Nat.strongRecOn generalizing t with
+  | ind k ih =>
+  have ih : ∀ c ∈ t.node.children, _ := fun c hc ↦ ih _ (hk ▸ height_child hc) c rfl
+  obtain ⟨m⟩ := t
+  cases m <;> simp_all [refs, subterms, node, Node.refs, Node.children, or_and_right, exists_or]
+
 /-! ## Tables -/
 
-abbrev Table := List (Node ℕ)
+abbrev Table (N L V : Type) := List (Node N L V ℕ)
 
 /-- Compute a value for each node, first to last, from the values of its children. (`d`
 stands for a child that does not come earlier; valid tables have none.) -/
-def scan {α : Type} (f : Node α → α) (d : α) (T : Table) : Array α :=
+def scan {α : Type} (f : Node N L V α → α) (d : α) (T : Table N L V) : Array α :=
   T.foldl (fun xs n ↦ xs.push (f (n.map (xs.getD · d)))) #[]
 
 /-- What an index that is out of range stands for. -/
-def noTerm : Term := ⟨.bvar 0⟩
+def noTerm : Term N L V := ⟨.bvar 0⟩
 
 /-- The term of each node. -/
-def Table.terms (T : Table) : Array Term := scan .mk noTerm T
+def Table.terms (T : Table N L V) : Array (Term N L V) := scan .mk noTerm T
 
 /-- **The term a table stands for**: the last node's. -/
-def Table.expand (T : Table) : Term := T.terms.getD (T.length - 1) noTerm
+def Table.expand (T : Table N L V) : Term N L V := T.terms.getD (T.length - 1) noTerm
 
 /-- What nodes are ordered by: height, then bytes. -/
-def Table.keys (T : Table) : List (ℕ × Bytes) :=
+def Table.keys [Codec N] [Codec L] [Codec V] (T : Table N L V) : List (ℕ × Bytes) :=
   (scan Node.height 0 T).toList.zip (T.map enc)
 
 def KeyLt (a b : ℕ × Bytes) : Prop := a.1 < b.1 ∨ a.1 = b.1 ∧ BytesLt a.2 b.2
@@ -253,7 +278,7 @@ instance : DecidableRel KeyLt := fun a b ↦
   inferInstanceAs (Decidable (a.1 < b.1 ∨ a.1 = b.1 ∧ BytesLt a.2 b.2))
 
 /-- The one table of a term that readers accept. -/
-structure Table.Valid (T : Table) : Prop where
+structure Table.Valid [Codec N] [Codec L] [Codec V] (T : Table N L V) : Prop where
   nonempty : T ≠ []
   /-- Children come earlier. -/
   earlier : ∀ p ∈ T.zipIdx, ∀ c ∈ p.1.children, c < p.2
@@ -267,16 +292,20 @@ def marks (n : ℕ) (l : List ℕ) : Array Bool :=
   l.foldl (fun m c ↦ m.setIfInBounds c true) (.replicate n false)
 
 /-- The check a reader runs. -/
-def Table.check (T : Table) : Bool :=
+def Table.check [Codec N] [Codec L] [Codec V] (T : Table N L V) : Bool :=
   !T.isEmpty && T.zipIdx.all (fun p ↦ p.1.children.all (· < p.2)) &&
     decide (T.keys.IsChain KeyLt) && (marks (T.length - 1) (T.flatMap Node.children)).toList.all id
 
+section
+
+variable [DecidableEq N] [DecidableEq L] [DecidableEq V]
+
 /-- The node of `t`, its children numbered by their place in `ts`. -/
-def number (ts : List Term) (t : Term) : Node ℕ := t.node.map (ts.idxOf ·)
+def number (ts : List (Term N L V)) (t : Term N L V) : Node N L V ℕ := t.node.map (ts.idxOf ·)
 
 /-- The terms of `S` of height below `h`, in table order: those of each height are sorted
 by their bytes, which need only the places of the terms before. -/
-def order (S : List Term) : ℕ → List Term
+def order [Codec N] [Codec L] [Codec V] (S : List (Term N L V)) : ℕ → List (Term N L V)
   | 0 => []
   | h + 1 =>
     let ts := order S h
@@ -284,35 +313,37 @@ def order (S : List Term) : ℕ → List Term
       fun a b ↦ ¬ BytesLt (enc (number ts b)) (enc (number ts a))
 
 /-- **The table of a term.** -/
-def table (t : Term) : Table :=
+def table [Codec N] [Codec L] [Codec V] (t : Term N L V) : Table N L V :=
   let ts := order t.subterms.dedup (t.height + 1)
   ts.map (number ts)
+
+end
 
 /-! ## What `scan` computes -/
 
 section scan
 
-variable {α : Type} (f : Node α → α) (d : α)
+variable {α : Type} (f : Node N L V α → α) (d : α)
 
 theorem getD_push (xs : Array α) (a : α) (i : ℕ) :
     (xs.push a).getD i d = if i = xs.size then a else xs.getD i d := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_push, Array.getD_eq_getD_getElem?]
   split <;> rfl
 
-theorem scan_snoc (T : Table) (n : Node ℕ) :
+theorem scan_snoc (T : Table N L V) (n : Node N L V ℕ) :
     scan f d (T ++ [n]) = (scan f d T).push (f (n.map ((scan f d T).getD · d))) := by
   simp [scan]
 
-theorem scan_size (T : Table) : (scan f d T).size = T.length := by
+theorem scan_size (T : Table N L V) : (scan f d T).size = T.length := by
   induction T using List.reverseRecOn with
   | nil => rfl
   | append_singleton T n ih => simp [scan_snoc, ih]
 
 /-- Every child comes earlier. -/
-def Table.Closed (T : Table) : Prop :=
+def Table.Closed (T : Table N L V) : Prop :=
   ∀ i, ∀ h : i < T.length, ∀ c ∈ T[i].children, c < i
 
-theorem scan_get {T : Table} (hT : T.Closed) {i : ℕ} (hi : i < T.length) :
+theorem scan_get {T : Table N L V} (hT : T.Closed) {i : ℕ} (hi : i < T.length) :
     (scan f d T).getD i d = f (T[i].map ((scan f d T).getD · d)) := by
   induction T using List.reverseRecOn with
   | nil => simp at hi
@@ -337,13 +368,13 @@ end scan
 namespace Table
 
 /-- The term of node `i`. -/
-def term (T : Table) (i : ℕ) : Term := T.terms.getD i noTerm
+def term (T : Table N L V) (i : ℕ) : Term N L V := T.terms.getD i noTerm
 
-theorem term_eq {T : Table} (hT : T.Closed) {i : ℕ} (hi : i < T.length) :
+theorem term_eq {T : Table N L V} (hT : T.Closed) {i : ℕ} (hi : i < T.length) :
     T.term i = ⟨T[i].map T.term⟩ := scan_get Term.mk noTerm hT hi
 
 /-- The heights computed from the nodes are the heights of the terms. -/
-theorem heights_eq (T : Table) (i : ℕ) :
+theorem heights_eq (T : Table N L V) (i : ℕ) :
     (scan Node.height 0 T).getD i 0 = (T.term i).height := by
   unfold term terms
   induction T using List.reverseRecOn generalizing i with
@@ -355,9 +386,11 @@ theorem heights_eq (T : Table) (i : ℕ) :
       exact congrArg _ (Node.map_congr fun c _ ↦ ih c)
     · exact ih i
 
-theorem keys_length (T : Table) : T.keys.length = T.length := by simp [keys, scan_size]
+variable [Codec N] [Codec L] [Codec V]
 
-theorem keys_get {T : Table} {i : ℕ} (hi : i < T.length) :
+theorem keys_length (T : Table N L V) : T.keys.length = T.length := by simp [keys, scan_size]
+
+theorem keys_get {T : Table N L V} {i : ℕ} (hi : i < T.length) :
     T.keys[i]'(by rwa [keys_length]) = ((T.term i).height, enc T[i]) := by
   simp [keys, ← heights_eq, Array.getD_eq_getD_getElem?, scan_size, hi]
 
@@ -387,11 +420,13 @@ theorem KeyLt.total (a b : ℕ × Bytes) : KeyLt a b ∨ a = b ∨ KeyLt b a := 
 
 instance : Trans KeyLt KeyLt KeyLt := ⟨KeyLt.trans⟩
 
+variable [Codec N] [Codec L] [Codec V]
+
 /-! ## Two valid tables of one term are equal -/
 
 namespace Table.Valid
 
-variable {T T' : Table}
+variable {T T' : Table N L V}
 
 theorem closed (h : T.Valid) : T.Closed := fun i hi c hc ↦
   h.earlier (T[i], i) (List.mk_mem_zipIdx_iff_getElem?.2 (by simp [hi])) c hc
@@ -422,7 +457,7 @@ theorem term_inj (h : T.Valid) (i : ℕ) : ∀ {j : ℕ}, i < T.length → j < T
   · exact absurd (h.lt l hi) (by rw [e, hn]; exact KeyLt.irrefl _)
 
 /-- The terms of a table are the subterms of its root. -/
-theorem terms_eq (h : T.Valid) (s : Term) :
+theorem terms_eq (h : T.Valid) (s : Term N L V) :
     (∃ i < T.length, T.term i = s) ↔ s ∈ T.expand.subterms := by
   have pos := h.length_pos
   constructor
@@ -477,7 +512,7 @@ end Table.Valid
 
 /-- **Canonical**: two valid tables that stand for the same term are equal. Where they first
 differed, the smaller of the two nodes would be missing from the other table. -/
-theorem valid_unique {T T' : Table} (h : T.Valid) (h' : T'.Valid)
+theorem valid_unique {T T' : Table N L V} (h : T.Valid) (h' : T'.Valid)
     (e : T.expand = T'.expand) : T = T' := by
   have sub : ∀ i < T.length, ∃ j < T'.length, T'.term j = T.term i := fun i hi ↦
     (h'.terms_eq _).2 (e ▸ (h.terms_eq _).1 ⟨i, hi, rfl⟩)
@@ -537,42 +572,65 @@ theorem marks_all {n : ℕ} {l : List ℕ} : (marks n l).toList.all id = true �
     have hi' : i < n := by simpa [marks, h1] using hi
     exact (Array.getElem?_eq_some_iff.1 ((h2 i).2 ⟨by simpa using hi', .inr (h i hi')⟩)).2
 
-theorem check_iff {T : Table} : T.check = true ↔ T.Valid := by
+theorem check_iff {T : Table N L V} : T.check = true ↔ T.Valid := by
   simp only [Table.check, Bool.and_eq_true, marks_all]
   simp only [decide_eq_true_eq, List.all_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff]
   exact ⟨fun ⟨⟨⟨a, b⟩, c⟩, d⟩ ↦ ⟨a, b, c, d⟩, fun ⟨a, b, c, d⟩ ↦ ⟨⟨⟨a, b⟩, c⟩, d⟩⟩
 
-instance (T : Table) : Decidable T.Valid := decidable_of_iff _ check_iff
+instance (T : Table N L V) : Decidable T.Valid := decidable_of_iff _ check_iff
+
+/-! ## The names of a table -/
+
+/-- **The names of a valid table's nodes are those its term mentions**: nobody needs to
+write the term out. -/
+theorem Table.mem_refs {T : Table N L V} (h : T.Valid) {lit : V → N} {n : N} :
+    n ∈ T.flatMap (Node.refs lit) ↔ n ∈ T.expand.refs lit := by
+  have node : ∀ i, ∀ hi : i < T.length, (T.term i).node.refs lit = T[i].refs lit := by
+    intro i hi
+    rw [term_eq h.closed hi]
+    cases T[i] <;> rfl
+  rw [Term.mem_refs, List.mem_flatMap]
+  constructor
+  · rintro ⟨m, hm, hn⟩
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+    exact ⟨_, (h.terms_eq _).1 ⟨i, hi, rfl⟩, by rwa [node i hi]⟩
+  · rintro ⟨s, hs, hn⟩
+    obtain ⟨i, hi, rfl⟩ := (h.terms_eq s).2 hs
+    exact ⟨_, List.getElem_mem hi, by rwa [← node i hi]⟩
 
 /-! ## The table of a term is valid, and stands for it -/
 
+variable [DecidableEq N] [DecidableEq L] [DecidableEq V]
+
 /-- What `order` gives, for a set of terms `S` with all their children. -/
-structure Ordered (S : List Term) (h : ℕ) (ts : List Term) : Prop where
+structure Ordered (S : List (Term N L V)) (h : ℕ) (ts : List (Term N L V)) : Prop where
   mem : ∀ t, t ∈ ts ↔ t ∈ S ∧ t.height < h
   sorted : ts.Pairwise fun a b ↦
     KeyLt (a.height, enc (number ts a)) (b.height, enc (number ts b))
 
+omit [Codec N] [Codec L] [Codec V] in
 /-- Adding terms at the end does not renumber children already there. -/
-theorem number_append {ts us : List Term} {t : Term} (h : ∀ c ∈ t.node.children, c ∈ ts) :
+theorem number_append {ts us : List (Term N L V)} {t : Term N L V} (h : ∀ c ∈ t.node.children, c ∈ ts) :
     number (ts ++ us) t = number ts t :=
   Node.map_congr fun c hc ↦ List.idxOf_append_of_mem (h c hc)
 
-theorem number_inj {ts : List Term} {s t : Term} (h : ∀ c ∈ s.node.children, c ∈ ts)
+omit [Codec N] [Codec L] [Codec V] in
+theorem number_inj {ts : List (Term N L V)} {s t : Term N L V} (h : ∀ c ∈ s.node.children, c ∈ ts)
     (e : number ts s = number ts t) : s = t := by
   obtain ⟨n⟩ := s; obtain ⟨m⟩ := t
   exact congrArg _ (Node.map_inj e fun c hc d _ ↦ (List.idxOf_inj (h c hc)).1)
 
-theorem order_ordered {S : List Term} (nodup : S.Nodup)
+theorem order_ordered {S : List (Term N L V)} (nodup : S.Nodup)
     (closed : ∀ t ∈ S, ∀ c ∈ t.node.children, c ∈ S) : ∀ h, Ordered S h (order S h)
   | 0 => ⟨by simp [order], by simp [order]⟩
   | h + 1 => by
     have ih := order_ordered nodup closed h
     have child : ∀ t ∈ S, t.height ≤ h → ∀ c ∈ t.node.children, c ∈ order S h :=
       fun t ht hh c hc ↦ (ih.mem c).2 ⟨closed t ht c hc, (Term.height_child hc).trans_le hh⟩
-    let le : Term → Term → Prop :=
+    let le : Term N L V → Term N L V → Prop :=
       fun a b ↦ ¬ BytesLt (enc (number (order S h) b)) (enc (number (order S h) a))
     have : Std.Total le := ⟨fun _ _ ↦ List.le_total (α := UInt8) _ _⟩
-    have : IsTrans Term le := ⟨fun _ _ _ ↦ List.le_trans (α := UInt8)⟩
+    have : IsTrans (Term N L V) le := ⟨fun _ _ _ ↦ List.le_trans (α := UInt8)⟩
     have new : ∀ t, t ∈ (S.filter (·.height = h)).insertionSort le ↔ t ∈ S ∧ t.height = h := by
       simp
     refine ⟨fun t ↦ ?_, ?_⟩
@@ -604,7 +662,7 @@ theorem order_ordered {S : List Term} (nodup : S.Nodup)
         exact .inl (((ih.mem a).1 ha).2.trans_eq ((new b).1 hb).2.symm)
 
 /-- `table t` is valid and its last node stands for `t`. -/
-theorem table_spec (t : Term) : (table t).Valid ∧ (table t).expand = t := by
+theorem table_spec (t : Term N L V) : (table t).Valid ∧ (table t).expand = t := by
   have closed : ∀ s ∈ t.subterms.dedup, ∀ c ∈ s.node.children, c ∈ t.subterms.dedup := by
     simp only [List.mem_dedup]
     exact fun s hs c hc ↦ Term.subterms_trans
@@ -683,22 +741,22 @@ theorem table_spec (t : Term) : (table t).Valid ∧ (table t).expand = t := by
   · show (table t).term _ = t
     rw [len, ← last, term r hr, er]
 
-theorem table_valid (t : Term) : (table t).Valid := (table_spec t).1
+theorem table_valid (t : Term N L V) : (table t).Valid := (table_spec t).1
 
-theorem expand_table (t : Term) : (table t).expand = t := (table_spec t).2
+theorem expand_table (t : Term N L V) : (table t).expand = t := (table_spec t).2
 
-theorem table_expand {T : Table} (h : T.Valid) : table T.expand = T :=
+theorem table_expand {T : Table N L V} (h : T.Valid) : table T.expand = T :=
   valid_unique (table_valid _) h (expand_table _)
 
 /-- `table t` is the only table that passes the check and stands for `t`. -/
-theorem table_eq_iff {t : Term} {T : Table} : table t = T ↔ T.check = true ∧ T.expand = t := by
+theorem table_eq_iff {t : Term N L V} {T : Table N L V} : table t = T ↔ T.check = true ∧ T.expand = t := by
   rw [check_iff]
   constructor
   · rintro rfl; exact table_spec t
   · rintro ⟨h, rfl⟩; exact table_expand h
 
 /-- **Valid tables and terms correspond one to one.** -/
-def tableEquiv : Term ≃ { T : Table // T.Valid } where
+def tableEquiv : Term N L V ≃ { T : Table N L V // T.Valid } where
   toFun t := ⟨table t, table_valid t⟩
   invFun T := T.1.expand
   left_inv := expand_table
@@ -708,7 +766,7 @@ def tableEquiv : Term ≃ { T : Table // T.Valid } where
 
 /-- A term is written as its table: the number of nodes, then the nodes. Its bytes read back
 in one way only. -/
-instance : Codec Term where
+instance : Codec (Term N L V) where
   enc t := enc (table t)
   unamb {t t' r r'} h := by
     obtain ⟨h, hr⟩ := Codec.unamb h
@@ -716,7 +774,7 @@ instance : Codec Term where
 
 /-- What a reader does: a table followed by anything is the bytes of a term exactly when it
 passes the check, and then of the term it stands for. -/
-theorem enc_term_iff {T : Table} {t : Term} {r r' : Bytes} :
+theorem enc_term_iff {T : Table N L V} {t : Term N L V} {r r' : Bytes} :
     enc T ++ r = enc t ++ r' ↔ T.check = true ∧ T.expand = t ∧ r = r' := by
   show enc T ++ r = enc (table t) ++ r' ↔ _
   rw [enc_append_eq, eq_comm (a := T), table_eq_iff, and_assoc]
@@ -725,32 +783,28 @@ theorem enc_term_iff {T : Table} {t : Term} {r r' : Bytes} :
 
 namespace Example
 
-def f : Term := ⟨.const (.str .anonymous "f") []⟩
-def x : Term := ⟨.bvar 0⟩
-def fx : Term := ⟨.app f x⟩
+def f : Term String ℕ ℕ := ⟨.const "f" []⟩
+def x : Term String ℕ ℕ := ⟨.bvar 0⟩
+def fx : Term String ℕ ℕ := ⟨.app f x⟩
 
 /-- `f x`: three nodes, the leaves in the order of their bytes. -/
-example : table fx = [.bvar 0, .const (.str .anonymous "f") [], .app 1 0] :=
+example : table fx = [.bvar 0, .const "f" [], .app 1 0] :=
   table_eq_iff.2 (by decide +kernel)
 
 /-- Sharing: in `(f x) (f x)`, `f x` is written once. -/
-theorem shared : table ⟨.app fx fx⟩ =
-    [.bvar 0, .const (.str .anonymous "f") [], .app 1 0, .app 2 2] :=
+theorem shared : table (⟨.app fx fx⟩ : Term String ℕ ℕ) =
+    [.bvar 0, .const "f" [], .app 1 0, .app 2 2] :=
   table_eq_iff.2 (by decide +kernel)
 
-example : enc (⟨.app fx fx⟩ : Term) =
-    [4, 0, 0, 2, 1, 0, 1, 0x66, 0, 3, 1, 0, 3, 2, 2] := by
-  show enc (table _) = _
+example : enc (⟨.app fx fx⟩ : Term String ℕ ℕ) =
+    [4, 0, 0, 2, 1, 0x66, 0, 3, 1, 0, 3, 2, 2] := by
+  show enc (table (⟨.app fx fx⟩ : Term String ℕ ℕ)) = _
   rw [shared]; decide +kernel
 
 /-- Refused: leaves out of order, a node written twice, a node not used. -/
-example : Table.check [.const (.str .anonymous "f") [], .bvar 0, .app 0 1] = false ∧
-    Table.check [.bvar 0, .bvar 0, .app 0 1] = false ∧
-    Table.check [.bvar 0, .bvar 1, .app 0 0] = false := by decide +kernel
-
-/-- Names of bound variables do not count. -/
-example (n m : Name) (t b : Expr) (i j : BinderInfo) :
-    (Expr.lam n t b i).erase = (Expr.lam m t b j).erase := rfl
+example : Table.check (N := String) (L := ℕ) (V := ℕ) [.const "f" [], .bvar 0, .app 0 1] = false ∧
+    Table.check (N := String) (L := ℕ) (V := ℕ) [.bvar 0, .bvar 0, .app 0 1] = false ∧
+    Table.check (N := String) (L := ℕ) (V := ℕ) [.bvar 0, .bvar 1, .app 0 0] = false := by decide +kernel
 
 end Example
 
