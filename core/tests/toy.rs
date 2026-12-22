@@ -73,6 +73,7 @@ impl Host for Toy {
     type Module = u32;
 
     fn name_eq(a: &u32, b: &u32) -> bool { a == b }
+    fn name_lt(a: &u32, b: &u32) -> bool { a < b }
     fn key(d: &Decl) -> u32 { d.names[0] }
     fn names(d: &Decl) -> Vec<u32> { d.names.clone() }
     fn refs(d: &Decl) -> Vec<u32> { d.refs() }
@@ -233,11 +234,19 @@ fn run(owner: u64, module: u32, is_public: bool, deps: Vec<J>,
         self_id: 7, kernels: vec![5], env: e.root, owner, uses, module, is_public, note: vec![],
         iface: tree::root::<Toy>(&leaves), size: leaves.len(),
     };
-    let inp = Input {
-        env: e.trees, deps, items, env_proofs, opened: sources, own: own_proofs,
+    let mut inp = Input {
+        env: e.trees, deps, items, index: vec![], env_proofs, opened: sources, own: own_proofs,
         exports: exports.into(), iface: positions, cone, salt,
     };
+    index(&mut inp);
     (j, inp)
+}
+
+/// Make the index of the items.
+fn index(inp: &mut I) {
+    let items = &inp.items;
+    inp.index = (0..items.len()).flat_map(|i| (0..items[i].names.len()).map(move |k| (i, k))).collect();
+    inp.index.sort_by_key(|(i, k)| items[*i].names[*k]);
 }
 
 /// Owner 1's private module: definition 10, and theorem 11 about it, which it exports.
@@ -280,7 +289,7 @@ fn honest_runs_pass() {
     assert!(check(&h, &j, &inp).is_ok());
 }
 
-/// Run the development after `change`; the check named must refuse it.
+/// Run the development after `change`, with a new index; the check named must refuse it.
 macro_rules! refused {
     ($($check:ident: $start:expr, |$h:ident, $j:ident, $inp:ident| $change:expr;)*) => {
         #[test]
@@ -289,6 +298,7 @@ macro_rules! refused {
                 #[allow(unused_mut)]
                 let (mut $h, mut $j, mut $inp) = $start;
                 $change;
+                index(&mut $inp);
                 let r = check(&$h, &$j, &$inp);
                 assert!(matches!(r, Err(Check::$check)), stringify!($check));
             })*
@@ -336,6 +346,34 @@ refused! {
         j.kernels.clear();
         h.approvals.push((2, true, journal_hash(&j)))
     };
+}
+
+/// A bad index is refused, whatever it hides.
+#[test]
+fn bad_indexes_are_refused() {
+    let refused = |change: &dyn Fn(&mut I)| {
+        let (h, j, mut inp) = development();
+        change(&mut inp);
+        check(&h, &j, &inp).is_err()
+    };
+    let n = development().2.index.len();
+    for p in 0..n {
+        assert!(refused(&|inp| { inp.index.remove(p); }));
+        // The place of another name; and the same name as in the place before.
+        assert!(refused(&|inp| inp.index[p] = inp.index[(p + 1) % n]));
+        assert!(refused(&|inp| inp.index.swap(p, (p + 1) % n)));
+    }
+    // A name defined twice, with an index that has only one of its places, or both.
+    let (h, j, inp) = development_of(thm(11, &[10], &[11]));
+    let twice: Vec<usize> = (0..inp.index.len())
+        .filter(|p| { let (i, k) = inp.index[*p]; inp.items[i].names[k] == 11 }).collect();
+    assert_eq!(twice.len(), 2);
+    for p in twice {
+        let (_, _, mut inp) = development_of(thm(11, &[10], &[11]));
+        inp.index.remove(p);
+        assert!(check(&h, &j, &inp).is_err());
+        assert!(check(&h, &j, &development_of(thm(11, &[10], &[11])).2).is_err());
+    }
 }
 
 // The verifier.

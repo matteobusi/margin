@@ -23,7 +23,8 @@ are good. They come from the prover, so this check alone is not enough.
 
 ## Full check
 
-Compute them yourself from the sources. This needs Docker and
+Compute them yourself from the sources **of commit `8cd0679`** (`git checkout 8cd0679`): the program
+of a later commit can differ, and then it has another image ID. This needs Docker and
 [`rzup install`](https://dev.risczero.com/api/zkvm/install), and it is slow: the build of the guest
 took 64 minutes on a laptop.
 

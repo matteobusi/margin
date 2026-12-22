@@ -130,10 +130,10 @@ theorem env_item (C : Correct H W) (hp : Passed H h₀ x.journal x.input) {y : d
     env_opened_ok C hp.env_opened k y _ hk' (List.getElem?_eq_getElem (by omega))⟩
 
 /-- Positions of items with a name in common are the same. -/
-theorem same_pos (C : Correct H W) (hp : Passed H h₀ x.journal x.input) {k k' : ℕ}
+theorem same_pos (hp : Passed H h₀ x.journal x.input) {k k' : ℕ}
     {y y' : data.Item N T} (hy : x.input.items.val[k]? = some y) (hy' : x.input.items.val[k']? = some y')
     {n : N} (hn : n ∈ y.names.val) (hn' : n ∈ y'.names.val) : k = k' := by
-  have hu := (List.nodup_flatMap.1 (names_unique_ok C hp.names_unique)).2
+  have hu := (List.nodup_flatMap.1 (names_unique_ok hp.names_unique)).2
   obtain ⟨h1, rfl⟩ := List.getElem?_eq_some_iff.1 hy
   obtain ⟨h2, rfl⟩ := List.getElem?_eq_some_iff.1 hy'
   rcases Nat.lt_trichotomy k k' with h | h | h
@@ -169,7 +169,7 @@ theorem env_decl (C : Correct H W) (hp : Passed H h₀ x.journal x.input) {y : d
       simp only [RunInput.envItems, List.length_take] at hlt
       rw [RunInput.envItems, List.getElem?_take_of_lt (by omega)] at h1
       have ok' := env_opened_ok C hp.env_opened k' y' p' h1 h2
-      obtain rfl := same_pos C hp hk h1 hkey (he ▸ by rw [ok'.key]; simp)
+      obtain rfl := same_pos hp hk h1 hkey (he ▸ by rw [ok'.key]; simp)
       rw [hkp] at h2; cases h2
       simp [hf]
     · intro hf
@@ -361,7 +361,7 @@ theorem resolve_item (C : Correct H W) (hp : Passed H h₀ x.journal x.input) {y
     (hy : y ∈ x.input.items.val) {n : N} (hn : n ∈ y.names.val) :
     resolve ((x.read H W).context ++ (x.read H W).user.map meaning) n = some (itemEntry y) := by
   rw [read_all C hp]
-  have hu := names_unique_ok C hp.names_unique
+  have hu := names_unique_ok hp.names_unique
   have key : ∀ l : List (data.Item N T), l ⊆ x.input.items.val → (l.flatMap (·.names.val)).Nodup →
       y ∈ l → resolve (l.map itemEntry : List (Entry (syn N E T))) n = some (itemEntry y) := by
     intro l
@@ -759,7 +759,7 @@ theorem cone_name (C : Correct H W) (hp : Passed H h₀ x.journal x.input)
 theorem env_not_pool (C : Correct H W) (hp : Passed H h₀ x.journal x.input) {y : data.Item N T}
     (hy : y ∈ x.envItems) {n : N} (hn : n ∈ y.names.val) : n ∉ (x.read H W).names := by
   rw [read_names C hp]
-  have hu := names_unique_ok C hp.names_unique
+  have hu := names_unique_ok hp.names_unique
   rw [← List.take_append_drop x.input.env_proofs.val.length x.input.items.val, List.flatMap_append,
     List.nodup_append] at hu
   exact fun h ↦ hu.2.2 n (List.mem_flatMap.2 ⟨y, hy, hn⟩) n h rfl
@@ -797,7 +797,7 @@ theorem checks_read (C : Correct H W) (hp : Passed H h₀ x.journal x.input) {w 
   | namesUnique =>
     show ((x.read H W).envNames ++ (x.read H W).names).Nodup
     rw [read_envNames C hp, read_names C hp, ← List.flatMap_append]
-    have := names_unique_ok C hp.names_unique
+    have := names_unique_ok hp.names_unique
     rwa [← List.take_append_drop x.input.env_proofs.val.length x.input.items.val] at this
   | userKinds =>
     intro d hd

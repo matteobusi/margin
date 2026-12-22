@@ -260,8 +260,41 @@ def ce.name_eq (a : ce.Name) (b : ce.Name) : Result Bool := do
                          else ok false
 partial_fixpoint
 
+/-- [margin_core::ce::name_lt]:
+    Source: 'src/ce.rs', lines 162:0-183:1
+    Visibility: public -/
+def ce.name_lt (a : ce.Name) (b : ce.Name) : Result Bool := do
+  match a with
+  | ce.Name.Anonymous =>
+    match b with
+    | ce.Name.Anonymous => ok false
+    | ce.Name.Str _ _ => ok true
+    | ce.Name.Num _ _ => ok true
+  | ce.Name.Str p s =>
+    match b with
+    | ce.Name.Anonymous => ok false
+    | ce.Name.Str q t =>
+      let s1 := alloc.vec.Vec.deref s
+      let s2 := alloc.vec.Vec.deref t
+      let b1 ← ce.bytes_eq s1 s2
+      if b1
+      then ce.name_lt p q
+      else
+        let s3 := alloc.vec.Vec.deref s
+        let s4 := alloc.vec.Vec.deref t
+        ce.bytes_lt s3 s4
+    | ce.Name.Num _ _ => ok true
+  | ce.Name.Num p i =>
+    match b with
+    | ce.Name.Anonymous => ok false
+    | ce.Name.Str _ _ => ok false
+    | ce.Name.Num q j => if i = j
+                         then ce.name_lt p q
+                         else ok (i < j)
+partial_fixpoint
+
 /-- [margin_core::ce::copy_name]:
-    Source: 'src/ce.rs', lines 161:0-167:1
+    Source: 'src/ce.rs', lines 185:0-191:1
     Visibility: public -/
 def ce.copy_name (n : ce.Name) : Result ce.Name := do
   match n with
@@ -276,18 +309,18 @@ def ce.copy_name (n : ce.Name) : Result ce.Name := do
 partial_fixpoint
 
 /-- [margin_core::ce::dot]:
-    Source: 'src/ce.rs', lines 170:0-172:1 -/
+    Source: 'src/ce.rs', lines 194:0-196:1 -/
 def ce.dot (n : ce.Name) (s : Slice Std.U8) : Result ce.Name := do
   let v ← ce.copy_bytes s
   ok (ce.Name.Str n v)
 
 /-- [margin_core::ce::top]:
-    Source: 'src/ce.rs', lines 174:0-176:1 -/
+    Source: 'src/ce.rs', lines 198:0-200:1 -/
 def ce.top (s : Slice Std.U8) : Result ce.Name := do
   ce.dot ce.Name.Anonymous s
 
 /-- [margin_core::ce::has_name]: loop body 0:
-    Source: 'src/ce.rs', lines 180:4-187:1 -/
+    Source: 'src/ce.rs', lines 204:4-211:1 -/
 @[rust_loop_body]
 def ce.has_name_loop.body
   (n : ce.Name) (l : Slice ce.Name) (i : Std.Usize) :
@@ -305,7 +338,7 @@ def ce.has_name_loop.body
   else ok (done false)
 
 /-- [margin_core::ce::has_name]: loop 0:
-    Source: 'src/ce.rs', lines 180:4-187:1 -/
+    Source: 'src/ce.rs', lines 204:4-211:1 -/
 @[rust_loop]
 def ce.has_name_loop
   (n : ce.Name) (l : Slice ce.Name) (i : Std.Usize) : Result Bool := do
@@ -314,13 +347,13 @@ def ce.has_name_loop
     i
 
 /-- [margin_core::ce::has_name]:
-    Source: 'src/ce.rs', lines 178:0-187:1 -/
+    Source: 'src/ce.rs', lines 202:0-211:1 -/
 @[reducible]
 def ce.has_name (n : ce.Name) (l : Slice ce.Name) : Result Bool := do
   ce.has_name_loop n l 0#usize
 
 /-- [margin_core::ce::key]:
-    Source: 'src/ce.rs', lines 192:0-208:1
+    Source: 'src/ce.rs', lines 216:0-232:1
     Visibility: public -/
 def ce.key (d : ce.Decl) : Result ce.Name := do
   match d with
@@ -345,7 +378,7 @@ def ce.key (d : ce.Decl) : Result ce.Name := do
   | ce.Decl.Stmt _ c => ce.copy_name c.name
 
 /-- [margin_core::ce::add_type_names]: loop body 0:
-    Source: 'src/ce.rs', lines 212:4-215:5 -/
+    Source: 'src/ce.rs', lines 236:4-239:5 -/
 @[rust_loop_body]
 def ce.add_type_names_loop.body
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -363,7 +396,7 @@ def ce.add_type_names_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::add_type_names]: loop 0:
-    Source: 'src/ce.rs', lines 212:4-215:5 -/
+    Source: 'src/ce.rs', lines 236:4-239:5 -/
 @[rust_loop]
 def ce.add_type_names_loop
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -374,7 +407,7 @@ def ce.add_type_names_loop
     (out, i)
 
 /-- [margin_core::ce::add_type_names]:
-    Source: 'src/ce.rs', lines 210:0-216:1 -/
+    Source: 'src/ce.rs', lines 234:0-240:1 -/
 @[reducible]
 def ce.add_type_names
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) :
@@ -383,7 +416,7 @@ def ce.add_type_names
   ce.add_type_names_loop types out 0#usize
 
 /-- [margin_core::ce::add_ctor_names]: loop body 0:
-    Source: 'src/ce.rs', lines 220:4-223:5 -/
+    Source: 'src/ce.rs', lines 244:4-247:5 -/
 @[rust_loop_body]
 def ce.add_ctor_names_loop.body
   (ctors : Slice ce.Ctor) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -401,7 +434,7 @@ def ce.add_ctor_names_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::add_ctor_names]: loop 0:
-    Source: 'src/ce.rs', lines 220:4-223:5 -/
+    Source: 'src/ce.rs', lines 244:4-247:5 -/
 @[rust_loop]
 def ce.add_ctor_names_loop
   (ctors : Slice ce.Ctor) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -412,7 +445,7 @@ def ce.add_ctor_names_loop
     (out, i)
 
 /-- [margin_core::ce::add_ctor_names]:
-    Source: 'src/ce.rs', lines 218:0-224:1 -/
+    Source: 'src/ce.rs', lines 242:0-248:1 -/
 @[reducible]
 def ce.add_ctor_names
   (ctors : Slice ce.Ctor) (out : alloc.vec.Vec ce.Name) :
@@ -421,7 +454,7 @@ def ce.add_ctor_names
   ce.add_ctor_names_loop ctors out 0#usize
 
 /-- [margin_core::ce::add_all_ctor_names]: loop body 0:
-    Source: 'src/ce.rs', lines 228:4-231:5 -/
+    Source: 'src/ce.rs', lines 252:4-255:5 -/
 @[rust_loop_body]
 def ce.add_all_ctor_names_loop.body
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -439,7 +472,7 @@ def ce.add_all_ctor_names_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::add_all_ctor_names]: loop 0:
-    Source: 'src/ce.rs', lines 228:4-231:5 -/
+    Source: 'src/ce.rs', lines 252:4-255:5 -/
 @[rust_loop]
 def ce.add_all_ctor_names_loop
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -450,7 +483,7 @@ def ce.add_all_ctor_names_loop
     (out, i)
 
 /-- [margin_core::ce::add_all_ctor_names]:
-    Source: 'src/ce.rs', lines 226:0-232:1 -/
+    Source: 'src/ce.rs', lines 250:0-256:1 -/
 @[reducible]
 def ce.add_all_ctor_names
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) :
@@ -459,7 +492,7 @@ def ce.add_all_ctor_names
   ce.add_all_ctor_names_loop types out 0#usize
 
 /-- [margin_core::ce::add_rec_names]: loop body 0:
-    Source: 'src/ce.rs', lines 236:4-239:5 -/
+    Source: 'src/ce.rs', lines 260:4-263:5 -/
 @[rust_loop_body]
 def ce.add_rec_names_loop.body
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -480,7 +513,7 @@ def ce.add_rec_names_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::add_rec_names]: loop 0:
-    Source: 'src/ce.rs', lines 236:4-239:5 -/
+    Source: 'src/ce.rs', lines 260:4-263:5 -/
 @[rust_loop]
 def ce.add_rec_names_loop
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -491,7 +524,7 @@ def ce.add_rec_names_loop
     (out, i)
 
 /-- [margin_core::ce::add_rec_names]:
-    Source: 'src/ce.rs', lines 234:0-240:1 -/
+    Source: 'src/ce.rs', lines 258:0-264:1 -/
 @[reducible]
 def ce.add_rec_names
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) :
@@ -500,7 +533,7 @@ def ce.add_rec_names
   ce.add_rec_names_loop types out 0#usize
 
 /-- [margin_core::ce::names]:
-    Source: 'src/ce.rs', lines 244:0-261:1
+    Source: 'src/ce.rs', lines 268:0-285:1
     Visibility: public -/
 def ce.names (d : ce.Decl) : Result (alloc.vec.Vec ce.Name) := do
   match d with
@@ -558,7 +591,7 @@ def ce.names (d : ce.Decl) : Result (alloc.vec.Vec ce.Name) := do
     alloc.vec.Vec.push (alloc.vec.Vec.new ce.Name) n
 
 /-- [margin_core::ce::add_name]:
-    Source: 'src/ce.rs', lines 266:0-270:1 -/
+    Source: 'src/ce.rs', lines 290:0-294:1 -/
 def ce.add_name
   (n : ce.Name) (out : alloc.vec.Vec ce.Name) :
   Result (alloc.vec.Vec ce.Name)
@@ -571,7 +604,7 @@ def ce.add_name
        alloc.vec.Vec.push out n1
 
 /-- [margin_core::ce::add_node_refs]:
-    Source: 'src/ce.rs', lines 273:0-281:1 -/
+    Source: 'src/ce.rs', lines 297:0-305:1 -/
 def ce.add_node_refs
   (n : ce.Node) (out : alloc.vec.Vec ce.Name) :
   Result (alloc.vec.Vec ce.Name)
@@ -602,7 +635,7 @@ def ce.add_node_refs
   | ce.Node.Proj s _ _ => ce.add_name s out
 
 /-- [margin_core::ce::add_refs]: loop body 0:
-    Source: 'src/ce.rs', lines 286:4-289:5
+    Source: 'src/ce.rs', lines 310:4-313:5
     Visibility: public -/
 @[rust_loop_body]
 def ce.add_refs_loop.body
@@ -622,7 +655,7 @@ def ce.add_refs_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::add_refs]: loop 0:
-    Source: 'src/ce.rs', lines 286:4-289:5
+    Source: 'src/ce.rs', lines 310:4-313:5
     Visibility: public -/
 @[rust_loop]
 def ce.add_refs_loop
@@ -634,7 +667,7 @@ def ce.add_refs_loop
     (out, i)
 
 /-- [margin_core::ce::add_refs]:
-    Source: 'src/ce.rs', lines 284:0-290:1
+    Source: 'src/ce.rs', lines 308:0-314:1
     Visibility: public -/
 @[reducible]
 def ce.add_refs
@@ -644,7 +677,7 @@ def ce.add_refs
   ce.add_refs_loop e out 0#usize
 
 /-- [margin_core::ce::add_ctor_refs]: loop body 0:
-    Source: 'src/ce.rs', lines 294:4-297:5 -/
+    Source: 'src/ce.rs', lines 318:4-321:5 -/
 @[rust_loop_body]
 def ce.add_ctor_refs_loop.body
   (ctors : Slice ce.Ctor) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -661,7 +694,7 @@ def ce.add_ctor_refs_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::add_ctor_refs]: loop 0:
-    Source: 'src/ce.rs', lines 294:4-297:5 -/
+    Source: 'src/ce.rs', lines 318:4-321:5 -/
 @[rust_loop]
 def ce.add_ctor_refs_loop
   (ctors : Slice ce.Ctor) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -672,7 +705,7 @@ def ce.add_ctor_refs_loop
     (out, i)
 
 /-- [margin_core::ce::add_ctor_refs]:
-    Source: 'src/ce.rs', lines 292:0-298:1 -/
+    Source: 'src/ce.rs', lines 316:0-322:1 -/
 @[reducible]
 def ce.add_ctor_refs
   (ctors : Slice ce.Ctor) (out : alloc.vec.Vec ce.Name) :
@@ -681,7 +714,7 @@ def ce.add_ctor_refs
   ce.add_ctor_refs_loop ctors out 0#usize
 
 /-- [margin_core::ce::add_type_refs]: loop body 0:
-    Source: 'src/ce.rs', lines 302:4-306:5 -/
+    Source: 'src/ce.rs', lines 326:4-330:5 -/
 @[rust_loop_body]
 def ce.add_type_refs_loop.body
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -700,7 +733,7 @@ def ce.add_type_refs_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::add_type_refs]: loop 0:
-    Source: 'src/ce.rs', lines 302:4-306:5 -/
+    Source: 'src/ce.rs', lines 326:4-330:5 -/
 @[rust_loop]
 def ce.add_type_refs_loop
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) (i : Std.Usize) :
@@ -711,7 +744,7 @@ def ce.add_type_refs_loop
     (out, i)
 
 /-- [margin_core::ce::add_type_refs]:
-    Source: 'src/ce.rs', lines 300:0-307:1 -/
+    Source: 'src/ce.rs', lines 324:0-331:1 -/
 @[reducible]
 def ce.add_type_refs
   (types : Slice ce.IndType) (out : alloc.vec.Vec ce.Name) :
@@ -720,7 +753,7 @@ def ce.add_type_refs
   ce.add_type_refs_loop types out 0#usize
 
 /-- [margin_core::ce::without]: loop body 0:
-    Source: 'src/ce.rs', lines 313:4-318:5 -/
+    Source: 'src/ce.rs', lines 337:4-342:5 -/
 @[rust_loop_body]
 def ce.without_loop.body
   (l : Slice ce.Name) (own : Slice ce.Name) (out : alloc.vec.Vec ce.Name)
@@ -744,7 +777,7 @@ def ce.without_loop.body
   else ok (done out)
 
 /-- [margin_core::ce::without]: loop 0:
-    Source: 'src/ce.rs', lines 313:4-318:5 -/
+    Source: 'src/ce.rs', lines 337:4-342:5 -/
 @[rust_loop]
 def ce.without_loop
   (l : Slice ce.Name) (own : Slice ce.Name) (out : alloc.vec.Vec ce.Name)
@@ -756,7 +789,7 @@ def ce.without_loop
     (out, i)
 
 /-- [margin_core::ce::without]:
-    Source: 'src/ce.rs', lines 310:0-320:1 -/
+    Source: 'src/ce.rs', lines 334:0-344:1 -/
 @[reducible]
 def ce.without
   (l : Slice ce.Name) (own : Slice ce.Name) :
@@ -765,7 +798,7 @@ def ce.without
   ce.without_loop l own (alloc.vec.Vec.new ce.Name) 0#usize
 
 /-- [margin_core::ce::refs]:
-    Source: 'src/ce.rs', lines 324:0-348:1
+    Source: 'src/ce.rs', lines 348:0-372:1
     Visibility: public -/
 def ce.refs (d : ce.Decl) : Result (alloc.vec.Vec ce.Name) := do
   match d with
@@ -793,7 +826,7 @@ def ce.refs (d : ce.Decl) : Result (alloc.vec.Vec ce.Name) := do
   | ce.Decl.Stmt _ c => ce.add_refs c.ty (alloc.vec.Vec.new ce.Name)
 
 /-- [margin_core::ce::is_statement]:
-    Source: 'src/ce.rs', lines 352:0-357:1
+    Source: 'src/ce.rs', lines 376:0-381:1
     Visibility: public -/
 def ce.is_statement (d : ce.Decl) : Result Bool := do
   match d with
@@ -806,7 +839,7 @@ def ce.is_statement (d : ce.Decl) : Result Bool := do
   | ce.Decl.Stmt _ _ => ok true
 
 /-- [margin_core::ce::is_safe]:
-    Source: 'src/ce.rs', lines 359:0-368:1
+    Source: 'src/ce.rs', lines 383:0-392:1
     Visibility: public -/
 def ce.is_safe (d : ce.Decl) : Result Bool := do
   match d with
@@ -823,7 +856,7 @@ def ce.is_safe (d : ce.Decl) : Result Bool := do
   | ce.Decl.Stmt _ _ => ok true
 
 /-- [margin_core::ce::is_module_kind]:
-    Source: 'src/ce.rs', lines 372:0-379:1
+    Source: 'src/ce.rs', lines 396:0-403:1
     Visibility: public -/
 def ce.is_module_kind (d : ce.Decl) : Result Bool := do
   match d with
@@ -836,7 +869,7 @@ def ce.is_module_kind (d : ce.Decl) : Result Bool := do
   | ce.Decl.Stmt _ _ => ok false
 
 /-- [margin_core::ce::allowed_axioms]:
-    Source: 'src/ce.rs', lines 384:0-390:1
+    Source: 'src/ce.rs', lines 408:0-414:1
     Visibility: public -/
 def ce.allowed_axioms : Result (alloc.vec.Vec ce.Name) := do
   let s ←
@@ -868,7 +901,7 @@ def ce.allowed_axioms : Result (alloc.vec.Vec ce.Name) := do
   alloc.vec.Vec.push out1 n4
 
 /-- [margin_core::ce::builtin_names]:
-    Source: 'src/ce.rs', lines 393:0-428:1
+    Source: 'src/ce.rs', lines 417:0-452:1
     Visibility: public -/
 def ce.builtin_names : Result (alloc.vec.Vec ce.Name) := do
   let s ←
@@ -1203,13 +1236,14 @@ structure data.EnvTrees (D : Type _) where
   name_count : Std.Usize
 
 /-- [margin_core::data::Input]
-    Source: 'src/data.rs', lines 103:0-119:1
+    Source: 'src/data.rs', lines 103:0-121:1
     Visibility: public -/
 structure data.Input (N : Type _) (T : Type _) (D : Type _) (K : Type _) (M :
   Type _) where
   env : data.EnvTrees D
   deps : alloc.vec.Vec (data.Journal D K M)
   items : alloc.vec.Vec (data.Item N T)
+  index : alloc.vec.Vec (Std.Usize × Std.Usize)
   env_proofs : alloc.vec.Vec (data.EnvProof D)
   opened : alloc.vec.Vec (alloc.vec.Vec (data.Source D))
   own : alloc.vec.Vec (data.Own N T D)
@@ -1219,7 +1253,7 @@ structure data.Input (N : Type _) (T : Type _) (D : Type _) (K : Type _) (M :
   salt : D
 
 /-- [margin_core::data::Status]
-    Source: 'src/data.rs', lines 122:0-126:1
+    Source: 'src/data.rs', lines 124:0-128:1
     Visibility: public -/
 @[discriminant isize]
 inductive data.Status where
@@ -1228,7 +1262,7 @@ inductive data.Status where
 | Revoked : data.Status
 
 /-- [margin_core::data::ImageEntry]
-    Source: 'src/data.rs', lines 129:0-135:1
+    Source: 'src/data.rs', lines 131:0-137:1
     Visibility: public -/
 structure data.ImageEntry (D : Type _) (K : Type _) where
   image : D
@@ -1238,7 +1272,7 @@ structure data.ImageEntry (D : Type _) (K : Type _) where
   status : data.Status
 
 /-- [margin_core::data::EnvEntry]
-    Source: 'src/data.rs', lines 138:0-143:1
+    Source: 'src/data.rs', lines 140:0-145:1
     Visibility: public -/
 structure data.EnvEntry (D : Type _) (K : Type _) where
   root : D
@@ -1247,7 +1281,7 @@ structure data.EnvEntry (D : Type _) (K : Type _) where
   status : data.Status
 
 /-- [margin_core::data::TrustLists]
-    Source: 'src/data.rs', lines 146:0-151:1
+    Source: 'src/data.rs', lines 148:0-153:1
     Visibility: public -/
 structure data.TrustLists (D : Type _) (K : Type _) where
   sequence : Std.U64
@@ -1256,14 +1290,14 @@ structure data.TrustLists (D : Type _) (K : Type _) where
   envs : alloc.vec.Vec (data.EnvEntry D K)
 
 /-- [margin_core::data::Pair]
-    Source: 'src/data.rs', lines 155:0-158:1
+    Source: 'src/data.rs', lines 157:0-160:1
     Visibility: public -/
 structure data.Pair (D : Type _) where
   image : D
   env : D
 
 /-- [margin_core::data::Policy]
-    Source: 'src/data.rs', lines 162:0-172:1
+    Source: 'src/data.rs', lines 164:0-174:1
     Visibility: public -/
 structure data.Policy (D : Type _) (K : Type _) where
   list_key : D
@@ -1996,12 +2030,13 @@ inductive guest.Check where
 | FinalApproval : guest.Check
 
 /-- Trait declaration: [margin_core::host::Host]
-    Source: 'src/host.rs', lines 7:0-90:1
+    Source: 'src/host.rs', lines 7:0-93:1
     Visibility: public -/
 structure host.Host (Self : Type _) (Self_Name : Type _) (Self_Decl : Type _)
   (Self_Digest : Type _) (Self_Kernel : Type _) (Self_Module : Type _) where
   coremarkerCopyInst : core.marker.Copy Self_Digest
   name_eq : Self_Name → Self_Name → Result Bool
+  name_lt : Self_Name → Self_Name → Result Bool
   key : Self_Decl → Result Self_Name
   names : Self_Decl → Result (alloc.vec.Vec Self_Name)
   refs : Self_Decl → Result (alloc.vec.Vec Self_Name)
@@ -2042,14 +2077,14 @@ structure host.Host (Self : Type _) (Self_Name : Type _) (Self_Decl : Type _)
     Self_Kernel → Result Bool
 
 /-- [margin_core::list::same::{closure}]
-    Source: 'src/list.rs', lines 88:45-88:73 -/
+    Source: 'src/list.rs', lines 76:45-76:73 -/
 def list.same.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
   Type _) :=
   Slice Clause0_Name × Slice Clause0_Name
 
 /-- [margin_core::list::same::{impl core::ops::function::Fn<(usize,), bool> for margin_core::list::same::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/list.rs', lines 88:45-88:73 -/
+    Source: 'src/list.rs', lines 76:45-76:73 -/
 def list.same.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -2065,7 +2100,7 @@ def list.same.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   hostHostInst.name_eq t t1
 
 /-- [margin_core::list::same::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::list::same::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/list.rs', lines 88:45-88:73 -/
+    Source: 'src/list.rs', lines 76:45-76:73 -/
 def list.same.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -2082,7 +2117,7 @@ def list.same.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   ok (b, state)
 
 /-- [margin_core::list::same::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::list::same::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/list.rs', lines 88:45-88:73 -/
+    Source: 'src/list.rs', lines 76:45-76:73 -/
 def list.same.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -2098,7 +2133,7 @@ def list.same.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   ok b
 
 /-- Trait implementation: [margin_core::list::same::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::list::same::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 88:45-88:73 -/
+    Source: 'src/list.rs', lines 76:45-76:73 -/
 @[reducible]
 def list.same.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H : Type _}
   {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest : Type _}
@@ -2112,7 +2147,7 @@ def list.same.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H : Type _}
 }
 
 /-- Trait implementation: [margin_core::list::same::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::list::same::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 88:45-88:73 -/
+    Source: 'src/list.rs', lines 76:45-76:73 -/
 @[reducible]
 def list.same.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H : Type _}
   {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest : Type _}
@@ -2128,7 +2163,7 @@ def list.same.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H : Type _}
 }
 
 /-- Trait implementation: [margin_core::list::same::{impl core::ops::function::Fn<(usize,), bool> for margin_core::list::same::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 88:45-88:73 -/
+    Source: 'src/list.rs', lines 76:45-76:73 -/
 @[reducible]
 def list.same.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H : Type _}
   {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest : Type _}
@@ -2186,7 +2221,7 @@ def list.all_below
   list.all_below_loop coreopsfunctionFnFTupleUsizeBoolInst n f 0#usize
 
 /-- [margin_core::list::same]:
-    Source: 'src/list.rs', lines 87:0-89:1
+    Source: 'src/list.rs', lines 75:0-77:1
     Visibility: public -/
 def list.same
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -2234,296 +2269,123 @@ def guest.is_read
     else ok false
   else ok false
 
-/-- [margin_core::list::any]: loop body 0:
-    Source: 'src/list.rs', lines 20:4-27:1
-    Visibility: public -/
+/-- [margin_core::guest::search]: loop body 0:
+    Source: 'src/guest.rs', lines 70:4-78:5 -/
 @[rust_loop_body]
-def list.any_loop.body
-  {T : Type _} {F : Type _} (coreopsfunctionFnFTupleSharedTBoolInst :
-  core.ops.function.Fn F T Bool) (l : Slice T) (f : F) (i : Std.Usize) :
-  Result (ControlFlow Std.Usize Bool)
+def guest.search_loop.body
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) (v : alloc.vec.Vec (data.Item Clause0_Name Clause0_Decl))
+  (v1 : alloc.vec.Vec (Std.Usize × Std.Usize)) (n : Clause0_Name)
+  (low : Std.Usize) (high : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize) Std.Usize)
   := do
-  let i1 := Slice.len l
-  if i < i1
+  if low < high
   then
-    let t ← Slice.index_usize l i
-    let b ← coreopsfunctionFnFTupleSharedTBoolInst.call f t
+    let i ← high - low
+    let i1 ← i / 2#usize
+    let mid ← low + i1
+    let (i2, k) ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.Usize ×
+        Std.Usize)) v1 mid
+    let i3 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (data.Item
+        Clause0_Name Clause0_Decl)) v i2
+    let t ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Clause0_Name)
+        i3.names k
+    let b ← hostHostInst.name_lt t n
     if b
-    then ok (done true)
-    else let i2 ← i + 1#usize
-         ok (cont i2)
-  else ok (done false)
+    then let low1 ← mid + 1#usize
+         ok (cont (low1, high))
+    else ok (cont (low, mid))
+  else ok (done low)
 
-/-- [margin_core::list::any]: loop 0:
-    Source: 'src/list.rs', lines 20:4-27:1
-    Visibility: public -/
+/-- [margin_core::guest::search]: loop 0:
+    Source: 'src/guest.rs', lines 70:4-78:5 -/
 @[rust_loop]
-def list.any_loop
-  {T : Type _} {F : Type _} (coreopsfunctionFnFTupleSharedTBoolInst :
-  core.ops.function.Fn F T Bool) (l : Slice T) (f : F) (i : Std.Usize) :
-  Result Bool
+def guest.search_loop
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) (v : alloc.vec.Vec (data.Item Clause0_Name Clause0_Decl))
+  (v1 : alloc.vec.Vec (Std.Usize × Std.Usize)) (n : Clause0_Name)
+  (low : Std.Usize) (high : Std.Usize) :
+  Result Std.Usize
   := do
   loop
-    (fun i1 => list.any_loop.body coreopsfunctionFnFTupleSharedTBoolInst l f
-      i1)
-    i
+    (fun (low1, high1) => guest.search_loop.body hostHostInst v v1 n low1
+      high1)
+    (low, high)
 
-/-- [margin_core::list::any]:
-    Source: 'src/list.rs', lines 18:0-27:1
-    Visibility: public -/
-@[reducible]
-def list.any
-  {T : Type _} {F : Type _} (coreopsfunctionFnFTupleShared0TBoolInst :
-  core.ops.function.Fn F T Bool) (l : Slice T) (f : F) :
-  Result Bool
-  := do
-  list.any_loop coreopsfunctionFnFTupleShared0TBoolInst l f 0#usize
-
-/-- [margin_core::guest::defined::{closure}]
-    Source: 'src/guest.rs', lines 64:11-64:36 -/
-@[reducible]
-def guest.defined.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
-  Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
-  Type _) :=
-  Clause0_Name
-
-/-- [margin_core::list::mem::{closure}]
-    Source: 'src/list.rs', lines 78:11-78:31 -/
-@[reducible]
-def list.mem.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
-  Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
-  Type _) :=
-  Clause0_Name
-
-/-- [margin_core::list::mem::{impl core::ops::function::Fn<(&'_3 Clause0_Name,), bool> for margin_core::list::mem::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/list.rs', lines 78:11-78:31 -/
-def list.mem.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_NameBool.call
+/-- [margin_core::guest::search]:
+    Source: 'src/guest.rs', lines 67:0-80:1 -/
+def guest.search
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
-  (c : list.mem.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module) (tupled_args : Clause0_Name) :
-  Result Bool
+  (inp : data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) (n : Clause0_Name) :
+  Result Std.Usize
   := do
-  hostHostInst.name_eq c tupled_args
+  let high := alloc.vec.Vec.len inp.index
+  guest.search_loop hostHostInst inp.items inp.index n 0#usize high
 
-/-- [margin_core::list::mem::{impl core::ops::function::FnMut<(&'_3 Clause0_Name,), bool> for margin_core::list::mem::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/list.rs', lines 78:11-78:31 -/
-def
-  list.mem.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_NameBool.call_mut
+/-- [margin_core::guest::find]:
+    Source: 'src/guest.rs', lines 83:0-95:1 -/
+def guest.find
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
-  (state : list.mem.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module) (args : Clause0_Name) :
-  Result (Bool × (list.mem.closure H Clause0_Name Clause0_Decl Clause0_Digest
-    Clause0_Kernel Clause0_Module))
+  (inp : data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) (n : Clause0_Name) :
+  Result (Option (Std.Usize × Std.Usize))
   := do
-  let b ←
-    list.mem.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_NameBool.call
-      hostHostInst state args
-  ok (b, state)
-
-/-- [margin_core::list::mem::{impl core::ops::function::FnOnce<(&'_3 Clause0_Name,), bool> for margin_core::list::mem::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/list.rs', lines 78:11-78:31 -/
-def
-  list.mem.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_NameBool.call_once
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : list.mem.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module) (t : Clause0_Name) :
-  Result Bool
-  := do
-  let (b, _) ←
-    list.mem.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_NameBool.call_mut
-      hostHostInst c t
-  ok b
-
-/-- Trait implementation: [margin_core::list::mem::{impl core::ops::function::FnOnce<(&'_3 Clause0_Name,), bool> for margin_core::list::mem::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 78:11-78:31 -/
-@[reducible]
-def list.mem.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_NameBool {H
-  : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnOnce (list.mem.closure H Clause0_Name
-  Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module) Clause0_Name Bool
-  := {
-  call_once :=
-    list.mem.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_NameBool.call_once
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::list::mem::{impl core::ops::function::FnMut<(&'_3 Clause0_Name,), bool> for margin_core::list::mem::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 78:11-78:31 -/
-@[reducible]
-def list.mem.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_NameBool {H
-  : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnMut (list.mem.closure H Clause0_Name
-  Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module) Clause0_Name Bool
-  := {
-  FnOnceInst :=
-    list.mem.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_NameBool
-    hostHostInst
-  call_mut :=
-    list.mem.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_NameBool.call_mut
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::list::mem::{impl core::ops::function::Fn<(&'_3 Clause0_Name,), bool> for margin_core::list::mem::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 78:11-78:31 -/
-@[reducible]
-def list.mem.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_NameBool {H :
-  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.Fn (list.mem.closure H Clause0_Name
-  Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module) Clause0_Name Bool
-  := {
-  FnMutInst :=
-    list.mem.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_NameBool
-    hostHostInst
-  call :=
-    list.mem.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_NameBool.call
-    hostHostInst
-}
-
-/-- [margin_core::list::mem]:
-    Source: 'src/list.rs', lines 77:0-79:1
-    Visibility: public -/
-def list.mem
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) (x : Clause0_Name) (l : Slice Clause0_Name) :
-  Result Bool
-  := do
-  list.any
-    (list.mem.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_NameBool
-    hostHostInst) l x
-
-/-- [margin_core::guest::defined::{impl core::ops::function::Fn<(&'_3 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::defined::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 64:11-64:36 -/
-def guest.defined.closure.Insts.CoreOpsFunctionFnTupleShared3ItemBool.call
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : guest.defined.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (tupled_args : data.Item Clause0_Name Clause0_Decl) :
-  Result Bool
-  := do
-  let s := alloc.vec.Vec.deref tupled_args.names
-  list.mem hostHostInst c s
-
-/-- [margin_core::guest::defined::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::defined::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 64:11-64:36 -/
-def
-  guest.defined.closure.Insts.CoreOpsFunctionFnMutTupleShared3ItemBool.call_mut
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (state : guest.defined.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module) (args : data.Item Clause0_Name Clause0_Decl) :
-  Result (Bool × (guest.defined.closure H Clause0_Name Clause0_Decl
-    Clause0_Digest Clause0_Kernel Clause0_Module))
-  := do
-  let b ←
-    guest.defined.closure.Insts.CoreOpsFunctionFnTupleShared3ItemBool.call
-      hostHostInst state args
-  ok (b, state)
-
-/-- [margin_core::guest::defined::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::defined::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 64:11-64:36 -/
-def
-  guest.defined.closure.Insts.CoreOpsFunctionFnOnceTupleShared3ItemBool.call_once
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : guest.defined.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module) (i : data.Item Clause0_Name Clause0_Decl) :
-  Result Bool
-  := do
-  let (b, _) ←
-    guest.defined.closure.Insts.CoreOpsFunctionFnMutTupleShared3ItemBool.call_mut
-      hostHostInst c i
-  ok b
-
-/-- Trait implementation: [margin_core::guest::defined::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::defined::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 64:11-64:36 -/
-@[reducible]
-def guest.defined.closure.Insts.CoreOpsFunctionFnOnceTupleShared3ItemBool {H :
-  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnOnce (guest.defined.closure H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (data.Item Clause0_Name Clause0_Decl) Bool := {
-  call_once :=
-    guest.defined.closure.Insts.CoreOpsFunctionFnOnceTupleShared3ItemBool.call_once
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::guest::defined::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::defined::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 64:11-64:36 -/
-@[reducible]
-def guest.defined.closure.Insts.CoreOpsFunctionFnMutTupleShared3ItemBool {H :
-  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnMut (guest.defined.closure H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (data.Item Clause0_Name Clause0_Decl) Bool := {
-  FnOnceInst :=
-    guest.defined.closure.Insts.CoreOpsFunctionFnOnceTupleShared3ItemBool
-    hostHostInst
-  call_mut :=
-    guest.defined.closure.Insts.CoreOpsFunctionFnMutTupleShared3ItemBool.call_mut
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::guest::defined::{impl core::ops::function::Fn<(&'_3 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::defined::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 64:11-64:36 -/
-@[reducible]
-def guest.defined.closure.Insts.CoreOpsFunctionFnTupleShared3ItemBool {H :
-  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.Fn (guest.defined.closure H Clause0_Name
-  Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module) (data.Item
-  Clause0_Name Clause0_Decl) Bool := {
-  FnMutInst :=
-    guest.defined.closure.Insts.CoreOpsFunctionFnMutTupleShared3ItemBool
-    hostHostInst
-  call :=
-    guest.defined.closure.Insts.CoreOpsFunctionFnTupleShared3ItemBool.call
-    hostHostInst
-}
+  let p ← guest.search hostHostInst inp n
+  let i := alloc.vec.Vec.len inp.index
+  if p < i
+  then
+    let (i1, k) ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.Usize ×
+        Std.Usize)) inp.index p
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (data.Item
+        Clause0_Name Clause0_Decl)) inp.items i1
+    let t ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Clause0_Name)
+        i2.names k
+    let b ← hostHostInst.name_eq t n
+    if b
+    then ok (some (i1, k))
+    else ok none
+  else ok none
 
 /-- [margin_core::guest::defined]:
-    Source: 'src/guest.rs', lines 63:0-65:1 -/
+    Source: 'src/guest.rs', lines 98:0-103:1 -/
 def guest.defined
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) (n : Clause0_Name)
-  (l : Slice (data.Item Clause0_Name Clause0_Decl)) :
+  Clause0_Module)
+  (inp : data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) (n : Clause0_Name) («from» : Std.Usize)
+  («to» : Std.Usize) :
   Result Bool
   := do
-  list.any (guest.defined.closure.Insts.CoreOpsFunctionFnTupleShared3ItemBool
-    hostHostInst) l n
+  let o ← guest.find hostHostInst inp n
+  match o with
+  | none => ok false
+  | some p =>
+    let (i, _) := p
+    if «from» <= i
+    then ok (i < «to»)
+    else ok false
 
 /-- [margin_core::guest::env_len]:
-    Source: 'src/guest.rs', lines 68:0-70:1 -/
+    Source: 'src/guest.rs', lines 106:0-108:1 -/
 def guest.env_len
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -2536,7 +2398,7 @@ def guest.env_len
   ok (alloc.vec.Vec.len inp.env_proofs)
 
 /-- [margin_core::guest::context_len]:
-    Source: 'src/guest.rs', lines 72:0-74:1 -/
+    Source: 'src/guest.rs', lines 110:0-112:1 -/
 def guest.context_len
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -2596,7 +2458,7 @@ def list.all
   list.all_loop coreopsfunctionFnFTupleShared0TBoolInst l f 0#usize
 
 /-- [margin_core::guest::shape::{closure}]
-    Source: 'src/guest.rs', lines 80:27-80:54 -/
+    Source: 'src/guest.rs', lines 118:27-118:54 -/
 @[reducible]
 def guest.shape.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
@@ -2605,7 +2467,7 @@ def guest.shape.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Clause0_Module
 
 /-- [margin_core::guest::shape::{impl core::ops::function::Fn<(&'_2 usize,), bool> for margin_core::guest::shape::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 80:27-80:54 -/
+    Source: 'src/guest.rs', lines 118:27-118:54 -/
 def guest.shape.closure.Insts.CoreOpsFunctionFnTupleShared2UsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -2619,7 +2481,7 @@ def guest.shape.closure.Insts.CoreOpsFunctionFnTupleShared2UsizeBool.call
   ok (tupled_args >= i)
 
 /-- [margin_core::guest::shape::{impl core::ops::function::FnMut<(&'_2 usize,), bool> for margin_core::guest::shape::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 80:27-80:54 -/
+    Source: 'src/guest.rs', lines 118:27-118:54 -/
 def
   guest.shape.closure.Insts.CoreOpsFunctionFnMutTupleShared2UsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -2637,7 +2499,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::shape::{impl core::ops::function::FnOnce<(&'_2 usize,), bool> for margin_core::guest::shape::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 80:27-80:54 -/
+    Source: 'src/guest.rs', lines 118:27-118:54 -/
 def
   guest.shape.closure.Insts.CoreOpsFunctionFnOnceTupleShared2UsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -2654,7 +2516,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::shape::{impl core::ops::function::FnOnce<(&'_2 usize,), bool> for margin_core::guest::shape::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 80:27-80:54 -/
+    Source: 'src/guest.rs', lines 118:27-118:54 -/
 @[reducible]
 def guest.shape.closure.Insts.CoreOpsFunctionFnOnceTupleShared2UsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -2669,7 +2531,7 @@ def guest.shape.closure.Insts.CoreOpsFunctionFnOnceTupleShared2UsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::shape::{impl core::ops::function::FnMut<(&'_2 usize,), bool> for margin_core::guest::shape::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 80:27-80:54 -/
+    Source: 'src/guest.rs', lines 118:27-118:54 -/
 @[reducible]
 def guest.shape.closure.Insts.CoreOpsFunctionFnMutTupleShared2UsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -2687,7 +2549,7 @@ def guest.shape.closure.Insts.CoreOpsFunctionFnMutTupleShared2UsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::shape::{impl core::ops::function::Fn<(&'_2 usize,), bool> for margin_core::guest::shape::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 80:27-80:54 -/
+    Source: 'src/guest.rs', lines 118:27-118:54 -/
 @[reducible]
 def guest.shape.closure.Insts.CoreOpsFunctionFnTupleShared2UsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -2704,7 +2566,7 @@ def guest.shape.closure.Insts.CoreOpsFunctionFnTupleShared2UsizeBool {H :
 }
 
 /-- [margin_core::guest::shape]:
-    Source: 'src/guest.rs', lines 78:0-81:1 -/
+    Source: 'src/guest.rs', lines 116:0-119:1 -/
 def guest.shape
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -2726,7 +2588,7 @@ def guest.shape
   else ok false
 
 /-- [margin_core::guest::env_root]:
-    Source: 'src/guest.rs', lines 85:0-88:1 -/
+    Source: 'src/guest.rs', lines 123:0-126:1 -/
 def guest.env_root
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -2743,7 +2605,7 @@ def guest.env_root
   hostHostInst.digest_eq t j.env
 
 /-- [margin_core::guest::env_opened::{closure}]
-    Source: 'src/guest.rs', lines 91:33-114:5 -/
+    Source: 'src/guest.rs', lines 129:33-152:5 -/
 @[reducible]
 def guest.env_opened.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
@@ -2869,7 +2731,7 @@ def tree.on_root
   else ok false
 
 /-- [margin_core::guest::env_opened::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::env_opened::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 91:33-114:5 -/
+    Source: 'src/guest.rs', lines 129:33-152:5 -/
 def guest.env_opened.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -2950,7 +2812,7 @@ def guest.env_opened.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
     else ok false
 
 /-- [margin_core::guest::env_opened::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::env_opened::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 91:33-114:5 -/
+    Source: 'src/guest.rs', lines 129:33-152:5 -/
 def guest.env_opened.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -2967,7 +2829,7 @@ def guest.env_opened.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   ok (b, state)
 
 /-- [margin_core::guest::env_opened::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::env_opened::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 91:33-114:5 -/
+    Source: 'src/guest.rs', lines 129:33-152:5 -/
 def
   guest.env_opened.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -2984,7 +2846,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::env_opened::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::env_opened::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 91:33-114:5 -/
+    Source: 'src/guest.rs', lines 129:33-152:5 -/
 @[reducible]
 def guest.env_opened.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -2999,7 +2861,7 @@ def guest.env_opened.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::env_opened::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::env_opened::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 91:33-114:5 -/
+    Source: 'src/guest.rs', lines 129:33-152:5 -/
 @[reducible]
 def guest.env_opened.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -3017,7 +2879,7 @@ def guest.env_opened.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::env_opened::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::env_opened::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 91:33-114:5 -/
+    Source: 'src/guest.rs', lines 129:33-152:5 -/
 @[reducible]
 def guest.env_opened.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H : Type _}
   {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest : Type _}
@@ -3033,7 +2895,7 @@ def guest.env_opened.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H : Type _}
 }
 
 /-- [margin_core::guest::env_opened]:
-    Source: 'src/guest.rs', lines 90:0-115:1 -/
+    Source: 'src/guest.rs', lines 128:0-153:1 -/
 def guest.env_opened
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -3048,77 +2910,27 @@ def guest.env_opened
     (guest.env_opened.closure.Insts.CoreOpsFunctionFnTupleUsizeBool
     hostHostInst) i inp
 
-/-- [margin_core::list::all_prefix]: loop body 0:
-    Source: 'src/list.rs', lines 32:4-39:1
-    Visibility: public -/
-@[rust_loop_body]
-def list.all_prefix_loop.body
-  {T : Type _} {F : Type _} (coreopsfunctionFnFPairSharedSliceSharedTBoolInst :
-  core.ops.function.Fn F ((Slice T) × T) Bool) (l : Slice T) (f : F)
-  (i : Std.Usize) :
-  Result (ControlFlow Std.Usize Bool)
-  := do
-  let i1 := Slice.len l
-  if i < i1
-  then
-    let s ←
-      core.slice.index.Slice.index
-        (core.slice.index.SliceIndexRangeToUsizeSlice T) l { «end» := i }
-    let t ← Slice.index_usize l i
-    let b ← coreopsfunctionFnFPairSharedSliceSharedTBoolInst.call f (s, t)
-    if b
-    then let i2 ← i + 1#usize
-         ok (cont i2)
-    else ok (done false)
-  else ok (done true)
-
-/-- [margin_core::list::all_prefix]: loop 0:
-    Source: 'src/list.rs', lines 32:4-39:1
-    Visibility: public -/
-@[rust_loop]
-def list.all_prefix_loop
-  {T : Type _} {F : Type _} (coreopsfunctionFnFPairSharedSliceSharedTBoolInst :
-  core.ops.function.Fn F ((Slice T) × T) Bool) (l : Slice T) (f : F)
-  (i : Std.Usize) :
-  Result Bool
-  := do
-  loop
-    (fun i1 => list.all_prefix_loop.body
-      coreopsfunctionFnFPairSharedSliceSharedTBoolInst l f i1)
-    i
-
-/-- [margin_core::list::all_prefix]:
-    Source: 'src/list.rs', lines 30:0-39:1
-    Visibility: public -/
-@[reducible]
-def list.all_prefix
-  {T : Type _} {F : Type _} (coreopsfunctionFnFPairShared0SliceSharedTBoolInst
-  : core.ops.function.Fn F ((Slice T) × T) Bool) (l : Slice T) (f : F) :
-  Result Bool
-  := do
-  list.all_prefix_loop coreopsfunctionFnFPairShared0SliceSharedTBoolInst l f
-    0#usize
-
 /-- [margin_core::guest::env_closed::{closure}]
-    Source: 'src/guest.rs', lines 118:48-120:5 -/
+    Source: 'src/guest.rs', lines 156:33-158:5 -/
 @[reducible]
 def guest.env_closed.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
   : Type _) :=
-Unit
+  data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module
 
 /-- [margin_core::guest::env_closed::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 119:21-119:73 -/
+    Source: 'src/guest.rs', lines 157:32-157:66 -/
 def guest.env_closed.closure.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
   (Clause0_Module : Type _) :=
-  data.Item Clause0_Name Clause0_Decl × Slice (data.Item Clause0_Name
-  Clause0_Decl)
+  data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module × Std.Usize
 
-/-- [margin_core::guest::env_closed::{closure}::{impl core::ops::function::Fn<(&'_5 Clause0_Name,), bool> for margin_core::guest::env_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 119:21-119:73 -/
+/-- [margin_core::guest::env_closed::{closure}::{impl core::ops::function::Fn<(&'_4 Clause0_Name,), bool> for margin_core::guest::env_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
+    Source: 'src/guest.rs', lines 157:32-157:66 -/
 def
-  guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool.call
+  guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_NameBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -3127,17 +2939,14 @@ def
   Clause0_Digest Clause0_Kernel Clause0_Module) (tupled_args : Clause0_Name) :
   Result Bool
   := do
-  let (i, s) := c
-  let s1 := alloc.vec.Vec.deref i.names
-  let b ← list.mem hostHostInst tupled_args s1
-  if b
-  then ok true
-  else guest.defined hostHostInst tupled_args s
+  let (i, i1) := c
+  let i2 ← i1 + 1#usize
+  guest.defined hostHostInst i tupled_args 0#usize i2
 
-/-- [margin_core::guest::env_closed::{closure}::{impl core::ops::function::FnMut<(&'_5 Clause0_Name,), bool> for margin_core::guest::env_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 119:21-119:73 -/
+/-- [margin_core::guest::env_closed::{closure}::{impl core::ops::function::FnMut<(&'_4 Clause0_Name,), bool> for margin_core::guest::env_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
+    Source: 'src/guest.rs', lines 157:32-157:66 -/
 def
-  guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool.call_mut
+  guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_NameBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -3148,14 +2957,14 @@ def
     Clause0_Digest Clause0_Kernel Clause0_Module))
   := do
   let b ←
-    guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool.call
+    guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_NameBool.call
       hostHostInst state args
   ok (b, state)
 
-/-- [margin_core::guest::env_closed::{closure}::{impl core::ops::function::FnOnce<(&'_5 Clause0_Name,), bool> for margin_core::guest::env_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 119:21-119:73 -/
+/-- [margin_core::guest::env_closed::{closure}::{impl core::ops::function::FnOnce<(&'_4 Clause0_Name,), bool> for margin_core::guest::env_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
+    Source: 'src/guest.rs', lines 157:32-157:66 -/
 def
-  guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool.call_once
+  guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4Clause0_NameBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -3165,15 +2974,15 @@ def
   Result Bool
   := do
   let (b, _) ←
-    guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool.call_mut
+    guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_NameBool.call_mut
       hostHostInst c t
   ok b
 
-/-- Trait implementation: [margin_core::guest::env_closed::{closure}::{impl core::ops::function::FnOnce<(&'_5 Clause0_Name,), bool> for margin_core::guest::env_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 119:21-119:73 -/
+/-- Trait implementation: [margin_core::guest::env_closed::{closure}::{impl core::ops::function::FnOnce<(&'_4 Clause0_Name,), bool> for margin_core::guest::env_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 157:32-157:66 -/
 @[reducible]
 def
-  guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool
+  guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4Clause0_NameBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -3181,15 +2990,15 @@ def
   H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
   Clause0_Name Bool := {
   call_once :=
-    guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool.call_once
+    guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4Clause0_NameBool.call_once
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::env_closed::{closure}::{impl core::ops::function::FnMut<(&'_5 Clause0_Name,), bool> for margin_core::guest::env_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 119:21-119:73 -/
+/-- Trait implementation: [margin_core::guest::env_closed::{closure}::{impl core::ops::function::FnMut<(&'_4 Clause0_Name,), bool> for margin_core::guest::env_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 157:32-157:66 -/
 @[reducible]
 def
-  guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool
+  guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_NameBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -3197,18 +3006,18 @@ def
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
   Clause0_Name Bool := {
   FnOnceInst :=
-    guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool
+    guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4Clause0_NameBool
     hostHostInst
   call_mut :=
-    guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool.call_mut
+    guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_NameBool.call_mut
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::env_closed::{closure}::{impl core::ops::function::Fn<(&'_5 Clause0_Name,), bool> for margin_core::guest::env_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 119:21-119:73 -/
+/-- Trait implementation: [margin_core::guest::env_closed::{closure}::{impl core::ops::function::Fn<(&'_4 Clause0_Name,), bool> for margin_core::guest::env_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 157:32-157:66 -/
 @[reducible]
 def
-  guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool
+  guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_NameBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -3216,131 +3025,117 @@ def
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
   Clause0_Name Bool := {
   FnMutInst :=
-    guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool
+    guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_NameBool
     hostHostInst
   call :=
-    guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool.call
+    guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_NameBool.call
     hostHostInst
 }
 
-/-- [margin_core::guest::env_closed::{impl core::ops::function::Fn<(&'_1 [margin_core::data::Item<Clause0_Name, Clause0_Decl>], &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), bool> for margin_core::guest::env_closed::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 118:48-120:5 -/
-def
-  guest.env_closed.closure.Insts.CoreOpsFunctionFnPairShared1SliceItemShared2ItemBool.call
+/-- [margin_core::guest::env_closed::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::env_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
+    Source: 'src/guest.rs', lines 156:33-158:5 -/
+def guest.env_closed.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
   (c : guest.env_closed.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (tupled_args : ((Slice (data.Item Clause0_Name Clause0_Decl)) × (data.Item
-  Clause0_Name Clause0_Decl))) :
+  Clause0_Kernel Clause0_Module) (tupled_args : Std.Usize) :
   Result Bool
   := do
-  let (before, x) := tupled_args
-  let s := alloc.vec.Vec.deref x.refs
+  let i ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (data.Item
+      Clause0_Name Clause0_Decl)) c.items tupled_args
+  let s := alloc.vec.Vec.deref i.refs
   list.all
-    (guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool
-    hostHostInst) s (x, before)
+    (guest.env_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_NameBool
+    hostHostInst) s (c, tupled_args)
 
-/-- [margin_core::guest::env_closed::{impl core::ops::function::FnMut<(&'_1 [margin_core::data::Item<Clause0_Name, Clause0_Decl>], &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), bool> for margin_core::guest::env_closed::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 118:48-120:5 -/
-def
-  guest.env_closed.closure.Insts.CoreOpsFunctionFnMutPairShared1SliceItemShared2ItemBool.call_mut
+/-- [margin_core::guest::env_closed::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::env_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
+    Source: 'src/guest.rs', lines 156:33-158:5 -/
+def guest.env_closed.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
   (state : guest.env_closed.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (args : ((Slice (data.Item Clause0_Name Clause0_Decl)) × (data.Item
-  Clause0_Name Clause0_Decl))) :
+  Clause0_Kernel Clause0_Module) (args : Std.Usize) :
   Result (Bool × (guest.env_closed.closure H Clause0_Name Clause0_Decl
     Clause0_Digest Clause0_Kernel Clause0_Module))
   := do
   let b ←
-    guest.env_closed.closure.Insts.CoreOpsFunctionFnPairShared1SliceItemShared2ItemBool.call
-      hostHostInst () args
-  ok (b, ())
+    guest.env_closed.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
+      hostHostInst state args
+  ok (b, state)
 
-/-- [margin_core::guest::env_closed::{impl core::ops::function::FnOnce<(&'_1 [margin_core::data::Item<Clause0_Name, Clause0_Decl>], &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), bool> for margin_core::guest::env_closed::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 118:48-120:5 -/
+/-- [margin_core::guest::env_closed::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::env_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
+    Source: 'src/guest.rs', lines 156:33-158:5 -/
 def
-  guest.env_closed.closure.Insts.CoreOpsFunctionFnOncePairShared1SliceItemShared2ItemBool.call_once
+  guest.env_closed.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
   (c : guest.env_closed.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (p : ((Slice (data.Item Clause0_Name Clause0_Decl)) × (data.Item
-  Clause0_Name Clause0_Decl))) :
+  Clause0_Kernel Clause0_Module) (i : Std.Usize) :
   Result Bool
   := do
   let (b, _) ←
-    guest.env_closed.closure.Insts.CoreOpsFunctionFnMutPairShared1SliceItemShared2ItemBool.call_mut
-      hostHostInst () p
+    guest.env_closed.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
+      hostHostInst c i
   ok b
 
-/-- Trait implementation: [margin_core::guest::env_closed::{impl core::ops::function::FnOnce<(&'_1 [margin_core::data::Item<Clause0_Name, Clause0_Decl>], &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), bool> for margin_core::guest::env_closed::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 118:48-120:5 -/
+/-- Trait implementation: [margin_core::guest::env_closed::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::env_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 156:33-158:5 -/
 @[reducible]
-def
-  guest.env_closed.closure.Insts.CoreOpsFunctionFnOncePairShared1SliceItemShared2ItemBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+def guest.env_closed.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
+  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
+  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module) : core.ops.function.FnOnce (guest.env_closed.closure H
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  ((Slice (data.Item Clause0_Name Clause0_Decl)) × (data.Item Clause0_Name
-  Clause0_Decl)) Bool := {
+  Std.Usize Bool := {
   call_once :=
-    guest.env_closed.closure.Insts.CoreOpsFunctionFnOncePairShared1SliceItemShared2ItemBool.call_once
+    guest.env_closed.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::env_closed::{impl core::ops::function::FnMut<(&'_1 [margin_core::data::Item<Clause0_Name, Clause0_Decl>], &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), bool> for margin_core::guest::env_closed::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 118:48-120:5 -/
+/-- Trait implementation: [margin_core::guest::env_closed::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::env_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 156:33-158:5 -/
 @[reducible]
-def
-  guest.env_closed.closure.Insts.CoreOpsFunctionFnMutPairShared1SliceItemShared2ItemBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+def guest.env_closed.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
+  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
+  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module) : core.ops.function.FnMut (guest.env_closed.closure H
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  ((Slice (data.Item Clause0_Name Clause0_Decl)) × (data.Item Clause0_Name
-  Clause0_Decl)) Bool := {
+  Std.Usize Bool := {
   FnOnceInst :=
-    guest.env_closed.closure.Insts.CoreOpsFunctionFnOncePairShared1SliceItemShared2ItemBool
+    guest.env_closed.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool
     hostHostInst
   call_mut :=
-    guest.env_closed.closure.Insts.CoreOpsFunctionFnMutPairShared1SliceItemShared2ItemBool.call_mut
+    guest.env_closed.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::env_closed::{impl core::ops::function::Fn<(&'_1 [margin_core::data::Item<Clause0_Name, Clause0_Decl>], &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), bool> for margin_core::guest::env_closed::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 118:48-120:5 -/
+/-- Trait implementation: [margin_core::guest::env_closed::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::env_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 156:33-158:5 -/
 @[reducible]
-def
-  guest.env_closed.closure.Insts.CoreOpsFunctionFnPairShared1SliceItemShared2ItemBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.Fn (guest.env_closed.closure H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  ((Slice (data.Item Clause0_Name Clause0_Decl)) × (data.Item Clause0_Name
-  Clause0_Decl)) Bool := {
+def guest.env_closed.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H : Type _}
+  {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest : Type _}
+  {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst : host.Host
+  H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module) :
+  core.ops.function.Fn (guest.env_closed.closure H Clause0_Name Clause0_Decl
+  Clause0_Digest Clause0_Kernel Clause0_Module) Std.Usize Bool := {
   FnMutInst :=
-    guest.env_closed.closure.Insts.CoreOpsFunctionFnMutPairShared1SliceItemShared2ItemBool
+    guest.env_closed.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool
     hostHostInst
-  call :=
-    guest.env_closed.closure.Insts.CoreOpsFunctionFnPairShared1SliceItemShared2ItemBool.call
+  call := guest.env_closed.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
     hostHostInst
 }
 
 /-- [margin_core::guest::env_closed]:
-    Source: 'src/guest.rs', lines 117:0-121:1 -/
+    Source: 'src/guest.rs', lines 155:0-159:1 -/
 def guest.env_closed
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -3351,15 +3146,12 @@ def guest.env_closed
   Result Bool
   := do
   let i ← guest.env_len hostHostInst inp
-  let s ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeToUsizeSlice
-      (data.Item Clause0_Name Clause0_Decl)) inp.items { «end» := i }
-  list.all_prefix
-    (guest.env_closed.closure.Insts.CoreOpsFunctionFnPairShared1SliceItemShared2ItemBool
-    hostHostInst) s ()
+  list.all_below
+    (guest.env_closed.closure.Insts.CoreOpsFunctionFnTupleUsizeBool
+    hostHostInst) i inp
 
 /-- [margin_core::guest::dep_receipts::{closure}]
-    Source: 'src/guest.rs', lines 126:19-126:35 -/
+    Source: 'src/guest.rs', lines 164:19-164:35 -/
 @[reducible]
 def guest.dep_receipts.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -3367,7 +3159,7 @@ def guest.dep_receipts.closure (H : Type _) (Clause0_Name : Type _)
   H
 
 /-- [margin_core::guest::dep_receipts::{impl core::ops::function::Fn<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::dep_receipts::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 126:19-126:35 -/
+    Source: 'src/guest.rs', lines 164:19-164:35 -/
 def
   guest.dep_receipts.closure.Insts.CoreOpsFunctionFnTupleShared3JournalBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3382,7 +3174,7 @@ def
   hostHostInst.receipt c tupled_args
 
 /-- [margin_core::guest::dep_receipts::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::dep_receipts::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 126:19-126:35 -/
+    Source: 'src/guest.rs', lines 164:19-164:35 -/
 def
   guest.dep_receipts.closure.Insts.CoreOpsFunctionFnMutTupleShared3JournalBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3401,7 +3193,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::dep_receipts::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::dep_receipts::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 126:19-126:35 -/
+    Source: 'src/guest.rs', lines 164:19-164:35 -/
 def
   guest.dep_receipts.closure.Insts.CoreOpsFunctionFnOnceTupleShared3JournalBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3419,7 +3211,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::dep_receipts::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::dep_receipts::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 126:19-126:35 -/
+    Source: 'src/guest.rs', lines 164:19-164:35 -/
 @[reducible]
 def
   guest.dep_receipts.closure.Insts.CoreOpsFunctionFnOnceTupleShared3JournalBool
@@ -3435,7 +3227,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::dep_receipts::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::dep_receipts::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 126:19-126:35 -/
+    Source: 'src/guest.rs', lines 164:19-164:35 -/
 @[reducible]
 def
   guest.dep_receipts.closure.Insts.CoreOpsFunctionFnMutTupleShared3JournalBool
@@ -3454,7 +3246,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::dep_receipts::{impl core::ops::function::Fn<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::dep_receipts::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 126:19-126:35 -/
+    Source: 'src/guest.rs', lines 164:19-164:35 -/
 @[reducible]
 def guest.dep_receipts.closure.Insts.CoreOpsFunctionFnTupleShared3JournalBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3472,7 +3264,7 @@ def guest.dep_receipts.closure.Insts.CoreOpsFunctionFnTupleShared3JournalBool
 }
 
 /-- [margin_core::guest::dep_receipts]:
-    Source: 'src/guest.rs', lines 125:0-127:1 -/
+    Source: 'src/guest.rs', lines 163:0-165:1 -/
 def guest.dep_receipts
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -3488,7 +3280,7 @@ def guest.dep_receipts
     hostHostInst) s h
 
 /-- [margin_core::guest::deps_same_image::{closure}]
-    Source: 'src/guest.rs', lines 130:19-130:57 -/
+    Source: 'src/guest.rs', lines 168:19-168:57 -/
 @[reducible]
 def guest.deps_same_image.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -3496,7 +3288,7 @@ def guest.deps_same_image.closure (H : Type _) (Clause0_Name : Type _)
   data.Journal Clause0_Digest Clause0_Kernel Clause0_Module
 
 /-- [margin_core::guest::deps_same_image::{impl core::ops::function::Fn<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_same_image::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 130:19-130:57 -/
+    Source: 'src/guest.rs', lines 168:19-168:57 -/
 def
   guest.deps_same_image.closure.Insts.CoreOpsFunctionFnTupleShared3JournalBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3511,7 +3303,7 @@ def
   hostHostInst.digest_eq tupled_args.self_id c.self_id
 
 /-- [margin_core::guest::deps_same_image::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_same_image::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 130:19-130:57 -/
+    Source: 'src/guest.rs', lines 168:19-168:57 -/
 def
   guest.deps_same_image.closure.Insts.CoreOpsFunctionFnMutTupleShared3JournalBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3530,7 +3322,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::deps_same_image::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_same_image::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 130:19-130:57 -/
+    Source: 'src/guest.rs', lines 168:19-168:57 -/
 def
   guest.deps_same_image.closure.Insts.CoreOpsFunctionFnOnceTupleShared3JournalBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3548,7 +3340,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::deps_same_image::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_same_image::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 130:19-130:57 -/
+    Source: 'src/guest.rs', lines 168:19-168:57 -/
 @[reducible]
 def
   guest.deps_same_image.closure.Insts.CoreOpsFunctionFnOnceTupleShared3JournalBool
@@ -3564,7 +3356,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::deps_same_image::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_same_image::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 130:19-130:57 -/
+    Source: 'src/guest.rs', lines 168:19-168:57 -/
 @[reducible]
 def
   guest.deps_same_image.closure.Insts.CoreOpsFunctionFnMutTupleShared3JournalBool
@@ -3583,7 +3375,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::deps_same_image::{impl core::ops::function::Fn<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_same_image::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 130:19-130:57 -/
+    Source: 'src/guest.rs', lines 168:19-168:57 -/
 @[reducible]
 def
   guest.deps_same_image.closure.Insts.CoreOpsFunctionFnTupleShared3JournalBool
@@ -3602,7 +3394,7 @@ def
 }
 
 /-- [margin_core::guest::deps_same_image]:
-    Source: 'src/guest.rs', lines 129:0-131:1 -/
+    Source: 'src/guest.rs', lines 167:0-169:1 -/
 def guest.deps_same_image
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -3619,7 +3411,7 @@ def guest.deps_same_image
     hostHostInst) s j
 
 /-- [margin_core::guest::deps_same_env::{closure}]
-    Source: 'src/guest.rs', lines 134:19-134:49 -/
+    Source: 'src/guest.rs', lines 172:19-172:49 -/
 @[reducible]
 def guest.deps_same_env.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -3627,7 +3419,7 @@ def guest.deps_same_env.closure (H : Type _) (Clause0_Name : Type _)
   data.Journal Clause0_Digest Clause0_Kernel Clause0_Module
 
 /-- [margin_core::guest::deps_same_env::{impl core::ops::function::Fn<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_same_env::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 134:19-134:49 -/
+    Source: 'src/guest.rs', lines 172:19-172:49 -/
 def
   guest.deps_same_env.closure.Insts.CoreOpsFunctionFnTupleShared3JournalBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3642,7 +3434,7 @@ def
   hostHostInst.digest_eq tupled_args.env c.env
 
 /-- [margin_core::guest::deps_same_env::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_same_env::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 134:19-134:49 -/
+    Source: 'src/guest.rs', lines 172:19-172:49 -/
 def
   guest.deps_same_env.closure.Insts.CoreOpsFunctionFnMutTupleShared3JournalBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3661,7 +3453,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::deps_same_env::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_same_env::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 134:19-134:49 -/
+    Source: 'src/guest.rs', lines 172:19-172:49 -/
 def
   guest.deps_same_env.closure.Insts.CoreOpsFunctionFnOnceTupleShared3JournalBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3679,7 +3471,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::deps_same_env::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_same_env::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 134:19-134:49 -/
+    Source: 'src/guest.rs', lines 172:19-172:49 -/
 @[reducible]
 def
   guest.deps_same_env.closure.Insts.CoreOpsFunctionFnOnceTupleShared3JournalBool
@@ -3695,7 +3487,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::deps_same_env::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_same_env::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 134:19-134:49 -/
+    Source: 'src/guest.rs', lines 172:19-172:49 -/
 @[reducible]
 def
   guest.deps_same_env.closure.Insts.CoreOpsFunctionFnMutTupleShared3JournalBool
@@ -3714,7 +3506,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::deps_same_env::{impl core::ops::function::Fn<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_same_env::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 134:19-134:49 -/
+    Source: 'src/guest.rs', lines 172:19-172:49 -/
 @[reducible]
 def guest.deps_same_env.closure.Insts.CoreOpsFunctionFnTupleShared3JournalBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3732,7 +3524,7 @@ def guest.deps_same_env.closure.Insts.CoreOpsFunctionFnTupleShared3JournalBool
 }
 
 /-- [margin_core::guest::deps_same_env]:
-    Source: 'src/guest.rs', lines 133:0-135:1 -/
+    Source: 'src/guest.rs', lines 171:0-173:1 -/
 def guest.deps_same_env
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -3749,7 +3541,7 @@ def guest.deps_same_env
     hostHostInst) s j
 
 /-- [margin_core::guest::deps_private::{closure}]
-    Source: 'src/guest.rs', lines 138:19-138:35 -/
+    Source: 'src/guest.rs', lines 176:19-176:35 -/
 @[reducible]
 def guest.deps_private.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -3757,7 +3549,7 @@ def guest.deps_private.closure (H : Type _) (Clause0_Name : Type _)
 Unit
 
 /-- [margin_core::guest::deps_private::{impl core::ops::function::Fn<(&'_1 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_private::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 138:19-138:35 -/
+    Source: 'src/guest.rs', lines 176:19-176:35 -/
 def
   guest.deps_private.closure.Insts.CoreOpsFunctionFnTupleShared1JournalBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3772,7 +3564,7 @@ def
   ok (¬ tupled_args.is_public)
 
 /-- [margin_core::guest::deps_private::{impl core::ops::function::FnMut<(&'_1 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_private::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 138:19-138:35 -/
+    Source: 'src/guest.rs', lines 176:19-176:35 -/
 def
   guest.deps_private.closure.Insts.CoreOpsFunctionFnMutTupleShared1JournalBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3791,7 +3583,7 @@ def
   ok (b, ())
 
 /-- [margin_core::guest::deps_private::{impl core::ops::function::FnOnce<(&'_1 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_private::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 138:19-138:35 -/
+    Source: 'src/guest.rs', lines 176:19-176:35 -/
 def
   guest.deps_private.closure.Insts.CoreOpsFunctionFnOnceTupleShared1JournalBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3809,7 +3601,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::deps_private::{impl core::ops::function::FnOnce<(&'_1 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_private::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 138:19-138:35 -/
+    Source: 'src/guest.rs', lines 176:19-176:35 -/
 @[reducible]
 def
   guest.deps_private.closure.Insts.CoreOpsFunctionFnOnceTupleShared1JournalBool
@@ -3825,7 +3617,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::deps_private::{impl core::ops::function::FnMut<(&'_1 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_private::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 138:19-138:35 -/
+    Source: 'src/guest.rs', lines 176:19-176:35 -/
 @[reducible]
 def
   guest.deps_private.closure.Insts.CoreOpsFunctionFnMutTupleShared1JournalBool
@@ -3844,7 +3636,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::deps_private::{impl core::ops::function::Fn<(&'_1 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::deps_private::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 138:19-138:35 -/
+    Source: 'src/guest.rs', lines 176:19-176:35 -/
 @[reducible]
 def guest.deps_private.closure.Insts.CoreOpsFunctionFnTupleShared1JournalBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3862,7 +3654,7 @@ def guest.deps_private.closure.Insts.CoreOpsFunctionFnTupleShared1JournalBool
 }
 
 /-- [margin_core::guest::deps_private]:
-    Source: 'src/guest.rs', lines 137:0-139:1 -/
+    Source: 'src/guest.rs', lines 175:0-177:1 -/
 def guest.deps_private
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -3878,7 +3670,7 @@ def guest.deps_private
     hostHostInst) s ()
 
 /-- [margin_core::guest::opened_on_root::{closure}]
-    Source: 'src/guest.rs', lines 142:32-151:5 -/
+    Source: 'src/guest.rs', lines 180:32-189:5 -/
 @[reducible]
 def guest.opened_on_root.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -3887,7 +3679,7 @@ def guest.opened_on_root.closure (H : Type _) (Clause0_Name : Type _)
   Clause0_Module
 
 /-- [margin_core::guest::opened_on_root::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 146:35-150:13 -/
+    Source: 'src/guest.rs', lines 184:35-188:13 -/
 def guest.opened_on_root.closure.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
   (Clause0_Module : Type _) :=
@@ -3895,7 +3687,7 @@ def guest.opened_on_root.closure.closure (H : Type _) (Clause0_Name : Type _)
   Clause0_Module × data.Item Clause0_Name Clause0_Decl
 
 /-- [margin_core::guest::opened_on_root::{closure}::{impl core::ops::function::Fn<(&'_4 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_on_root::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 146:35-150:13 -/
+    Source: 'src/guest.rs', lines 184:35-188:13 -/
 def
   guest.opened_on_root.closure.closure.Insts.CoreOpsFunctionFnTupleShared4SourceBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3916,7 +3708,7 @@ def
   tree.on_root hostHostInst d.iface d.size leaf tupled_args.path
 
 /-- [margin_core::guest::opened_on_root::{closure}::{impl core::ops::function::FnMut<(&'_4 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_on_root::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 146:35-150:13 -/
+    Source: 'src/guest.rs', lines 184:35-188:13 -/
 def
   guest.opened_on_root.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4SourceBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3935,7 +3727,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::opened_on_root::{closure}::{impl core::ops::function::FnOnce<(&'_4 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_on_root::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 146:35-150:13 -/
+    Source: 'src/guest.rs', lines 184:35-188:13 -/
 def
   guest.opened_on_root.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4SourceBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -3953,7 +3745,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::opened_on_root::{closure}::{impl core::ops::function::FnOnce<(&'_4 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_on_root::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 146:35-150:13 -/
+    Source: 'src/guest.rs', lines 184:35-188:13 -/
 @[reducible]
 def
   guest.opened_on_root.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4SourceBool
@@ -3970,7 +3762,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::opened_on_root::{closure}::{impl core::ops::function::FnMut<(&'_4 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_on_root::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 146:35-150:13 -/
+    Source: 'src/guest.rs', lines 184:35-188:13 -/
 @[reducible]
 def
   guest.opened_on_root.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4SourceBool
@@ -3990,7 +3782,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::opened_on_root::{closure}::{impl core::ops::function::Fn<(&'_4 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_on_root::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 146:35-150:13 -/
+    Source: 'src/guest.rs', lines 184:35-188:13 -/
 @[reducible]
 def
   guest.opened_on_root.closure.closure.Insts.CoreOpsFunctionFnTupleShared4SourceBool
@@ -4009,7 +3801,7 @@ def
 }
 
 /-- [margin_core::guest::opened_on_root::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::opened_on_root::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 142:32-151:5 -/
+    Source: 'src/guest.rs', lines 180:32-189:5 -/
 def guest.opened_on_root.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -4041,7 +3833,7 @@ def guest.opened_on_root.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   else ok false
 
 /-- [margin_core::guest::opened_on_root::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::opened_on_root::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 142:32-151:5 -/
+    Source: 'src/guest.rs', lines 180:32-189:5 -/
 def
   guest.opened_on_root.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -4059,7 +3851,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::opened_on_root::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::opened_on_root::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 142:32-151:5 -/
+    Source: 'src/guest.rs', lines 180:32-189:5 -/
 def
   guest.opened_on_root.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -4076,7 +3868,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::opened_on_root::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::opened_on_root::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 142:32-151:5 -/
+    Source: 'src/guest.rs', lines 180:32-189:5 -/
 @[reducible]
 def guest.opened_on_root.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -4091,7 +3883,7 @@ def guest.opened_on_root.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::opened_on_root::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::opened_on_root::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 142:32-151:5 -/
+    Source: 'src/guest.rs', lines 180:32-189:5 -/
 @[reducible]
 def guest.opened_on_root.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -4109,7 +3901,7 @@ def guest.opened_on_root.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::opened_on_root::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::opened_on_root::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 142:32-151:5 -/
+    Source: 'src/guest.rs', lines 180:32-189:5 -/
 @[reducible]
 def guest.opened_on_root.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -4127,7 +3919,7 @@ def guest.opened_on_root.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H :
 }
 
 /-- [margin_core::guest::opened_on_root]:
-    Source: 'src/guest.rs', lines 141:0-152:1 -/
+    Source: 'src/guest.rs', lines 179:0-190:1 -/
 def guest.opened_on_root
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -4142,8 +3934,53 @@ def guest.opened_on_root
     (guest.opened_on_root.closure.Insts.CoreOpsFunctionFnTupleUsizeBool
     hostHostInst) i inp
 
+/-- [margin_core::list::any]: loop body 0:
+    Source: 'src/list.rs', lines 20:4-27:1
+    Visibility: public -/
+@[rust_loop_body]
+def list.any_loop.body
+  {T : Type _} {F : Type _} (coreopsfunctionFnFTupleSharedTBoolInst :
+  core.ops.function.Fn F T Bool) (l : Slice T) (f : F) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len l
+  if i < i1
+  then
+    let t ← Slice.index_usize l i
+    let b ← coreopsfunctionFnFTupleSharedTBoolInst.call f t
+    if b
+    then ok (done true)
+    else let i2 ← i + 1#usize
+         ok (cont i2)
+  else ok (done false)
+
+/-- [margin_core::list::any]: loop 0:
+    Source: 'src/list.rs', lines 20:4-27:1
+    Visibility: public -/
+@[rust_loop]
+def list.any_loop
+  {T : Type _} {F : Type _} (coreopsfunctionFnFTupleSharedTBoolInst :
+  core.ops.function.Fn F T Bool) (l : Slice T) (f : F) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => list.any_loop.body coreopsfunctionFnFTupleSharedTBoolInst l f
+      i1)
+    i
+
+/-- [margin_core::list::any]:
+    Source: 'src/list.rs', lines 18:0-27:1
+    Visibility: public -/
+@[reducible]
+def list.any
+  {T : Type _} {F : Type _} (coreopsfunctionFnFTupleShared0TBoolInst :
+  core.ops.function.Fn F T Bool) (l : Slice T) (f : F) :
+  Result Bool
+  := do
+  list.any_loop coreopsfunctionFnFTupleShared0TBoolInst l f 0#usize
+
 /-- [margin_core::guest::is_source::{closure}]
-    Source: 'src/guest.rs', lines 156:17-156:33 -/
+    Source: 'src/guest.rs', lines 194:17-194:33 -/
 @[reducible]
 def guest.is_source.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
@@ -4151,7 +3988,7 @@ def guest.is_source.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   Std.Usize
 
 /-- [margin_core::guest::is_source::{impl core::ops::function::Fn<(&'_2 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::is_source::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 156:17-156:33 -/
+    Source: 'src/guest.rs', lines 194:17-194:33 -/
 def guest.is_source.closure.Insts.CoreOpsFunctionFnTupleShared2SourceBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -4164,7 +4001,7 @@ def guest.is_source.closure.Insts.CoreOpsFunctionFnTupleShared2SourceBool.call
   ok (tupled_args.dep = c)
 
 /-- [margin_core::guest::is_source::{impl core::ops::function::FnMut<(&'_2 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::is_source::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 156:17-156:33 -/
+    Source: 'src/guest.rs', lines 194:17-194:33 -/
 def
   guest.is_source.closure.Insts.CoreOpsFunctionFnMutTupleShared2SourceBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -4182,7 +4019,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::is_source::{impl core::ops::function::FnOnce<(&'_2 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::is_source::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 156:17-156:33 -/
+    Source: 'src/guest.rs', lines 194:17-194:33 -/
 def
   guest.is_source.closure.Insts.CoreOpsFunctionFnOnceTupleShared2SourceBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -4199,7 +4036,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::is_source::{impl core::ops::function::FnOnce<(&'_2 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::is_source::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 156:17-156:33 -/
+    Source: 'src/guest.rs', lines 194:17-194:33 -/
 @[reducible]
 def guest.is_source.closure.Insts.CoreOpsFunctionFnOnceTupleShared2SourceBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -4214,7 +4051,7 @@ def guest.is_source.closure.Insts.CoreOpsFunctionFnOnceTupleShared2SourceBool
 }
 
 /-- Trait implementation: [margin_core::guest::is_source::{impl core::ops::function::FnMut<(&'_2 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::is_source::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 156:17-156:33 -/
+    Source: 'src/guest.rs', lines 194:17-194:33 -/
 @[reducible]
 def guest.is_source.closure.Insts.CoreOpsFunctionFnMutTupleShared2SourceBool {H
   : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -4232,7 +4069,7 @@ def guest.is_source.closure.Insts.CoreOpsFunctionFnMutTupleShared2SourceBool {H
 }
 
 /-- Trait implementation: [margin_core::guest::is_source::{impl core::ops::function::Fn<(&'_2 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::is_source::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 156:17-156:33 -/
+    Source: 'src/guest.rs', lines 194:17-194:33 -/
 @[reducible]
 def guest.is_source.closure.Insts.CoreOpsFunctionFnTupleShared2SourceBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -4250,7 +4087,7 @@ def guest.is_source.closure.Insts.CoreOpsFunctionFnTupleShared2SourceBool {H :
 }
 
 /-- [margin_core::guest::is_source]:
-    Source: 'src/guest.rs', lines 155:0-157:1 -/
+    Source: 'src/guest.rs', lines 193:0-195:1 -/
 def guest.is_source
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -4263,186 +4100,156 @@ def guest.is_source
     (guest.is_source.closure.Insts.CoreOpsFunctionFnTupleShared2SourceBool
     hostHostInst) sources dep
 
-/-- [margin_core::list::any_below]: loop body 0:
-    Source: 'src/list.rs', lines 56:4-63:1
-    Visibility: public -/
-@[rust_loop_body]
-def list.any_below_loop.body
-  {F : Type _} (coreopsfunctionFnFTupleUsizeBoolInst : core.ops.function.Fn F
-  Std.Usize Bool) (n : Std.Usize) (f : F) (i : Std.Usize) :
-  Result (ControlFlow Std.Usize Bool)
-  := do
-  if i < n
-  then
-    let b ← coreopsfunctionFnFTupleUsizeBoolInst.call f i
-    if b
-    then ok (done true)
-    else let i1 ← i + 1#usize
-         ok (cont i1)
-  else ok (done false)
-
-/-- [margin_core::list::any_below]: loop 0:
-    Source: 'src/list.rs', lines 56:4-63:1
-    Visibility: public -/
-@[rust_loop]
-def list.any_below_loop
-  {F : Type _} (coreopsfunctionFnFTupleUsizeBoolInst : core.ops.function.Fn F
-  Std.Usize Bool) (n : Std.Usize) (f : F) (i : Std.Usize) :
-  Result Bool
-  := do
-  loop
-    (fun i1 => list.any_below_loop.body coreopsfunctionFnFTupleUsizeBoolInst n
-      f i1)
-    i
-
-/-- [margin_core::list::any_below]:
-    Source: 'src/list.rs', lines 54:0-63:1
-    Visibility: public -/
-@[reducible]
-def list.any_below
-  {F : Type _} (coreopsfunctionFnFTupleUsizeBoolInst : core.ops.function.Fn F
-  Std.Usize Bool) (n : Std.Usize) (f : F) :
-  Result Bool
-  := do
-  list.any_below_loop coreopsfunctionFnFTupleUsizeBoolInst n f 0#usize
-
-/-- [margin_core::guest::opened_from::{closure}]
-    Source: 'src/guest.rs', lines 161:17-164:5 -/
-def guest.opened_from.closure (H : Type _) (Clause0_Name : Type _)
-  (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
-  (Clause0_Module : Type _) :=
+/-- [margin_core::guest::opened_ref::{closure}]
+    Source: 'src/guest.rs', lines 206:43-206:91 -/
+def guest.opened_ref.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
+  : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
+  : Type _) :=
   data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module × Clause0_Name × Std.Usize
+  Clause0_Module × Std.Usize × Std.Usize
 
-/-- [margin_core::guest::opened_from::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::opened_from::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 161:17-164:5 -/
-def guest.opened_from.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
+/-- [margin_core::guest::opened_ref::{impl core::ops::function::Fn<(&'_5 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_ref::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
+    Source: 'src/guest.rs', lines 206:43-206:91 -/
+def guest.opened_ref.closure.Insts.CoreOpsFunctionFnTupleShared5SourceBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
-  (c : guest.opened_from.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module) (tupled_args : Std.Usize) :
+  (c : guest.opened_ref.closure H Clause0_Name Clause0_Decl Clause0_Digest
+  Clause0_Kernel Clause0_Module) (tupled_args : data.Source Clause0_Digest) :
   Result Bool
   := do
-  let (i, t, i1) := c
-  let i2 ← guest.env_len hostHostInst i
-  let i3 ← i2 + tupled_args
-  let x ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (data.Item
-      Clause0_Name Clause0_Decl)) i.items i3
-  let s := alloc.vec.Vec.deref x.names
-  let b ← list.mem hostHostInst t s
-  if b
-  then
-    let v ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
-        (data.Source Clause0_Digest))) i.opened tupled_args
-    let s1 := alloc.vec.Vec.deref v
-    guest.is_source hostHostInst i1 s1
-  else ok false
+  let (i, i1, i2) := c
+  let i3 ← i1 - i2
+  let v ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+      (data.Source Clause0_Digest))) i.opened i3
+  let s := alloc.vec.Vec.deref v
+  guest.is_source hostHostInst tupled_args.dep s
 
-/-- [margin_core::guest::opened_from::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::opened_from::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 161:17-164:5 -/
-def guest.opened_from.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
+/-- [margin_core::guest::opened_ref::{impl core::ops::function::FnMut<(&'_5 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_ref::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
+    Source: 'src/guest.rs', lines 206:43-206:91 -/
+def
+  guest.opened_ref.closure.Insts.CoreOpsFunctionFnMutTupleShared5SourceBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
-  (state : guest.opened_from.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module) (args : Std.Usize) :
-  Result (Bool × (guest.opened_from.closure H Clause0_Name Clause0_Decl
+  (state : guest.opened_ref.closure H Clause0_Name Clause0_Decl Clause0_Digest
+  Clause0_Kernel Clause0_Module) (args : data.Source Clause0_Digest) :
+  Result (Bool × (guest.opened_ref.closure H Clause0_Name Clause0_Decl
     Clause0_Digest Clause0_Kernel Clause0_Module))
   := do
   let b ←
-    guest.opened_from.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
+    guest.opened_ref.closure.Insts.CoreOpsFunctionFnTupleShared5SourceBool.call
       hostHostInst state args
   ok (b, state)
 
-/-- [margin_core::guest::opened_from::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::opened_from::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 161:17-164:5 -/
+/-- [margin_core::guest::opened_ref::{impl core::ops::function::FnOnce<(&'_5 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_ref::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
+    Source: 'src/guest.rs', lines 206:43-206:91 -/
 def
-  guest.opened_from.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
+  guest.opened_ref.closure.Insts.CoreOpsFunctionFnOnceTupleShared5SourceBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
-  (c : guest.opened_from.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module) (i : Std.Usize) :
+  (c : guest.opened_ref.closure H Clause0_Name Clause0_Decl Clause0_Digest
+  Clause0_Kernel Clause0_Module) (s : data.Source Clause0_Digest) :
   Result Bool
   := do
   let (b, _) ←
-    guest.opened_from.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
-      hostHostInst c i
+    guest.opened_ref.closure.Insts.CoreOpsFunctionFnMutTupleShared5SourceBool.call_mut
+      hostHostInst c s
   ok b
 
-/-- Trait implementation: [margin_core::guest::opened_from::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::opened_from::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 161:17-164:5 -/
+/-- Trait implementation: [margin_core::guest::opened_ref::{impl core::ops::function::FnOnce<(&'_5 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_ref::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 206:43-206:91 -/
 @[reducible]
-def guest.opened_from.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
-  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+def guest.opened_ref.closure.Insts.CoreOpsFunctionFnOnceTupleShared5SourceBool
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnOnce (guest.opened_from.closure H
+  Clause0_Module) : core.ops.function.FnOnce (guest.opened_ref.closure H
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  Std.Usize Bool := {
+  (data.Source Clause0_Digest) Bool := {
   call_once :=
-    guest.opened_from.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
+    guest.opened_ref.closure.Insts.CoreOpsFunctionFnOnceTupleShared5SourceBool.call_once
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::opened_from::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::opened_from::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 161:17-164:5 -/
+/-- Trait implementation: [margin_core::guest::opened_ref::{impl core::ops::function::FnMut<(&'_5 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_ref::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 206:43-206:91 -/
 @[reducible]
-def guest.opened_from.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
-  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+def guest.opened_ref.closure.Insts.CoreOpsFunctionFnMutTupleShared5SourceBool
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnMut (guest.opened_from.closure H
+  Clause0_Module) : core.ops.function.FnMut (guest.opened_ref.closure H
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  Std.Usize Bool := {
+  (data.Source Clause0_Digest) Bool := {
   FnOnceInst :=
-    guest.opened_from.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool
+    guest.opened_ref.closure.Insts.CoreOpsFunctionFnOnceTupleShared5SourceBool
     hostHostInst
   call_mut :=
-    guest.opened_from.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
+    guest.opened_ref.closure.Insts.CoreOpsFunctionFnMutTupleShared5SourceBool.call_mut
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::opened_from::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::opened_from::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 161:17-164:5 -/
+/-- Trait implementation: [margin_core::guest::opened_ref::{impl core::ops::function::Fn<(&'_5 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_ref::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 206:43-206:91 -/
 @[reducible]
-def guest.opened_from.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H :
+def guest.opened_ref.closure.Insts.CoreOpsFunctionFnTupleShared5SourceBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
   Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.Fn (guest.opened_from.closure H
+  Clause0_Module) : core.ops.function.Fn (guest.opened_ref.closure H
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  Std.Usize Bool := {
+  (data.Source Clause0_Digest) Bool := {
   FnMutInst :=
-    guest.opened_from.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool
+    guest.opened_ref.closure.Insts.CoreOpsFunctionFnMutTupleShared5SourceBool
     hostHostInst
-  call := guest.opened_from.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
+  call :=
+    guest.opened_ref.closure.Insts.CoreOpsFunctionFnTupleShared5SourceBool.call
     hostHostInst
 }
 
-/-- [margin_core::guest::opened_from]:
-    Source: 'src/guest.rs', lines 160:0-165:1 -/
-def guest.opened_from
+/-- [margin_core::guest::opened_ref]:
+    Source: 'src/guest.rs', lines 199:0-210:1 -/
+def guest.opened_ref
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
   (inp : data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) (i : Std.Usize) (dep : Std.Usize) (n : Clause0_Name) :
+  Clause0_Module) (i : Std.Usize) (n : Clause0_Name) :
   Result Bool
   := do
-  list.any_below
-    (guest.opened_from.closure.Insts.CoreOpsFunctionFnTupleUsizeBool
-    hostHostInst) i (inp, n, dep)
+  let base ← guest.env_len hostHostInst inp
+  let o ← guest.find hostHostInst inp n
+  match o with
+  | none => ok false
+  | some p =>
+    let (p1, _) := p
+    if p1 < base
+    then ok true
+    else
+      let i1 ← p1 - base
+      if i1 = i
+      then ok true
+      else
+        if i1 < i
+        then
+          let v ←
+            alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+              (alloc.vec.Vec (data.Source Clause0_Digest))) inp.opened i
+          let s := alloc.vec.Vec.deref v
+          list.all
+            (guest.opened_ref.closure.Insts.CoreOpsFunctionFnTupleShared5SourceBool
+            hostHostInst) s (inp, p1, base)
+        else ok false
 
 /-- [margin_core::guest::opened_closed::{closure}]
-    Source: 'src/guest.rs', lines 168:32-175:5 -/
+    Source: 'src/guest.rs', lines 213:32-215:5 -/
 @[reducible]
 def guest.opened_closed.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -4451,135 +4258,17 @@ def guest.opened_closed.closure (H : Type _) (Clause0_Name : Type _)
   Clause0_Module
 
 /-- [margin_core::guest::opened_closed::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 170:21-174:9 -/
+    Source: 'src/guest.rs', lines 214:52-214:82 -/
 def guest.opened_closed.closure.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
   (Clause0_Module : Type _) :=
   data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module × data.Item Clause0_Name Clause0_Decl × Std.Usize
+  Clause0_Module × Std.Usize
 
-/-- [margin_core::guest::opened_closed::{closure}::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 173:39-173:77 -/
-def guest.opened_closed.closure.closure.closure (H : Type _) (Clause0_Name :
-  Type _) (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel :
-  Type _) (Clause0_Module : Type _) :=
-  data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module × Std.Usize × Clause0_Name
-
-/-- [margin_core::guest::opened_closed::{closure}::{closure}::{impl core::ops::function::Fn<(&'_9 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_closed::{closure}::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 173:39-173:77 -/
+/-- [margin_core::guest::opened_closed::{closure}::{impl core::ops::function::Fn<(&'_4 Clause0_Name,), bool> for margin_core::guest::opened_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
+    Source: 'src/guest.rs', lines 214:52-214:82 -/
 def
-  guest.opened_closed.closure.closure.closure.Insts.CoreOpsFunctionFnTupleShared9SourceBool.call
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : guest.opened_closed.closure.closure.closure H Clause0_Name Clause0_Decl
-  Clause0_Digest Clause0_Kernel Clause0_Module)
-  (tupled_args : data.Source Clause0_Digest) :
-  Result Bool
-  := do
-  let (i, i1, t) := c
-  guest.opened_from hostHostInst i i1 tupled_args.dep t
-
-/-- [margin_core::guest::opened_closed::{closure}::{closure}::{impl core::ops::function::FnMut<(&'_9 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_closed::{closure}::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 173:39-173:77 -/
-def
-  guest.opened_closed.closure.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared9SourceBool.call_mut
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (state : guest.opened_closed.closure.closure.closure H Clause0_Name
-  Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (args : data.Source Clause0_Digest) :
-  Result (Bool × (guest.opened_closed.closure.closure.closure H Clause0_Name
-    Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module))
-  := do
-  let b ←
-    guest.opened_closed.closure.closure.closure.Insts.CoreOpsFunctionFnTupleShared9SourceBool.call
-      hostHostInst state args
-  ok (b, state)
-
-/-- [margin_core::guest::opened_closed::{closure}::{closure}::{impl core::ops::function::FnOnce<(&'_9 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_closed::{closure}::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 173:39-173:77 -/
-def
-  guest.opened_closed.closure.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared9SourceBool.call_once
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : guest.opened_closed.closure.closure.closure H Clause0_Name Clause0_Decl
-  Clause0_Digest Clause0_Kernel Clause0_Module)
-  (s : data.Source Clause0_Digest) :
-  Result Bool
-  := do
-  let (b, _) ←
-    guest.opened_closed.closure.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared9SourceBool.call_mut
-      hostHostInst c s
-  ok b
-
-/-- Trait implementation: [margin_core::guest::opened_closed::{closure}::{closure}::{impl core::ops::function::FnOnce<(&'_9 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_closed::{closure}::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 173:39-173:77 -/
-@[reducible]
-def
-  guest.opened_closed.closure.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared9SourceBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnOnce
-  (guest.opened_closed.closure.closure.closure H Clause0_Name Clause0_Decl
-  Clause0_Digest Clause0_Kernel Clause0_Module) (data.Source Clause0_Digest)
-  Bool := {
-  call_once :=
-    guest.opened_closed.closure.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared9SourceBool.call_once
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::guest::opened_closed::{closure}::{closure}::{impl core::ops::function::FnMut<(&'_9 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_closed::{closure}::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 173:39-173:77 -/
-@[reducible]
-def
-  guest.opened_closed.closure.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared9SourceBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnMut
-  (guest.opened_closed.closure.closure.closure H Clause0_Name Clause0_Decl
-  Clause0_Digest Clause0_Kernel Clause0_Module) (data.Source Clause0_Digest)
-  Bool := {
-  FnOnceInst :=
-    guest.opened_closed.closure.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared9SourceBool
-    hostHostInst
-  call_mut :=
-    guest.opened_closed.closure.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared9SourceBool.call_mut
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::guest::opened_closed::{closure}::{closure}::{impl core::ops::function::Fn<(&'_9 margin_core::data::Source<Clause0_Digest>,), bool> for margin_core::guest::opened_closed::{closure}::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 173:39-173:77 -/
-@[reducible]
-def
-  guest.opened_closed.closure.closure.closure.Insts.CoreOpsFunctionFnTupleShared9SourceBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.Fn
-  (guest.opened_closed.closure.closure.closure H Clause0_Name Clause0_Decl
-  Clause0_Digest Clause0_Kernel Clause0_Module) (data.Source Clause0_Digest)
-  Bool := {
-  FnMutInst :=
-    guest.opened_closed.closure.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared9SourceBool
-    hostHostInst
-  call :=
-    guest.opened_closed.closure.closure.closure.Insts.CoreOpsFunctionFnTupleShared9SourceBool.call
-    hostHostInst
-}
-
-/-- [margin_core::guest::opened_closed::{closure}::{impl core::ops::function::Fn<(&'_5 Clause0_Name,), bool> for margin_core::guest::opened_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 170:21-174:9 -/
-def
-  guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool.call
+  guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_NameBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -4588,32 +4277,13 @@ def
   Clause0_Digest Clause0_Kernel Clause0_Module) (tupled_args : Clause0_Name) :
   Result Bool
   := do
-  let (i, i1, i2) := c
-  let i3 ← guest.env_len hostHostInst i
-  let s ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeToUsizeSlice
-      (data.Item Clause0_Name Clause0_Decl)) i.items { «end» := i3 }
-  let b ← guest.defined hostHostInst tupled_args s
-  if b
-  then ok true
-  else
-    let s1 := alloc.vec.Vec.deref i1.names
-    let b1 ← list.mem hostHostInst tupled_args s1
-    if b1
-    then ok true
-    else
-      let v ←
-        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
-          (alloc.vec.Vec (data.Source Clause0_Digest))) i.opened i2
-      let s2 := alloc.vec.Vec.deref v
-      list.all
-        (guest.opened_closed.closure.closure.closure.Insts.CoreOpsFunctionFnTupleShared9SourceBool
-        hostHostInst) s2 (i, i2, tupled_args)
+  let (i, i1) := c
+  guest.opened_ref hostHostInst i i1 tupled_args
 
-/-- [margin_core::guest::opened_closed::{closure}::{impl core::ops::function::FnMut<(&'_5 Clause0_Name,), bool> for margin_core::guest::opened_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 170:21-174:9 -/
+/-- [margin_core::guest::opened_closed::{closure}::{impl core::ops::function::FnMut<(&'_4 Clause0_Name,), bool> for margin_core::guest::opened_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
+    Source: 'src/guest.rs', lines 214:52-214:82 -/
 def
-  guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool.call_mut
+  guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_NameBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -4624,14 +4294,14 @@ def
     Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module))
   := do
   let b ←
-    guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool.call
+    guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_NameBool.call
       hostHostInst state args
   ok (b, state)
 
-/-- [margin_core::guest::opened_closed::{closure}::{impl core::ops::function::FnOnce<(&'_5 Clause0_Name,), bool> for margin_core::guest::opened_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 170:21-174:9 -/
+/-- [margin_core::guest::opened_closed::{closure}::{impl core::ops::function::FnOnce<(&'_4 Clause0_Name,), bool> for margin_core::guest::opened_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
+    Source: 'src/guest.rs', lines 214:52-214:82 -/
 def
-  guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool.call_once
+  guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4Clause0_NameBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -4641,15 +4311,15 @@ def
   Result Bool
   := do
   let (b, _) ←
-    guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool.call_mut
+    guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_NameBool.call_mut
       hostHostInst c t
   ok b
 
-/-- Trait implementation: [margin_core::guest::opened_closed::{closure}::{impl core::ops::function::FnOnce<(&'_5 Clause0_Name,), bool> for margin_core::guest::opened_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 170:21-174:9 -/
+/-- Trait implementation: [margin_core::guest::opened_closed::{closure}::{impl core::ops::function::FnOnce<(&'_4 Clause0_Name,), bool> for margin_core::guest::opened_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 214:52-214:82 -/
 @[reducible]
 def
-  guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool
+  guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4Clause0_NameBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -4657,15 +4327,15 @@ def
   (guest.opened_closed.closure.closure H Clause0_Name Clause0_Decl
   Clause0_Digest Clause0_Kernel Clause0_Module) Clause0_Name Bool := {
   call_once :=
-    guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool.call_once
+    guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4Clause0_NameBool.call_once
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::opened_closed::{closure}::{impl core::ops::function::FnMut<(&'_5 Clause0_Name,), bool> for margin_core::guest::opened_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 170:21-174:9 -/
+/-- Trait implementation: [margin_core::guest::opened_closed::{closure}::{impl core::ops::function::FnMut<(&'_4 Clause0_Name,), bool> for margin_core::guest::opened_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 214:52-214:82 -/
 @[reducible]
 def
-  guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool
+  guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_NameBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -4673,18 +4343,18 @@ def
   (guest.opened_closed.closure.closure H Clause0_Name Clause0_Decl
   Clause0_Digest Clause0_Kernel Clause0_Module) Clause0_Name Bool := {
   FnOnceInst :=
-    guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool
+    guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4Clause0_NameBool
     hostHostInst
   call_mut :=
-    guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool.call_mut
+    guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_NameBool.call_mut
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::opened_closed::{closure}::{impl core::ops::function::Fn<(&'_5 Clause0_Name,), bool> for margin_core::guest::opened_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 170:21-174:9 -/
+/-- Trait implementation: [margin_core::guest::opened_closed::{closure}::{impl core::ops::function::Fn<(&'_4 Clause0_Name,), bool> for margin_core::guest::opened_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 214:52-214:82 -/
 @[reducible]
 def
-  guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool
+  guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_NameBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -4692,15 +4362,15 @@ def
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
   Clause0_Name Bool := {
   FnMutInst :=
-    guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool
+    guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_NameBool
     hostHostInst
   call :=
-    guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool.call
+    guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_NameBool.call
     hostHostInst
 }
 
 /-- [margin_core::guest::opened_closed::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::opened_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 168:32-175:5 -/
+    Source: 'src/guest.rs', lines 213:32-215:5 -/
 def guest.opened_closed.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -4712,16 +4382,16 @@ def guest.opened_closed.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   := do
   let i ← guest.env_len hostHostInst c
   let i1 ← i + tupled_args
-  let x ←
+  let i2 ←
     alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (data.Item
       Clause0_Name Clause0_Decl)) c.items i1
-  let s := alloc.vec.Vec.deref x.refs
+  let s := alloc.vec.Vec.deref i2.refs
   list.all
-    (guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool
-    hostHostInst) s (c, x, tupled_args)
+    (guest.opened_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_NameBool
+    hostHostInst) s (c, tupled_args)
 
 /-- [margin_core::guest::opened_closed::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::opened_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 168:32-175:5 -/
+    Source: 'src/guest.rs', lines 213:32-215:5 -/
 def
   guest.opened_closed.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -4739,7 +4409,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::opened_closed::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::opened_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 168:32-175:5 -/
+    Source: 'src/guest.rs', lines 213:32-215:5 -/
 def
   guest.opened_closed.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -4756,7 +4426,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::opened_closed::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::opened_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 168:32-175:5 -/
+    Source: 'src/guest.rs', lines 213:32-215:5 -/
 @[reducible]
 def guest.opened_closed.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -4771,7 +4441,7 @@ def guest.opened_closed.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::opened_closed::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::opened_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 168:32-175:5 -/
+    Source: 'src/guest.rs', lines 213:32-215:5 -/
 @[reducible]
 def guest.opened_closed.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -4789,7 +4459,7 @@ def guest.opened_closed.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::opened_closed::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::opened_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 168:32-175:5 -/
+    Source: 'src/guest.rs', lines 213:32-215:5 -/
 @[reducible]
 def guest.opened_closed.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -4807,7 +4477,7 @@ def guest.opened_closed.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H :
 }
 
 /-- [margin_core::guest::opened_closed]:
-    Source: 'src/guest.rs', lines 167:0-176:1 -/
+    Source: 'src/guest.rs', lines 212:0-216:1 -/
 def guest.opened_closed
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -4823,7 +4493,7 @@ def guest.opened_closed
     hostHostInst) i inp
 
 /-- [margin_core::guest::deps_used::{closure}]
-    Source: 'src/guest.rs', lines 179:30-179:76 -/
+    Source: 'src/guest.rs', lines 219:30-219:76 -/
 @[reducible]
 def guest.deps_used.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
@@ -4832,7 +4502,7 @@ def guest.deps_used.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   Clause0_Module
 
 /-- [margin_core::guest::deps_used::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 179:51-179:75 -/
+    Source: 'src/guest.rs', lines 219:51-219:75 -/
 @[reducible]
 def guest.deps_used.closure.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -4840,7 +4510,7 @@ def guest.deps_used.closure.closure (H : Type _) (Clause0_Name : Type _)
   Std.Usize
 
 /-- [margin_core::guest::deps_used::{closure}::{impl core::ops::function::Fn<(&'_3 alloc::vec::Vec<margin_core::data::Source<Clause0_Digest>>,), bool> for margin_core::guest::deps_used::{closure}::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 179:51-179:75 -/
+    Source: 'src/guest.rs', lines 219:51-219:75 -/
 def
   guest.deps_used.closure.closure.Insts.CoreOpsFunctionFnTupleShared3VecSourceBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -4856,7 +4526,7 @@ def
   guest.is_source hostHostInst c s
 
 /-- [margin_core::guest::deps_used::{closure}::{impl core::ops::function::FnMut<(&'_3 alloc::vec::Vec<margin_core::data::Source<Clause0_Digest>>,), bool> for margin_core::guest::deps_used::{closure}::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 179:51-179:75 -/
+    Source: 'src/guest.rs', lines 219:51-219:75 -/
 def
   guest.deps_used.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared3VecSourceBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -4875,7 +4545,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::deps_used::{closure}::{impl core::ops::function::FnOnce<(&'_3 alloc::vec::Vec<margin_core::data::Source<Clause0_Digest>>,), bool> for margin_core::guest::deps_used::{closure}::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 179:51-179:75 -/
+    Source: 'src/guest.rs', lines 219:51-219:75 -/
 def
   guest.deps_used.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared3VecSourceBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -4893,7 +4563,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::deps_used::{closure}::{impl core::ops::function::FnOnce<(&'_3 alloc::vec::Vec<margin_core::data::Source<Clause0_Digest>>,), bool> for margin_core::guest::deps_used::{closure}::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 179:51-179:75 -/
+    Source: 'src/guest.rs', lines 219:51-219:75 -/
 @[reducible]
 def
   guest.deps_used.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared3VecSourceBool
@@ -4909,7 +4579,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::deps_used::{closure}::{impl core::ops::function::FnMut<(&'_3 alloc::vec::Vec<margin_core::data::Source<Clause0_Digest>>,), bool> for margin_core::guest::deps_used::{closure}::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 179:51-179:75 -/
+    Source: 'src/guest.rs', lines 219:51-219:75 -/
 @[reducible]
 def
   guest.deps_used.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared3VecSourceBool
@@ -4928,7 +4598,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::deps_used::{closure}::{impl core::ops::function::Fn<(&'_3 alloc::vec::Vec<margin_core::data::Source<Clause0_Digest>>,), bool> for margin_core::guest::deps_used::{closure}::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 179:51-179:75 -/
+    Source: 'src/guest.rs', lines 219:51-219:75 -/
 @[reducible]
 def
   guest.deps_used.closure.closure.Insts.CoreOpsFunctionFnTupleShared3VecSourceBool
@@ -4947,7 +4617,7 @@ def
 }
 
 /-- [margin_core::guest::deps_used::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::deps_used::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 179:30-179:76 -/
+    Source: 'src/guest.rs', lines 219:30-219:76 -/
 def guest.deps_used.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -4963,7 +4633,7 @@ def guest.deps_used.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
     hostHostInst) s tupled_args
 
 /-- [margin_core::guest::deps_used::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::deps_used::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 179:30-179:76 -/
+    Source: 'src/guest.rs', lines 219:30-219:76 -/
 def guest.deps_used.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -4980,7 +4650,7 @@ def guest.deps_used.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   ok (b, state)
 
 /-- [margin_core::guest::deps_used::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::deps_used::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 179:30-179:76 -/
+    Source: 'src/guest.rs', lines 219:30-219:76 -/
 def guest.deps_used.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -4996,7 +4666,7 @@ def guest.deps_used.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   ok b
 
 /-- Trait implementation: [margin_core::guest::deps_used::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::deps_used::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 179:30-179:76 -/
+    Source: 'src/guest.rs', lines 219:30-219:76 -/
 @[reducible]
 def guest.deps_used.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -5011,7 +4681,7 @@ def guest.deps_used.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::deps_used::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::deps_used::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 179:30-179:76 -/
+    Source: 'src/guest.rs', lines 219:30-219:76 -/
 @[reducible]
 def guest.deps_used.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -5029,7 +4699,7 @@ def guest.deps_used.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::deps_used::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::deps_used::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 179:30-179:76 -/
+    Source: 'src/guest.rs', lines 219:30-219:76 -/
 @[reducible]
 def guest.deps_used.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H : Type _}
   {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest : Type _}
@@ -5044,7 +4714,7 @@ def guest.deps_used.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H : Type _}
 }
 
 /-- [margin_core::guest::deps_used]:
-    Source: 'src/guest.rs', lines 178:0-180:1 -/
+    Source: 'src/guest.rs', lines 218:0-220:1 -/
 def guest.deps_used
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -5059,7 +4729,7 @@ def guest.deps_used
     hostHostInst) i inp
 
 /-- [margin_core::guest::own_entries::{closure}]
-    Source: 'src/guest.rs', lines 185:29-190:5 -/
+    Source: 'src/guest.rs', lines 225:29-230:5 -/
 @[reducible]
 def guest.own_entries.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -5068,7 +4738,7 @@ def guest.own_entries.closure (H : Type _) (Clause0_Name : Type _)
   Clause0_Module
 
 /-- [margin_core::guest::own_entries::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::own_entries::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 185:29-190:5 -/
+    Source: 'src/guest.rs', lines 225:29-230:5 -/
 def guest.own_entries.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -5100,7 +4770,7 @@ def guest.own_entries.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   else ok false
 
 /-- [margin_core::guest::own_entries::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::own_entries::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 185:29-190:5 -/
+    Source: 'src/guest.rs', lines 225:29-230:5 -/
 def guest.own_entries.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -5117,7 +4787,7 @@ def guest.own_entries.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   ok (b, state)
 
 /-- [margin_core::guest::own_entries::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::own_entries::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 185:29-190:5 -/
+    Source: 'src/guest.rs', lines 225:29-230:5 -/
 def
   guest.own_entries.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -5134,7 +4804,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::own_entries::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::own_entries::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 185:29-190:5 -/
+    Source: 'src/guest.rs', lines 225:29-230:5 -/
 @[reducible]
 def guest.own_entries.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -5149,7 +4819,7 @@ def guest.own_entries.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::own_entries::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::own_entries::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 185:29-190:5 -/
+    Source: 'src/guest.rs', lines 225:29-230:5 -/
 @[reducible]
 def guest.own_entries.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -5167,7 +4837,7 @@ def guest.own_entries.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::own_entries::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::own_entries::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 185:29-190:5 -/
+    Source: 'src/guest.rs', lines 225:29-230:5 -/
 @[reducible]
 def guest.own_entries.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -5184,7 +4854,7 @@ def guest.own_entries.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H :
 }
 
 /-- [margin_core::guest::own_entries]:
-    Source: 'src/guest.rs', lines 184:0-191:1 -/
+    Source: 'src/guest.rs', lines 224:0-231:1 -/
 def guest.own_entries
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -5200,7 +4870,7 @@ def guest.own_entries
     hostHostInst) i inp
 
 /-- [margin_core::guest::fresh::{closure}]
-    Source: 'src/guest.rs', lines 194:29-201:5 -/
+    Source: 'src/guest.rs', lines 234:29-241:5 -/
 @[reducible]
 def guest.fresh.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
@@ -5209,7 +4879,7 @@ def guest.fresh.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Clause0_Module
 
 /-- [margin_core::guest::fresh::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 198:38-200:13 -/
+    Source: 'src/guest.rs', lines 238:38-240:13 -/
 def guest.fresh.closure.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
   (Clause0_Module : Type _) :=
@@ -5279,7 +4949,7 @@ def tree.is_absent
   | data.Absence.EmptyTree => ok (env.name_count = 0#usize)
 
 /-- [margin_core::guest::fresh::{closure}::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::fresh::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 198:38-200:13 -/
+    Source: 'src/guest.rs', lines 238:38-240:13 -/
 def guest.fresh.closure.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -5300,7 +4970,7 @@ def guest.fresh.closure.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   tree.is_absent hostHostInst i.env t1 a
 
 /-- [margin_core::guest::fresh::{closure}::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::fresh::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 198:38-200:13 -/
+    Source: 'src/guest.rs', lines 238:38-240:13 -/
 def
   guest.fresh.closure.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -5318,7 +4988,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::fresh::{closure}::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::fresh::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 198:38-200:13 -/
+    Source: 'src/guest.rs', lines 238:38-240:13 -/
 def
   guest.fresh.closure.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -5335,7 +5005,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::fresh::{closure}::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::fresh::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 198:38-200:13 -/
+    Source: 'src/guest.rs', lines 238:38-240:13 -/
 @[reducible]
 def guest.fresh.closure.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -5350,7 +5020,7 @@ def guest.fresh.closure.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::fresh::{closure}::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::fresh::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 198:38-200:13 -/
+    Source: 'src/guest.rs', lines 238:38-240:13 -/
 @[reducible]
 def guest.fresh.closure.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -5368,7 +5038,7 @@ def guest.fresh.closure.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::fresh::{closure}::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::fresh::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 198:38-200:13 -/
+    Source: 'src/guest.rs', lines 238:38-240:13 -/
 @[reducible]
 def guest.fresh.closure.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -5386,7 +5056,7 @@ def guest.fresh.closure.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H :
 }
 
 /-- [margin_core::guest::fresh::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::fresh::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 194:29-201:5 -/
+    Source: 'src/guest.rs', lines 234:29-241:5 -/
 def guest.fresh.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -5415,7 +5085,7 @@ def guest.fresh.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   else ok false
 
 /-- [margin_core::guest::fresh::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::fresh::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 194:29-201:5 -/
+    Source: 'src/guest.rs', lines 234:29-241:5 -/
 def guest.fresh.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -5432,7 +5102,7 @@ def guest.fresh.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   ok (b, state)
 
 /-- [margin_core::guest::fresh::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::fresh::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 194:29-201:5 -/
+    Source: 'src/guest.rs', lines 234:29-241:5 -/
 def guest.fresh.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -5448,7 +5118,7 @@ def guest.fresh.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   ok b
 
 /-- Trait implementation: [margin_core::guest::fresh::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::fresh::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 194:29-201:5 -/
+    Source: 'src/guest.rs', lines 234:29-241:5 -/
 @[reducible]
 def guest.fresh.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H : Type _}
   {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest : Type _}
@@ -5462,7 +5132,7 @@ def guest.fresh.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H : Type _}
 }
 
 /-- Trait implementation: [margin_core::guest::fresh::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::fresh::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 194:29-201:5 -/
+    Source: 'src/guest.rs', lines 234:29-241:5 -/
 @[reducible]
 def guest.fresh.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H : Type _}
   {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest : Type _}
@@ -5478,7 +5148,7 @@ def guest.fresh.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H : Type _}
 }
 
 /-- Trait implementation: [margin_core::guest::fresh::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::fresh::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 194:29-201:5 -/
+    Source: 'src/guest.rs', lines 234:29-241:5 -/
 @[reducible]
 def guest.fresh.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H : Type _}
   {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest : Type _}
@@ -5493,7 +5163,7 @@ def guest.fresh.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H : Type _}
 }
 
 /-- [margin_core::guest::fresh]:
-    Source: 'src/guest.rs', lines 193:0-202:1 -/
+    Source: 'src/guest.rs', lines 233:0-242:1 -/
 def guest.fresh
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -5508,7 +5178,7 @@ def guest.fresh
     hostHostInst) i inp
 
 /-- [margin_core::guest::not_reserved::{closure}]
-    Source: 'src/guest.rs', lines 206:45-208:5 -/
+    Source: 'src/guest.rs', lines 246:45-248:5 -/
 @[reducible]
 def guest.not_reserved.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -5516,15 +5186,136 @@ def guest.not_reserved.closure (H : Type _) (Clause0_Name : Type _)
   alloc.vec.Vec Clause0_Name
 
 /-- [margin_core::guest::not_reserved::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 207:22-207:49 -/
+    Source: 'src/guest.rs', lines 247:22-247:49 -/
 @[reducible]
 def guest.not_reserved.closure.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
   (Clause0_Module : Type _) :=
   alloc.vec.Vec Clause0_Name
 
+/-- [margin_core::list::mem::{closure}]
+    Source: 'src/list.rs', lines 66:11-66:31 -/
+@[reducible]
+def list.mem.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
+  Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
+  Type _) :=
+  Clause0_Name
+
+/-- [margin_core::list::mem::{impl core::ops::function::Fn<(&'_3 Clause0_Name,), bool> for margin_core::list::mem::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
+    Source: 'src/list.rs', lines 66:11-66:31 -/
+def list.mem.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_NameBool.call
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (c : list.mem.closure H Clause0_Name Clause0_Decl Clause0_Digest
+  Clause0_Kernel Clause0_Module) (tupled_args : Clause0_Name) :
+  Result Bool
+  := do
+  hostHostInst.name_eq c tupled_args
+
+/-- [margin_core::list::mem::{impl core::ops::function::FnMut<(&'_3 Clause0_Name,), bool> for margin_core::list::mem::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
+    Source: 'src/list.rs', lines 66:11-66:31 -/
+def
+  list.mem.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_NameBool.call_mut
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (state : list.mem.closure H Clause0_Name Clause0_Decl Clause0_Digest
+  Clause0_Kernel Clause0_Module) (args : Clause0_Name) :
+  Result (Bool × (list.mem.closure H Clause0_Name Clause0_Decl Clause0_Digest
+    Clause0_Kernel Clause0_Module))
+  := do
+  let b ←
+    list.mem.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_NameBool.call
+      hostHostInst state args
+  ok (b, state)
+
+/-- [margin_core::list::mem::{impl core::ops::function::FnOnce<(&'_3 Clause0_Name,), bool> for margin_core::list::mem::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
+    Source: 'src/list.rs', lines 66:11-66:31 -/
+def
+  list.mem.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_NameBool.call_once
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (c : list.mem.closure H Clause0_Name Clause0_Decl Clause0_Digest
+  Clause0_Kernel Clause0_Module) (t : Clause0_Name) :
+  Result Bool
+  := do
+  let (b, _) ←
+    list.mem.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_NameBool.call_mut
+      hostHostInst c t
+  ok b
+
+/-- Trait implementation: [margin_core::list::mem::{impl core::ops::function::FnOnce<(&'_3 Clause0_Name,), bool> for margin_core::list::mem::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/list.rs', lines 66:11-66:31 -/
+@[reducible]
+def list.mem.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_NameBool {H
+  : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
+  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.FnOnce (list.mem.closure H Clause0_Name
+  Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module) Clause0_Name Bool
+  := {
+  call_once :=
+    list.mem.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_NameBool.call_once
+    hostHostInst
+}
+
+/-- Trait implementation: [margin_core::list::mem::{impl core::ops::function::FnMut<(&'_3 Clause0_Name,), bool> for margin_core::list::mem::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/list.rs', lines 66:11-66:31 -/
+@[reducible]
+def list.mem.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_NameBool {H
+  : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
+  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.FnMut (list.mem.closure H Clause0_Name
+  Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module) Clause0_Name Bool
+  := {
+  FnOnceInst :=
+    list.mem.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_NameBool
+    hostHostInst
+  call_mut :=
+    list.mem.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_NameBool.call_mut
+    hostHostInst
+}
+
+/-- Trait implementation: [margin_core::list::mem::{impl core::ops::function::Fn<(&'_3 Clause0_Name,), bool> for margin_core::list::mem::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/list.rs', lines 66:11-66:31 -/
+@[reducible]
+def list.mem.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_NameBool {H :
+  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
+  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.Fn (list.mem.closure H Clause0_Name
+  Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module) Clause0_Name Bool
+  := {
+  FnMutInst :=
+    list.mem.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_NameBool
+    hostHostInst
+  call :=
+    list.mem.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_NameBool.call
+    hostHostInst
+}
+
+/-- [margin_core::list::mem]:
+    Source: 'src/list.rs', lines 65:0-67:1
+    Visibility: public -/
+def list.mem
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) (x : Clause0_Name) (l : Slice Clause0_Name) :
+  Result Bool
+  := do
+  list.any
+    (list.mem.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_NameBool
+    hostHostInst) l x
+
 /-- [margin_core::guest::not_reserved::{closure}::{impl core::ops::function::Fn<(&'_4 Clause0_Name,), bool> for margin_core::guest::not_reserved::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 207:22-207:49 -/
+    Source: 'src/guest.rs', lines 247:22-247:49 -/
 def
   guest.not_reserved.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_NameBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -5540,7 +5331,7 @@ def
   ok (¬ b)
 
 /-- [margin_core::guest::not_reserved::{closure}::{impl core::ops::function::FnMut<(&'_4 Clause0_Name,), bool> for margin_core::guest::not_reserved::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 207:22-207:49 -/
+    Source: 'src/guest.rs', lines 247:22-247:49 -/
 def
   guest.not_reserved.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_NameBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -5558,7 +5349,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::not_reserved::{closure}::{impl core::ops::function::FnOnce<(&'_4 Clause0_Name,), bool> for margin_core::guest::not_reserved::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 207:22-207:49 -/
+    Source: 'src/guest.rs', lines 247:22-247:49 -/
 def
   guest.not_reserved.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4Clause0_NameBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -5575,7 +5366,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::not_reserved::{closure}::{impl core::ops::function::FnOnce<(&'_4 Clause0_Name,), bool> for margin_core::guest::not_reserved::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 207:22-207:49 -/
+    Source: 'src/guest.rs', lines 247:22-247:49 -/
 @[reducible]
 def
   guest.not_reserved.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4Clause0_NameBool
@@ -5591,7 +5382,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::not_reserved::{closure}::{impl core::ops::function::FnMut<(&'_4 Clause0_Name,), bool> for margin_core::guest::not_reserved::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 207:22-207:49 -/
+    Source: 'src/guest.rs', lines 247:22-247:49 -/
 @[reducible]
 def
   guest.not_reserved.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_NameBool
@@ -5610,7 +5401,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::not_reserved::{closure}::{impl core::ops::function::Fn<(&'_4 Clause0_Name,), bool> for margin_core::guest::not_reserved::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 207:22-207:49 -/
+    Source: 'src/guest.rs', lines 247:22-247:49 -/
 @[reducible]
 def
   guest.not_reserved.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_NameBool
@@ -5629,7 +5420,7 @@ def
 }
 
 /-- [margin_core::guest::not_reserved::{impl core::ops::function::Fn<(&'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::not_reserved::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 206:45-208:5 -/
+    Source: 'src/guest.rs', lines 246:45-248:5 -/
 def guest.not_reserved.closure.Insts.CoreOpsFunctionFnTupleShared2ItemBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -5646,7 +5437,7 @@ def guest.not_reserved.closure.Insts.CoreOpsFunctionFnTupleShared2ItemBool.call
     hostHostInst) s c
 
 /-- [margin_core::guest::not_reserved::{impl core::ops::function::FnMut<(&'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::not_reserved::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 206:45-208:5 -/
+    Source: 'src/guest.rs', lines 246:45-248:5 -/
 def
   guest.not_reserved.closure.Insts.CoreOpsFunctionFnMutTupleShared2ItemBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -5665,7 +5456,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::not_reserved::{impl core::ops::function::FnOnce<(&'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::not_reserved::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 206:45-208:5 -/
+    Source: 'src/guest.rs', lines 246:45-248:5 -/
 def
   guest.not_reserved.closure.Insts.CoreOpsFunctionFnOnceTupleShared2ItemBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -5682,7 +5473,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::not_reserved::{impl core::ops::function::FnOnce<(&'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::not_reserved::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 206:45-208:5 -/
+    Source: 'src/guest.rs', lines 246:45-248:5 -/
 @[reducible]
 def guest.not_reserved.closure.Insts.CoreOpsFunctionFnOnceTupleShared2ItemBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -5697,7 +5488,7 @@ def guest.not_reserved.closure.Insts.CoreOpsFunctionFnOnceTupleShared2ItemBool
 }
 
 /-- Trait implementation: [margin_core::guest::not_reserved::{impl core::ops::function::FnMut<(&'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::not_reserved::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 206:45-208:5 -/
+    Source: 'src/guest.rs', lines 246:45-248:5 -/
 @[reducible]
 def guest.not_reserved.closure.Insts.CoreOpsFunctionFnMutTupleShared2ItemBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -5715,7 +5506,7 @@ def guest.not_reserved.closure.Insts.CoreOpsFunctionFnMutTupleShared2ItemBool
 }
 
 /-- Trait implementation: [margin_core::guest::not_reserved::{impl core::ops::function::Fn<(&'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::not_reserved::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 206:45-208:5 -/
+    Source: 'src/guest.rs', lines 246:45-248:5 -/
 @[reducible]
 def guest.not_reserved.closure.Insts.CoreOpsFunctionFnTupleShared2ItemBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -5733,7 +5524,7 @@ def guest.not_reserved.closure.Insts.CoreOpsFunctionFnTupleShared2ItemBool {H :
 }
 
 /-- [margin_core::guest::not_reserved]:
-    Source: 'src/guest.rs', lines 204:0-209:1 -/
+    Source: 'src/guest.rs', lines 244:0-249:1 -/
 def guest.not_reserved
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -5753,251 +5544,243 @@ def guest.not_reserved
     hostHostInst) s reserved
 
 /-- [margin_core::guest::names_unique::{closure}]
-    Source: 'src/guest.rs', lines 213:27-217:5 -/
+    Source: 'src/guest.rs', lines 254:31-261:5 -/
 @[reducible]
 def guest.names_unique.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
   (Clause0_Module : Type _) :=
-Unit
+  data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module
 
 /-- [margin_core::guest::names_unique::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 214:29-216:9 -/
-@[reducible]
+    Source: 'src/guest.rs', lines 255:44-260:9 -/
 def guest.names_unique.closure.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
   (Clause0_Module : Type _) :=
-  Slice (data.Item Clause0_Name Clause0_Decl)
+  data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module × Std.Usize
 
-/-- [margin_core::guest::names_unique::{closure}::{impl core::ops::function::Fn<(&'_4 [Clause0_Name], &'_5 Clause0_Name), bool> for margin_core::guest::names_unique::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 214:29-216:9 -/
+/-- [margin_core::guest::names_unique::{closure}::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::names_unique::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
+    Source: 'src/guest.rs', lines 255:44-260:9 -/
 def
-  guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnPairShared4SliceShared5Clause0_NameBool.call
+  guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
   (c : guest.names_unique.closure.closure H Clause0_Name Clause0_Decl
-  Clause0_Digest Clause0_Kernel Clause0_Module)
-  (tupled_args : ((Slice Clause0_Name) × Clause0_Name)) :
+  Clause0_Digest Clause0_Kernel Clause0_Module) (tupled_args : Std.Usize) :
   Result Bool
   := do
-  let (done1, n) := tupled_args
-  let b ← list.mem hostHostInst n done1
-  if b
-  then ok false
-  else let b1 ← guest.defined hostHostInst n c
-       ok (¬ b1)
+  let (i, i1) := c
+  let i2 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (data.Item
+      Clause0_Name Clause0_Decl)) i.items i1
+  let t ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Clause0_Name)
+      i2.names tupled_args
+  let o ← guest.find hostHostInst i t
+  match o with
+  | none => ok false
+  | some p =>
+    let (p1, q) := p
+    if p1 = i1
+    then ok (q = tupled_args)
+    else ok false
 
-/-- [margin_core::guest::names_unique::{closure}::{impl core::ops::function::FnMut<(&'_4 [Clause0_Name], &'_5 Clause0_Name), bool> for margin_core::guest::names_unique::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 214:29-216:9 -/
+/-- [margin_core::guest::names_unique::{closure}::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::names_unique::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
+    Source: 'src/guest.rs', lines 255:44-260:9 -/
 def
-  guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnMutPairShared4SliceShared5Clause0_NameBool.call_mut
+  guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
   (state : guest.names_unique.closure.closure H Clause0_Name Clause0_Decl
-  Clause0_Digest Clause0_Kernel Clause0_Module)
-  (args : ((Slice Clause0_Name) × Clause0_Name)) :
+  Clause0_Digest Clause0_Kernel Clause0_Module) (args : Std.Usize) :
   Result (Bool × (guest.names_unique.closure.closure H Clause0_Name
     Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module))
   := do
   let b ←
-    guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnPairShared4SliceShared5Clause0_NameBool.call
+    guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
       hostHostInst state args
   ok (b, state)
 
-/-- [margin_core::guest::names_unique::{closure}::{impl core::ops::function::FnOnce<(&'_4 [Clause0_Name], &'_5 Clause0_Name), bool> for margin_core::guest::names_unique::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 214:29-216:9 -/
+/-- [margin_core::guest::names_unique::{closure}::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::names_unique::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
+    Source: 'src/guest.rs', lines 255:44-260:9 -/
 def
-  guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnOncePairShared4SliceShared5Clause0_NameBool.call_once
+  guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
   (c : guest.names_unique.closure.closure H Clause0_Name Clause0_Decl
-  Clause0_Digest Clause0_Kernel Clause0_Module)
-  (p : ((Slice Clause0_Name) × Clause0_Name)) :
+  Clause0_Digest Clause0_Kernel Clause0_Module) (i : Std.Usize) :
   Result Bool
   := do
   let (b, _) ←
-    guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnMutPairShared4SliceShared5Clause0_NameBool.call_mut
-      hostHostInst c p
+    guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
+      hostHostInst c i
   ok b
 
-/-- Trait implementation: [margin_core::guest::names_unique::{closure}::{impl core::ops::function::FnOnce<(&'_4 [Clause0_Name], &'_5 Clause0_Name), bool> for margin_core::guest::names_unique::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 214:29-216:9 -/
+/-- Trait implementation: [margin_core::guest::names_unique::{closure}::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::names_unique::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 255:44-260:9 -/
 @[reducible]
 def
-  guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnOncePairShared4SliceShared5Clause0_NameBool
+  guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module) : core.ops.function.FnOnce
   (guest.names_unique.closure.closure H Clause0_Name Clause0_Decl
-  Clause0_Digest Clause0_Kernel Clause0_Module) ((Slice Clause0_Name) ×
-  Clause0_Name) Bool := {
+  Clause0_Digest Clause0_Kernel Clause0_Module) Std.Usize Bool := {
   call_once :=
-    guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnOncePairShared4SliceShared5Clause0_NameBool.call_once
+    guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::names_unique::{closure}::{impl core::ops::function::FnMut<(&'_4 [Clause0_Name], &'_5 Clause0_Name), bool> for margin_core::guest::names_unique::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 214:29-216:9 -/
+/-- Trait implementation: [margin_core::guest::names_unique::{closure}::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::names_unique::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 255:44-260:9 -/
 @[reducible]
-def
-  guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnMutPairShared4SliceShared5Clause0_NameBool
+def guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module) : core.ops.function.FnMut (guest.names_unique.closure.closure
   H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  ((Slice Clause0_Name) × Clause0_Name) Bool := {
+  Std.Usize Bool := {
   FnOnceInst :=
-    guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnOncePairShared4SliceShared5Clause0_NameBool
+    guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool
     hostHostInst
   call_mut :=
-    guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnMutPairShared4SliceShared5Clause0_NameBool.call_mut
+    guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::names_unique::{closure}::{impl core::ops::function::Fn<(&'_4 [Clause0_Name], &'_5 Clause0_Name), bool> for margin_core::guest::names_unique::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 214:29-216:9 -/
+/-- Trait implementation: [margin_core::guest::names_unique::{closure}::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::names_unique::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 255:44-260:9 -/
 @[reducible]
-def
-  guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnPairShared4SliceShared5Clause0_NameBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+def guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H
+  : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
+  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module) : core.ops.function.Fn (guest.names_unique.closure.closure H
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  ((Slice Clause0_Name) × Clause0_Name) Bool := {
+  Std.Usize Bool := {
   FnMutInst :=
-    guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnMutPairShared4SliceShared5Clause0_NameBool
+    guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool
     hostHostInst
   call :=
-    guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnPairShared4SliceShared5Clause0_NameBool.call
+    guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
     hostHostInst
 }
 
-/-- [margin_core::guest::names_unique::{impl core::ops::function::Fn<(&'_1 [margin_core::data::Item<Clause0_Name, Clause0_Decl>], &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), bool> for margin_core::guest::names_unique::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 213:27-217:5 -/
-def
-  guest.names_unique.closure.Insts.CoreOpsFunctionFnPairShared1SliceItemShared2ItemBool.call
+/-- [margin_core::guest::names_unique::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::names_unique::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
+    Source: 'src/guest.rs', lines 254:31-261:5 -/
+def guest.names_unique.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
   (c : guest.names_unique.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (tupled_args : ((Slice (data.Item Clause0_Name Clause0_Decl)) × (data.Item
-  Clause0_Name Clause0_Decl))) :
+  Clause0_Kernel Clause0_Module) (tupled_args : Std.Usize) :
   Result Bool
   := do
-  let (before, x) := tupled_args
-  let s := alloc.vec.Vec.deref x.names
-  list.all_prefix
-    (guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnPairShared4SliceShared5Clause0_NameBool
-    hostHostInst) s before
+  let i ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (data.Item
+      Clause0_Name Clause0_Decl)) c.items tupled_args
+  let i1 := alloc.vec.Vec.len i.names
+  list.all_below
+    (guest.names_unique.closure.closure.Insts.CoreOpsFunctionFnTupleUsizeBool
+    hostHostInst) i1 (c, tupled_args)
 
-/-- [margin_core::guest::names_unique::{impl core::ops::function::FnMut<(&'_1 [margin_core::data::Item<Clause0_Name, Clause0_Decl>], &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), bool> for margin_core::guest::names_unique::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 213:27-217:5 -/
+/-- [margin_core::guest::names_unique::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::names_unique::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
+    Source: 'src/guest.rs', lines 254:31-261:5 -/
 def
-  guest.names_unique.closure.Insts.CoreOpsFunctionFnMutPairShared1SliceItemShared2ItemBool.call_mut
+  guest.names_unique.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
   (state : guest.names_unique.closure H Clause0_Name Clause0_Decl
-  Clause0_Digest Clause0_Kernel Clause0_Module)
-  (args : ((Slice (data.Item Clause0_Name Clause0_Decl)) × (data.Item
-  Clause0_Name Clause0_Decl))) :
+  Clause0_Digest Clause0_Kernel Clause0_Module) (args : Std.Usize) :
   Result (Bool × (guest.names_unique.closure H Clause0_Name Clause0_Decl
     Clause0_Digest Clause0_Kernel Clause0_Module))
   := do
   let b ←
-    guest.names_unique.closure.Insts.CoreOpsFunctionFnPairShared1SliceItemShared2ItemBool.call
-      hostHostInst () args
-  ok (b, ())
+    guest.names_unique.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
+      hostHostInst state args
+  ok (b, state)
 
-/-- [margin_core::guest::names_unique::{impl core::ops::function::FnOnce<(&'_1 [margin_core::data::Item<Clause0_Name, Clause0_Decl>], &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), bool> for margin_core::guest::names_unique::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 213:27-217:5 -/
+/-- [margin_core::guest::names_unique::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::names_unique::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
+    Source: 'src/guest.rs', lines 254:31-261:5 -/
 def
-  guest.names_unique.closure.Insts.CoreOpsFunctionFnOncePairShared1SliceItemShared2ItemBool.call_once
+  guest.names_unique.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
   (c : guest.names_unique.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (p : ((Slice (data.Item Clause0_Name Clause0_Decl)) × (data.Item
-  Clause0_Name Clause0_Decl))) :
+  Clause0_Kernel Clause0_Module) (i : Std.Usize) :
   Result Bool
   := do
   let (b, _) ←
-    guest.names_unique.closure.Insts.CoreOpsFunctionFnMutPairShared1SliceItemShared2ItemBool.call_mut
-      hostHostInst () p
+    guest.names_unique.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
+      hostHostInst c i
   ok b
 
-/-- Trait implementation: [margin_core::guest::names_unique::{impl core::ops::function::FnOnce<(&'_1 [margin_core::data::Item<Clause0_Name, Clause0_Decl>], &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), bool> for margin_core::guest::names_unique::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 213:27-217:5 -/
+/-- Trait implementation: [margin_core::guest::names_unique::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::names_unique::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 254:31-261:5 -/
 @[reducible]
-def
-  guest.names_unique.closure.Insts.CoreOpsFunctionFnOncePairShared1SliceItemShared2ItemBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+def guest.names_unique.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
+  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
+  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module) : core.ops.function.FnOnce (guest.names_unique.closure H
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  ((Slice (data.Item Clause0_Name Clause0_Decl)) × (data.Item Clause0_Name
-  Clause0_Decl)) Bool := {
+  Std.Usize Bool := {
   call_once :=
-    guest.names_unique.closure.Insts.CoreOpsFunctionFnOncePairShared1SliceItemShared2ItemBool.call_once
+    guest.names_unique.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::names_unique::{impl core::ops::function::FnMut<(&'_1 [margin_core::data::Item<Clause0_Name, Clause0_Decl>], &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), bool> for margin_core::guest::names_unique::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 213:27-217:5 -/
+/-- Trait implementation: [margin_core::guest::names_unique::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::names_unique::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 254:31-261:5 -/
 @[reducible]
-def
-  guest.names_unique.closure.Insts.CoreOpsFunctionFnMutPairShared1SliceItemShared2ItemBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+def guest.names_unique.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
+  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
+  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module) : core.ops.function.FnMut (guest.names_unique.closure H
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  ((Slice (data.Item Clause0_Name Clause0_Decl)) × (data.Item Clause0_Name
-  Clause0_Decl)) Bool := {
+  Std.Usize Bool := {
   FnOnceInst :=
-    guest.names_unique.closure.Insts.CoreOpsFunctionFnOncePairShared1SliceItemShared2ItemBool
+    guest.names_unique.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool
     hostHostInst
   call_mut :=
-    guest.names_unique.closure.Insts.CoreOpsFunctionFnMutPairShared1SliceItemShared2ItemBool.call_mut
+    guest.names_unique.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::names_unique::{impl core::ops::function::Fn<(&'_1 [margin_core::data::Item<Clause0_Name, Clause0_Decl>], &'_2 margin_core::data::Item<Clause0_Name, Clause0_Decl>), bool> for margin_core::guest::names_unique::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 213:27-217:5 -/
+/-- Trait implementation: [margin_core::guest::names_unique::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::names_unique::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 254:31-261:5 -/
 @[reducible]
-def
-  guest.names_unique.closure.Insts.CoreOpsFunctionFnPairShared1SliceItemShared2ItemBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+def guest.names_unique.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H :
+  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
+  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module) : core.ops.function.Fn (guest.names_unique.closure H
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  ((Slice (data.Item Clause0_Name Clause0_Decl)) × (data.Item Clause0_Name
-  Clause0_Decl)) Bool := {
+  Std.Usize Bool := {
   FnMutInst :=
-    guest.names_unique.closure.Insts.CoreOpsFunctionFnMutPairShared1SliceItemShared2ItemBool
+    guest.names_unique.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool
     hostHostInst
-  call :=
-    guest.names_unique.closure.Insts.CoreOpsFunctionFnPairShared1SliceItemShared2ItemBool.call
+  call := guest.names_unique.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
     hostHostInst
 }
 
 /-- [margin_core::guest::names_unique]:
-    Source: 'src/guest.rs', lines 212:0-218:1 -/
+    Source: 'src/guest.rs', lines 253:0-262:1 -/
 def guest.names_unique
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -6007,13 +5790,13 @@ def guest.names_unique
   Clause0_Module) :
   Result Bool
   := do
-  let s := alloc.vec.Vec.deref inp.items
-  list.all_prefix
-    (guest.names_unique.closure.Insts.CoreOpsFunctionFnPairShared1SliceItemShared2ItemBool
-    hostHostInst) s ()
+  let i := alloc.vec.Vec.len inp.items
+  list.all_below
+    (guest.names_unique.closure.Insts.CoreOpsFunctionFnTupleUsizeBool
+    hostHostInst) i inp
 
 /-- [margin_core::guest::user_kinds::{closure}]
-    Source: 'src/guest.rs', lines 221:18-221:48 -/
+    Source: 'src/guest.rs', lines 265:18-265:48 -/
 @[reducible]
 def guest.user_kinds.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
@@ -6021,7 +5804,7 @@ def guest.user_kinds.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
 Unit
 
 /-- [margin_core::guest::user_kinds::{impl core::ops::function::Fn<(&'_1 margin_core::data::Own<Clause0_Name, Clause0_Decl, Clause0_Digest>,), bool> for margin_core::guest::user_kinds::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 221:18-221:48 -/
+    Source: 'src/guest.rs', lines 265:18-265:48 -/
 def guest.user_kinds.closure.Insts.CoreOpsFunctionFnTupleShared1OwnBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -6035,7 +5818,7 @@ def guest.user_kinds.closure.Insts.CoreOpsFunctionFnTupleShared1OwnBool.call
   hostHostInst.is_module_kind tupled_args.full
 
 /-- [margin_core::guest::user_kinds::{impl core::ops::function::FnMut<(&'_1 margin_core::data::Own<Clause0_Name, Clause0_Decl, Clause0_Digest>,), bool> for margin_core::guest::user_kinds::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 221:18-221:48 -/
+    Source: 'src/guest.rs', lines 265:18-265:48 -/
 def
   guest.user_kinds.closure.Insts.CoreOpsFunctionFnMutTupleShared1OwnBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6054,7 +5837,7 @@ def
   ok (b, ())
 
 /-- [margin_core::guest::user_kinds::{impl core::ops::function::FnOnce<(&'_1 margin_core::data::Own<Clause0_Name, Clause0_Decl, Clause0_Digest>,), bool> for margin_core::guest::user_kinds::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 221:18-221:48 -/
+    Source: 'src/guest.rs', lines 265:18-265:48 -/
 def
   guest.user_kinds.closure.Insts.CoreOpsFunctionFnOnceTupleShared1OwnBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6072,7 +5855,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::user_kinds::{impl core::ops::function::FnOnce<(&'_1 margin_core::data::Own<Clause0_Name, Clause0_Decl, Clause0_Digest>,), bool> for margin_core::guest::user_kinds::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 221:18-221:48 -/
+    Source: 'src/guest.rs', lines 265:18-265:48 -/
 @[reducible]
 def guest.user_kinds.closure.Insts.CoreOpsFunctionFnOnceTupleShared1OwnBool {H
   : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -6087,7 +5870,7 @@ def guest.user_kinds.closure.Insts.CoreOpsFunctionFnOnceTupleShared1OwnBool {H
 }
 
 /-- Trait implementation: [margin_core::guest::user_kinds::{impl core::ops::function::FnMut<(&'_1 margin_core::data::Own<Clause0_Name, Clause0_Decl, Clause0_Digest>,), bool> for margin_core::guest::user_kinds::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 221:18-221:48 -/
+    Source: 'src/guest.rs', lines 265:18-265:48 -/
 @[reducible]
 def guest.user_kinds.closure.Insts.CoreOpsFunctionFnMutTupleShared1OwnBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -6105,7 +5888,7 @@ def guest.user_kinds.closure.Insts.CoreOpsFunctionFnMutTupleShared1OwnBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::user_kinds::{impl core::ops::function::Fn<(&'_1 margin_core::data::Own<Clause0_Name, Clause0_Decl, Clause0_Digest>,), bool> for margin_core::guest::user_kinds::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 221:18-221:48 -/
+    Source: 'src/guest.rs', lines 265:18-265:48 -/
 @[reducible]
 def guest.user_kinds.closure.Insts.CoreOpsFunctionFnTupleShared1OwnBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -6123,7 +5906,7 @@ def guest.user_kinds.closure.Insts.CoreOpsFunctionFnTupleShared1OwnBool {H :
 }
 
 /-- [margin_core::guest::user_kinds]:
-    Source: 'src/guest.rs', lines 220:0-222:1 -/
+    Source: 'src/guest.rs', lines 264:0-266:1 -/
 def guest.user_kinds
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -6138,7 +5921,7 @@ def guest.user_kinds
     hostHostInst) s ()
 
 /-- [margin_core::guest::kernels_accept::{closure}]
-    Source: 'src/guest.rs', lines 227:20-229:5 -/
+    Source: 'src/guest.rs', lines 271:20-273:5 -/
 @[reducible]
 def guest.kernels_accept.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -6147,7 +5930,7 @@ def guest.kernels_accept.closure (H : Type _) (Clause0_Name : Type _)
   Clause0_Module
 
 /-- [margin_core::guest::kernels_accept::{impl core::ops::function::Fn<(&'_3 Clause0_Kernel,), bool> for margin_core::guest::kernels_accept::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 227:20-229:5 -/
+    Source: 'src/guest.rs', lines 271:20-273:5 -/
 def
   guest.kernels_accept.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_KernelBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6166,7 +5949,7 @@ def
   hostHostInst.kernel_accepts tupled_args s s1
 
 /-- [margin_core::guest::kernels_accept::{impl core::ops::function::FnMut<(&'_3 Clause0_Kernel,), bool> for margin_core::guest::kernels_accept::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 227:20-229:5 -/
+    Source: 'src/guest.rs', lines 271:20-273:5 -/
 def
   guest.kernels_accept.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_KernelBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6184,7 +5967,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::kernels_accept::{impl core::ops::function::FnOnce<(&'_3 Clause0_Kernel,), bool> for margin_core::guest::kernels_accept::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 227:20-229:5 -/
+    Source: 'src/guest.rs', lines 271:20-273:5 -/
 def
   guest.kernels_accept.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_KernelBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6201,7 +5984,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::kernels_accept::{impl core::ops::function::FnOnce<(&'_3 Clause0_Kernel,), bool> for margin_core::guest::kernels_accept::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 227:20-229:5 -/
+    Source: 'src/guest.rs', lines 271:20-273:5 -/
 @[reducible]
 def
   guest.kernels_accept.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_KernelBool
@@ -6217,7 +6000,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::kernels_accept::{impl core::ops::function::FnMut<(&'_3 Clause0_Kernel,), bool> for margin_core::guest::kernels_accept::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 227:20-229:5 -/
+    Source: 'src/guest.rs', lines 271:20-273:5 -/
 @[reducible]
 def
   guest.kernels_accept.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_KernelBool
@@ -6236,7 +6019,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::kernels_accept::{impl core::ops::function::Fn<(&'_3 Clause0_Kernel,), bool> for margin_core::guest::kernels_accept::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 227:20-229:5 -/
+    Source: 'src/guest.rs', lines 271:20-273:5 -/
 @[reducible]
 def
   guest.kernels_accept.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_KernelBool
@@ -6255,7 +6038,7 @@ def
 }
 
 /-- [margin_core::guest::kernels_accept]:
-    Source: 'src/guest.rs', lines 226:0-230:1 -/
+    Source: 'src/guest.rs', lines 270:0-274:1 -/
 def guest.kernels_accept
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -6272,7 +6055,7 @@ def guest.kernels_accept
     hostHostInst) s inp
 
 /-- [margin_core::guest::kernels::{closure}]
-    Source: 'src/guest.rs', lines 234:20-234:74 -/
+    Source: 'src/guest.rs', lines 278:20-278:74 -/
 @[reducible]
 def guest.kernels.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
@@ -6281,7 +6064,7 @@ def guest.kernels.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Clause0_Module
 
 /-- [margin_core::guest::kernels::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 234:39-234:73 -/
+    Source: 'src/guest.rs', lines 278:39-278:73 -/
 @[reducible]
 def guest.kernels.closure.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -6289,7 +6072,7 @@ def guest.kernels.closure.closure (H : Type _) (Clause0_Name : Type _)
   Clause0_Kernel
 
 /-- [margin_core::list::has_kernel::{closure}]
-    Source: 'src/list.rs', lines 98:11-98:33 -/
+    Source: 'src/list.rs', lines 86:11-86:33 -/
 @[reducible]
 def list.has_kernel.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
@@ -6297,7 +6080,7 @@ def list.has_kernel.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   Clause0_Kernel
 
 /-- [margin_core::list::has_kernel::{impl core::ops::function::Fn<(&'_3 Clause0_Kernel,), bool> for margin_core::list::has_kernel::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/list.rs', lines 98:11-98:33 -/
+    Source: 'src/list.rs', lines 86:11-86:33 -/
 def
   list.has_kernel.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_KernelBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6311,7 +6094,7 @@ def
   hostHostInst.kernel_eq c tupled_args
 
 /-- [margin_core::list::has_kernel::{impl core::ops::function::FnMut<(&'_3 Clause0_Kernel,), bool> for margin_core::list::has_kernel::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/list.rs', lines 98:11-98:33 -/
+    Source: 'src/list.rs', lines 86:11-86:33 -/
 def
   list.has_kernel.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_KernelBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6329,7 +6112,7 @@ def
   ok (b, state)
 
 /-- [margin_core::list::has_kernel::{impl core::ops::function::FnOnce<(&'_3 Clause0_Kernel,), bool> for margin_core::list::has_kernel::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/list.rs', lines 98:11-98:33 -/
+    Source: 'src/list.rs', lines 86:11-86:33 -/
 def
   list.has_kernel.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_KernelBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6346,7 +6129,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::list::has_kernel::{impl core::ops::function::FnOnce<(&'_3 Clause0_Kernel,), bool> for margin_core::list::has_kernel::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 98:11-98:33 -/
+    Source: 'src/list.rs', lines 86:11-86:33 -/
 @[reducible]
 def
   list.has_kernel.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_KernelBool
@@ -6362,7 +6145,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::list::has_kernel::{impl core::ops::function::FnMut<(&'_3 Clause0_Kernel,), bool> for margin_core::list::has_kernel::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 98:11-98:33 -/
+    Source: 'src/list.rs', lines 86:11-86:33 -/
 @[reducible]
 def
   list.has_kernel.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_KernelBool
@@ -6381,7 +6164,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::list::has_kernel::{impl core::ops::function::Fn<(&'_3 Clause0_Kernel,), bool> for margin_core::list::has_kernel::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 98:11-98:33 -/
+    Source: 'src/list.rs', lines 86:11-86:33 -/
 @[reducible]
 def
   list.has_kernel.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_KernelBool
@@ -6400,7 +6183,7 @@ def
 }
 
 /-- [margin_core::list::has_kernel]:
-    Source: 'src/list.rs', lines 97:0-99:1
+    Source: 'src/list.rs', lines 85:0-87:1
     Visibility: public -/
 def list.has_kernel
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6414,7 +6197,7 @@ def list.has_kernel
     hostHostInst) l k
 
 /-- [margin_core::guest::kernels::{closure}::{impl core::ops::function::Fn<(&'_5 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::kernels::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 234:39-234:73 -/
+    Source: 'src/guest.rs', lines 278:39-278:73 -/
 def
   guest.kernels.closure.closure.Insts.CoreOpsFunctionFnTupleShared5JournalBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6430,7 +6213,7 @@ def
   list.has_kernel hostHostInst c s
 
 /-- [margin_core::guest::kernels::{closure}::{impl core::ops::function::FnMut<(&'_5 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::kernels::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 234:39-234:73 -/
+    Source: 'src/guest.rs', lines 278:39-278:73 -/
 def
   guest.kernels.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5JournalBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6449,7 +6232,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::kernels::{closure}::{impl core::ops::function::FnOnce<(&'_5 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::kernels::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 234:39-234:73 -/
+    Source: 'src/guest.rs', lines 278:39-278:73 -/
 def
   guest.kernels.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5JournalBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6467,7 +6250,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::kernels::{closure}::{impl core::ops::function::FnOnce<(&'_5 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::kernels::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 234:39-234:73 -/
+    Source: 'src/guest.rs', lines 278:39-278:73 -/
 @[reducible]
 def
   guest.kernels.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5JournalBool
@@ -6483,7 +6266,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::kernels::{closure}::{impl core::ops::function::FnMut<(&'_5 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::kernels::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 234:39-234:73 -/
+    Source: 'src/guest.rs', lines 278:39-278:73 -/
 @[reducible]
 def
   guest.kernels.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5JournalBool
@@ -6502,7 +6285,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::kernels::{closure}::{impl core::ops::function::Fn<(&'_5 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::kernels::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 234:39-234:73 -/
+    Source: 'src/guest.rs', lines 278:39-278:73 -/
 @[reducible]
 def
   guest.kernels.closure.closure.Insts.CoreOpsFunctionFnTupleShared5JournalBool
@@ -6521,7 +6304,7 @@ def
 }
 
 /-- [margin_core::guest::kernels::{impl core::ops::function::Fn<(&'_3 Clause0_Kernel,), bool> for margin_core::guest::kernels::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 234:20-234:74 -/
+    Source: 'src/guest.rs', lines 278:20-278:74 -/
 def
   guest.kernels.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_KernelBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6538,7 +6321,7 @@ def
     hostHostInst) s tupled_args
 
 /-- [margin_core::guest::kernels::{impl core::ops::function::FnMut<(&'_3 Clause0_Kernel,), bool> for margin_core::guest::kernels::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 234:20-234:74 -/
+    Source: 'src/guest.rs', lines 278:20-278:74 -/
 def
   guest.kernels.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_KernelBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6556,7 +6339,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::kernels::{impl core::ops::function::FnOnce<(&'_3 Clause0_Kernel,), bool> for margin_core::guest::kernels::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 234:20-234:74 -/
+    Source: 'src/guest.rs', lines 278:20-278:74 -/
 def
   guest.kernels.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_KernelBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6573,7 +6356,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::kernels::{impl core::ops::function::FnOnce<(&'_3 Clause0_Kernel,), bool> for margin_core::guest::kernels::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 234:20-234:74 -/
+    Source: 'src/guest.rs', lines 278:20-278:74 -/
 @[reducible]
 def
   guest.kernels.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_KernelBool
@@ -6589,7 +6372,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::kernels::{impl core::ops::function::FnMut<(&'_3 Clause0_Kernel,), bool> for margin_core::guest::kernels::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 234:20-234:74 -/
+    Source: 'src/guest.rs', lines 278:20-278:74 -/
 @[reducible]
 def
   guest.kernels.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_KernelBool
@@ -6608,7 +6391,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::kernels::{impl core::ops::function::Fn<(&'_3 Clause0_Kernel,), bool> for margin_core::guest::kernels::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 234:20-234:74 -/
+    Source: 'src/guest.rs', lines 278:20-278:74 -/
 @[reducible]
 def guest.kernels.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_KernelBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6626,7 +6409,7 @@ def guest.kernels.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_KernelBool
 }
 
 /-- [margin_core::guest::kernels]:
-    Source: 'src/guest.rs', lines 233:0-235:1 -/
+    Source: 'src/guest.rs', lines 277:0-279:1 -/
 def guest.kernels
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -6642,15 +6425,8 @@ def guest.kernels
     (guest.kernels.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_KernelBool
     hostHostInst) s inp
 
-/-- [margin_core::guest::axioms_cover::{closure}]
-    Source: 'src/guest.rs', lines 241:16-241:75 -/
-def guest.axioms_cover.closure (H : Type _) (Clause0_Name : Type _)
-  (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
-  (Clause0_Module : Type _) :=
-  Clause0_Name × Slice Clause0_Name
-
 /-- [margin_core::list::subset::{closure}]
-    Source: 'src/list.rs', lines 83:11-83:29 -/
+    Source: 'src/list.rs', lines 71:11-71:29 -/
 @[reducible]
 def list.subset.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
@@ -6658,7 +6434,7 @@ def list.subset.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Slice Clause0_Name
 
 /-- [margin_core::list::subset::{impl core::ops::function::Fn<(&'_3 Clause0_Name,), bool> for margin_core::list::subset::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/list.rs', lines 83:11-83:29 -/
+    Source: 'src/list.rs', lines 71:11-71:29 -/
 def
   list.subset.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_NameBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6672,7 +6448,7 @@ def
   list.mem hostHostInst tupled_args c
 
 /-- [margin_core::list::subset::{impl core::ops::function::FnMut<(&'_3 Clause0_Name,), bool> for margin_core::list::subset::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/list.rs', lines 83:11-83:29 -/
+    Source: 'src/list.rs', lines 71:11-71:29 -/
 def
   list.subset.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_NameBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6690,7 +6466,7 @@ def
   ok (b, state)
 
 /-- [margin_core::list::subset::{impl core::ops::function::FnOnce<(&'_3 Clause0_Name,), bool> for margin_core::list::subset::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/list.rs', lines 83:11-83:29 -/
+    Source: 'src/list.rs', lines 71:11-71:29 -/
 def
   list.subset.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_NameBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6707,7 +6483,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::list::subset::{impl core::ops::function::FnOnce<(&'_3 Clause0_Name,), bool> for margin_core::list::subset::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 83:11-83:29 -/
+    Source: 'src/list.rs', lines 71:11-71:29 -/
 @[reducible]
 def list.subset.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_NameBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6722,7 +6498,7 @@ def list.subset.closure.Insts.CoreOpsFunctionFnOnceTupleShared3Clause0_NameBool
 }
 
 /-- Trait implementation: [margin_core::list::subset::{impl core::ops::function::FnMut<(&'_3 Clause0_Name,), bool> for margin_core::list::subset::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 83:11-83:29 -/
+    Source: 'src/list.rs', lines 71:11-71:29 -/
 @[reducible]
 def list.subset.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_NameBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6740,7 +6516,7 @@ def list.subset.closure.Insts.CoreOpsFunctionFnMutTupleShared3Clause0_NameBool
 }
 
 /-- Trait implementation: [margin_core::list::subset::{impl core::ops::function::Fn<(&'_3 Clause0_Name,), bool> for margin_core::list::subset::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 83:11-83:29 -/
+    Source: 'src/list.rs', lines 71:11-71:29 -/
 @[reducible]
 def list.subset.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_NameBool {H
   : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -6758,7 +6534,7 @@ def list.subset.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_NameBool {H
 }
 
 /-- [margin_core::list::subset]:
-    Source: 'src/list.rs', lines 82:0-84:1
+    Source: 'src/list.rs', lines 70:0-72:1
     Visibility: public -/
 def list.subset
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -6771,371 +6547,59 @@ def list.subset
     (list.subset.closure.Insts.CoreOpsFunctionFnTupleShared3Clause0_NameBool
     hostHostInst) a b
 
-/-- [margin_core::guest::axioms_cover::{impl core::ops::function::Fn<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::axioms_cover::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 241:16-241:75 -/
-def guest.axioms_cover.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool.call
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : guest.axioms_cover.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (tupled_args : data.Item Clause0_Name Clause0_Decl) :
-  Result Bool
-  := do
-  let (t, s) := c
-  let s1 := alloc.vec.Vec.deref tupled_args.names
-  let b ← list.mem hostHostInst t s1
-  if b
-  then
-    let s2 := alloc.vec.Vec.deref tupled_args.axioms
-    list.subset hostHostInst s2 s
-  else ok false
-
-/-- [margin_core::guest::axioms_cover::{impl core::ops::function::FnMut<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::axioms_cover::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 241:16-241:75 -/
-def
-  guest.axioms_cover.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool.call_mut
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (state : guest.axioms_cover.closure H Clause0_Name Clause0_Decl
-  Clause0_Digest Clause0_Kernel Clause0_Module)
-  (args : data.Item Clause0_Name Clause0_Decl) :
-  Result (Bool × (guest.axioms_cover.closure H Clause0_Name Clause0_Decl
-    Clause0_Digest Clause0_Kernel Clause0_Module))
-  := do
-  let b ←
-    guest.axioms_cover.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool.call
-      hostHostInst state args
-  ok (b, state)
-
-/-- [margin_core::guest::axioms_cover::{impl core::ops::function::FnOnce<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::axioms_cover::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 241:16-241:75 -/
-def
-  guest.axioms_cover.closure.Insts.CoreOpsFunctionFnOnceTupleShared5ItemBool.call_once
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : guest.axioms_cover.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module) (i : data.Item Clause0_Name Clause0_Decl) :
-  Result Bool
-  := do
-  let (b, _) ←
-    guest.axioms_cover.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool.call_mut
-      hostHostInst c i
-  ok b
-
-/-- Trait implementation: [margin_core::guest::axioms_cover::{impl core::ops::function::FnOnce<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::axioms_cover::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 241:16-241:75 -/
-@[reducible]
-def guest.axioms_cover.closure.Insts.CoreOpsFunctionFnOnceTupleShared5ItemBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnOnce (guest.axioms_cover.closure H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (data.Item Clause0_Name Clause0_Decl) Bool := {
-  call_once :=
-    guest.axioms_cover.closure.Insts.CoreOpsFunctionFnOnceTupleShared5ItemBool.call_once
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::guest::axioms_cover::{impl core::ops::function::FnMut<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::axioms_cover::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 241:16-241:75 -/
-@[reducible]
-def guest.axioms_cover.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnMut (guest.axioms_cover.closure H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (data.Item Clause0_Name Clause0_Decl) Bool := {
-  FnOnceInst :=
-    guest.axioms_cover.closure.Insts.CoreOpsFunctionFnOnceTupleShared5ItemBool
-    hostHostInst
-  call_mut :=
-    guest.axioms_cover.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool.call_mut
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::guest::axioms_cover::{impl core::ops::function::Fn<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::axioms_cover::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 241:16-241:75 -/
-@[reducible]
-def guest.axioms_cover.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool {H :
-  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.Fn (guest.axioms_cover.closure H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (data.Item Clause0_Name Clause0_Decl) Bool := {
-  FnMutInst :=
-    guest.axioms_cover.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool
-    hostHostInst
-  call :=
-    guest.axioms_cover.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool.call
-    hostHostInst
-}
-
 /-- [margin_core::guest::axioms_cover]:
-    Source: 'src/guest.rs', lines 240:0-242:1 -/
+    Source: 'src/guest.rs', lines 284:0-289:1 -/
 def guest.axioms_cover
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) (n : Clause0_Name) (axioms : Slice Clause0_Name)
-  (before : Slice (data.Item Clause0_Name Clause0_Decl)) :
+  Clause0_Module)
+  (inp : data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) (k : Std.Usize) (n : Clause0_Name)
+  (axioms : Slice Clause0_Name) :
   Result Bool
   := do
-  list.any
-    (guest.axioms_cover.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool
-    hostHostInst) before (n, axioms)
+  let o ← guest.find hostHostInst inp n
+  match o with
+  | none => ok false
+  | some p =>
+    let (i, _) := p
+    if i < k
+    then
+      let i1 ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (data.Item
+          Clause0_Name Clause0_Decl)) inp.items i
+      let s := alloc.vec.Vec.deref i1.axioms
+      list.subset hostHostInst s axioms
+    else ok false
 
-/-- [margin_core::guest::axiom_used::{closure}]
-    Source: 'src/guest.rs', lines 246:16-246:82 -/
-def guest.axiom_used.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
-  : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
-  : Type _) :=
-  Clause0_Name × Slice Clause0_Name
-
-/-- [margin_core::guest::axiom_used::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 246:56-246:81 -/
-@[reducible]
-def guest.axiom_used.closure.closure (H : Type _) (Clause0_Name : Type _)
-  (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
-  (Clause0_Module : Type _) :=
-  data.Item Clause0_Name Clause0_Decl
-
-/-- [margin_core::guest::axiom_used::{closure}::{impl core::ops::function::Fn<(&'_7 Clause0_Name,), bool> for margin_core::guest::axiom_used::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 246:56-246:81 -/
-def
-  guest.axiom_used.closure.closure.Insts.CoreOpsFunctionFnTupleShared7Clause0_NameBool.call
+/-- [margin_core::guest::has_axiom]:
+    Source: 'src/guest.rs', lines 292:0-297:1 -/
+def guest.has_axiom
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
   Clause0_Module)
-  (c : guest.axiom_used.closure.closure H Clause0_Name Clause0_Decl
-  Clause0_Digest Clause0_Kernel Clause0_Module) (tupled_args : Clause0_Name) :
+  (inp : data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) (k : Std.Usize) (n : Clause0_Name) (a : Clause0_Name) :
   Result Bool
   := do
-  let s := alloc.vec.Vec.deref c.names
-  list.mem hostHostInst tupled_args s
-
-/-- [margin_core::guest::axiom_used::{closure}::{impl core::ops::function::FnMut<(&'_7 Clause0_Name,), bool> for margin_core::guest::axiom_used::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 246:56-246:81 -/
-def
-  guest.axiom_used.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared7Clause0_NameBool.call_mut
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (state : guest.axiom_used.closure.closure H Clause0_Name Clause0_Decl
-  Clause0_Digest Clause0_Kernel Clause0_Module) (args : Clause0_Name) :
-  Result (Bool × (guest.axiom_used.closure.closure H Clause0_Name Clause0_Decl
-    Clause0_Digest Clause0_Kernel Clause0_Module))
-  := do
-  let b ←
-    guest.axiom_used.closure.closure.Insts.CoreOpsFunctionFnTupleShared7Clause0_NameBool.call
-      hostHostInst state args
-  ok (b, state)
-
-/-- [margin_core::guest::axiom_used::{closure}::{impl core::ops::function::FnOnce<(&'_7 Clause0_Name,), bool> for margin_core::guest::axiom_used::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 246:56-246:81 -/
-def
-  guest.axiom_used.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared7Clause0_NameBool.call_once
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : guest.axiom_used.closure.closure H Clause0_Name Clause0_Decl
-  Clause0_Digest Clause0_Kernel Clause0_Module) (t : Clause0_Name) :
-  Result Bool
-  := do
-  let (b, _) ←
-    guest.axiom_used.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared7Clause0_NameBool.call_mut
-      hostHostInst c t
-  ok b
-
-/-- Trait implementation: [margin_core::guest::axiom_used::{closure}::{impl core::ops::function::FnOnce<(&'_7 Clause0_Name,), bool> for margin_core::guest::axiom_used::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 246:56-246:81 -/
-@[reducible]
-def
-  guest.axiom_used.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared7Clause0_NameBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnOnce (guest.axiom_used.closure.closure
-  H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  Clause0_Name Bool := {
-  call_once :=
-    guest.axiom_used.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared7Clause0_NameBool.call_once
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::guest::axiom_used::{closure}::{impl core::ops::function::FnMut<(&'_7 Clause0_Name,), bool> for margin_core::guest::axiom_used::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 246:56-246:81 -/
-@[reducible]
-def
-  guest.axiom_used.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared7Clause0_NameBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnMut (guest.axiom_used.closure.closure H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  Clause0_Name Bool := {
-  FnOnceInst :=
-    guest.axiom_used.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared7Clause0_NameBool
-    hostHostInst
-  call_mut :=
-    guest.axiom_used.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared7Clause0_NameBool.call_mut
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::guest::axiom_used::{closure}::{impl core::ops::function::Fn<(&'_7 Clause0_Name,), bool> for margin_core::guest::axiom_used::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 246:56-246:81 -/
-@[reducible]
-def
-  guest.axiom_used.closure.closure.Insts.CoreOpsFunctionFnTupleShared7Clause0_NameBool
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.Fn (guest.axiom_used.closure.closure H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  Clause0_Name Bool := {
-  FnMutInst :=
-    guest.axiom_used.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared7Clause0_NameBool
-    hostHostInst
-  call :=
-    guest.axiom_used.closure.closure.Insts.CoreOpsFunctionFnTupleShared7Clause0_NameBool.call
-    hostHostInst
-}
-
-/-- [margin_core::guest::axiom_used::{impl core::ops::function::Fn<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::axiom_used::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 246:16-246:82 -/
-def guest.axiom_used.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool.call
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : guest.axiom_used.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module)
-  (tupled_args : data.Item Clause0_Name Clause0_Decl) :
-  Result Bool
-  := do
-  let (t, s) := c
-  let s1 := alloc.vec.Vec.deref tupled_args.axioms
-  let b ← list.mem hostHostInst t s1
-  if b
-  then
-    list.any
-      (guest.axiom_used.closure.closure.Insts.CoreOpsFunctionFnTupleShared7Clause0_NameBool
-      hostHostInst) s tupled_args
-  else ok false
-
-/-- [margin_core::guest::axiom_used::{impl core::ops::function::FnMut<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::axiom_used::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 246:16-246:82 -/
-def
-  guest.axiom_used.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool.call_mut
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (state : guest.axiom_used.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module) (args : data.Item Clause0_Name Clause0_Decl) :
-  Result (Bool × (guest.axiom_used.closure H Clause0_Name Clause0_Decl
-    Clause0_Digest Clause0_Kernel Clause0_Module))
-  := do
-  let b ←
-    guest.axiom_used.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool.call
-      hostHostInst state args
-  ok (b, state)
-
-/-- [margin_core::guest::axiom_used::{impl core::ops::function::FnOnce<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::axiom_used::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 246:16-246:82 -/
-def
-  guest.axiom_used.closure.Insts.CoreOpsFunctionFnOnceTupleShared5ItemBool.call_once
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module)
-  (c : guest.axiom_used.closure H Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module) (i : data.Item Clause0_Name Clause0_Decl) :
-  Result Bool
-  := do
-  let (b, _) ←
-    guest.axiom_used.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool.call_mut
-      hostHostInst c i
-  ok b
-
-/-- Trait implementation: [margin_core::guest::axiom_used::{impl core::ops::function::FnOnce<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::axiom_used::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 246:16-246:82 -/
-@[reducible]
-def guest.axiom_used.closure.Insts.CoreOpsFunctionFnOnceTupleShared5ItemBool {H
-  : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnOnce (guest.axiom_used.closure H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (data.Item Clause0_Name Clause0_Decl) Bool := {
-  call_once :=
-    guest.axiom_used.closure.Insts.CoreOpsFunctionFnOnceTupleShared5ItemBool.call_once
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::guest::axiom_used::{impl core::ops::function::FnMut<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::axiom_used::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 246:16-246:82 -/
-@[reducible]
-def guest.axiom_used.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool {H
-  : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.FnMut (guest.axiom_used.closure H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (data.Item Clause0_Name Clause0_Decl) Bool := {
-  FnOnceInst :=
-    guest.axiom_used.closure.Insts.CoreOpsFunctionFnOnceTupleShared5ItemBool
-    hostHostInst
-  call_mut :=
-    guest.axiom_used.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool.call_mut
-    hostHostInst
-}
-
-/-- Trait implementation: [margin_core::guest::axiom_used::{impl core::ops::function::Fn<(&'_5 margin_core::data::Item<Clause0_Name, Clause0_Decl>,), bool> for margin_core::guest::axiom_used::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 246:16-246:82 -/
-@[reducible]
-def guest.axiom_used.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool {H :
-  Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
-  Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) : core.ops.function.Fn (guest.axiom_used.closure H
-  Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
-  (data.Item Clause0_Name Clause0_Decl) Bool := {
-  FnMutInst :=
-    guest.axiom_used.closure.Insts.CoreOpsFunctionFnMutTupleShared5ItemBool
-    hostHostInst
-  call :=
-    guest.axiom_used.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool.call
-    hostHostInst
-}
-
-/-- [margin_core::guest::axiom_used]:
-    Source: 'src/guest.rs', lines 245:0-247:1 -/
-def guest.axiom_used
-  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
-  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
-  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
-  Clause0_Module) (a : Clause0_Name) (refs : Slice Clause0_Name)
-  (before : Slice (data.Item Clause0_Name Clause0_Decl)) :
-  Result Bool
-  := do
-  list.any
-    (guest.axiom_used.closure.Insts.CoreOpsFunctionFnTupleShared5ItemBool
-    hostHostInst) before (a, refs)
+  let o ← guest.find hostHostInst inp n
+  match o with
+  | none => ok false
+  | some p =>
+    let (i, _) := p
+    if i < k
+    then
+      let i1 ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (data.Item
+          Clause0_Name Clause0_Decl)) inp.items i
+      let s := alloc.vec.Vec.deref i1.axioms
+      list.mem hostHostInst a s
+    else ok false
 
 /-- [margin_core::guest::axioms_ok::{closure}]
-    Source: 'src/guest.rs', lines 251:29-259:5 -/
+    Source: 'src/guest.rs', lines 301:29-308:5 -/
 def guest.axioms_ok.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
   : Type _) :=
@@ -7143,16 +6607,130 @@ def guest.axioms_ok.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   Clause0_Module × alloc.vec.Vec Clause0_Name
 
 /-- [margin_core::guest::axioms_ok::{closure}::{closure#1}]
-    Source: 'src/guest.rs', lines 258:27-258:63 -/
+    Source: 'src/guest.rs', lines 307:27-307:74 -/
 def guest.axioms_ok.closure.closure_1 (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
   (Clause0_Module : Type _) :=
-  alloc.vec.Vec Clause0_Name × Slice (data.Item Clause0_Name Clause0_Decl)
+  alloc.vec.Vec Clause0_Name × data.Input Clause0_Name Clause0_Decl
+  Clause0_Digest Clause0_Kernel Clause0_Module × Std.Usize
 
-/-- [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::Fn<(&'_5 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 258:27-258:63 -/
+/-- [margin_core::guest::axioms_ok::{closure}::{closure#1}::{closure}]
+    Source: 'src/guest.rs', lines 307:41-307:73 -/
+def guest.axioms_ok.closure.closure_1.closure (H : Type _) (Clause0_Name :
+  Type _) (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel :
+  Type _) (Clause0_Module : Type _) :=
+  data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module × Std.Usize × Clause0_Name
+
+/-- [margin_core::guest::axioms_ok::{closure}::{closure#1}::{impl core::ops::function::Fn<(&'_10 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, '_9, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
+    Source: 'src/guest.rs', lines 307:41-307:73 -/
 def
-  guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool.call
+  guest.axioms_ok.closure.closure_1.closure.Insts.CoreOpsFunctionFnTupleShared10Clause0_NameBool.call
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (c : guest.axioms_ok.closure.closure_1.closure H Clause0_Name Clause0_Decl
+  Clause0_Digest Clause0_Kernel Clause0_Module) (tupled_args : Clause0_Name) :
+  Result Bool
+  := do
+  let (i, i1, t) := c
+  guest.has_axiom hostHostInst i i1 tupled_args t
+
+/-- [margin_core::guest::axioms_ok::{closure}::{closure#1}::{impl core::ops::function::FnMut<(&'_10 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, '_9, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
+    Source: 'src/guest.rs', lines 307:41-307:73 -/
+def
+  guest.axioms_ok.closure.closure_1.closure.Insts.CoreOpsFunctionFnMutTupleShared10Clause0_NameBool.call_mut
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (state : guest.axioms_ok.closure.closure_1.closure H Clause0_Name
+  Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
+  (args : Clause0_Name) :
+  Result (Bool × (guest.axioms_ok.closure.closure_1.closure H Clause0_Name
+    Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module))
+  := do
+  let b ←
+    guest.axioms_ok.closure.closure_1.closure.Insts.CoreOpsFunctionFnTupleShared10Clause0_NameBool.call
+      hostHostInst state args
+  ok (b, state)
+
+/-- [margin_core::guest::axioms_ok::{closure}::{closure#1}::{impl core::ops::function::FnOnce<(&'_10 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, '_9, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
+    Source: 'src/guest.rs', lines 307:41-307:73 -/
+def
+  guest.axioms_ok.closure.closure_1.closure.Insts.CoreOpsFunctionFnOnceTupleShared10Clause0_NameBool.call_once
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module)
+  (c : guest.axioms_ok.closure.closure_1.closure H Clause0_Name Clause0_Decl
+  Clause0_Digest Clause0_Kernel Clause0_Module) (t : Clause0_Name) :
+  Result Bool
+  := do
+  let (b, _) ←
+    guest.axioms_ok.closure.closure_1.closure.Insts.CoreOpsFunctionFnMutTupleShared10Clause0_NameBool.call_mut
+      hostHostInst c t
+  ok b
+
+/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{closure#1}::{impl core::ops::function::FnOnce<(&'_10 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, '_9, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 307:41-307:73 -/
+@[reducible]
+def
+  guest.axioms_ok.closure.closure_1.closure.Insts.CoreOpsFunctionFnOnceTupleShared10Clause0_NameBool
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.FnOnce
+  (guest.axioms_ok.closure.closure_1.closure H Clause0_Name Clause0_Decl
+  Clause0_Digest Clause0_Kernel Clause0_Module) Clause0_Name Bool := {
+  call_once :=
+    guest.axioms_ok.closure.closure_1.closure.Insts.CoreOpsFunctionFnOnceTupleShared10Clause0_NameBool.call_once
+    hostHostInst
+}
+
+/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{closure#1}::{impl core::ops::function::FnMut<(&'_10 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, '_9, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 307:41-307:73 -/
+@[reducible]
+def
+  guest.axioms_ok.closure.closure_1.closure.Insts.CoreOpsFunctionFnMutTupleShared10Clause0_NameBool
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.FnMut
+  (guest.axioms_ok.closure.closure_1.closure H Clause0_Name Clause0_Decl
+  Clause0_Digest Clause0_Kernel Clause0_Module) Clause0_Name Bool := {
+  FnOnceInst :=
+    guest.axioms_ok.closure.closure_1.closure.Insts.CoreOpsFunctionFnOnceTupleShared10Clause0_NameBool
+    hostHostInst
+  call_mut :=
+    guest.axioms_ok.closure.closure_1.closure.Insts.CoreOpsFunctionFnMutTupleShared10Clause0_NameBool.call_mut
+    hostHostInst
+}
+
+/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{closure#1}::{impl core::ops::function::Fn<(&'_10 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, '_9, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 307:41-307:73 -/
+@[reducible]
+def
+  guest.axioms_ok.closure.closure_1.closure.Insts.CoreOpsFunctionFnTupleShared10Clause0_NameBool
+  {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
+  : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
+  host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module) : core.ops.function.Fn
+  (guest.axioms_ok.closure.closure_1.closure H Clause0_Name Clause0_Decl
+  Clause0_Digest Clause0_Kernel Clause0_Module) Clause0_Name Bool := {
+  FnMutInst :=
+    guest.axioms_ok.closure.closure_1.closure.Insts.CoreOpsFunctionFnMutTupleShared10Clause0_NameBool
+    hostHostInst
+  call :=
+    guest.axioms_ok.closure.closure_1.closure.Insts.CoreOpsFunctionFnTupleShared10Clause0_NameBool.call
+    hostHostInst
+}
+
+/-- [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::Fn<(&'_6 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
+    Source: 'src/guest.rs', lines 307:27-307:74 -/
+def
+  guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnTupleShared6Clause0_NameBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7161,14 +6739,16 @@ def
   Clause0_Digest Clause0_Kernel Clause0_Module) (tupled_args : Clause0_Name) :
   Result Bool
   := do
-  let (v, s) := c
-  let s1 := alloc.vec.Vec.deref v
-  guest.axiom_used hostHostInst tupled_args s1 s
+  let (v, i, i1) := c
+  let s := alloc.vec.Vec.deref v
+  list.any
+    (guest.axioms_ok.closure.closure_1.closure.Insts.CoreOpsFunctionFnTupleShared10Clause0_NameBool
+    hostHostInst) s (i, i1, tupled_args)
 
-/-- [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnMut<(&'_5 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 258:27-258:63 -/
+/-- [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnMut<(&'_6 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
+    Source: 'src/guest.rs', lines 307:27-307:74 -/
 def
-  guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool.call_mut
+  guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnMutTupleShared6Clause0_NameBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7179,14 +6759,14 @@ def
     Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module))
   := do
   let b ←
-    guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool.call
+    guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnTupleShared6Clause0_NameBool.call
       hostHostInst state args
   ok (b, state)
 
-/-- [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnOnce<(&'_5 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 258:27-258:63 -/
+/-- [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnOnce<(&'_6 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
+    Source: 'src/guest.rs', lines 307:27-307:74 -/
 def
-  guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool.call_once
+  guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared6Clause0_NameBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7196,15 +6776,15 @@ def
   Result Bool
   := do
   let (b, _) ←
-    guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool.call_mut
+    guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnMutTupleShared6Clause0_NameBool.call_mut
       hostHostInst c t
   ok b
 
-/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnOnce<(&'_5 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 258:27-258:63 -/
+/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnOnce<(&'_6 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 307:27-307:74 -/
 @[reducible]
 def
-  guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool
+  guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared6Clause0_NameBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7212,15 +6792,15 @@ def
   H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
   Clause0_Name Bool := {
   call_once :=
-    guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool.call_once
+    guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared6Clause0_NameBool.call_once
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnMut<(&'_5 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 258:27-258:63 -/
+/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnMut<(&'_6 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 307:27-307:74 -/
 @[reducible]
 def
-  guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool
+  guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnMutTupleShared6Clause0_NameBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7228,18 +6808,18 @@ def
   H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
   Clause0_Name Bool := {
   FnOnceInst :=
-    guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool
+    guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared6Clause0_NameBool
     hostHostInst
   call_mut :=
-    guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool.call_mut
+    guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnMutTupleShared6Clause0_NameBool.call_mut
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::Fn<(&'_5 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 258:27-258:63 -/
+/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::Fn<(&'_6 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure#1}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 307:27-307:74 -/
 @[reducible]
 def
-  guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool
+  guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnTupleShared6Clause0_NameBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7247,24 +6827,25 @@ def
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
   Clause0_Name Bool := {
   FnMutInst :=
-    guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool
+    guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnMutTupleShared6Clause0_NameBool
     hostHostInst
   call :=
-    guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool.call
+    guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnTupleShared6Clause0_NameBool.call
     hostHostInst
 }
 
 /-- [margin_core::guest::axioms_ok::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 257:25-257:65 -/
+    Source: 'src/guest.rs', lines 306:25-306:65 -/
 def guest.axioms_ok.closure.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
   (Clause0_Module : Type _) :=
-  alloc.vec.Vec Clause0_Name × Slice (data.Item Clause0_Name Clause0_Decl)
+  data.Input Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
+  Clause0_Module × Std.Usize × alloc.vec.Vec Clause0_Name
 
-/-- [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::Fn<(&'_5 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 257:25-257:65 -/
+/-- [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::Fn<(&'_6 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
+    Source: 'src/guest.rs', lines 306:25-306:65 -/
 def
-  guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool.call
+  guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnTupleShared6Clause0_NameBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7273,14 +6854,14 @@ def
   Clause0_Digest Clause0_Kernel Clause0_Module) (tupled_args : Clause0_Name) :
   Result Bool
   := do
-  let (v, s) := c
-  let s1 := alloc.vec.Vec.deref v
-  guest.axioms_cover hostHostInst tupled_args s1 s
+  let (i, i1, v) := c
+  let s := alloc.vec.Vec.deref v
+  guest.axioms_cover hostHostInst i i1 tupled_args s
 
-/-- [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnMut<(&'_5 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 257:25-257:65 -/
+/-- [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnMut<(&'_6 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
+    Source: 'src/guest.rs', lines 306:25-306:65 -/
 def
-  guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool.call_mut
+  guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared6Clause0_NameBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7291,14 +6872,14 @@ def
     Clause0_Digest Clause0_Kernel Clause0_Module))
   := do
   let b ←
-    guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool.call
+    guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnTupleShared6Clause0_NameBool.call
       hostHostInst state args
   ok (b, state)
 
-/-- [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnOnce<(&'_5 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 257:25-257:65 -/
+/-- [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnOnce<(&'_6 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
+    Source: 'src/guest.rs', lines 306:25-306:65 -/
 def
-  guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool.call_once
+  guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared6Clause0_NameBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7308,15 +6889,15 @@ def
   Result Bool
   := do
   let (b, _) ←
-    guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool.call_mut
+    guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared6Clause0_NameBool.call_mut
       hostHostInst c t
   ok b
 
-/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnOnce<(&'_5 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 257:25-257:65 -/
+/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnOnce<(&'_6 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 306:25-306:65 -/
 @[reducible]
 def
-  guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool
+  guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared6Clause0_NameBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7324,15 +6905,15 @@ def
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
   Clause0_Name Bool := {
   call_once :=
-    guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool.call_once
+    guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared6Clause0_NameBool.call_once
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnMut<(&'_5 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 257:25-257:65 -/
+/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::FnMut<(&'_6 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 306:25-306:65 -/
 @[reducible]
 def
-  guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool
+  guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared6Clause0_NameBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7340,18 +6921,18 @@ def
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
   Clause0_Name Bool := {
   FnOnceInst :=
-    guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5Clause0_NameBool
+    guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared6Clause0_NameBool
     hostHostInst
   call_mut :=
-    guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool.call_mut
+    guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared6Clause0_NameBool.call_mut
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::Fn<(&'_5 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 257:25-257:65 -/
+/-- Trait implementation: [margin_core::guest::axioms_ok::{closure}::{impl core::ops::function::Fn<(&'_6 Clause0_Name,), bool> for margin_core::guest::axioms_ok::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 306:25-306:65 -/
 @[reducible]
 def
-  guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool
+  guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnTupleShared6Clause0_NameBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7359,15 +6940,15 @@ def
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
   Clause0_Name Bool := {
   FnMutInst :=
-    guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5Clause0_NameBool
+    guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared6Clause0_NameBool
     hostHostInst
   call :=
-    guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool.call
+    guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnTupleShared6Clause0_NameBool.call
     hostHostInst
 }
 
 /-- [margin_core::guest::axioms_ok::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::axioms_ok::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 251:29-259:5 -/
+    Source: 'src/guest.rs', lines 301:29-308:5 -/
 def guest.axioms_ok.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -7380,9 +6961,6 @@ def guest.axioms_ok.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   let (i, v) := c
   let i1 ← guest.context_len hostHostInst i
   let k ← i1 + tupled_args
-  let before ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeToUsizeSlice
-      (data.Item Clause0_Name Clause0_Decl)) i.items { «end» := k }
   let i2 ←
     alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (data.Item
       Clause0_Name Clause0_Decl)) i.items k
@@ -7397,19 +6975,19 @@ def guest.axioms_ok.closure.Insts.CoreOpsFunctionFnTupleUsizeBool.call
     let s2 := alloc.vec.Vec.deref o.refs
     let b1 ←
       list.all
-        (guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool
-        hostHostInst) s2 (i2.axioms, before)
+        (guest.axioms_ok.closure.closure.Insts.CoreOpsFunctionFnTupleShared6Clause0_NameBool
+        hostHostInst) s2 (i, k, i2.axioms)
     if b1
     then
       let s3 := alloc.vec.Vec.deref i2.axioms
       list.all
-        (guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnTupleShared5Clause0_NameBool
-        hostHostInst) s3 (o.refs, before)
+        (guest.axioms_ok.closure.closure_1.Insts.CoreOpsFunctionFnTupleShared6Clause0_NameBool
+        hostHostInst) s3 (o.refs, i, k)
     else ok false
   else ok false
 
 /-- [margin_core::guest::axioms_ok::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::axioms_ok::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 251:29-259:5 -/
+    Source: 'src/guest.rs', lines 301:29-308:5 -/
 def guest.axioms_ok.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -7426,7 +7004,7 @@ def guest.axioms_ok.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   ok (b, state)
 
 /-- [margin_core::guest::axioms_ok::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::axioms_ok::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 251:29-259:5 -/
+    Source: 'src/guest.rs', lines 301:29-308:5 -/
 def guest.axioms_ok.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -7442,7 +7020,7 @@ def guest.axioms_ok.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   ok b
 
 /-- Trait implementation: [margin_core::guest::axioms_ok::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::axioms_ok::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 251:29-259:5 -/
+    Source: 'src/guest.rs', lines 301:29-308:5 -/
 @[reducible]
 def guest.axioms_ok.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -7457,7 +7035,7 @@ def guest.axioms_ok.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::axioms_ok::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::axioms_ok::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 251:29-259:5 -/
+    Source: 'src/guest.rs', lines 301:29-308:5 -/
 @[reducible]
 def guest.axioms_ok.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -7475,7 +7053,7 @@ def guest.axioms_ok.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::axioms_ok::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::axioms_ok::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 251:29-259:5 -/
+    Source: 'src/guest.rs', lines 301:29-308:5 -/
 @[reducible]
 def guest.axioms_ok.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H : Type _}
   {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest : Type _}
@@ -7490,7 +7068,7 @@ def guest.axioms_ok.closure.Insts.CoreOpsFunctionFnTupleUsizeBool {H : Type _}
 }
 
 /-- [margin_core::guest::axioms_ok]:
-    Source: 'src/guest.rs', lines 249:0-260:1 -/
+    Source: 'src/guest.rs', lines 299:0-309:1 -/
 def guest.axioms_ok
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -7506,16 +7084,16 @@ def guest.axioms_ok
     hostHostInst) i (inp, allowed)
 
 /-- [margin_core::guest::in_iface::{closure}]
-    Source: 'src/guest.rs', lines 266:20-266:57 -/
+    Source: 'src/guest.rs', lines 316:40-316:51 -/
+@[reducible]
 def guest.in_iface.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
   Type _) :=
-  Clause0_Name × data.Input Clause0_Name Clause0_Decl Clause0_Digest
-  Clause0_Kernel Clause0_Module
+  Std.Usize
 
-/-- [margin_core::guest::in_iface::{impl core::ops::function::Fn<(&'_4 usize,), bool> for margin_core::guest::in_iface::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 266:20-266:57 -/
-def guest.in_iface.closure.Insts.CoreOpsFunctionFnTupleShared4UsizeBool.call
+/-- [margin_core::guest::in_iface::{impl core::ops::function::Fn<(&'_3 usize,), bool> for margin_core::guest::in_iface::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
+    Source: 'src/guest.rs', lines 316:40-316:51 -/
+def guest.in_iface.closure.Insts.CoreOpsFunctionFnTupleShared3UsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7524,17 +7102,12 @@ def guest.in_iface.closure.Insts.CoreOpsFunctionFnTupleShared4UsizeBool.call
   Clause0_Kernel Clause0_Module) (tupled_args : Std.Usize) :
   Result Bool
   := do
-  let (t, i) := c
-  let i1 ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (data.Item
-      Clause0_Name Clause0_Decl)) i.items tupled_args
-  let s := alloc.vec.Vec.deref i1.names
-  list.mem hostHostInst t s
+  ok (tupled_args = c)
 
-/-- [margin_core::guest::in_iface::{impl core::ops::function::FnMut<(&'_4 usize,), bool> for margin_core::guest::in_iface::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 266:20-266:57 -/
+/-- [margin_core::guest::in_iface::{impl core::ops::function::FnMut<(&'_3 usize,), bool> for margin_core::guest::in_iface::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
+    Source: 'src/guest.rs', lines 316:40-316:51 -/
 def
-  guest.in_iface.closure.Insts.CoreOpsFunctionFnMutTupleShared4UsizeBool.call_mut
+  guest.in_iface.closure.Insts.CoreOpsFunctionFnMutTupleShared3UsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7545,14 +7118,14 @@ def
     Clause0_Digest Clause0_Kernel Clause0_Module))
   := do
   let b ←
-    guest.in_iface.closure.Insts.CoreOpsFunctionFnTupleShared4UsizeBool.call
+    guest.in_iface.closure.Insts.CoreOpsFunctionFnTupleShared3UsizeBool.call
       hostHostInst state args
   ok (b, state)
 
-/-- [margin_core::guest::in_iface::{impl core::ops::function::FnOnce<(&'_4 usize,), bool> for margin_core::guest::in_iface::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 266:20-266:57 -/
+/-- [margin_core::guest::in_iface::{impl core::ops::function::FnOnce<(&'_3 usize,), bool> for margin_core::guest::in_iface::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
+    Source: 'src/guest.rs', lines 316:40-316:51 -/
 def
-  guest.in_iface.closure.Insts.CoreOpsFunctionFnOnceTupleShared4UsizeBool.call_once
+  guest.in_iface.closure.Insts.CoreOpsFunctionFnOnceTupleShared3UsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7562,14 +7135,14 @@ def
   Result Bool
   := do
   let (b, _) ←
-    guest.in_iface.closure.Insts.CoreOpsFunctionFnMutTupleShared4UsizeBool.call_mut
+    guest.in_iface.closure.Insts.CoreOpsFunctionFnMutTupleShared3UsizeBool.call_mut
       hostHostInst c i
   ok b
 
-/-- Trait implementation: [margin_core::guest::in_iface::{impl core::ops::function::FnOnce<(&'_4 usize,), bool> for margin_core::guest::in_iface::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 266:20-266:57 -/
+/-- Trait implementation: [margin_core::guest::in_iface::{impl core::ops::function::FnOnce<(&'_3 usize,), bool> for margin_core::guest::in_iface::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 316:40-316:51 -/
 @[reducible]
-def guest.in_iface.closure.Insts.CoreOpsFunctionFnOnceTupleShared4UsizeBool {H
+def guest.in_iface.closure.Insts.CoreOpsFunctionFnOnceTupleShared3UsizeBool {H
   : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
   Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7577,14 +7150,14 @@ def guest.in_iface.closure.Insts.CoreOpsFunctionFnOnceTupleShared4UsizeBool {H
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
   Std.Usize Bool := {
   call_once :=
-    guest.in_iface.closure.Insts.CoreOpsFunctionFnOnceTupleShared4UsizeBool.call_once
+    guest.in_iface.closure.Insts.CoreOpsFunctionFnOnceTupleShared3UsizeBool.call_once
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::in_iface::{impl core::ops::function::FnMut<(&'_4 usize,), bool> for margin_core::guest::in_iface::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 266:20-266:57 -/
+/-- Trait implementation: [margin_core::guest::in_iface::{impl core::ops::function::FnMut<(&'_3 usize,), bool> for margin_core::guest::in_iface::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 316:40-316:51 -/
 @[reducible]
-def guest.in_iface.closure.Insts.CoreOpsFunctionFnMutTupleShared4UsizeBool {H :
+def guest.in_iface.closure.Insts.CoreOpsFunctionFnMutTupleShared3UsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
   Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7592,17 +7165,17 @@ def guest.in_iface.closure.Insts.CoreOpsFunctionFnMutTupleShared4UsizeBool {H :
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module)
   Std.Usize Bool := {
   FnOnceInst :=
-    guest.in_iface.closure.Insts.CoreOpsFunctionFnOnceTupleShared4UsizeBool
+    guest.in_iface.closure.Insts.CoreOpsFunctionFnOnceTupleShared3UsizeBool
     hostHostInst
   call_mut :=
-    guest.in_iface.closure.Insts.CoreOpsFunctionFnMutTupleShared4UsizeBool.call_mut
+    guest.in_iface.closure.Insts.CoreOpsFunctionFnMutTupleShared3UsizeBool.call_mut
     hostHostInst
 }
 
-/-- Trait implementation: [margin_core::guest::in_iface::{impl core::ops::function::Fn<(&'_4 usize,), bool> for margin_core::guest::in_iface::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 266:20-266:57 -/
+/-- Trait implementation: [margin_core::guest::in_iface::{impl core::ops::function::Fn<(&'_3 usize,), bool> for margin_core::guest::in_iface::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
+    Source: 'src/guest.rs', lines 316:40-316:51 -/
 @[reducible]
-def guest.in_iface.closure.Insts.CoreOpsFunctionFnTupleShared4UsizeBool {H :
+def guest.in_iface.closure.Insts.CoreOpsFunctionFnTupleShared3UsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
   Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
   host.Host H Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel
@@ -7610,15 +7183,15 @@ def guest.in_iface.closure.Insts.CoreOpsFunctionFnTupleShared4UsizeBool {H :
   Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module) Std.Usize Bool
   := {
   FnMutInst :=
-    guest.in_iface.closure.Insts.CoreOpsFunctionFnMutTupleShared4UsizeBool
+    guest.in_iface.closure.Insts.CoreOpsFunctionFnMutTupleShared3UsizeBool
     hostHostInst
   call :=
-    guest.in_iface.closure.Insts.CoreOpsFunctionFnTupleShared4UsizeBool.call
+    guest.in_iface.closure.Insts.CoreOpsFunctionFnTupleShared3UsizeBool.call
     hostHostInst
 }
 
 /-- [margin_core::guest::in_iface]:
-    Source: 'src/guest.rs', lines 265:0-267:1 -/
+    Source: 'src/guest.rs', lines 314:0-319:1 -/
 def guest.in_iface
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -7628,12 +7201,18 @@ def guest.in_iface
   Clause0_Module) (n : Clause0_Name) :
   Result Bool
   := do
-  let s := alloc.vec.Vec.deref inp.iface
-  list.any (guest.in_iface.closure.Insts.CoreOpsFunctionFnTupleShared4UsizeBool
-    hostHostInst) s (n, inp)
+  let o ← guest.find hostHostInst inp n
+  match o with
+  | none => ok false
+  | some p =>
+    let (i, _) := p
+    let s := alloc.vec.Vec.deref inp.iface
+    list.any
+      (guest.in_iface.closure.Insts.CoreOpsFunctionFnTupleShared3UsizeBool
+      hostHostInst) s i
 
 /-- [margin_core::guest::exports_in::{closure}]
-    Source: 'src/guest.rs', lines 270:22-272:5 -/
+    Source: 'src/guest.rs', lines 322:22-324:5 -/
 @[reducible]
 def guest.exports_in.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
@@ -7642,7 +7221,7 @@ def guest.exports_in.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   Clause0_Module
 
 /-- [margin_core::guest::exports_in::{impl core::ops::function::Fn<(&'_2 Clause0_Name,), bool> for margin_core::guest::exports_in::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 270:22-272:5 -/
+    Source: 'src/guest.rs', lines 322:22-324:5 -/
 def
   guest.exports_in.closure.Insts.CoreOpsFunctionFnTupleShared2Clause0_NameBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -7654,16 +7233,14 @@ def
   Result Bool
   := do
   let i ← guest.context_len hostHostInst c
-  let s ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeFromUsizeSlice
-      (data.Item Clause0_Name Clause0_Decl)) c.items { start := i }
-  let b ← guest.defined hostHostInst tupled_args s
+  let i1 := alloc.vec.Vec.len c.items
+  let b ← guest.defined hostHostInst c tupled_args i i1
   if b
   then guest.in_iface hostHostInst c tupled_args
   else ok false
 
 /-- [margin_core::guest::exports_in::{impl core::ops::function::FnMut<(&'_2 Clause0_Name,), bool> for margin_core::guest::exports_in::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 270:22-272:5 -/
+    Source: 'src/guest.rs', lines 322:22-324:5 -/
 def
   guest.exports_in.closure.Insts.CoreOpsFunctionFnMutTupleShared2Clause0_NameBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -7681,7 +7258,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::exports_in::{impl core::ops::function::FnOnce<(&'_2 Clause0_Name,), bool> for margin_core::guest::exports_in::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 270:22-272:5 -/
+    Source: 'src/guest.rs', lines 322:22-324:5 -/
 def
   guest.exports_in.closure.Insts.CoreOpsFunctionFnOnceTupleShared2Clause0_NameBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -7698,7 +7275,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::exports_in::{impl core::ops::function::FnOnce<(&'_2 Clause0_Name,), bool> for margin_core::guest::exports_in::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 270:22-272:5 -/
+    Source: 'src/guest.rs', lines 322:22-324:5 -/
 @[reducible]
 def
   guest.exports_in.closure.Insts.CoreOpsFunctionFnOnceTupleShared2Clause0_NameBool
@@ -7714,7 +7291,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::exports_in::{impl core::ops::function::FnMut<(&'_2 Clause0_Name,), bool> for margin_core::guest::exports_in::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 270:22-272:5 -/
+    Source: 'src/guest.rs', lines 322:22-324:5 -/
 @[reducible]
 def
   guest.exports_in.closure.Insts.CoreOpsFunctionFnMutTupleShared2Clause0_NameBool
@@ -7733,7 +7310,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::exports_in::{impl core::ops::function::Fn<(&'_2 Clause0_Name,), bool> for margin_core::guest::exports_in::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 270:22-272:5 -/
+    Source: 'src/guest.rs', lines 322:22-324:5 -/
 @[reducible]
 def
   guest.exports_in.closure.Insts.CoreOpsFunctionFnTupleShared2Clause0_NameBool
@@ -7752,7 +7329,7 @@ def
 }
 
 /-- [margin_core::guest::exports_in]:
-    Source: 'src/guest.rs', lines 269:0-273:1 -/
+    Source: 'src/guest.rs', lines 321:0-325:1 -/
 def guest.exports_in
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -7767,8 +7344,59 @@ def guest.exports_in
     (guest.exports_in.closure.Insts.CoreOpsFunctionFnTupleShared2Clause0_NameBool
     hostHostInst) s inp
 
+/-- [margin_core::list::all_prefix]: loop body 0:
+    Source: 'src/list.rs', lines 32:4-39:1
+    Visibility: public -/
+@[rust_loop_body]
+def list.all_prefix_loop.body
+  {T : Type _} {F : Type _} (coreopsfunctionFnFPairSharedSliceSharedTBoolInst :
+  core.ops.function.Fn F ((Slice T) × T) Bool) (l : Slice T) (f : F)
+  (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len l
+  if i < i1
+  then
+    let s ←
+      core.slice.index.Slice.index
+        (core.slice.index.SliceIndexRangeToUsizeSlice T) l { «end» := i }
+    let t ← Slice.index_usize l i
+    let b ← coreopsfunctionFnFPairSharedSliceSharedTBoolInst.call f (s, t)
+    if b
+    then let i2 ← i + 1#usize
+         ok (cont i2)
+    else ok (done false)
+  else ok (done true)
+
+/-- [margin_core::list::all_prefix]: loop 0:
+    Source: 'src/list.rs', lines 32:4-39:1
+    Visibility: public -/
+@[rust_loop]
+def list.all_prefix_loop
+  {T : Type _} {F : Type _} (coreopsfunctionFnFPairSharedSliceSharedTBoolInst :
+  core.ops.function.Fn F ((Slice T) × T) Bool) (l : Slice T) (f : F)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => list.all_prefix_loop.body
+      coreopsfunctionFnFPairSharedSliceSharedTBoolInst l f i1)
+    i
+
+/-- [margin_core::list::all_prefix]:
+    Source: 'src/list.rs', lines 30:0-39:1
+    Visibility: public -/
+@[reducible]
+def list.all_prefix
+  {T : Type _} {F : Type _} (coreopsfunctionFnFPairShared0SliceSharedTBoolInst
+  : core.ops.function.Fn F ((Slice T) × T) Bool) (l : Slice T) (f : F) :
+  Result Bool
+  := do
+  list.all_prefix_loop coreopsfunctionFnFPairShared0SliceSharedTBoolInst l f
+    0#usize
+
 /-- [margin_core::guest::iface_cone::{closure#1}]
-    Source: 'src/guest.rs', lines 283:37-283:68 -/
+    Source: 'src/guest.rs', lines 335:37-335:68 -/
 @[reducible]
 def guest.iface_cone.closure_1 (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -7777,7 +7405,7 @@ def guest.iface_cone.closure_1 (H : Type _) (Clause0_Name : Type _)
   Clause0_Module
 
 /-- [margin_core::guest::iface_cone::{closure#1}::{closure}]
-    Source: 'src/guest.rs', lines 283:56-283:67 -/
+    Source: 'src/guest.rs', lines 335:56-335:67 -/
 @[reducible]
 def guest.iface_cone.closure_1.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -7785,7 +7413,7 @@ def guest.iface_cone.closure_1.closure (H : Type _) (Clause0_Name : Type _)
   Std.Usize
 
 /-- [margin_core::guest::iface_cone::{closure#1}::{impl core::ops::function::Fn<(&'_3 usize,), bool> for margin_core::guest::iface_cone::{closure#1}::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 283:56-283:67 -/
+    Source: 'src/guest.rs', lines 335:56-335:67 -/
 def
   guest.iface_cone.closure_1.closure.Insts.CoreOpsFunctionFnTupleShared3UsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -7799,7 +7427,7 @@ def
   ok (tupled_args = c)
 
 /-- [margin_core::guest::iface_cone::{closure#1}::{impl core::ops::function::FnMut<(&'_3 usize,), bool> for margin_core::guest::iface_cone::{closure#1}::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 283:56-283:67 -/
+    Source: 'src/guest.rs', lines 335:56-335:67 -/
 def
   guest.iface_cone.closure_1.closure.Insts.CoreOpsFunctionFnMutTupleShared3UsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -7817,7 +7445,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::iface_cone::{closure#1}::{impl core::ops::function::FnOnce<(&'_3 usize,), bool> for margin_core::guest::iface_cone::{closure#1}::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 283:56-283:67 -/
+    Source: 'src/guest.rs', lines 335:56-335:67 -/
 def
   guest.iface_cone.closure_1.closure.Insts.CoreOpsFunctionFnOnceTupleShared3UsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -7834,7 +7462,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{closure#1}::{impl core::ops::function::FnOnce<(&'_3 usize,), bool> for margin_core::guest::iface_cone::{closure#1}::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 283:56-283:67 -/
+    Source: 'src/guest.rs', lines 335:56-335:67 -/
 @[reducible]
 def
   guest.iface_cone.closure_1.closure.Insts.CoreOpsFunctionFnOnceTupleShared3UsizeBool
@@ -7850,7 +7478,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{closure#1}::{impl core::ops::function::FnMut<(&'_3 usize,), bool> for margin_core::guest::iface_cone::{closure#1}::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 283:56-283:67 -/
+    Source: 'src/guest.rs', lines 335:56-335:67 -/
 @[reducible]
 def
   guest.iface_cone.closure_1.closure.Insts.CoreOpsFunctionFnMutTupleShared3UsizeBool
@@ -7869,7 +7497,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{closure#1}::{impl core::ops::function::Fn<(&'_3 usize,), bool> for margin_core::guest::iface_cone::{closure#1}::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 283:56-283:67 -/
+    Source: 'src/guest.rs', lines 335:56-335:67 -/
 @[reducible]
 def
   guest.iface_cone.closure_1.closure.Insts.CoreOpsFunctionFnTupleShared3UsizeBool
@@ -7888,7 +7516,7 @@ def
 }
 
 /-- [margin_core::guest::iface_cone::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::iface_cone::{closure#1}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 283:37-283:68 -/
+    Source: 'src/guest.rs', lines 335:37-335:68 -/
 def guest.iface_cone.closure_1.Insts.CoreOpsFunctionFnTupleUsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -7904,7 +7532,7 @@ def guest.iface_cone.closure_1.Insts.CoreOpsFunctionFnTupleUsizeBool.call
     hostHostInst) s tupled_args
 
 /-- [margin_core::guest::iface_cone::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::iface_cone::{closure#1}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 283:37-283:68 -/
+    Source: 'src/guest.rs', lines 335:37-335:68 -/
 def
   guest.iface_cone.closure_1.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -7922,7 +7550,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::iface_cone::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::iface_cone::{closure#1}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 283:37-283:68 -/
+    Source: 'src/guest.rs', lines 335:37-335:68 -/
 def
   guest.iface_cone.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -7939,7 +7567,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{impl core::ops::function::FnOnce<(usize,), bool> for margin_core::guest::iface_cone::{closure#1}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 283:37-283:68 -/
+    Source: 'src/guest.rs', lines 335:37-335:68 -/
 @[reducible]
 def guest.iface_cone.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -7954,7 +7582,7 @@ def guest.iface_cone.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{impl core::ops::function::FnMut<(usize,), bool> for margin_core::guest::iface_cone::{closure#1}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 283:37-283:68 -/
+    Source: 'src/guest.rs', lines 335:37-335:68 -/
 @[reducible]
 def guest.iface_cone.closure_1.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -7972,7 +7600,7 @@ def guest.iface_cone.closure_1.Insts.CoreOpsFunctionFnMutTupleUsizeBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{impl core::ops::function::Fn<(usize,), bool> for margin_core::guest::iface_cone::{closure#1}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 283:37-283:68 -/
+    Source: 'src/guest.rs', lines 335:37-335:68 -/
 @[reducible]
 def guest.iface_cone.closure_1.Insts.CoreOpsFunctionFnTupleUsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -7989,7 +7617,7 @@ def guest.iface_cone.closure_1.Insts.CoreOpsFunctionFnTupleUsizeBool {H :
 }
 
 /-- [margin_core::guest::iface_cone::{closure}]
-    Source: 'src/guest.rs', lines 278:26-283:5 -/
+    Source: 'src/guest.rs', lines 330:26-335:5 -/
 @[reducible]
 def guest.iface_cone.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
@@ -7998,7 +7626,7 @@ def guest.iface_cone.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   Clause0_Module
 
 /-- [margin_core::guest::iface_cone::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 279:45-282:9 -/
+    Source: 'src/guest.rs', lines 331:45-334:9 -/
 def guest.iface_cone.closure.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
   (Clause0_Module : Type _) :=
@@ -8006,7 +7634,7 @@ def guest.iface_cone.closure.closure (H : Type _) (Clause0_Name : Type _)
   Clause0_Module × Slice Std.Usize
 
 /-- [margin_core::guest::iface_cone::{closure}::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 281:31-281:78 -/
+    Source: 'src/guest.rs', lines 333:31-333:78 -/
 def guest.iface_cone.closure.closure.closure (H : Type _) (Clause0_Name :
   Type _) (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel :
   Type _) (Clause0_Module : Type _) :=
@@ -8014,7 +7642,7 @@ def guest.iface_cone.closure.closure.closure (H : Type _) (Clause0_Name :
   Clause0_Kernel Clause0_Module
 
 /-- [margin_core::guest::iface_cone::{closure}::{closure}::{impl core::ops::function::Fn<(&'_9 usize,), bool> for margin_core::guest::iface_cone::{closure}::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 281:31-281:78 -/
+    Source: 'src/guest.rs', lines 333:31-333:78 -/
 def
   guest.iface_cone.closure.closure.closure.Insts.CoreOpsFunctionFnTupleShared9UsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8036,7 +7664,7 @@ def
   list.mem hostHostInst t s
 
 /-- [margin_core::guest::iface_cone::{closure}::{closure}::{impl core::ops::function::FnMut<(&'_9 usize,), bool> for margin_core::guest::iface_cone::{closure}::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 281:31-281:78 -/
+    Source: 'src/guest.rs', lines 333:31-333:78 -/
 def
   guest.iface_cone.closure.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared9UsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8054,7 +7682,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::iface_cone::{closure}::{closure}::{impl core::ops::function::FnOnce<(&'_9 usize,), bool> for margin_core::guest::iface_cone::{closure}::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 281:31-281:78 -/
+    Source: 'src/guest.rs', lines 333:31-333:78 -/
 def
   guest.iface_cone.closure.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared9UsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8071,7 +7699,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{closure}::{closure}::{impl core::ops::function::FnOnce<(&'_9 usize,), bool> for margin_core::guest::iface_cone::{closure}::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 281:31-281:78 -/
+    Source: 'src/guest.rs', lines 333:31-333:78 -/
 @[reducible]
 def
   guest.iface_cone.closure.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared9UsizeBool
@@ -8087,7 +7715,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{closure}::{closure}::{impl core::ops::function::FnMut<(&'_9 usize,), bool> for margin_core::guest::iface_cone::{closure}::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 281:31-281:78 -/
+    Source: 'src/guest.rs', lines 333:31-333:78 -/
 @[reducible]
 def
   guest.iface_cone.closure.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared9UsizeBool
@@ -8106,7 +7734,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{closure}::{closure}::{impl core::ops::function::Fn<(&'_9 usize,), bool> for margin_core::guest::iface_cone::{closure}::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 281:31-281:78 -/
+    Source: 'src/guest.rs', lines 333:31-333:78 -/
 @[reducible]
 def
   guest.iface_cone.closure.closure.closure.Insts.CoreOpsFunctionFnTupleShared9UsizeBool
@@ -8125,7 +7753,7 @@ def
 }
 
 /-- [margin_core::guest::iface_cone::{closure}::{impl core::ops::function::Fn<(&'_6 Clause0_Name,), bool> for margin_core::guest::iface_cone::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 279:45-282:9 -/
+    Source: 'src/guest.rs', lines 331:45-334:9 -/
 def
   guest.iface_cone.closure.closure.Insts.CoreOpsFunctionFnTupleShared6Clause0_NameBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8147,7 +7775,7 @@ def
       hostHostInst) s (tupled_args, i)
 
 /-- [margin_core::guest::iface_cone::{closure}::{impl core::ops::function::FnMut<(&'_6 Clause0_Name,), bool> for margin_core::guest::iface_cone::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 279:45-282:9 -/
+    Source: 'src/guest.rs', lines 331:45-334:9 -/
 def
   guest.iface_cone.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared6Clause0_NameBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8165,7 +7793,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::iface_cone::{closure}::{impl core::ops::function::FnOnce<(&'_6 Clause0_Name,), bool> for margin_core::guest::iface_cone::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 279:45-282:9 -/
+    Source: 'src/guest.rs', lines 331:45-334:9 -/
 def
   guest.iface_cone.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared6Clause0_NameBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8182,7 +7810,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{closure}::{impl core::ops::function::FnOnce<(&'_6 Clause0_Name,), bool> for margin_core::guest::iface_cone::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 279:45-282:9 -/
+    Source: 'src/guest.rs', lines 331:45-334:9 -/
 @[reducible]
 def
   guest.iface_cone.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared6Clause0_NameBool
@@ -8198,7 +7826,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{closure}::{impl core::ops::function::FnMut<(&'_6 Clause0_Name,), bool> for margin_core::guest::iface_cone::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 279:45-282:9 -/
+    Source: 'src/guest.rs', lines 331:45-334:9 -/
 @[reducible]
 def
   guest.iface_cone.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared6Clause0_NameBool
@@ -8217,7 +7845,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{closure}::{impl core::ops::function::Fn<(&'_6 Clause0_Name,), bool> for margin_core::guest::iface_cone::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 279:45-282:9 -/
+    Source: 'src/guest.rs', lines 331:45-334:9 -/
 @[reducible]
 def
   guest.iface_cone.closure.closure.Insts.CoreOpsFunctionFnTupleShared6Clause0_NameBool
@@ -8236,7 +7864,7 @@ def
 }
 
 /-- [margin_core::guest::iface_cone::{impl core::ops::function::Fn<(&'_2 [usize], &'_3 usize), bool> for margin_core::guest::iface_cone::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 278:26-283:5 -/
+    Source: 'src/guest.rs', lines 330:26-335:5 -/
 def
   guest.iface_cone.closure.Insts.CoreOpsFunctionFnPairShared2SliceUsizeShared3UsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8261,7 +7889,7 @@ def
     hostHostInst) s (c, before)
 
 /-- [margin_core::guest::iface_cone::{impl core::ops::function::FnMut<(&'_2 [usize], &'_3 usize), bool> for margin_core::guest::iface_cone::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 278:26-283:5 -/
+    Source: 'src/guest.rs', lines 330:26-335:5 -/
 def
   guest.iface_cone.closure.Insts.CoreOpsFunctionFnMutPairShared2SliceUsizeShared3UsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8279,7 +7907,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::iface_cone::{impl core::ops::function::FnOnce<(&'_2 [usize], &'_3 usize), bool> for margin_core::guest::iface_cone::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 278:26-283:5 -/
+    Source: 'src/guest.rs', lines 330:26-335:5 -/
 def
   guest.iface_cone.closure.Insts.CoreOpsFunctionFnOncePairShared2SliceUsizeShared3UsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8296,7 +7924,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{impl core::ops::function::FnOnce<(&'_2 [usize], &'_3 usize), bool> for margin_core::guest::iface_cone::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 278:26-283:5 -/
+    Source: 'src/guest.rs', lines 330:26-335:5 -/
 @[reducible]
 def
   guest.iface_cone.closure.Insts.CoreOpsFunctionFnOncePairShared2SliceUsizeShared3UsizeBool
@@ -8312,7 +7940,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{impl core::ops::function::FnMut<(&'_2 [usize], &'_3 usize), bool> for margin_core::guest::iface_cone::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 278:26-283:5 -/
+    Source: 'src/guest.rs', lines 330:26-335:5 -/
 @[reducible]
 def
   guest.iface_cone.closure.Insts.CoreOpsFunctionFnMutPairShared2SliceUsizeShared3UsizeBool
@@ -8331,7 +7959,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface_cone::{impl core::ops::function::Fn<(&'_2 [usize], &'_3 usize), bool> for margin_core::guest::iface_cone::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 278:26-283:5 -/
+    Source: 'src/guest.rs', lines 330:26-335:5 -/
 @[reducible]
 def
   guest.iface_cone.closure.Insts.CoreOpsFunctionFnPairShared2SliceUsizeShared3UsizeBool
@@ -8350,7 +7978,7 @@ def
 }
 
 /-- [margin_core::guest::iface_cone]:
-    Source: 'src/guest.rs', lines 277:0-284:1 -/
+    Source: 'src/guest.rs', lines 329:0-336:1 -/
 def guest.iface_cone
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -8374,7 +8002,7 @@ def guest.iface_cone
   else ok false
 
 /-- [margin_core::guest::cone_closed::{closure}]
-    Source: 'src/guest.rs', lines 287:20-291:5 -/
+    Source: 'src/guest.rs', lines 339:20-343:5 -/
 @[reducible]
 def guest.cone_closed.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -8383,7 +8011,7 @@ def guest.cone_closed.closure (H : Type _) (Clause0_Name : Type _)
   Clause0_Module
 
 /-- [margin_core::guest::cone_closed::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 288:33-290:9 -/
+    Source: 'src/guest.rs', lines 340:33-342:9 -/
 @[reducible]
 def guest.cone_closed.closure.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -8392,7 +8020,7 @@ def guest.cone_closed.closure.closure (H : Type _) (Clause0_Name : Type _)
   Clause0_Module
 
 /-- [margin_core::guest::cone_closed::{closure}::{impl core::ops::function::Fn<(&'_4 Clause0_Name,), bool> for margin_core::guest::cone_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 288:33-290:9 -/
+    Source: 'src/guest.rs', lines 340:33-342:9 -/
 def
   guest.cone_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_NameBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8403,18 +8031,14 @@ def
   Clause0_Digest Clause0_Kernel Clause0_Module) (tupled_args : Clause0_Name) :
   Result Bool
   := do
-  let b ← guest.in_iface hostHostInst c tupled_args
+  let i ← guest.env_len hostHostInst c
+  let b ← guest.defined hostHostInst c tupled_args 0#usize i
   if b
   then ok true
-  else
-    let i ← guest.env_len hostHostInst c
-    let s ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeToUsizeSlice
-        (data.Item Clause0_Name Clause0_Decl)) c.items { «end» := i }
-    guest.defined hostHostInst tupled_args s
+  else guest.in_iface hostHostInst c tupled_args
 
 /-- [margin_core::guest::cone_closed::{closure}::{impl core::ops::function::FnMut<(&'_4 Clause0_Name,), bool> for margin_core::guest::cone_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 288:33-290:9 -/
+    Source: 'src/guest.rs', lines 340:33-342:9 -/
 def
   guest.cone_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_NameBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8432,7 +8056,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::cone_closed::{closure}::{impl core::ops::function::FnOnce<(&'_4 Clause0_Name,), bool> for margin_core::guest::cone_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 288:33-290:9 -/
+    Source: 'src/guest.rs', lines 340:33-342:9 -/
 def
   guest.cone_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4Clause0_NameBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8449,7 +8073,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::cone_closed::{closure}::{impl core::ops::function::FnOnce<(&'_4 Clause0_Name,), bool> for margin_core::guest::cone_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 288:33-290:9 -/
+    Source: 'src/guest.rs', lines 340:33-342:9 -/
 @[reducible]
 def
   guest.cone_closed.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4Clause0_NameBool
@@ -8465,7 +8089,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::cone_closed::{closure}::{impl core::ops::function::FnMut<(&'_4 Clause0_Name,), bool> for margin_core::guest::cone_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 288:33-290:9 -/
+    Source: 'src/guest.rs', lines 340:33-342:9 -/
 @[reducible]
 def
   guest.cone_closed.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_NameBool
@@ -8484,7 +8108,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::cone_closed::{closure}::{impl core::ops::function::Fn<(&'_4 Clause0_Name,), bool> for margin_core::guest::cone_closed::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 288:33-290:9 -/
+    Source: 'src/guest.rs', lines 340:33-342:9 -/
 @[reducible]
 def
   guest.cone_closed.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_NameBool
@@ -8503,7 +8127,7 @@ def
 }
 
 /-- [margin_core::guest::cone_closed::{impl core::ops::function::Fn<(&'_2 usize,), bool> for margin_core::guest::cone_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 287:20-291:5 -/
+    Source: 'src/guest.rs', lines 339:20-343:5 -/
 def guest.cone_closed.closure.Insts.CoreOpsFunctionFnTupleShared2UsizeBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -8522,7 +8146,7 @@ def guest.cone_closed.closure.Insts.CoreOpsFunctionFnTupleShared2UsizeBool.call
     hostHostInst) s c
 
 /-- [margin_core::guest::cone_closed::{impl core::ops::function::FnMut<(&'_2 usize,), bool> for margin_core::guest::cone_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 287:20-291:5 -/
+    Source: 'src/guest.rs', lines 339:20-343:5 -/
 def
   guest.cone_closed.closure.Insts.CoreOpsFunctionFnMutTupleShared2UsizeBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8540,7 +8164,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::cone_closed::{impl core::ops::function::FnOnce<(&'_2 usize,), bool> for margin_core::guest::cone_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 287:20-291:5 -/
+    Source: 'src/guest.rs', lines 339:20-343:5 -/
 def
   guest.cone_closed.closure.Insts.CoreOpsFunctionFnOnceTupleShared2UsizeBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8557,7 +8181,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::cone_closed::{impl core::ops::function::FnOnce<(&'_2 usize,), bool> for margin_core::guest::cone_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 287:20-291:5 -/
+    Source: 'src/guest.rs', lines 339:20-343:5 -/
 @[reducible]
 def guest.cone_closed.closure.Insts.CoreOpsFunctionFnOnceTupleShared2UsizeBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8572,7 +8196,7 @@ def guest.cone_closed.closure.Insts.CoreOpsFunctionFnOnceTupleShared2UsizeBool
 }
 
 /-- Trait implementation: [margin_core::guest::cone_closed::{impl core::ops::function::FnMut<(&'_2 usize,), bool> for margin_core::guest::cone_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 287:20-291:5 -/
+    Source: 'src/guest.rs', lines 339:20-343:5 -/
 @[reducible]
 def guest.cone_closed.closure.Insts.CoreOpsFunctionFnMutTupleShared2UsizeBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8590,7 +8214,7 @@ def guest.cone_closed.closure.Insts.CoreOpsFunctionFnMutTupleShared2UsizeBool
 }
 
 /-- Trait implementation: [margin_core::guest::cone_closed::{impl core::ops::function::Fn<(&'_2 usize,), bool> for margin_core::guest::cone_closed::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 287:20-291:5 -/
+    Source: 'src/guest.rs', lines 339:20-343:5 -/
 @[reducible]
 def guest.cone_closed.closure.Insts.CoreOpsFunctionFnTupleShared2UsizeBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -8608,7 +8232,7 @@ def guest.cone_closed.closure.Insts.CoreOpsFunctionFnTupleShared2UsizeBool {H :
 }
 
 /-- [margin_core::guest::cone_closed]:
-    Source: 'src/guest.rs', lines 286:0-292:1 -/
+    Source: 'src/guest.rs', lines 338:0-344:1 -/
 def guest.cone_closed
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -8624,7 +8248,7 @@ def guest.cone_closed
     hostHostInst) s inp
 
 /-- [margin_core::guest::public_leaf]:
-    Source: 'src/guest.rs', lines 294:0-296:1
+    Source: 'src/guest.rs', lines 346:0-348:1
     Visibility: public -/
 def guest.public_leaf
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8637,7 +8261,7 @@ def guest.public_leaf
   hostHostInst.hash_public_leaf x.decl s
 
 /-- [margin_core::guest::public_order]:
-    Source: 'src/guest.rs', lines 299:0-301:1
+    Source: 'src/guest.rs', lines 351:0-353:1
     Visibility: public -/
 def guest.public_order
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8712,7 +8336,7 @@ def tree.root
 partial_fixpoint
 
 /-- [margin_core::list::increasing::{closure}]
-    Source: 'src/list.rs', lines 93:18-93:67 -/
+    Source: 'src/list.rs', lines 81:18-81:67 -/
 @[reducible]
 def list.increasing.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
@@ -8720,7 +8344,7 @@ def list.increasing.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
 Unit
 
 /-- [margin_core::list::increasing::{closure}::{closure}]
-    Source: 'src/list.rs', lines 93:42-93:66 -/
+    Source: 'src/list.rs', lines 81:42-81:66 -/
 @[reducible]
 def list.increasing.closure.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -8728,7 +8352,7 @@ def list.increasing.closure.closure (H : Type _) (Clause0_Name : Type _)
   Clause0_Digest
 
 /-- [margin_core::list::increasing::{closure}::{impl core::ops::function::Fn<(&'_4 Clause0_Digest,), bool> for margin_core::list::increasing::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/list.rs', lines 93:42-93:66 -/
+    Source: 'src/list.rs', lines 81:42-81:66 -/
 def
   list.increasing.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_DigestBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8743,7 +8367,7 @@ def
   hostHostInst.digest_lt tupled_args c
 
 /-- [margin_core::list::increasing::{closure}::{impl core::ops::function::FnMut<(&'_4 Clause0_Digest,), bool> for margin_core::list::increasing::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/list.rs', lines 93:42-93:66 -/
+    Source: 'src/list.rs', lines 81:42-81:66 -/
 def
   list.increasing.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_DigestBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8761,7 +8385,7 @@ def
   ok (b, state)
 
 /-- [margin_core::list::increasing::{closure}::{impl core::ops::function::FnOnce<(&'_4 Clause0_Digest,), bool> for margin_core::list::increasing::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/list.rs', lines 93:42-93:66 -/
+    Source: 'src/list.rs', lines 81:42-81:66 -/
 def
   list.increasing.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4Clause0_DigestBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8778,7 +8402,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::list::increasing::{closure}::{impl core::ops::function::FnOnce<(&'_4 Clause0_Digest,), bool> for margin_core::list::increasing::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 93:42-93:66 -/
+    Source: 'src/list.rs', lines 81:42-81:66 -/
 @[reducible]
 def
   list.increasing.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared4Clause0_DigestBool
@@ -8794,7 +8418,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::list::increasing::{closure}::{impl core::ops::function::FnMut<(&'_4 Clause0_Digest,), bool> for margin_core::list::increasing::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 93:42-93:66 -/
+    Source: 'src/list.rs', lines 81:42-81:66 -/
 @[reducible]
 def
   list.increasing.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared4Clause0_DigestBool
@@ -8813,7 +8437,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::list::increasing::{closure}::{impl core::ops::function::Fn<(&'_4 Clause0_Digest,), bool> for margin_core::list::increasing::{closure}::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 93:42-93:66 -/
+    Source: 'src/list.rs', lines 81:42-81:66 -/
 @[reducible]
 def
   list.increasing.closure.closure.Insts.CoreOpsFunctionFnTupleShared4Clause0_DigestBool
@@ -8832,7 +8456,7 @@ def
 }
 
 /-- [margin_core::list::increasing::{impl core::ops::function::Fn<(&'_1 [Clause0_Digest], &'_2 Clause0_Digest), bool> for margin_core::list::increasing::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/list.rs', lines 93:18-93:67 -/
+    Source: 'src/list.rs', lines 81:18-81:67 -/
 def
   list.increasing.closure.Insts.CoreOpsFunctionFnPairShared1SliceShared2Clause0_DigestBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8850,7 +8474,7 @@ def
     hostHostInst) before x
 
 /-- [margin_core::list::increasing::{impl core::ops::function::FnMut<(&'_1 [Clause0_Digest], &'_2 Clause0_Digest), bool> for margin_core::list::increasing::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/list.rs', lines 93:18-93:67 -/
+    Source: 'src/list.rs', lines 81:18-81:67 -/
 def
   list.increasing.closure.Insts.CoreOpsFunctionFnMutPairShared1SliceShared2Clause0_DigestBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8869,7 +8493,7 @@ def
   ok (b, ())
 
 /-- [margin_core::list::increasing::{impl core::ops::function::FnOnce<(&'_1 [Clause0_Digest], &'_2 Clause0_Digest), bool> for margin_core::list::increasing::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/list.rs', lines 93:18-93:67 -/
+    Source: 'src/list.rs', lines 81:18-81:67 -/
 def
   list.increasing.closure.Insts.CoreOpsFunctionFnOncePairShared1SliceShared2Clause0_DigestBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8887,7 +8511,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::list::increasing::{impl core::ops::function::FnOnce<(&'_1 [Clause0_Digest], &'_2 Clause0_Digest), bool> for margin_core::list::increasing::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 93:18-93:67 -/
+    Source: 'src/list.rs', lines 81:18-81:67 -/
 @[reducible]
 def
   list.increasing.closure.Insts.CoreOpsFunctionFnOncePairShared1SliceShared2Clause0_DigestBool
@@ -8903,7 +8527,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::list::increasing::{impl core::ops::function::FnMut<(&'_1 [Clause0_Digest], &'_2 Clause0_Digest), bool> for margin_core::list::increasing::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 93:18-93:67 -/
+    Source: 'src/list.rs', lines 81:18-81:67 -/
 @[reducible]
 def
   list.increasing.closure.Insts.CoreOpsFunctionFnMutPairShared1SliceShared2Clause0_DigestBool
@@ -8922,7 +8546,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::list::increasing::{impl core::ops::function::Fn<(&'_1 [Clause0_Digest], &'_2 Clause0_Digest), bool> for margin_core::list::increasing::{closure}<'_0, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/list.rs', lines 93:18-93:67 -/
+    Source: 'src/list.rs', lines 81:18-81:67 -/
 @[reducible]
 def
   list.increasing.closure.Insts.CoreOpsFunctionFnPairShared1SliceShared2Clause0_DigestBool
@@ -8941,7 +8565,7 @@ def
 }
 
 /-- [margin_core::list::increasing]:
-    Source: 'src/list.rs', lines 92:0-94:1
+    Source: 'src/list.rs', lines 80:0-82:1
     Visibility: public -/
 def list.increasing
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8955,7 +8579,7 @@ def list.increasing
     hostHostInst) l ()
 
 /-- [margin_core::guest::commits]:
-    Source: 'src/guest.rs', lines 305:0-307:1
+    Source: 'src/guest.rs', lines 357:0-359:1
     Visibility: public -/
 def guest.commits
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -8978,7 +8602,7 @@ def guest.commits
   else ok false
 
 /-- [margin_core::list::map]: loop body 0:
-    Source: 'src/list.rs', lines 69:4-72:5
+    Source: 'src/list.rs', lines 57:4-60:5
     Visibility: public -/
 @[rust_loop_body]
 def list.map_loop.body
@@ -8998,7 +8622,7 @@ def list.map_loop.body
   else ok (done out)
 
 /-- [margin_core::list::map]: loop 0:
-    Source: 'src/list.rs', lines 69:4-72:5
+    Source: 'src/list.rs', lines 57:4-60:5
     Visibility: public -/
 @[rust_loop]
 def list.map_loop
@@ -9013,7 +8637,7 @@ def list.map_loop
     (out, i)
 
 /-- [margin_core::list::map]:
-    Source: 'src/list.rs', lines 66:0-74:1
+    Source: 'src/list.rs', lines 54:0-62:1
     Visibility: public -/
 @[reducible]
 def list.map
@@ -9026,7 +8650,7 @@ def list.map
     U) 0#usize
 
 /-- [margin_core::guest::iface::{closure#3}]
-    Source: 'src/guest.rs', lines 319:36-321:9 -/
+    Source: 'src/guest.rs', lines 371:36-373:9 -/
 @[reducible]
 def guest.iface.closure_3 (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
@@ -9035,7 +8659,7 @@ def guest.iface.closure_3 (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Clause0_Module
 
 /-- [margin_core::guest::iface::{impl core::ops::function::Fn<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#3}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 319:36-321:9 -/
+    Source: 'src/guest.rs', lines 371:36-373:9 -/
 def
   guest.iface.closure_3.Insts.CoreOpsFunctionFnPairUsizeShared3UsizeClause0_Digest.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9054,7 +8678,7 @@ def
   hostHostInst.hash_leaf_order c.salt t
 
 /-- [margin_core::guest::iface::{impl core::ops::function::FnMut<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#3}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 319:36-321:9 -/
+    Source: 'src/guest.rs', lines 371:36-373:9 -/
 def
   guest.iface.closure_3.Insts.CoreOpsFunctionFnMutPairUsizeShared3UsizeClause0_Digest.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9072,7 +8696,7 @@ def
   ok (t, state)
 
 /-- [margin_core::guest::iface::{impl core::ops::function::FnOnce<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#3}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 319:36-321:9 -/
+    Source: 'src/guest.rs', lines 371:36-373:9 -/
 def
   guest.iface.closure_3.Insts.CoreOpsFunctionFnOncePairUsizeShared3UsizeClause0_Digest.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9089,7 +8713,7 @@ def
   ok t
 
 /-- Trait implementation: [margin_core::guest::iface::{impl core::ops::function::FnOnce<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#3}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 319:36-321:9 -/
+    Source: 'src/guest.rs', lines 371:36-373:9 -/
 @[reducible]
 def
   guest.iface.closure_3.Insts.CoreOpsFunctionFnOncePairUsizeShared3UsizeClause0_Digest
@@ -9105,7 +8729,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface::{impl core::ops::function::FnMut<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#3}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 319:36-321:9 -/
+    Source: 'src/guest.rs', lines 371:36-373:9 -/
 @[reducible]
 def
   guest.iface.closure_3.Insts.CoreOpsFunctionFnMutPairUsizeShared3UsizeClause0_Digest
@@ -9124,7 +8748,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface::{impl core::ops::function::Fn<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#3}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 319:36-321:9 -/
+    Source: 'src/guest.rs', lines 371:36-373:9 -/
 @[reducible]
 def
   guest.iface.closure_3.Insts.CoreOpsFunctionFnPairUsizeShared3UsizeClause0_Digest
@@ -9143,7 +8767,7 @@ def
 }
 
 /-- [margin_core::guest::iface::{closure#2}]
-    Source: 'src/guest.rs', lines 315:37-318:9 -/
+    Source: 'src/guest.rs', lines 367:37-370:9 -/
 @[reducible]
 def guest.iface.closure_2 (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
@@ -9152,7 +8776,7 @@ def guest.iface.closure_2 (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Clause0_Module
 
 /-- [margin_core::guest::iface::{impl core::ops::function::Fn<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#2}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 315:37-318:9 -/
+    Source: 'src/guest.rs', lines 367:37-370:9 -/
 def
   guest.iface.closure_2.Insts.CoreOpsFunctionFnPairUsizeShared3UsizeClause0_Digest.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9172,7 +8796,7 @@ def
   hostHostInst.hash_private_leaf t x.decl s
 
 /-- [margin_core::guest::iface::{impl core::ops::function::FnMut<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#2}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 315:37-318:9 -/
+    Source: 'src/guest.rs', lines 367:37-370:9 -/
 def
   guest.iface.closure_2.Insts.CoreOpsFunctionFnMutPairUsizeShared3UsizeClause0_Digest.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9190,7 +8814,7 @@ def
   ok (t, state)
 
 /-- [margin_core::guest::iface::{impl core::ops::function::FnOnce<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#2}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 315:37-318:9 -/
+    Source: 'src/guest.rs', lines 367:37-370:9 -/
 def
   guest.iface.closure_2.Insts.CoreOpsFunctionFnOncePairUsizeShared3UsizeClause0_Digest.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9207,7 +8831,7 @@ def
   ok t
 
 /-- Trait implementation: [margin_core::guest::iface::{impl core::ops::function::FnOnce<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#2}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 315:37-318:9 -/
+    Source: 'src/guest.rs', lines 367:37-370:9 -/
 @[reducible]
 def
   guest.iface.closure_2.Insts.CoreOpsFunctionFnOncePairUsizeShared3UsizeClause0_Digest
@@ -9223,7 +8847,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface::{impl core::ops::function::FnMut<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#2}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 315:37-318:9 -/
+    Source: 'src/guest.rs', lines 367:37-370:9 -/
 @[reducible]
 def
   guest.iface.closure_2.Insts.CoreOpsFunctionFnMutPairUsizeShared3UsizeClause0_Digest
@@ -9242,7 +8866,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface::{impl core::ops::function::Fn<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#2}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 315:37-318:9 -/
+    Source: 'src/guest.rs', lines 367:37-370:9 -/
 @[reducible]
 def
   guest.iface.closure_2.Insts.CoreOpsFunctionFnPairUsizeShared3UsizeClause0_Digest
@@ -9261,7 +8885,7 @@ def
 }
 
 /-- [margin_core::guest::iface::{closure#1}]
-    Source: 'src/guest.rs', lines 312:36-312:76 -/
+    Source: 'src/guest.rs', lines 364:36-364:76 -/
 @[reducible]
 def guest.iface.closure_1 (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
@@ -9270,7 +8894,7 @@ def guest.iface.closure_1 (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Clause0_Module
 
 /-- [margin_core::guest::iface::{impl core::ops::function::Fn<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#1}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 312:36-312:76 -/
+    Source: 'src/guest.rs', lines 364:36-364:76 -/
 def
   guest.iface.closure_1.Insts.CoreOpsFunctionFnPairUsizeShared3UsizeClause0_Digest.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9288,7 +8912,7 @@ def
   guest.public_order hostHostInst i
 
 /-- [margin_core::guest::iface::{impl core::ops::function::FnMut<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#1}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 312:36-312:76 -/
+    Source: 'src/guest.rs', lines 364:36-364:76 -/
 def
   guest.iface.closure_1.Insts.CoreOpsFunctionFnMutPairUsizeShared3UsizeClause0_Digest.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9306,7 +8930,7 @@ def
   ok (t, state)
 
 /-- [margin_core::guest::iface::{impl core::ops::function::FnOnce<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#1}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 312:36-312:76 -/
+    Source: 'src/guest.rs', lines 364:36-364:76 -/
 def
   guest.iface.closure_1.Insts.CoreOpsFunctionFnOncePairUsizeShared3UsizeClause0_Digest.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9323,7 +8947,7 @@ def
   ok t
 
 /-- Trait implementation: [margin_core::guest::iface::{impl core::ops::function::FnOnce<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#1}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 312:36-312:76 -/
+    Source: 'src/guest.rs', lines 364:36-364:76 -/
 @[reducible]
 def
   guest.iface.closure_1.Insts.CoreOpsFunctionFnOncePairUsizeShared3UsizeClause0_Digest
@@ -9339,7 +8963,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface::{impl core::ops::function::FnMut<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#1}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 312:36-312:76 -/
+    Source: 'src/guest.rs', lines 364:36-364:76 -/
 @[reducible]
 def
   guest.iface.closure_1.Insts.CoreOpsFunctionFnMutPairUsizeShared3UsizeClause0_Digest
@@ -9358,7 +8982,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface::{impl core::ops::function::Fn<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure#1}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 312:36-312:76 -/
+    Source: 'src/guest.rs', lines 364:36-364:76 -/
 @[reducible]
 def
   guest.iface.closure_1.Insts.CoreOpsFunctionFnPairUsizeShared3UsizeClause0_Digest
@@ -9377,7 +9001,7 @@ def
 }
 
 /-- [margin_core::guest::iface::{closure}]
-    Source: 'src/guest.rs', lines 311:37-311:76 -/
+    Source: 'src/guest.rs', lines 363:37-363:76 -/
 @[reducible]
 def guest.iface.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
@@ -9386,7 +9010,7 @@ def guest.iface.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Clause0_Module
 
 /-- [margin_core::guest::iface::{impl core::ops::function::Fn<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 311:37-311:76 -/
+    Source: 'src/guest.rs', lines 363:37-363:76 -/
 def
   guest.iface.closure.Insts.CoreOpsFunctionFnPairUsizeShared3UsizeClause0_Digest.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9404,7 +9028,7 @@ def
   guest.public_leaf hostHostInst i
 
 /-- [margin_core::guest::iface::{impl core::ops::function::FnMut<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 311:37-311:76 -/
+    Source: 'src/guest.rs', lines 363:37-363:76 -/
 def
   guest.iface.closure.Insts.CoreOpsFunctionFnMutPairUsizeShared3UsizeClause0_Digest.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9422,7 +9046,7 @@ def
   ok (t, state)
 
 /-- [margin_core::guest::iface::{impl core::ops::function::FnOnce<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 311:37-311:76 -/
+    Source: 'src/guest.rs', lines 363:37-363:76 -/
 def
   guest.iface.closure.Insts.CoreOpsFunctionFnOncePairUsizeShared3UsizeClause0_Digest.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9439,7 +9063,7 @@ def
   ok t
 
 /-- Trait implementation: [margin_core::guest::iface::{impl core::ops::function::FnOnce<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 311:37-311:76 -/
+    Source: 'src/guest.rs', lines 363:37-363:76 -/
 @[reducible]
 def
   guest.iface.closure.Insts.CoreOpsFunctionFnOncePairUsizeShared3UsizeClause0_Digest
@@ -9455,7 +9079,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface::{impl core::ops::function::FnMut<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 311:37-311:76 -/
+    Source: 'src/guest.rs', lines 363:37-363:76 -/
 @[reducible]
 def
   guest.iface.closure.Insts.CoreOpsFunctionFnMutPairUsizeShared3UsizeClause0_Digest
@@ -9474,7 +9098,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::iface::{impl core::ops::function::Fn<(usize, &'_3 usize), Clause0_Digest> for margin_core::guest::iface::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 311:37-311:76 -/
+    Source: 'src/guest.rs', lines 363:37-363:76 -/
 @[reducible]
 def
   guest.iface.closure.Insts.CoreOpsFunctionFnPairUsizeShared3UsizeClause0_Digest
@@ -9493,7 +9117,7 @@ def
 }
 
 /-- [margin_core::guest::iface]:
-    Source: 'src/guest.rs', lines 309:0-324:1 -/
+    Source: 'src/guest.rs', lines 361:0-376:1 -/
 def guest.iface
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -9535,7 +9159,7 @@ def guest.iface
     guest.commits hostHostInst j s2 s3
 
 /-- [margin_core::guest::same_use]:
-    Source: 'src/guest.rs', lines 328:0-332:1 -/
+    Source: 'src/guest.rs', lines 380:0-384:1 -/
 def guest.same_use
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -9554,7 +9178,7 @@ def guest.same_use
   else ok false
 
 /-- [margin_core::guest::is_dep]:
-    Source: 'src/guest.rs', lines 335:0-339:1 -/
+    Source: 'src/guest.rs', lines 387:0-391:1 -/
 def guest.is_dep
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -9573,7 +9197,7 @@ def guest.is_dep
   else ok false
 
 /-- [margin_core::guest::is_from::{closure}]
-    Source: 'src/guest.rs', lines 343:38-343:61 -/
+    Source: 'src/guest.rs', lines 395:38-395:61 -/
 @[reducible]
 def guest.is_from.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
@@ -9581,7 +9205,7 @@ def guest.is_from.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   data.Use Clause0_Digest Clause0_Module
 
 /-- [margin_core::guest::is_from::{impl core::ops::function::Fn<(&'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::is_from::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 343:38-343:61 -/
+    Source: 'src/guest.rs', lines 395:38-395:61 -/
 def guest.is_from.closure.Insts.CoreOpsFunctionFnTupleShared3UseBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -9595,7 +9219,7 @@ def guest.is_from.closure.Insts.CoreOpsFunctionFnTupleShared3UseBool.call
   guest.same_use hostHostInst c tupled_args
 
 /-- [margin_core::guest::is_from::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::is_from::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 343:38-343:61 -/
+    Source: 'src/guest.rs', lines 395:38-395:61 -/
 def
   guest.is_from.closure.Insts.CoreOpsFunctionFnMutTupleShared3UseBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9614,7 +9238,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::is_from::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::is_from::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 343:38-343:61 -/
+    Source: 'src/guest.rs', lines 395:38-395:61 -/
 def
   guest.is_from.closure.Insts.CoreOpsFunctionFnOnceTupleShared3UseBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9631,7 +9255,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::is_from::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::is_from::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 343:38-343:61 -/
+    Source: 'src/guest.rs', lines 395:38-395:61 -/
 @[reducible]
 def guest.is_from.closure.Insts.CoreOpsFunctionFnOnceTupleShared3UseBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -9646,7 +9270,7 @@ def guest.is_from.closure.Insts.CoreOpsFunctionFnOnceTupleShared3UseBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::is_from::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::is_from::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 343:38-343:61 -/
+    Source: 'src/guest.rs', lines 395:38-395:61 -/
 @[reducible]
 def guest.is_from.closure.Insts.CoreOpsFunctionFnMutTupleShared3UseBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -9664,7 +9288,7 @@ def guest.is_from.closure.Insts.CoreOpsFunctionFnMutTupleShared3UseBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::is_from::{impl core::ops::function::Fn<(&'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::is_from::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 343:38-343:61 -/
+    Source: 'src/guest.rs', lines 395:38-395:61 -/
 @[reducible]
 def guest.is_from.closure.Insts.CoreOpsFunctionFnTupleShared3UseBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -9681,7 +9305,7 @@ def guest.is_from.closure.Insts.CoreOpsFunctionFnTupleShared3UseBool {H :
 }
 
 /-- [margin_core::guest::is_from]:
-    Source: 'src/guest.rs', lines 342:0-344:1 -/
+    Source: 'src/guest.rs', lines 394:0-396:1 -/
 def guest.is_from
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -9699,7 +9323,7 @@ def guest.is_from
       hostHostInst) s u
 
 /-- [margin_core::guest::lists_dep::{closure}]
-    Source: 'src/guest.rs', lines 348:46-348:67 -/
+    Source: 'src/guest.rs', lines 400:46-400:67 -/
 @[reducible]
 def guest.lists_dep.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
@@ -9707,7 +9331,7 @@ def guest.lists_dep.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   data.Journal Clause0_Digest Clause0_Kernel Clause0_Module
 
 /-- [margin_core::guest::lists_dep::{impl core::ops::function::Fn<(&'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_dep::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 348:46-348:67 -/
+    Source: 'src/guest.rs', lines 400:46-400:67 -/
 def guest.lists_dep.closure.Insts.CoreOpsFunctionFnTupleShared3UseBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -9721,7 +9345,7 @@ def guest.lists_dep.closure.Insts.CoreOpsFunctionFnTupleShared3UseBool.call
   guest.is_dep hostHostInst tupled_args c
 
 /-- [margin_core::guest::lists_dep::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_dep::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 348:46-348:67 -/
+    Source: 'src/guest.rs', lines 400:46-400:67 -/
 def
   guest.lists_dep.closure.Insts.CoreOpsFunctionFnMutTupleShared3UseBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9740,7 +9364,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::lists_dep::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_dep::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 348:46-348:67 -/
+    Source: 'src/guest.rs', lines 400:46-400:67 -/
 def
   guest.lists_dep.closure.Insts.CoreOpsFunctionFnOnceTupleShared3UseBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9757,7 +9381,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::lists_dep::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_dep::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 348:46-348:67 -/
+    Source: 'src/guest.rs', lines 400:46-400:67 -/
 @[reducible]
 def guest.lists_dep.closure.Insts.CoreOpsFunctionFnOnceTupleShared3UseBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -9772,7 +9396,7 @@ def guest.lists_dep.closure.Insts.CoreOpsFunctionFnOnceTupleShared3UseBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::lists_dep::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_dep::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 348:46-348:67 -/
+    Source: 'src/guest.rs', lines 400:46-400:67 -/
 @[reducible]
 def guest.lists_dep.closure.Insts.CoreOpsFunctionFnMutTupleShared3UseBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -9790,7 +9414,7 @@ def guest.lists_dep.closure.Insts.CoreOpsFunctionFnMutTupleShared3UseBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::lists_dep::{impl core::ops::function::Fn<(&'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_dep::{closure}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 348:46-348:67 -/
+    Source: 'src/guest.rs', lines 400:46-400:67 -/
 @[reducible]
 def guest.lists_dep.closure.Insts.CoreOpsFunctionFnTupleShared3UseBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -9808,7 +9432,7 @@ def guest.lists_dep.closure.Insts.CoreOpsFunctionFnTupleShared3UseBool {H :
 }
 
 /-- [margin_core::guest::lists_dep]:
-    Source: 'src/guest.rs', lines 347:0-349:1 -/
+    Source: 'src/guest.rs', lines 399:0-401:1 -/
 def guest.lists_dep
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -9827,14 +9451,14 @@ def guest.lists_dep
       hostHostInst) uses d
 
 /-- [margin_core::guest::lists_uses::{closure}]
-    Source: 'src/guest.rs', lines 353:17-355:5 -/
+    Source: 'src/guest.rs', lines 405:17-407:5 -/
 def guest.lists_uses.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl
   : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module
   : Type _) :=
   Clause0_Digest × Slice (data.Use Clause0_Digest Clause0_Module)
 
 /-- [margin_core::guest::lists_uses::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 354:50-354:73 -/
+    Source: 'src/guest.rs', lines 406:50-406:73 -/
 @[reducible]
 def guest.lists_uses.closure.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -9842,7 +9466,7 @@ def guest.lists_uses.closure.closure (H : Type _) (Clause0_Name : Type _)
   data.Use Clause0_Digest Clause0_Module
 
 /-- [margin_core::guest::lists_uses::{closure}::{impl core::ops::function::Fn<(&'_6 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_uses::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 354:50-354:73 -/
+    Source: 'src/guest.rs', lines 406:50-406:73 -/
 def
   guest.lists_uses.closure.closure.Insts.CoreOpsFunctionFnTupleShared6UseBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9857,7 +9481,7 @@ def
   guest.same_use hostHostInst tupled_args c
 
 /-- [margin_core::guest::lists_uses::{closure}::{impl core::ops::function::FnMut<(&'_6 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_uses::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 354:50-354:73 -/
+    Source: 'src/guest.rs', lines 406:50-406:73 -/
 def
   guest.lists_uses.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared6UseBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9876,7 +9500,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::lists_uses::{closure}::{impl core::ops::function::FnOnce<(&'_6 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_uses::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 354:50-354:73 -/
+    Source: 'src/guest.rs', lines 406:50-406:73 -/
 def
   guest.lists_uses.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared6UseBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9894,7 +9518,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::lists_uses::{closure}::{impl core::ops::function::FnOnce<(&'_6 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_uses::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 354:50-354:73 -/
+    Source: 'src/guest.rs', lines 406:50-406:73 -/
 @[reducible]
 def
   guest.lists_uses.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared6UseBool
@@ -9910,7 +9534,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::lists_uses::{closure}::{impl core::ops::function::FnMut<(&'_6 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_uses::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 354:50-354:73 -/
+    Source: 'src/guest.rs', lines 406:50-406:73 -/
 @[reducible]
 def
   guest.lists_uses.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared6UseBool
@@ -9929,7 +9553,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::lists_uses::{closure}::{impl core::ops::function::Fn<(&'_6 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_uses::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 354:50-354:73 -/
+    Source: 'src/guest.rs', lines 406:50-406:73 -/
 @[reducible]
 def guest.lists_uses.closure.closure.Insts.CoreOpsFunctionFnTupleShared6UseBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9947,7 +9571,7 @@ def guest.lists_uses.closure.closure.Insts.CoreOpsFunctionFnTupleShared6UseBool
 }
 
 /-- [margin_core::guest::lists_uses::{impl core::ops::function::Fn<(&'_4 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_uses::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 353:17-355:5 -/
+    Source: 'src/guest.rs', lines 405:17-407:5 -/
 def guest.lists_uses.closure.Insts.CoreOpsFunctionFnTupleShared4UseBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -9968,7 +9592,7 @@ def guest.lists_uses.closure.Insts.CoreOpsFunctionFnTupleShared4UseBool.call
       hostHostInst) s tupled_args
 
 /-- [margin_core::guest::lists_uses::{impl core::ops::function::FnMut<(&'_4 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_uses::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 353:17-355:5 -/
+    Source: 'src/guest.rs', lines 405:17-407:5 -/
 def
   guest.lists_uses.closure.Insts.CoreOpsFunctionFnMutTupleShared4UseBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -9987,7 +9611,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::lists_uses::{impl core::ops::function::FnOnce<(&'_4 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_uses::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 353:17-355:5 -/
+    Source: 'src/guest.rs', lines 405:17-407:5 -/
 def
   guest.lists_uses.closure.Insts.CoreOpsFunctionFnOnceTupleShared4UseBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10004,7 +9628,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::lists_uses::{impl core::ops::function::FnOnce<(&'_4 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_uses::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 353:17-355:5 -/
+    Source: 'src/guest.rs', lines 405:17-407:5 -/
 @[reducible]
 def guest.lists_uses.closure.Insts.CoreOpsFunctionFnOnceTupleShared4UseBool {H
   : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -10019,7 +9643,7 @@ def guest.lists_uses.closure.Insts.CoreOpsFunctionFnOnceTupleShared4UseBool {H
 }
 
 /-- Trait implementation: [margin_core::guest::lists_uses::{impl core::ops::function::FnMut<(&'_4 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_uses::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 353:17-355:5 -/
+    Source: 'src/guest.rs', lines 405:17-407:5 -/
 @[reducible]
 def guest.lists_uses.closure.Insts.CoreOpsFunctionFnMutTupleShared4UseBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -10037,7 +9661,7 @@ def guest.lists_uses.closure.Insts.CoreOpsFunctionFnMutTupleShared4UseBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::lists_uses::{impl core::ops::function::Fn<(&'_4 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::lists_uses::{closure}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 353:17-355:5 -/
+    Source: 'src/guest.rs', lines 405:17-407:5 -/
 @[reducible]
 def guest.lists_uses.closure.Insts.CoreOpsFunctionFnTupleShared4UseBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -10055,7 +9679,7 @@ def guest.lists_uses.closure.Insts.CoreOpsFunctionFnTupleShared4UseBool {H :
 }
 
 /-- [margin_core::guest::lists_uses]:
-    Source: 'src/guest.rs', lines 352:0-356:1 -/
+    Source: 'src/guest.rs', lines 404:0-408:1 -/
 def guest.lists_uses
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -10070,7 +9694,7 @@ def guest.lists_uses
     hostHostInst) s (owner, uses)
 
 /-- [margin_core::guest::uses::{closure#3}]
-    Source: 'src/guest.rs', lines 366:26-366:66 -/
+    Source: 'src/guest.rs', lines 418:26-418:66 -/
 @[reducible]
 def guest.uses.closure_3 (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
@@ -10078,7 +9702,7 @@ def guest.uses.closure_3 (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   data.Journal Clause0_Digest Clause0_Kernel Clause0_Module
 
 /-- [margin_core::guest::uses::{impl core::ops::function::Fn<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#3}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 366:26-366:66 -/
+    Source: 'src/guest.rs', lines 418:26-418:66 -/
 def guest.uses.closure_3.Insts.CoreOpsFunctionFnTupleShared3JournalBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -10093,7 +9717,7 @@ def guest.uses.closure_3.Insts.CoreOpsFunctionFnTupleShared3JournalBool.call
   guest.lists_uses hostHostInst c.owner s tupled_args
 
 /-- [margin_core::guest::uses::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#3}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 366:26-366:66 -/
+    Source: 'src/guest.rs', lines 418:26-418:66 -/
 def
   guest.uses.closure_3.Insts.CoreOpsFunctionFnMutTupleShared3JournalBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10112,7 +9736,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::uses::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#3}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 366:26-366:66 -/
+    Source: 'src/guest.rs', lines 418:26-418:66 -/
 def
   guest.uses.closure_3.Insts.CoreOpsFunctionFnOnceTupleShared3JournalBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10130,7 +9754,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::uses::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#3}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 366:26-366:66 -/
+    Source: 'src/guest.rs', lines 418:26-418:66 -/
 @[reducible]
 def guest.uses.closure_3.Insts.CoreOpsFunctionFnOnceTupleShared3JournalBool {H
   : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -10145,7 +9769,7 @@ def guest.uses.closure_3.Insts.CoreOpsFunctionFnOnceTupleShared3JournalBool {H
 }
 
 /-- Trait implementation: [margin_core::guest::uses::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#3}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 366:26-366:66 -/
+    Source: 'src/guest.rs', lines 418:26-418:66 -/
 @[reducible]
 def guest.uses.closure_3.Insts.CoreOpsFunctionFnMutTupleShared3JournalBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -10163,7 +9787,7 @@ def guest.uses.closure_3.Insts.CoreOpsFunctionFnMutTupleShared3JournalBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::uses::{impl core::ops::function::Fn<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#3}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 366:26-366:66 -/
+    Source: 'src/guest.rs', lines 418:26-418:66 -/
 @[reducible]
 def guest.uses.closure_3.Insts.CoreOpsFunctionFnTupleShared3JournalBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -10181,7 +9805,7 @@ def guest.uses.closure_3.Insts.CoreOpsFunctionFnTupleShared3JournalBool {H :
 }
 
 /-- [margin_core::guest::uses::{closure#2}]
-    Source: 'src/guest.rs', lines 365:26-365:65 -/
+    Source: 'src/guest.rs', lines 417:26-417:65 -/
 @[reducible]
 def guest.uses.closure_2 (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
@@ -10189,7 +9813,7 @@ def guest.uses.closure_2 (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   data.Journal Clause0_Digest Clause0_Kernel Clause0_Module
 
 /-- [margin_core::guest::uses::{impl core::ops::function::Fn<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#2}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 365:26-365:65 -/
+    Source: 'src/guest.rs', lines 417:26-417:65 -/
 def guest.uses.closure_2.Insts.CoreOpsFunctionFnTupleShared3JournalBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -10204,7 +9828,7 @@ def guest.uses.closure_2.Insts.CoreOpsFunctionFnTupleShared3JournalBool.call
   guest.lists_dep hostHostInst c.owner s tupled_args
 
 /-- [margin_core::guest::uses::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#2}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 365:26-365:65 -/
+    Source: 'src/guest.rs', lines 417:26-417:65 -/
 def
   guest.uses.closure_2.Insts.CoreOpsFunctionFnMutTupleShared3JournalBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10223,7 +9847,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::uses::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#2}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 365:26-365:65 -/
+    Source: 'src/guest.rs', lines 417:26-417:65 -/
 def
   guest.uses.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared3JournalBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10241,7 +9865,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::uses::{impl core::ops::function::FnOnce<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#2}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 365:26-365:65 -/
+    Source: 'src/guest.rs', lines 417:26-417:65 -/
 @[reducible]
 def guest.uses.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared3JournalBool {H
   : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -10256,7 +9880,7 @@ def guest.uses.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared3JournalBool {H
 }
 
 /-- Trait implementation: [margin_core::guest::uses::{impl core::ops::function::FnMut<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#2}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 365:26-365:65 -/
+    Source: 'src/guest.rs', lines 417:26-417:65 -/
 @[reducible]
 def guest.uses.closure_2.Insts.CoreOpsFunctionFnMutTupleShared3JournalBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -10274,7 +9898,7 @@ def guest.uses.closure_2.Insts.CoreOpsFunctionFnMutTupleShared3JournalBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::uses::{impl core::ops::function::Fn<(&'_3 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#2}<'_0, '_1, '_2, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 365:26-365:65 -/
+    Source: 'src/guest.rs', lines 417:26-417:65 -/
 @[reducible]
 def guest.uses.closure_2.Insts.CoreOpsFunctionFnTupleShared3JournalBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -10292,7 +9916,7 @@ def guest.uses.closure_2.Insts.CoreOpsFunctionFnTupleShared3JournalBool {H :
 }
 
 /-- [margin_core::guest::uses::{closure#1}]
-    Source: 'src/guest.rs', lines 362:24-364:9 -/
+    Source: 'src/guest.rs', lines 414:24-416:9 -/
 def guest.uses.closure_1 (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
   Type _) :=
@@ -10300,7 +9924,7 @@ def guest.uses.closure_1 (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Clause0_Name Clause0_Decl Clause0_Digest Clause0_Kernel Clause0_Module
 
 /-- [margin_core::guest::uses::{closure#1}::{closure}]
-    Source: 'src/guest.rs', lines 363:62-363:84 -/
+    Source: 'src/guest.rs', lines 415:62-415:84 -/
 @[reducible]
 def guest.uses.closure_1.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -10308,7 +9932,7 @@ def guest.uses.closure_1.closure (H : Type _) (Clause0_Name : Type _)
   data.Use Clause0_Digest Clause0_Module
 
 /-- [margin_core::guest::uses::{closure#1}::{impl core::ops::function::Fn<(&'_6 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#1}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 363:62-363:84 -/
+    Source: 'src/guest.rs', lines 415:62-415:84 -/
 def
   guest.uses.closure_1.closure.Insts.CoreOpsFunctionFnTupleShared6JournalBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10323,7 +9947,7 @@ def
   guest.is_from hostHostInst c tupled_args
 
 /-- [margin_core::guest::uses::{closure#1}::{impl core::ops::function::FnMut<(&'_6 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#1}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 363:62-363:84 -/
+    Source: 'src/guest.rs', lines 415:62-415:84 -/
 def
   guest.uses.closure_1.closure.Insts.CoreOpsFunctionFnMutTupleShared6JournalBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10342,7 +9966,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::uses::{closure#1}::{impl core::ops::function::FnOnce<(&'_6 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#1}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 363:62-363:84 -/
+    Source: 'src/guest.rs', lines 415:62-415:84 -/
 def
   guest.uses.closure_1.closure.Insts.CoreOpsFunctionFnOnceTupleShared6JournalBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10360,7 +9984,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::uses::{closure#1}::{impl core::ops::function::FnOnce<(&'_6 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#1}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 363:62-363:84 -/
+    Source: 'src/guest.rs', lines 415:62-415:84 -/
 @[reducible]
 def
   guest.uses.closure_1.closure.Insts.CoreOpsFunctionFnOnceTupleShared6JournalBool
@@ -10376,7 +10000,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::uses::{closure#1}::{impl core::ops::function::FnMut<(&'_6 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#1}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 363:62-363:84 -/
+    Source: 'src/guest.rs', lines 415:62-415:84 -/
 @[reducible]
 def
   guest.uses.closure_1.closure.Insts.CoreOpsFunctionFnMutTupleShared6JournalBool
@@ -10395,7 +10019,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::uses::{closure#1}::{impl core::ops::function::Fn<(&'_6 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#1}::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 363:62-363:84 -/
+    Source: 'src/guest.rs', lines 415:62-415:84 -/
 @[reducible]
 def guest.uses.closure_1.closure.Insts.CoreOpsFunctionFnTupleShared6JournalBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10413,7 +10037,7 @@ def guest.uses.closure_1.closure.Insts.CoreOpsFunctionFnTupleShared6JournalBool
 }
 
 /-- [margin_core::guest::uses::{impl core::ops::function::Fn<(&'_4 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#1}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 362:24-364:9 -/
+    Source: 'src/guest.rs', lines 414:24-416:9 -/
 def guest.uses.closure_1.Insts.CoreOpsFunctionFnTupleShared4UseBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -10435,7 +10059,7 @@ def guest.uses.closure_1.Insts.CoreOpsFunctionFnTupleShared4UseBool.call
       hostHostInst) s tupled_args
 
 /-- [margin_core::guest::uses::{impl core::ops::function::FnMut<(&'_4 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#1}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 362:24-364:9 -/
+    Source: 'src/guest.rs', lines 414:24-416:9 -/
 def guest.uses.closure_1.Insts.CoreOpsFunctionFnMutTupleShared4UseBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -10453,7 +10077,7 @@ def guest.uses.closure_1.Insts.CoreOpsFunctionFnMutTupleShared4UseBool.call_mut
   ok (b, state)
 
 /-- [margin_core::guest::uses::{impl core::ops::function::FnOnce<(&'_4 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#1}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 362:24-364:9 -/
+    Source: 'src/guest.rs', lines 414:24-416:9 -/
 def
   guest.uses.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared4UseBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10470,7 +10094,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::uses::{impl core::ops::function::FnOnce<(&'_4 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#1}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 362:24-364:9 -/
+    Source: 'src/guest.rs', lines 414:24-416:9 -/
 @[reducible]
 def guest.uses.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared4UseBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -10485,7 +10109,7 @@ def guest.uses.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared4UseBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::uses::{impl core::ops::function::FnMut<(&'_4 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#1}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 362:24-364:9 -/
+    Source: 'src/guest.rs', lines 414:24-416:9 -/
 @[reducible]
 def guest.uses.closure_1.Insts.CoreOpsFunctionFnMutTupleShared4UseBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -10503,7 +10127,7 @@ def guest.uses.closure_1.Insts.CoreOpsFunctionFnMutTupleShared4UseBool {H :
 }
 
 /-- Trait implementation: [margin_core::guest::uses::{impl core::ops::function::Fn<(&'_4 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::uses::{closure#1}<'_0, '_1, '_2, '_3, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 362:24-364:9 -/
+    Source: 'src/guest.rs', lines 414:24-416:9 -/
 @[reducible]
 def guest.uses.closure_1.Insts.CoreOpsFunctionFnTupleShared4UseBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -10520,7 +10144,7 @@ def guest.uses.closure_1.Insts.CoreOpsFunctionFnTupleShared4UseBool {H :
 }
 
 /-- [margin_core::guest::uses::{closure}]
-    Source: 'src/guest.rs', lines 361:24-361:68 -/
+    Source: 'src/guest.rs', lines 413:24-413:68 -/
 @[reducible]
 def guest.uses.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
   Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _) (Clause0_Module :
@@ -10528,7 +10152,7 @@ def guest.uses.closure (H : Type _) (Clause0_Name : Type _) (Clause0_Decl :
 Unit
 
 /-- [margin_core::guest::uses::{closure}::{closure}]
-    Source: 'src/guest.rs', lines 361:48-361:67 -/
+    Source: 'src/guest.rs', lines 413:48-413:67 -/
 @[reducible]
 def guest.uses.closure.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
@@ -10536,7 +10160,7 @@ def guest.uses.closure.closure (H : Type _) (Clause0_Name : Type _)
   data.Use Clause0_Digest Clause0_Module
 
 /-- [margin_core::guest::uses::{closure}::{impl core::ops::function::Fn<(&'_5 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::uses::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 361:48-361:67 -/
+    Source: 'src/guest.rs', lines 413:48-413:67 -/
 def guest.uses.closure.closure.Insts.CoreOpsFunctionFnTupleShared5UseBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -10550,7 +10174,7 @@ def guest.uses.closure.closure.Insts.CoreOpsFunctionFnTupleShared5UseBool.call
   hostHostInst.use_lt tupled_args c
 
 /-- [margin_core::guest::uses::{closure}::{impl core::ops::function::FnMut<(&'_5 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::uses::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 361:48-361:67 -/
+    Source: 'src/guest.rs', lines 413:48-413:67 -/
 def
   guest.uses.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5UseBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10569,7 +10193,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::uses::{closure}::{impl core::ops::function::FnOnce<(&'_5 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::uses::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 361:48-361:67 -/
+    Source: 'src/guest.rs', lines 413:48-413:67 -/
 def
   guest.uses.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5UseBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10586,7 +10210,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::uses::{closure}::{impl core::ops::function::FnOnce<(&'_5 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::uses::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 361:48-361:67 -/
+    Source: 'src/guest.rs', lines 413:48-413:67 -/
 @[reducible]
 def guest.uses.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5UseBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10601,7 +10225,7 @@ def guest.uses.closure.closure.Insts.CoreOpsFunctionFnOnceTupleShared5UseBool
 }
 
 /-- Trait implementation: [margin_core::guest::uses::{closure}::{impl core::ops::function::FnMut<(&'_5 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::uses::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 361:48-361:67 -/
+    Source: 'src/guest.rs', lines 413:48-413:67 -/
 @[reducible]
 def guest.uses.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5UseBool {H
   : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -10619,7 +10243,7 @@ def guest.uses.closure.closure.Insts.CoreOpsFunctionFnMutTupleShared5UseBool {H
 }
 
 /-- Trait implementation: [margin_core::guest::uses::{closure}::{impl core::ops::function::Fn<(&'_5 margin_core::data::Use<Clause0_Digest, Clause0_Module>,), bool> for margin_core::guest::uses::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 361:48-361:67 -/
+    Source: 'src/guest.rs', lines 413:48-413:67 -/
 @[reducible]
 def guest.uses.closure.closure.Insts.CoreOpsFunctionFnTupleShared5UseBool {H :
   Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest :
@@ -10637,7 +10261,7 @@ def guest.uses.closure.closure.Insts.CoreOpsFunctionFnTupleShared5UseBool {H :
 }
 
 /-- [margin_core::guest::uses::{impl core::ops::function::Fn<(&'_2 [margin_core::data::Use<Clause0_Digest, Clause0_Module>], &'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>), bool> for margin_core::guest::uses::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 361:24-361:68 -/
+    Source: 'src/guest.rs', lines 413:24-413:68 -/
 def
   guest.uses.closure.Insts.CoreOpsFunctionFnPairShared2SliceUseShared3UseBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10656,7 +10280,7 @@ def
     hostHostInst) before u
 
 /-- [margin_core::guest::uses::{impl core::ops::function::FnMut<(&'_2 [margin_core::data::Use<Clause0_Digest, Clause0_Module>], &'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>), bool> for margin_core::guest::uses::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 361:24-361:68 -/
+    Source: 'src/guest.rs', lines 413:24-413:68 -/
 def
   guest.uses.closure.Insts.CoreOpsFunctionFnMutPairShared2SliceUseShared3UseBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10676,7 +10300,7 @@ def
   ok (b, ())
 
 /-- [margin_core::guest::uses::{impl core::ops::function::FnOnce<(&'_2 [margin_core::data::Use<Clause0_Digest, Clause0_Module>], &'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>), bool> for margin_core::guest::uses::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 361:24-361:68 -/
+    Source: 'src/guest.rs', lines 413:24-413:68 -/
 def
   guest.uses.closure.Insts.CoreOpsFunctionFnOncePairShared2SliceUseShared3UseBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10695,7 +10319,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::uses::{impl core::ops::function::FnOnce<(&'_2 [margin_core::data::Use<Clause0_Digest, Clause0_Module>], &'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>), bool> for margin_core::guest::uses::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 361:24-361:68 -/
+    Source: 'src/guest.rs', lines 413:24-413:68 -/
 @[reducible]
 def
   guest.uses.closure.Insts.CoreOpsFunctionFnOncePairShared2SliceUseShared3UseBool
@@ -10712,7 +10336,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::uses::{impl core::ops::function::FnMut<(&'_2 [margin_core::data::Use<Clause0_Digest, Clause0_Module>], &'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>), bool> for margin_core::guest::uses::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 361:24-361:68 -/
+    Source: 'src/guest.rs', lines 413:24-413:68 -/
 @[reducible]
 def
   guest.uses.closure.Insts.CoreOpsFunctionFnMutPairShared2SliceUseShared3UseBool
@@ -10732,7 +10356,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::uses::{impl core::ops::function::Fn<(&'_2 [margin_core::data::Use<Clause0_Digest, Clause0_Module>], &'_3 margin_core::data::Use<Clause0_Digest, Clause0_Module>), bool> for margin_core::guest::uses::{closure}<'_0, '_1, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 361:24-361:68 -/
+    Source: 'src/guest.rs', lines 413:24-413:68 -/
 @[reducible]
 def guest.uses.closure.Insts.CoreOpsFunctionFnPairShared2SliceUseShared3UseBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10751,7 +10375,7 @@ def guest.uses.closure.Insts.CoreOpsFunctionFnPairShared2SliceUseShared3UseBool
 }
 
 /-- [margin_core::guest::uses]:
-    Source: 'src/guest.rs', lines 360:0-367:1 -/
+    Source: 'src/guest.rs', lines 412:0-419:1 -/
 def guest.uses
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -10791,14 +10415,14 @@ def guest.uses
   else ok false
 
 /-- [margin_core::guest::dep_approvals::{closure}]
-    Source: 'src/guest.rs', lines 372:19-374:5 -/
+    Source: 'src/guest.rs', lines 424:19-426:5 -/
 def guest.dep_approvals.closure (H : Type _) (Clause0_Name : Type _)
   (Clause0_Decl : Type _) (Clause0_Digest : Type _) (Clause0_Kernel : Type _)
   (Clause0_Module : Type _) :=
   data.Journal Clause0_Digest Clause0_Kernel Clause0_Module × H
 
 /-- [margin_core::guest::dep_approvals::{impl core::ops::function::Fn<(&'_5 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::dep_approvals::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call]:
-    Source: 'src/guest.rs', lines 372:19-374:5 -/
+    Source: 'src/guest.rs', lines 424:19-426:5 -/
 def
   guest.dep_approvals.closure.Insts.CoreOpsFunctionFnTupleShared5JournalBool.call
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10817,7 +10441,7 @@ def
   else hostHostInst.approved t tupled_args.owner data.Purpose.Cite tupled_args
 
 /-- [margin_core::guest::dep_approvals::{impl core::ops::function::FnMut<(&'_5 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::dep_approvals::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_mut]:
-    Source: 'src/guest.rs', lines 372:19-374:5 -/
+    Source: 'src/guest.rs', lines 424:19-426:5 -/
 def
   guest.dep_approvals.closure.Insts.CoreOpsFunctionFnMutTupleShared5JournalBool.call_mut
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10836,7 +10460,7 @@ def
   ok (b, state)
 
 /-- [margin_core::guest::dep_approvals::{impl core::ops::function::FnOnce<(&'_5 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::dep_approvals::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}::call_once]:
-    Source: 'src/guest.rs', lines 372:19-374:5 -/
+    Source: 'src/guest.rs', lines 424:19-426:5 -/
 def
   guest.dep_approvals.closure.Insts.CoreOpsFunctionFnOnceTupleShared5JournalBool.call_once
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10854,7 +10478,7 @@ def
   ok b
 
 /-- Trait implementation: [margin_core::guest::dep_approvals::{impl core::ops::function::FnOnce<(&'_5 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::dep_approvals::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 372:19-374:5 -/
+    Source: 'src/guest.rs', lines 424:19-426:5 -/
 @[reducible]
 def
   guest.dep_approvals.closure.Insts.CoreOpsFunctionFnOnceTupleShared5JournalBool
@@ -10870,7 +10494,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::dep_approvals::{impl core::ops::function::FnMut<(&'_5 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::dep_approvals::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 372:19-374:5 -/
+    Source: 'src/guest.rs', lines 424:19-426:5 -/
 @[reducible]
 def
   guest.dep_approvals.closure.Insts.CoreOpsFunctionFnMutTupleShared5JournalBool
@@ -10889,7 +10513,7 @@ def
 }
 
 /-- Trait implementation: [margin_core::guest::dep_approvals::{impl core::ops::function::Fn<(&'_5 margin_core::data::Journal<Clause0_Digest, Clause0_Kernel, Clause0_Module>,), bool> for margin_core::guest::dep_approvals::{closure}<'_0, '_1, '_2, '_3, '_4, H, Clause0_Name, Clause0_Decl, Clause0_Digest, Clause0_Kernel, Clause0_Module>}]
-    Source: 'src/guest.rs', lines 372:19-374:5 -/
+    Source: 'src/guest.rs', lines 424:19-426:5 -/
 @[reducible]
 def guest.dep_approvals.closure.Insts.CoreOpsFunctionFnTupleShared5JournalBool
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -10907,7 +10531,7 @@ def guest.dep_approvals.closure.Insts.CoreOpsFunctionFnTupleShared5JournalBool
 }
 
 /-- [margin_core::guest::dep_approvals]:
-    Source: 'src/guest.rs', lines 371:0-375:1 -/
+    Source: 'src/guest.rs', lines 423:0-427:1 -/
 def guest.dep_approvals
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -10924,7 +10548,7 @@ def guest.dep_approvals
     hostHostInst) s (j, h)
 
 /-- [margin_core::guest::final_approval]:
-    Source: 'src/guest.rs', lines 377:0-379:1 -/
+    Source: 'src/guest.rs', lines 429:0-431:1 -/
 def guest.final_approval
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
   : Type _} {Clause0_Kernel : Type _} {Clause0_Module : Type _} (hostHostInst :
@@ -10938,7 +10562,7 @@ def guest.final_approval
   else ok true
 
 /-- [margin_core::guest::check]:
-    Source: 'src/guest.rs', lines 384:0-467:1
+    Source: 'src/guest.rs', lines 436:0-519:1
     Visibility: public -/
 def guest.check
   {H : Type _} {Clause0_Name : Type _} {Clause0_Decl : Type _} {Clause0_Digest
@@ -11292,7 +10916,7 @@ def real.approval_message
   encode.digest a x
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::lists_signed]:
-    Source: 'src/real.rs', lines 257:4-259:5
+    Source: 'src/real.rs', lines 260:4-262:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.lists_signed
@@ -11304,7 +10928,7 @@ def
   OutsideInst.lists_signed self.outside key l
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::approved]:
-    Source: 'src/real.rs', lines 254:4-256:5
+    Source: 'src/real.rs', lines 257:4-259:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.approved
   {O : Type _} (OutsideInst : real.Outside O) (self : real.Real O)
@@ -11318,7 +10942,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.approved
   OutsideInst.signed self.outside owner s
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::receipt]:
-    Source: 'src/real.rs', lines 249:4-253:5
+    Source: 'src/real.rs', lines 252:4-256:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.receipt
   {O : Type _} (OutsideInst : real.Outside O) (self : real.Real O)
@@ -11331,7 +10955,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.receipt
   OutsideInst.receipt self.outside j.self_id s
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::use_lt]:
-    Source: 'src/real.rs', lines 242:4-248:5
+    Source: 'src/real.rs', lines 245:4-251:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.use_lt
   {O : Type _} (OutsideInst : real.Outside O)
@@ -11346,7 +10970,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.use_lt
   ce.bytes_lt s s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::module_eq]:
-    Source: 'src/real.rs', lines 239:4-241:5
+    Source: 'src/real.rs', lines 242:4-244:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.module_eq
   {O : Type _} (OutsideInst : real.Outside O) (a : alloc.vec.Vec Std.U8)
@@ -11358,7 +10982,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.module_eq
   ce.bytes_eq s s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::kernel_accepts]:
-    Source: 'src/real.rs', lines 231:4-237:5
+    Source: 'src/real.rs', lines 234:4-240:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.kernel_accepts
@@ -11370,7 +10994,7 @@ def
   OutsideInst.kernel_accepts k context own
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::kernel_eq]:
-    Source: 'src/real.rs', lines 224:4-230:5
+    Source: 'src/real.rs', lines 227:4-233:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.kernel_eq
   {O : Type _} (OutsideInst : real.Outside O) (a : encode.KernelId)
@@ -11384,7 +11008,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.kernel_eq
   ce.bytes_eq s s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_env_root]:
-    Source: 'src/real.rs', lines 215:4-222:5
+    Source: 'src/real.rs', lines 218:4-225:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_env_root
@@ -11410,7 +11034,7 @@ def
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_env_name]:
-    Source: 'src/real.rs', lines 209:4-214:5
+    Source: 'src/real.rs', lines 212:4-217:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_env_name
@@ -11431,7 +11055,7 @@ def
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_env_statement]:
-    Source: 'src/real.rs', lines 200:4-208:5
+    Source: 'src/real.rs', lines 203:4-211:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_env_statement
@@ -11447,7 +11071,7 @@ def
   real.env_leaf OutsideInst a a1 full a2 a3
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_env_decl]:
-    Source: 'src/real.rs', lines 191:4-199:5
+    Source: 'src/real.rs', lines 194:4-202:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_env_decl
@@ -11464,7 +11088,7 @@ def
   real.env_leaf OutsideInst a a1 a2 a3 a4
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_public_leaf]:
-    Source: 'src/real.rs', lines 184:4-190:5
+    Source: 'src/real.rs', lines 187:4-193:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_public_leaf
@@ -11490,7 +11114,7 @@ def
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_private_leaf]:
-    Source: 'src/real.rs', lines 176:4-183:5
+    Source: 'src/real.rs', lines 179:4-186:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_private_leaf
@@ -11517,7 +11141,7 @@ def
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_leaf_order]:
-    Source: 'src/real.rs', lines 170:4-175:5
+    Source: 'src/real.rs', lines 173:4-178:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_leaf_order
@@ -11538,7 +11162,7 @@ def
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_leaf_salt]:
-    Source: 'src/real.rs', lines 162:4-169:5
+    Source: 'src/real.rs', lines 165:4-172:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_leaf_salt
@@ -11562,7 +11186,7 @@ def
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_name]:
-    Source: 'src/real.rs', lines 159:4-161:5
+    Source: 'src/real.rs', lines 162:4-164:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_name
   {O : Type _} (OutsideInst : real.Outside O) (n : ce.Name) :
@@ -11571,7 +11195,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_name
   real.name_hash OutsideInst n
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_node]:
-    Source: 'src/real.rs', lines 153:4-158:5
+    Source: 'src/real.rs', lines 156:4-161:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_node
   {O : Type _} (OutsideInst : real.Outside O) (a : Array Std.U8 32#usize)
@@ -11590,7 +11214,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_node
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::hash_empty]:
-    Source: 'src/real.rs', lines 150:4-152:5
+    Source: 'src/real.rs', lines 153:4-155:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.hash_empty
@@ -11607,7 +11231,7 @@ def
   OutsideInst.sha256 s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::digest_lt]:
-    Source: 'src/real.rs', lines 147:4-149:5
+    Source: 'src/real.rs', lines 150:4-152:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.digest_lt
   {O : Type _} (OutsideInst : real.Outside O) (a : Array Std.U8 32#usize)
@@ -11619,7 +11243,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.digest_lt
   ce.bytes_lt s s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::digest_eq]:
-    Source: 'src/real.rs', lines 144:4-146:5
+    Source: 'src/real.rs', lines 147:4-149:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.digest_eq
   {O : Type _} (OutsideInst : real.Outside O) (a : Array Std.U8 32#usize)
@@ -11631,7 +11255,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.digest_eq
   ce.bytes_eq s s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::builtin_names]:
-    Source: 'src/real.rs', lines 140:4-142:5
+    Source: 'src/real.rs', lines 143:4-145:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.builtin_names
@@ -11641,7 +11265,7 @@ def
   ce.builtin_names
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::allowed_axioms]:
-    Source: 'src/real.rs', lines 137:4-139:5
+    Source: 'src/real.rs', lines 140:4-142:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.allowed_axioms
@@ -12019,7 +11643,7 @@ def table.decl_ok (d : ce.Decl) : Result Bool := do
   | ce.Decl.Stmt _ c => table.expr_ok c.ty
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::is_module_kind]:
-    Source: 'src/real.rs', lines 134:4-136:5
+    Source: 'src/real.rs', lines 137:4-139:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.is_module_kind
@@ -12030,7 +11654,7 @@ def
   else ok false
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::is_safe]:
-    Source: 'src/real.rs', lines 131:4-133:5
+    Source: 'src/real.rs', lines 134:4-136:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.is_safe
   {O : Type _} (OutsideInst : real.Outside O) (d : ce.Decl) : Result Bool := do
@@ -12040,7 +11664,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.is_safe
   else ok false
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::is_statement]:
-    Source: 'src/real.rs', lines 128:4-130:5
+    Source: 'src/real.rs', lines 131:4-133:5
     Visibility: public -/
 def
   real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.is_statement
@@ -12048,7 +11672,7 @@ def
   ce.is_statement d
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::is_entry]:
-    Source: 'src/real.rs', lines 121:4-127:5
+    Source: 'src/real.rs', lines 124:4-130:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.is_entry
   {O : Type _} (OutsideInst : real.Outside O) (d : ce.Decl) (e : ce.Decl) :
@@ -12061,7 +11685,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.is_entry
   ce.bytes_eq s s1
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::refs]:
-    Source: 'src/real.rs', lines 118:4-120:5
+    Source: 'src/real.rs', lines 121:4-123:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.refs
   {O : Type _} (OutsideInst : real.Outside O) (d : ce.Decl) :
@@ -12070,7 +11694,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.refs
   ce.refs d
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::names]:
-    Source: 'src/real.rs', lines 115:4-117:5
+    Source: 'src/real.rs', lines 118:4-120:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.names
   {O : Type _} (OutsideInst : real.Outside O) (d : ce.Decl) :
@@ -12079,13 +11703,22 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.names
   ce.names d
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::key]:
-    Source: 'src/real.rs', lines 112:4-114:5
+    Source: 'src/real.rs', lines 115:4-117:5
     Visibility: public -/
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.key
   {O : Type _} (OutsideInst : real.Outside O) (d : ce.Decl) :
   Result ce.Name
   := do
   ce.key d
+
+/-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::name_lt]:
+    Source: 'src/real.rs', lines 112:4-114:5
+    Visibility: public -/
+def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.name_lt
+  {O : Type _} (OutsideInst : real.Outside O) (a : ce.Name) (b : ce.Name) :
+  Result Bool
+  := do
+  ce.name_lt a b
 
 /-- [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}::name_eq]:
     Source: 'src/real.rs', lines 109:4-111:5
@@ -12097,7 +11730,7 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.name_eq
   ce.name_eq a b
 
 /-- Trait implementation: [margin_core::real::{impl margin_core::host::Host<margin_core::ce::Name, margin_core::ce::Decl, [u8; 32usize], margin_core::encode::KernelId, alloc::vec::Vec<u8>> for margin_core::real::Real<O>}]
-    Source: 'src/real.rs', lines 102:0-260:1 -/
+    Source: 'src/real.rs', lines 102:0-263:1 -/
 @[reducible]
 def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8 {O :
   Type _} (OutsideInst : real.Outside O) : host.Host (real.Real O) ce.Name
@@ -12105,6 +11738,9 @@ def real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8 {O :
   coremarkerCopyInst := Array.Insts.CoreMarkerCopy 32#usize core.marker.CopyU8
   name_eq :=
     real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.name_eq
+    OutsideInst
+  name_lt :=
+    real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.name_lt
     OutsideInst
   key := real.Real.Insts.Margin_coreHostHostNameDeclArrayU832KernelIdVecU8.key
     OutsideInst

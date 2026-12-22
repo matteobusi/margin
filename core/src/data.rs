@@ -106,6 +106,8 @@ pub struct Input<N, T, D, K, M> {
     /// Every declaration of the run: one for each of `env_proofs`, then one for each of
     /// `opened`, then one for each of `own`. Those of `own` are entries.
     pub items: Vec<Item<N, T>>,
+    /// Where each name is defined, sorted by name: `(i, k)` is for `items[i].names[k]`.
+    pub index: Vec<(usize, usize)>,
     pub env_proofs: Vec<EnvProof<D>>,
     /// The sources of each opened declaration.
     pub opened: Vec<Vec<Source<D>>>,

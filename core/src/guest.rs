@@ -2,7 +2,7 @@
 use crate::data::{Input, Item, Journal, Purpose, Source, Use};
 use crate::host::Host;
 use crate::list::{
-    all, all_below, all_prefix, any, any_below, has_kernel, increasing, map, mem, same, subset,
+    all, all_below, all_prefix, any, has_kernel, increasing, map, mem, same, subset,
 };
 use crate::tree::{is_absent, on_root, root};
 
@@ -59,9 +59,47 @@ pub fn is_read<H: Host>(x: &It<H>) -> bool {
         && same::<H>(&H::refs(&x.decl), &x.refs)
 }
 
-/// Whether one of `l` defines `n`.
-fn defined<H: Host>(n: &H::Name, l: &[It<H>]) -> bool {
-    any(l, |x| mem::<H>(n, &x.names))
+// Lookups of names, by binary search in `inp.index`. The index is only proposed. `find`
+// compares what it finds, so what it gives defines the name; and `names_unique` looks up
+// every name, so nothing else defines it.
+
+/// The position in the index of the first name that is not before `n`, if it is sorted.
+fn search<H: Host>(inp: &In<H>, n: &H::Name) -> usize {
+    let mut low = 0;
+    let mut high = inp.index.len();
+    while low < high {
+        let mid = low + (high - low) / 2;
+        let (i, k) = inp.index[mid];
+        if H::name_lt(&inp.items[i].names[k], n) {
+            low = mid + 1;
+        } else {
+            high = mid;
+        }
+    }
+    low
+}
+
+/// `(i, k)` such that `n` is `items[i].names[k]`; `None` if the index does not have `n`.
+fn find<H: Host>(inp: &In<H>, n: &H::Name) -> Option<(usize, usize)> {
+    let p = search::<H>(inp, n);
+    if p < inp.index.len() {
+        let (i, k) = inp.index[p];
+        if H::name_eq(&inp.items[i].names[k], n) {
+            Some((i, k))
+        } else {
+            None
+        }
+    } else {
+        None
+    }
+}
+
+/// Whether one of `items[from..to]` defines `n`.
+fn defined<H: Host>(inp: &In<H>, n: &H::Name, from: usize, to: usize) -> bool {
+    match find::<H>(inp, n) {
+        Some((i, _)) => from <= i && i < to,
+        None => false,
+    }
 }
 
 /// The number of environment declarations; and of these and the opened ones.
@@ -115,8 +153,8 @@ fn env_opened<H: Host>(inp: &In<H>) -> bool {
 }
 
 fn env_closed<H: Host>(inp: &In<H>) -> bool {
-    all_prefix(&inp.items[..env_len::<H>(inp)], |before, x| {
-        all(&x.refs, |n| mem::<H>(n, &x.names) || defined::<H>(n, before))
+    all_below(env_len::<H>(inp), |i| {
+        all(&inp.items[i].refs, |n| defined::<H>(inp, n, 0, i + 1))
     })
 }
 
@@ -156,22 +194,24 @@ fn is_source<H: Host>(dep: usize, sources: &[Source<H::Digest>]) -> bool {
     any(sources, |s| s.dep == dep)
 }
 
-/// Whether one of the first `i` openings defines `n` and comes from dependency `dep`.
-fn opened_from<H: Host>(inp: &In<H>, i: usize, dep: usize, n: &H::Name) -> bool {
-    any_below(i, |k| {
-        let x = &inp.items[env_len::<H>(inp) + k];
-        mem::<H>(n, &x.names) && is_source::<H>(dep, &inp.opened[k])
-    })
+/// Whether opening `i` may mention `n`: the environment defines it, or opening `i` itself,
+/// or an earlier one that comes from every dependency that `i` comes from.
+fn opened_ref<H: Host>(inp: &In<H>, i: usize, n: &H::Name) -> bool {
+    let base = env_len::<H>(inp);
+    match find::<H>(inp, n) {
+        Some((p, _)) => {
+            p < base
+                || p - base == i
+                || (p - base < i
+                    && all(&inp.opened[i], |s| is_source::<H>(s.dep, &inp.opened[p - base])))
+        }
+        None => false,
+    }
 }
 
 fn opened_closed<H: Host>(inp: &In<H>) -> bool {
     all_below(inp.opened.len(), |i| {
-        let x = &inp.items[env_len::<H>(inp) + i];
-        all(&x.refs, |n| {
-            defined::<H>(n, &inp.items[..env_len::<H>(inp)])
-                || mem::<H>(n, &x.names)
-                || all(&inp.opened[i], |s| opened_from::<H>(inp, i, s.dep, n))
-        })
+        all(&inp.items[env_len::<H>(inp) + i].refs, |n| opened_ref::<H>(inp, i, n))
     })
 }
 
@@ -208,11 +248,15 @@ fn not_reserved<H: Host>(inp: &In<H>) -> bool {
     })
 }
 
-/// No name is defined twice.
+/// No name is defined twice: `find` gives one place for a name, and it is each place that
+/// defines the name.
 fn names_unique<H: Host>(inp: &In<H>) -> bool {
-    all_prefix(&inp.items, |before, x| {
-        all_prefix(&x.names, |done, n| {
-            !mem::<H>(n, done) && !defined::<H>(n, before)
+    all_below(inp.items.len(), |i| {
+        all_below(inp.items[i].names.len(), |k| {
+            match find::<H>(inp, &inp.items[i].names[k]) {
+                Some((p, q)) => p == i && q == k,
+                None => false,
+            }
         })
     })
 }
@@ -236,26 +280,31 @@ fn kernels<H: Host>(j: &Jr<H>, inp: &In<H>) -> bool {
 
 // 6. Axioms.
 
-/// Whether one of `before` defines `n`, with axioms that are all in `axioms`.
-fn axioms_cover<H: Host>(n: &H::Name, axioms: &[H::Name], before: &[It<H>]) -> bool {
-    any(before, |x| mem::<H>(n, &x.names) && subset::<H>(&x.axioms, axioms))
+/// Whether one of the first `k` items defines `n`, with axioms that are all in `axioms`.
+fn axioms_cover<H: Host>(inp: &In<H>, k: usize, n: &H::Name, axioms: &[H::Name]) -> bool {
+    match find::<H>(inp, n) {
+        Some((i, _)) => i < k && subset::<H>(&inp.items[i].axioms, axioms),
+        None => false,
+    }
 }
 
-/// Whether one of `before` defines a name of `refs` and has axiom `a`.
-fn axiom_used<H: Host>(a: &H::Name, refs: &[H::Name], before: &[It<H>]) -> bool {
-    any(before, |x| mem::<H>(a, &x.axioms) && any(refs, |n| mem::<H>(n, &x.names)))
+/// Whether one of the first `k` items defines `n` and has axiom `a`.
+fn has_axiom<H: Host>(inp: &In<H>, k: usize, n: &H::Name, a: &H::Name) -> bool {
+    match find::<H>(inp, n) {
+        Some((i, _)) => i < k && mem::<H>(a, &inp.items[i].axioms),
+        None => false,
+    }
 }
 
 fn axioms_ok<H: Host>(inp: &In<H>) -> bool {
     let allowed = H::allowed_axioms();
     all_below(inp.own.len(), |i| {
         let k = context_len::<H>(inp) + i;
-        let before = &inp.items[..k];
         let axioms = &inp.items[k].axioms;
         let refs = &inp.own[i].refs;
         subset::<H>(axioms, &allowed)
-            && all(refs, |n| axioms_cover::<H>(n, axioms, before))
-            && all(axioms, |a| axiom_used::<H>(a, refs, before))
+            && all(refs, |n| axioms_cover::<H>(inp, k, n, axioms))
+            && all(axioms, |a| any(refs, |n| has_axiom::<H>(inp, k, n, a)))
     })
 }
 
@@ -263,12 +312,15 @@ fn axioms_ok<H: Host>(inp: &In<H>) -> bool {
 
 /// Whether an item of the interface defines `n`.
 fn in_iface<H: Host>(inp: &In<H>, n: &H::Name) -> bool {
-    any(&inp.iface, |p| mem::<H>(n, &inp.items[*p].names))
+    match find::<H>(inp, n) {
+        Some((i, _)) => any(&inp.iface, |p| *p == i),
+        None => false,
+    }
 }
 
 fn exports_in<H: Host>(inp: &In<H>) -> bool {
     all(&inp.exports, |n| {
-        defined::<H>(n, &inp.items[context_len::<H>(inp)..]) && in_iface::<H>(inp, n)
+        defined::<H>(inp, n, context_len::<H>(inp), inp.items.len()) && in_iface::<H>(inp, n)
     })
 }
 
@@ -286,7 +338,7 @@ fn iface_cone<H: Host>(inp: &In<H>) -> bool {
 fn cone_closed<H: Host>(inp: &In<H>) -> bool {
     all(&inp.iface, |p| {
         all(&inp.items[*p].refs, |n| {
-            in_iface::<H>(inp, n) || defined::<H>(n, &inp.items[..env_len::<H>(inp)])
+            defined::<H>(inp, n, 0, env_len::<H>(inp)) || in_iface::<H>(inp, n)
         })
     })
 }

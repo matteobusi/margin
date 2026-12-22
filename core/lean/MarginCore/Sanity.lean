@@ -119,6 +119,7 @@ noncomputable def host (W : Ideal N E T Hash Kernel Module)
     host.Host Msg N T Hash Kernel Module where
   coremarkerCopyInst := ⟨⟨fun x ↦ ok x, fun _ x ↦ ok x⟩⟩
   name_eq a b := ok (decide (a = b))
+  name_lt a b := ok (decide (Encodable.encode a < Encodable.encode b))
   key d := ok (DeclForm.key d)
   names d := vec (DeclForm.names d)
   refs d := vec (DeclForm.refs d)

@@ -18,6 +18,9 @@ pub trait Host: Sized {
 
     // Syntax.
     fn name_eq(a: &Self::Name, b: &Self::Name) -> bool;
+    /// The order of `Input::index`. Nothing is assumed of it: another order only makes the
+    /// guest refuse.
+    fn name_lt(a: &Self::Name, b: &Self::Name) -> bool;
     /// `key(d)`.
     fn key(d: &Self::Decl) -> Self::Name;
     /// `names(d)`, the key first.

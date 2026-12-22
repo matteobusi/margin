@@ -188,17 +188,6 @@ theorem all_below_ok {I : core.ops.function.Fn F Usize Bool} {n : Usize} :
     (body := list.all_below_loop.body I n f) (fun i ↦ by simp [list.all_below_loop.body]) 0#usize).1
   simpa [list.all_below, list.all_below_loop] using this
 
-theorem any_below_true {I : core.ops.function.Fn F Usize Bool} {n : Usize}
-    (h : list.any_below I n f = ok true) : ∃ i : Usize, i.val < n.val ∧ I.call f i = ok true := by
-  have := (search_loop (g := I.call f) (n := n) (b := false)
-    (body := list.any_below_loop.body I n f)
-    (fun i ↦ by
-      simp only [list.any_below_loop.body]
-      split
-      · exact bind_congr fun r ↦ by cases r <;> simp
-      · rfl) 0#usize).2
-  simpa using this h
-
 theorem forall_index {l : Slice α} {P : α → Prop} :
     (∀ i : Usize, i.val < l.val.length → ∃ x, l.val[i.val]? = some x ∧ P x) ↔ ∀ x ∈ l.val, P x := by
   constructor
@@ -404,18 +393,48 @@ theorem has_kernel_ok (C : Correct H W) {k : K} {l : Slice K} (h : list.has_kern
   have h : H.kernel_eq k x = ok true := h
   exact (C.kernel_eq h).1 rfl ▸ hx
 
-/-- `guest::defined`: whether an item defines the name. -/
-theorem defined_ok (C : Correct H W) {n : N} {l : Slice (data.Item N T)} {r : Bool}
-    (h : guest.defined H n l = ok r) : r = true ↔ ∃ x ∈ l.val, n ∈ x.names.val := by
-  cases r with
-  | true =>
-    obtain ⟨x, hx, h⟩ := any_true h
-    simp only [true_iff]
-    exact ⟨x, hx, by simpa using (mem_ok C (show list.mem H n x.names.deref = ok true from h)).1 rfl⟩
-  | false =>
-    simp only [Bool.false_eq_true, false_iff]
-    rintro ⟨x, hx, hn⟩
-    have h : list.mem H n x.names.deref = ok false := any_false.1 h x hx
-    exact absurd ((mem_ok C h).2 (by simpa using hn)) (by simp)
+/-! ## Lookups -/
+
+/-- **What `guest::find` finds defines the name.** Nothing is assumed of the index, of the
+order of names, or of `search`. -/
+theorem find_ok (C : Correct H W) {inp : data.Input N T D K M} {n : N} {i k : Usize}
+    (h : guest.find H inp n = ok (some (i, k))) :
+    ∃ z, inp.items.val[i.val]? = some z ∧ z.names.val[k.val]? = some n := by
+  unfold guest.find at h
+  obtain ⟨p, -, h⟩ := bind_eq_ok.1 h
+  dsimp only at h
+  split at h
+  · obtain ⟨⟨i', k'⟩, -, h⟩ := bind_eq_ok.1 h
+    obtain ⟨z, hz, h⟩ := bind_eq_ok.1 h
+    obtain ⟨m, hm, h⟩ := bind_eq_ok.1 h
+    obtain ⟨b, hb, h⟩ := bind_eq_ok.1 h
+    cases b with
+    | false => simp at h
+    | true =>
+      simp only [↓reduceIte, ok_eq_ok, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨z, vec_index_ok.1 hz, (C.name_eq hb).1 rfl ▸ vec_index_ok.1 hm⟩
+  · simp at h
+
+/-- A check of the place that `guest::find` gives: it gives one, and the check passes. -/
+theorem found_ok (C : Correct H W) {inp : data.Input N T D K M} {n : N}
+    {f : Usize × Usize → Result Bool}
+    (h : (do let o ← guest.find H inp n; match o with | none => ok false | some p => f p) = ok true) :
+    ∃ i k z, inp.items.val[i.val]? = some z ∧ n ∈ z.names.val ∧ f (i, k) = ok true := by
+  obtain ⟨o, ho, h⟩ := bind_eq_ok.1 h
+  rcases o with _ | ⟨i, k⟩
+  · simp at h
+  · obtain ⟨z, hz, hn⟩ := find_ok C ho
+    exact ⟨i, k, z, hz, List.mem_of_getElem? hn, h⟩
+
+/-- `guest::defined`: an item of the range defines the name. -/
+theorem defined_ok (C : Correct H W) {inp : data.Input N T D K M} {n : N} {a b : Usize}
+    (h : guest.defined H inp n a b = ok true) :
+    ∃ i z, a.val ≤ i ∧ i < b.val ∧ inp.items.val[i]? = some z ∧ n ∈ z.names.val := by
+  obtain ⟨i, _, z, hz, hn, h⟩ := found_ok C h
+  have h : (if a ≤ i then ok (decide (i < b)) else ok false) = ok true := h
+  split at h
+  · next ha => exact ⟨i.val, z, by scalar_tac, by simpa using h, hz, hn⟩
+  · simp at h
 
 end MarginCore

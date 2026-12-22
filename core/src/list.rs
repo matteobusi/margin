@@ -50,18 +50,6 @@ pub fn all_below<F: Fn(usize) -> bool>(n: usize, f: F) -> bool {
     true
 }
 
-/// Whether `f` holds of some index below `n`.
-pub fn any_below<F: Fn(usize) -> bool>(n: usize, f: F) -> bool {
-    let mut i = 0;
-    while i < n {
-        if f(i) {
-            return true;
-        }
-        i += 1;
-    }
-    false
-}
-
 /// `f` of each index and element, in order.
 pub fn map<T, U, F: Fn(usize, &T) -> U>(l: &[T], f: F) -> Vec<U> {
     let mut out = Vec::new();

@@ -158,6 +158,30 @@ pub fn name_eq(a: &Name, b: &Name) -> bool {
     }
 }
 
+/// An order of names, for `Input::index`: by the last component first, as in `name_eq`.
+pub fn name_lt(a: &Name, b: &Name) -> bool {
+    match (a, b) {
+        (Name::Str(p, s), Name::Str(q, t)) => {
+            if bytes_eq(s, t) {
+                name_lt(p, q)
+            } else {
+                bytes_lt(s, t)
+            }
+        }
+        (Name::Num(p, i), Name::Num(q, j)) => {
+            if *i == *j {
+                name_lt(p, q)
+            } else {
+                *i < *j
+            }
+        }
+        (Name::Anonymous, Name::Str(..)) => true,
+        (Name::Anonymous, Name::Num(..)) => true,
+        (Name::Str(..), Name::Num(..)) => true,
+        _ => false,
+    }
+}
+
 pub fn copy_name(n: &Name) -> Name {
     match n {
         Name::Anonymous => Name::Anonymous,

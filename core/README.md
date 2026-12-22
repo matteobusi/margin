@@ -101,7 +101,11 @@ cd lean && lake build && lake env lean Axioms.lean
 
 ## Speed
 
-Reading a table takes time linear in its size. The checks search lists (names, axioms, `uses`) from the start each time, so their cost grows with the
-square of the run's size. That is simple to read and to prove. The run of a
+Reading a table takes time linear in its size. Names are looked up by binary search in
+`Input::index`, which the prover gives. Nothing is assumed of the index: `find` compares the name
+that it finds, and `names_unique` looks up every name of the run and must get its own place back.
+The other lists (axioms, `uses`, the interface and its cone) are searched from the start each
+time: that is simple to read and to prove, but the cost of the interface's checks grows with the
+square of its size. The run of a
 small development (`../shell/prover/tests/Demo.lean`: 3 declarations, 23 of the environment)
 takes 18 million cycles in the zkVM, with nanoda and one signature check.

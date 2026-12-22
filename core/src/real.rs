@@ -109,6 +109,9 @@ impl<O: Outside> Host for Real<O> {
     fn name_eq(a: &Name, b: &Name) -> bool {
         ce::name_eq(a, b)
     }
+    fn name_lt(a: &Name, b: &Name) -> bool {
+        ce::name_lt(a, b)
+    }
     fn key(d: &Decl) -> Name {
         ce::key(d)
     }

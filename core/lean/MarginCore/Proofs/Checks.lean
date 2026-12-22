@@ -49,6 +49,14 @@ theorem add_ok {a b c : Usize} (h : (a + b : Result Usize) = ok c) : c.val = a.v
   have := UScalar.add_equiv a b
   rw [h] at this; simp at this; exact this.2.1
 
+theorem sub_ok {a b c : Usize} (h : (a - b : Result Usize) = ok c) : a.val = c.val + b.val := by
+  have := UScalar.sub_equiv a b
+  rw [h] at this; simp at this; omega
+
+theorem mem_take {α : Type} {l : List α} {i k : ℕ} {a : α} (hi : i < k) (h : l[i]? = some a) :
+    a ∈ l.take k :=
+  List.mem_of_getElem? (i := i) (by rw [List.getElem?_take_of_lt hi, h])
+
 theorem context_len_ok {inp : data.Input N T D K M} {n : Usize}
     (h : guest.context_len H inp = ok n) :
     n.val = inp.env_proofs.val.length + inp.opened.val.length := by
@@ -146,20 +154,24 @@ theorem env_closed_ok (C : Correct H W) (h : guest.env_closed H inp = ok true) (
     (y : data.Item N T) (hk : k < inp.env_proofs.val.length) (hy : inp.items.val[k]? = some y) :
     ∀ n ∈ y.refs.val, n ∈ y.names.val ∨ ∃ z ∈ inp.items.val.take k, n ∈ z.names.val := by
   call at h
-  obtain ⟨n, hn, s, ⟨-, hs⟩, h⟩ := h
-  rw [env_len_ok hn] at hs
-  obtain ⟨t, ht, h⟩ := all_prefix_ok h k y (by rw [hs, List.getElem?_take_of_lt hk, hy])
+  obtain ⟨n, hn, h⟩ := h
+  have hm := (lt_max hy).2
+  have h := all_below_ok.1 h (idx k hm) (by rw [env_len_ok hn]; simpa using hk)
   call at h
-  intro m hm
-  have h := all_ok.1 h m (by simpa using hm)
-  have h : (do let b ← list.mem H m y.names.deref; if b then ok true else guest.defined H m t) = ok true := h
-  rw [or_ok] at h
-  rcases h with h | ⟨-, h⟩
-  · exact .inl (by simpa using (mem_ok C h).1 rfl)
-  · right
-    obtain ⟨z, hz, hmz⟩ := (defined_ok C h).1 rfl
-    rw [ht, hs, List.take_take, Nat.min_eq_left hk.le] at hz
-    exact ⟨z, hz, hmz⟩
+  obtain ⟨y', hy', h⟩ := h
+  rw [idx_val, hy, Option.some.injEq] at hy'
+  subst hy'
+  intro m hmem
+  have h := all_ok.1 h m (by simpa using hmem)
+  call at h
+  obtain ⟨b, hb, h⟩ := h
+  obtain ⟨i, z, -, hi, hz, hn⟩ := defined_ok C h
+  rw [add_ok hb, idx_val] at hi
+  rcases Nat.lt_or_ge i k with hlt | hge
+  · exact .inr ⟨z, mem_take (i := i) (hlt) hz, hn⟩
+  · obtain rfl : i = k := by simp at hi; omega
+    rw [hy, Option.some.injEq] at hz
+    exact .inl (hz ▸ hn)
 
 theorem dep_receipts_ok {h₀ : S} (h : guest.dep_receipts H h₀ inp = ok true) :
     ∀ d ∈ inp.deps.val, H.receipt h₀ d = ok true := by
@@ -234,29 +246,40 @@ theorem opened_closed_ok (C : Correct H W) (h : guest.opened_closed H inp = ok t
   subst hy'
   intro x hx
   have h := all_ok.1 h x (by simpa using hx)
-  call at h
-  obtain ⟨n', hn', s, ⟨-, hs⟩, h⟩ := h
-  rcases h with ⟨-, h⟩ | h
-  · right
-    rcases h with ⟨-, l', hl', h⟩ | h
-    · right
-      rw [idx_val, hl, Option.some.injEq] at hl'
-      subst hl'
-      intro s' hs'
-      have h := all_ok.1 h s' (by simpa using hs')
-      call at h
-      call at h
-      obtain ⟨i, hi, h⟩ := any_below_true h
-      call at h
-      obtain ⟨a, ha, b, hb, z, hz, hmem, l', hl', h⟩ := h
-      rw [add_ok hb, env_len_ok ha] at hz
-      obtain ⟨s'', hs'', he⟩ := is_source_ok h
-      exact ⟨i.val, by simpa using hi, z, l', hz, hl', by simpa using (mem_ok C hmem).1 rfl,
-        s'', by simpa using hs'', he⟩
-    · exact .inl (by simpa using (mem_ok C h).1 rfl)
-  · left
-    rw [env_len_ok hn'] at hs
-    rw [← hs]; exact (defined_ok C h).1 rfl
+  have h : guest.opened_ref H inp (idx k (lt_max hl).2) x = ok true := h
+  unfold guest.opened_ref at h
+  obtain ⟨b, hb, h⟩ := bind_eq_ok.1 h
+  have hb := env_len_ok hb
+  obtain ⟨i, _, z, hz, hxz, h⟩ := found_ok C h
+  have h : (if i < b then ok true else _) = ok true := h
+  split at h
+  · next hi => exact .inl ⟨z, mem_take (i := i.val) (by scalar_tac) hz, hxz⟩
+  · next hi =>
+    obtain ⟨c, hc, h⟩ := bind_eq_ok.1 h
+    have hc := sub_ok hc
+    have hic : i.val = inp.env_proofs.val.length + c.val := by scalar_tac
+    rw [hic] at hz
+    right
+    split at h
+    · next he =>
+      rw [he, idx_val, hy, Option.some.injEq] at hz
+      exact .inl (hz ▸ hxz)
+    · split at h
+      · next hlt =>
+        right
+        steps at h
+        obtain ⟨l', hl', h⟩ := h
+        rw [idx_val, hl, Option.some.injEq] at hl'
+        subst hl'
+        intro s' hs'
+        have h := all_ok.1 h s' (by simpa using hs')
+        call at h
+        obtain ⟨c', hc', l', hl', h⟩ := h
+        obtain rfl : c' = c := usize_ext (by have := sub_ok hc'; omega)
+        obtain ⟨s'', hs'', he⟩ := is_source_ok h
+        exact ⟨c'.val, by simpa using UScalar.lt_equiv _ _ |>.1 hlt,
+          z, l', hz, hl', hxz, s'', by simpa using hs'', he⟩
+      · simp at h
 
 theorem deps_used_ok (h : guest.deps_used H inp = ok true) (k : ℕ) (d : data.Journal D K M)
     (hd : inp.deps.val[k]? = some d) : ∃ l ∈ inp.opened.val, ∃ s ∈ l.val, s.dep.val = k := by
@@ -324,36 +347,46 @@ theorem not_reserved_ok (C : Correct H W) (h : guest.not_reserved H inp = ok tru
   simp at h
   exact absurd ((mem_ok C h).2 (by simpa using C.builtin_names hb d hd x hxd)) (by simp)
 
-theorem names_unique_ok (C : Correct H W) (h : guest.names_unique H inp = ok true) :
+theorem names_unique_ok (h : guest.names_unique H inp = ok true) :
     (inp.items.val.flatMap (·.names.val)).Nodup := by
   call at h
-  have key : ∀ k y, inp.items.val[k]? = some y → y.names.val.Nodup ∧
-      ∀ n ∈ y.names.val, ∀ z ∈ inp.items.val.take k, n ∉ z.names.val := by
-    intro k y hy
-    obtain ⟨t, ht, h⟩ := all_prefix_ok h k y (by simpa using hy)
+  have key : ∀ i y k n, inp.items.val[i]? = some y → y.names.val[k]? = some n →
+      ∃ p q : Usize, guest.find H inp n = ok (some (p, q)) ∧ p.val = i ∧ q.val = k := by
+    intro i y k n hy hn
+    have h := all_below_ok.1 h (idx i (lt_max hy).2) (by simpa using (lt_max hy).1)
     call at h
-    have h : ∀ i x, y.names.val[i]? = some x → x ∉ y.names.val.take i ∧ ∀ z ∈ t.val, x ∉ z.names.val := by
-      intro i x hx
-      obtain ⟨u, hu, h⟩ := all_prefix_ok h i x (by simpa using hx)
-      call at h
-      simp at h
-      obtain ⟨h1, h2⟩ := h
-      have h1 := mem_ok C h1
-      have h2 := defined_ok C h2
-      simp only [Bool.false_eq_true, false_iff, not_exists, not_and, hu, deref_val] at h1 h2
-      exact ⟨h1, h2⟩
-    refine ⟨List.pairwise_iff_getElem.2 fun i i' hi hi' hlt he ↦ ?_, fun n hn z hz ↦ ?_⟩
-    · refine (h i' _ (List.getElem?_eq_getElem hi')).1 (he ▸ ?_)
-      exact List.mem_take_iff_getElem.2 ⟨i, by omega, rfl⟩
-    · obtain ⟨i, hi⟩ := List.getElem?_of_mem hn
-      exact (h i n hi).2 z (by simpa [ht] using hz)
+    obtain ⟨y', hy', h⟩ := h
+    rw [idx_val, hy, Option.some.injEq] at hy'
+    subst hy'
+    have h := all_below_ok.1 h (idx k (lt_max hn).2) (by simpa using (lt_max hn).1)
+    call at h
+    obtain ⟨y', hy', n', hn', o, ho, h⟩ := h
+    rw [idx_val, hy, Option.some.injEq] at hy'
+    subst hy'
+    rw [idx_val, hn, Option.some.injEq] at hn'
+    subst hn'
+    rcases o with _ | ⟨p, q⟩
+    · simp at h
+    · have h : (if p = idx i _ then ok (decide (q = idx k _)) else ok false) = ok true := h
+      rw [ite_ok] at h
+      exact ⟨p, q, ho, by simp [h.1], by simp [show q = idx k _ by simpa using h.2]⟩
+  -- Two places of one name are both the place that `find` gives.
+  have same : ∀ {i i' : ℕ} {y y' : data.Item N T} {k k' : ℕ} {n : N}, inp.items.val[i]? = some y → inp.items.val[i']? = some y' →
+      y.names.val[k]? = some n → y'.names.val[k']? = some n → i = i' ∧ k = k' := by
+    intro i i' y y' k k' n hy hy' hn hn'
+    obtain ⟨p, q, h1, rfl, rfl⟩ := key i y k n hy hn
+    obtain ⟨p', q', h2, rfl, rfl⟩ := key i' y' k' n hy' hn'
+    rw [h1] at h2; simp at h2; simp [h2]
   rw [List.nodup_flatMap]
-  refine ⟨fun y hy ↦ ?_, List.pairwise_iff_getElem.2 fun i i' hi hi' hlt ↦ ?_⟩
-  · obtain ⟨k, hk⟩ := List.getElem?_of_mem hy
-    exact (key k y hk).1
-  · intro n hn hn'
-    exact (key i' _ (List.getElem?_eq_getElem hi')).2 n hn' _
-      (List.mem_take_iff_getElem.2 ⟨i, by omega, rfl⟩) hn
+  refine ⟨fun y hy ↦ ?_, List.pairwise_iff_getElem.2 fun i i' hi hi' hlt n hn hn' ↦ ?_⟩
+  · obtain ⟨i, hi⟩ := List.getElem?_of_mem hy
+    refine List.pairwise_iff_getElem.2 fun k k' hk hk' hlt he ↦ ?_
+    have := (same hi hi (List.getElem?_eq_getElem hk) (he ▸ List.getElem?_eq_getElem hk')).2
+    omega
+  · obtain ⟨k, hk⟩ := List.getElem?_of_mem hn
+    obtain ⟨k', hk'⟩ := List.getElem?_of_mem hn'
+    have := (same (List.getElem?_eq_getElem hi) (List.getElem?_eq_getElem hi') hk hk').1
+    omega
 
 theorem user_kinds_ok (C : Correct H W) (h : guest.user_kinds H inp = ok true) :
     ∀ w ∈ inp.own.val, DeclForm.assumed w.full = false ∧ DeclForm.safe w.full = true := by
@@ -395,42 +428,46 @@ theorem axioms_ok_ok (C : Correct H W) (h : guest.axioms_ok H inp = ok true) (k 
   obtain ⟨ax, hax, h⟩ := h
   have h := all_below_ok.1 h (idx k (lt_max hw).2) (by simpa using (lt_max hw).1)
   call at h
-  obtain ⟨n, hn, m, hm, b, ⟨-, hb⟩, y', hy', w', hw', h1, h2, h3⟩ := h
+  obtain ⟨n, hn, m, hm, y', hy', w', hw', h1, h2, h3⟩ := h
   have hmv : m.val = inp.env_proofs.val.length + inp.opened.val.length + k := by
     rw [add_ok hm, context_len_ok hn, idx_val]
-  rw [hmv] at hy' hb
+  rw [hmv] at hy'
   rw [hy, Option.some.injEq] at hy'
   rw [idx_val, hw, Option.some.injEq] at hw'
   subst hy' hw'
-  rw [← hb]
   refine ⟨fun a ha ↦ ?_, fun x hx ↦ ?_, fun a ha ↦ ?_⟩
   · rw [← C.allowed_axioms hax]
     simpa using subset_ok C h1 a (by simpa using ha)
   · have h := all_ok.1 h2 x (by simpa using hx)
     call at h
-    call at h
-    obtain ⟨z, hz, h⟩ := any_true h
-    call at h
-    exact ⟨z, hz, by simpa using (mem_ok C h.1).1 rfl, fun a ha ↦ by
-      simpa using subset_ok C h.2 a (by simpa using ha)⟩
+    obtain ⟨i, _, z, hz, hxz, h⟩ := found_ok C (show guest.axioms_cover H inp m x _ = ok true from h)
+    have h : (if i < m then _ else ok false) = ok true := h
+    steps at h
+    obtain ⟨hi, z', hz', h⟩ := h
+    rw [hz, Option.some.injEq] at hz'
+    subst hz'
+    exact ⟨z, mem_take (i := i.val) (by scalar_tac) hz, hxz, fun a ha ↦ by
+      simpa using subset_ok C h a (by simpa using ha)⟩
   · have h := all_ok.1 h3 a (by simpa using ha)
     call at h
+    obtain ⟨x, hx, h⟩ := any_true h
     call at h
-    obtain ⟨z, hz, h⟩ := any_true h
-    call at h
-    obtain ⟨h4, h5⟩ := h
-    obtain ⟨x, hx, h5⟩ := any_true h5
-    call at h5
-    exact ⟨z, hz, by simpa using (mem_ok C h4).1 rfl, x, by simpa using hx,
-      by simpa using (mem_ok C h5).1 rfl⟩
+    obtain ⟨i, _, z, hz, hxz, h⟩ := found_ok C (show guest.has_axiom H inp m x a = ok true from h)
+    have h : (if i < m then _ else ok false) = ok true := h
+    steps at h
+    obtain ⟨hi, z', hz', h⟩ := h
+    rw [hz, Option.some.injEq] at hz'
+    subst hz'
+    exact ⟨z, mem_take (i := i.val) (by scalar_tac) hz,
+      by simpa using (mem_ok C h).1 rfl, x, by simpa using hx, hxz⟩
 
 theorem in_iface_ok (C : Correct H W) {n : N} (h : guest.in_iface H inp n = ok true) :
     ∃ p ∈ inp.iface.val, ∃ z, inp.items.val[p.val]? = some z ∧ n ∈ z.names.val := by
-  call at h
+  obtain ⟨i, _, z, hz, hn, h⟩ := found_ok C h
   obtain ⟨p, hp, h⟩ := any_true h
   call at h
-  obtain ⟨z, hz, h⟩ := h
-  exact ⟨p, by simpa using hp, z, hz, by simpa using (mem_ok C h).1 rfl⟩
+  obtain rfl : p = i := by simpa using h
+  exact ⟨p, by simpa using hp, z, hz, hn⟩
 
 theorem exports_in_ok (C : Correct H W) (h : guest.exports_in H inp = ok true) :
     ∀ n ∈ inp.exports.val,
@@ -440,9 +477,11 @@ theorem exports_in_ok (C : Correct H W) (h : guest.exports_in H inp = ok true) :
   intro n hn
   have h := all_ok.1 h n (by simpa using hn)
   call at h
-  obtain ⟨m, hm, s, ⟨-, hs⟩, h1, h2⟩ := h
-  rw [context_len_ok hm] at hs
-  exact ⟨hs ▸ (defined_ok C h1).1 rfl, in_iface_ok C h2⟩
+  obtain ⟨m, hm, h1, h2⟩ := h
+  obtain ⟨i, z, hi, -, hz, hnz⟩ := defined_ok C h1
+  rw [context_len_ok hm] at hi
+  refine ⟨⟨z, List.mem_of_getElem? (i := i - (inp.env_proofs.val.length + inp.opened.val.length)) ?_, hnz⟩, in_iface_ok C h2⟩
+  rw [List.getElem?_drop, Nat.add_sub_cancel' hi, hz]
 
 /-- Each position in `cone` is of an item that defines an export, or a name that an item
 at an earlier position mentions; and every item of the interface has a position. -/
@@ -487,10 +526,12 @@ theorem cone_closed_ok (C : Correct H W) (h : guest.cone_closed H inp = ok true)
   refine ⟨z, hz, fun n hn ↦ ?_⟩
   have h := all_ok.1 h n (by simpa using hn)
   call at h
-  rcases h with ⟨-, m, hm, s, ⟨-, hs⟩, h⟩ | h
-  · rw [env_len_ok hm] at hs
-    exact .inr (hs ▸ (defined_ok C h).1 rfl)
+  obtain ⟨m, hm, h⟩ := h
+  rcases h with ⟨-, h⟩ | h
   · exact .inl (in_iface_ok C h)
+  · obtain ⟨i, z, -, hi, hz, hnz⟩ := defined_ok C h
+    rw [env_len_ok hm] at hi
+    exact .inr ⟨z, mem_take (i := i) (hi) hz, hnz⟩
 
 /-- `commits`: the journal's root and size are those of the leaves. -/
 theorem commits_ok (C : Correct H W) {l o : Slice D} (h : guest.commits H j l o = ok true) :

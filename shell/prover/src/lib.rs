@@ -403,10 +403,18 @@ pub fn build(job: Job) -> Result<Built, String> {
         items.push(x.item);
         hints.extend(x.hint);
     }
+    let mut index: Vec<(usize, usize)> =
+        items.iter().enumerate().flat_map(|(i, x)| (0..x.names.len()).map(move |k| (i, k))).collect();
+    let at = |(i, k): (usize, usize)| &items[i].names[k];
+    index.sort_by(|a, b| {
+        let (a, b) = (at(*a), at(*b));
+        ce::name_lt(b, a).cmp(&ce::name_lt(a, b))
+    });
     let input: In = Input {
         env: env.trees(),
         deps: job.deps.iter().map(|d| d.journal.clone()).collect(),
         items,
+        index,
         env_proofs,
         opened,
         own,
