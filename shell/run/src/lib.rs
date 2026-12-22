@@ -5,11 +5,12 @@
 //! - `Hashes`: [`Outside::sha256`] is SHA-256;
 //! - `OutsideSays.receipt`: `verified` must say yes only to receipts that were verified;
 //! - `OutsideSays.signed`: [`keys::signed`] says yes only to a signature that verifies.
-use margin_core::ce::{Decl, Name};
+use margin_core::ce::{bytes_lt, Decl, Name};
 use margin_core::data::{Input, Item, Journal, Own, TrustLists};
 use margin_core::encode::{self, Digest, KernelId};
 use margin_core::guest;
-use margin_core::real::{bytes_lt, Outside, Real};
+use margin_core::real::{Outside, Real};
+use margin_core::table::decl_ok;
 use margin_nanoda::Hint;
 use serde::{Deserialize, Serialize};
 use sha2::Digest as _;
@@ -104,6 +105,11 @@ pub fn run(x: RunInput, verified: impl Fn(&Digest, &[u8]) -> bool) -> Result<Vec
     }
     if !input.items.iter().all(|x| strictly_sorted(&x.axioms, encoded_name)) {
         return Err("axioms are not sorted".into());
+    }
+    // One table for each term. The core checks the declarations of the module and those from
+    // the environment; those from a dependency (which come after the environment's) are left.
+    if !input.items.iter().skip(input.env_proofs.len()).all(|x| decl_ok(&x.decl)) {
+        return Err("a term is not given by its table".into());
     }
     if std::str::from_utf8(&journal.module).is_err() || std::str::from_utf8(&journal.note).is_err() {
         return Err("the module's name or the note is not UTF-8".into());

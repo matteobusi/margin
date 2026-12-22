@@ -1,4 +1,5 @@
 //! Reads a lean4export file (format 3.1) as declarations in CE, with the hints for nanoda.
+use crate::table::Pool;
 use margin_core::ce::*;
 use margin_nanoda::{BlockHint, Hint, RecHint, RuleHint, TypeHint};
 use num_bigint::BigUint;
@@ -20,23 +21,14 @@ type Error = String;
 struct Reader {
     names: Vec<Name>,
     levels: Vec<Level>,
-    /// Trees are built for each declaration: a table of trees would copy shared parts often.
-    exprs: Vec<Value>,
+    pool: Pool,
+    /// The place in `pool` of each expression of the export.
+    exprs: Vec<u32>,
 }
 
 fn field<T: for<'a> Deserialize<'a>>(v: &Value, k: &str) -> Result<T, Error> {
     let x = v.get(k).ok_or_else(|| format!("no field {k}: {v}"))?;
     T::deserialize(x).map_err(|e| format!("{k}: {e}"))
-}
-
-fn binder_info(v: &Value) -> Result<BinderInfo, Error> {
-    Ok(match field::<String>(v, "binderInfo")?.as_str() {
-        "default" => BinderInfo::Default,
-        "implicit" => BinderInfo::Implicit,
-        "strictImplicit" => BinderInfo::StrictImplicit,
-        "instImplicit" => BinderInfo::InstImplicit,
-        x => return Err(format!("binder {x}")),
-    })
 }
 
 impl Reader {
@@ -55,43 +47,44 @@ impl Reader {
     fn field_expr(&self, v: &Value, k: &str) -> Result<Expr, Error> {
         self.expr(field(v, k)?)
     }
-    fn sub(&self, v: &Value, k: &str) -> Result<Box<Expr>, Error> {
-        self.field_expr(v, k).map(Box::new)
-    }
 
-    fn expr(&self, i: usize) -> Result<Expr, Error> {
-        let v = self.exprs.get(i).ok_or_else(|| format!("no expression {i}"))?;
+    /// Read expression line `v`.
+    fn add_expr(&mut self, v: &Value) -> Result<(), Error> {
         let (kind, x) = v
             .as_object()
             .and_then(|o| o.iter().find(|(k, _)| *k != "ie"))
             .ok_or_else(|| format!("expression {v}"))?;
-        Ok(match kind.as_str() {
-            "bvar" => Expr::BVar(field(v, kind)?),
-            "sort" => Expr::Sort(self.level(field(v, kind)?)?),
+        let sub = |k: &str| -> Result<u32, Error> {
+            let i: usize = field(x, k)?;
+            self.exprs.get(i).copied().ok_or_else(|| format!("no expression {i}"))
+        };
+        let node = match kind.as_str() {
+            "bvar" => Node::BVar(field(v, kind)?),
+            "sort" => Node::Sort(self.level(field(v, kind)?)?),
             "const" => {
                 let us = field::<Vec<usize>>(x, "us")?;
                 let us = us.into_iter().map(|u| self.level(u)).collect::<Result<_, _>>()?;
-                Expr::Const(self.field_name(x, "name")?, us)
+                Node::Const(self.field_name(x, "name")?, us)
             }
-            "app" => Expr::App(self.sub(x, "fn")?, self.sub(x, "arg")?),
-            "lam" | "forallE" => {
-                let n = self.field_name(x, "name")?;
-                let (t, b, i) = (self.sub(x, "type")?, self.sub(x, "body")?, binder_info(x)?);
-                if kind == "lam" { Expr::Lam(n, t, b, i) } else { Expr::Forall(n, t, b, i) }
-            }
-            "letE" => {
-                let n = self.field_name(x, "name")?;
-                let (t, v, b) = (self.sub(x, "type")?, self.sub(x, "value")?, self.sub(x, "body")?);
-                Expr::Let(n, t, v, b, field(x, "nondep")?)
-            }
+            "app" => Node::App(sub("fn")?, sub("arg")?),
+            "lam" => Node::Lam(sub("type")?, sub("body")?),
+            "forallE" => Node::Forall(sub("type")?, sub("body")?),
+            "letE" => Node::Let(sub("type")?, sub("value")?, sub("body")?, field(x, "nondep")?),
             "natVal" => {
                 let n: BigUint = field::<String>(v, kind)?.parse().map_err(|_| "natVal")?;
-                Expr::Lit(Literal::Nat(if n == BigUint::ZERO { vec![] } else { n.to_bytes_le() }))
+                Node::Lit(Literal::Nat(if n == BigUint::ZERO { vec![] } else { n.to_bytes_le() }))
             }
-            "strVal" => Expr::Lit(Literal::Str(field::<String>(v, kind)?.into_bytes())),
-            "proj" => Expr::Proj(self.field_name(x, "typeName")?, field(x, "idx")?, self.sub(x, "struct")?),
+            "strVal" => Node::Lit(Literal::Str(field::<String>(v, kind)?.into_bytes())),
+            "proj" => Node::Proj(self.field_name(x, "typeName")?, field(x, "idx")?, sub("struct")?),
             _ => return Err(format!("expression {kind}")),
-        })
+        };
+        let at = self.pool.add(node);
+        self.exprs.push(at);
+        Ok(())
+    }
+
+    fn expr(&self, i: usize) -> Result<Expr, Error> {
+        self.exprs.get(i).map(|at| self.pool.table(*at)).ok_or_else(|| format!("no expression {i}"))
     }
 
     fn constant(&self, v: &Value) -> Result<ConstVal, Error> {
@@ -157,7 +150,7 @@ impl Reader {
 
 /// The declarations of an export, in its order.
 pub fn read(input: impl BufRead) -> Result<Vec<Exported>, Error> {
-    let mut r = Reader { names: vec![Name::Anonymous], levels: vec![Level::Zero], exprs: vec![] };
+    let mut r = Reader { names: vec![Name::Anonymous], levels: vec![Level::Zero], ..Reader::default() };
     let mut out = Vec::new();
     let mut quot = Vec::new();
     for line in input.lines() {
@@ -167,7 +160,7 @@ pub fn read(input: impl BufRead) -> Result<Vec<Exported>, Error> {
         }
         let v: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
         if v.get("ie").is_some() {
-            r.exprs.push(v);
+            r.add_expr(&v)?;
             continue;
         }
         let (kind, x) = v

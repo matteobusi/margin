@@ -63,7 +63,7 @@ fn go() -> Result<String, String> {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?;
     verify(&policy, lists.as_ref(), &extra, now.as_secs(), &receipt, &published)?;
     Ok(format!(
-        "ACCEPTED\n\n{}\nNames with † are the owner's; all others are the environment's.\n\n{}",
+        "ACCEPTED\n\n{}\nNames with † are the owner's; all others are the environment's.\nx0, x1, … are bound variables.\n\n{}",
         report(&published.journal, &extra),
         show::leaves(&published.leaves)
     ))

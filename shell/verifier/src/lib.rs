@@ -74,7 +74,12 @@ pub fn verify(
     let host = Real { outside: Received { receipt, extra, lists } };
     let Published { journal, leaves } = published;
     margin_core::verifier::verify(&host, policy, now, l, journal.self_id, journal, leaves)
-        .map_err(|e| format!("{e:?}"))
+        .map_err(|e| format!("{e:?}"))?;
+    // The guest checked this too: a reader need not rely on it to trust what is shown.
+    if !leaves.iter().all(|x| margin_core::table::decl_ok(&x.decl)) {
+        return Err("a term is not given by its table".into());
+    }
+    Ok(())
 }
 
 /// The signature that a list key gives the manifest `manifest.json`.

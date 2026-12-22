@@ -125,3 +125,90 @@ fn nanoda_decides() {
         refused(&format!("change {i}"), run);
     }
 }
+
+/// Every term of the export gets its one valid table, also when the terms are shared.
+#[test]
+fn tables() {
+    use margin_core::table::{decl_ok, expr_ok};
+    use margin_nanoda::Hint;
+    let all = read(&include_bytes!("demo.ndjson")[..]).unwrap();
+    for x in &all {
+        assert!(decl_ok(&x.decl), "{}", show(&x.names[0]));
+        match &x.hint {
+            Some(Hint::Block(b)) => assert!(b.recs.iter().all(|r| expr_ok(&r.ty) && r.rules.iter().all(|r| expr_ok(&r.rhs)))),
+            Some(Hint::Quot(l)) => assert!(l.iter().all(|(_, t)| expr_ok(t))),
+            None => {}
+        }
+    }
+}
+
+/// `big : Nat := x60`, where `x0` is `Nat.zero` and `x(i+1)` is `Nat.add xi xi`: 2^60 nodes as
+/// a tree. nanoda keeps the sharing.
+fn big() -> Exported {
+    use margin_core::ce::{ConstVal, Decl, Hints, Node, Safety};
+    let mut p = margin_prover::table::Pool::default();
+    let nat = p.add(Node::Const(name("Nat"), vec![]));
+    let add = p.add(Node::Const(name("Nat.add"), vec![]));
+    let mut x = p.add(Node::Const(name("Nat.zero"), vec![]));
+    for _ in 0..60 {
+        let f = p.add(Node::App(add, x));
+        x = p.add(Node::App(f, x));
+    }
+    let c = ConstVal { name: name("big"), lparams: vec![], ty: p.table(nat) };
+    let decl = Decl::Defn(c, p.table(x), Hints::Regular(1), Safety::Safe, vec![name("big")]);
+    Exported { names: vec![name("big")], decl, hint: None }
+}
+
+#[test]
+fn sharing_is_kept() {
+    let (env, _) = demo();
+    let Built { run, module } = build(job(&env, vec![big()], &[], &["big"])).unwrap();
+    assert_eq!(go(run, &[]).unwrap(), journal_bytes(&module.journal));
+}
+
+/// Another table of a term is refused: in the environment and the module by the core, in what
+/// a dependency declares by `run`. The adapter refuses only what is no term.
+#[test]
+fn other_tables_are_refused() {
+    use margin_core::ce::{Decl, Expr, Node};
+    // A node that nothing uses: still the same term.
+    fn pad(d: &mut Decl) {
+        let (Decl::Defn(c, ..) | Decl::Stmt(_, c) | Decl::Thm(c, ..)) = d else { panic!() };
+        let root = c.ty.nodes.pop().unwrap();
+        c.ty.nodes.push(Node::BVar(9));
+        c.ty.nodes.push(root);
+    }
+    let (env, own) = demo();
+    let good = || build(job(&env, vec![big()], &[], &["big"])).unwrap().run;
+    let mut r = good();
+    let k = r.input.env_proofs.iter().position(|p| p.full.is_some()).unwrap_or_else(|| {
+        r.input.items.iter().position(|x| matches!(x.decl, Decl::Defn(..))).unwrap()
+    });
+    pad(&mut r.input.items[k].decl);
+    assert_eq!(go(r, &[]).unwrap_err(), "EnvOpened");
+
+    // Ann publishes another table, and says that her run accepted it.
+    let mut first = pick(&own, &["secret_helper", "double"]);
+    let at = first.iter().position(|x| show(&x.names[0]) == "double").unwrap();
+    pad(&mut first[at].decl);
+    let ann = build(Job { public: false, ..job(&env, first, &[], &["double", "secret_helper"]) }).unwrap();
+    let not_table = "a term is not given by its table";
+    assert_eq!(go(ann.run, &[]).unwrap_err(), not_table);
+    let receipt = journal_bytes(&ann.module.journal);
+    let deps = [ann.module];
+    let r = build(job(&env, pick(&own, &["double_comm"]), &deps, &["double_comm"])).unwrap().run;
+    assert_eq!(go(r, &[receipt]).unwrap_err(), not_table);
+
+    // No term at all: the adapter alone.
+    let accepts = |nodes| {
+        let mut r = good();
+        let Decl::Defn(_, v, ..) = &mut r.input.own[0].full else { panic!() };
+        *v = Expr { nodes };
+        margin_nanoda::accepts(&r.input.items[..r.input.env_proofs.len()], &r.input.own, &r.hints)
+    };
+    accepts(vec![Node::Const(name("Nat.zero"), vec![])]).unwrap();
+    assert!(accepts(vec![]).unwrap_err().contains("without nodes"));
+    for child in [0, 1, u32::MAX] {
+        assert!(accepts(vec![Node::Lam(child, child)]).unwrap_err().contains("not an earlier node"));
+    }
+}
