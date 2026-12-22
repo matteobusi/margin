@@ -1,7 +1,8 @@
 //! From Lean's export to an accepted receipt: prove, then verify with signed lists; and what
 //! the verifier refuses. See `../../README.md`.
 //!
-//! The files of the receipt go to `target/demo`, for `margin-verify` to read.
+//! The files of the receipt go to `target/demo`, for `margin-verify` to read. Those of one proof
+//! are in `../../../demo`; `published_demo` checks them.
 use margin_core::ce::{Decl, Name};
 use margin_core::data::{Item, Own, TrustLists};
 use margin_core::encode::{Digest, KernelId};
@@ -12,6 +13,7 @@ use margin_run::sha256;
 use margin_verifier::lists::{read_lists, read_policy, Extra, ListFiles};
 use margin_verifier::{show as shown, sign_lists, verify, Published};
 use risc0_zkvm::{Receipt, SuccinctReceiptVerifierParameters};
+use std::path::Path;
 
 const LIST_KEY: [u8; 32] = [5; 32];
 /// 2027-01-01, before the lists expire; and after.
@@ -96,6 +98,18 @@ fn versions_agree() {
 #[test]
 #[ignore = "makes a proof"]
 fn prove_and_verify() {
+    demo(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/demo"), true);
+}
+
+/// The published demo is what these sources give: the image, the environment, the leaves and the
+/// lists are computed again, and the receipt is of them. No proof is made.
+#[test]
+#[ignore = "needs the reproducible guest: MARGIN_REPRODUCIBLE=1"]
+fn published_demo() {
+    demo(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../demo"), false);
+}
+
+fn demo(dir: &Path, new: bool) {
     // Prove.
     let all = read(&include_bytes!("../../../prover/tests/demo.ndjson")[..]).unwrap();
     let all = all.into_iter().filter(|x| show(&x.names[0]) != "bad_claim");
@@ -129,9 +143,12 @@ fn prove_and_verify() {
     let mut extra = Extra::default();
     let l = read_lists(&files, &mut extra).unwrap();
     let policy = read_policy(config(LIST_KEY).as_bytes(), None, &mut extra).unwrap();
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/demo");
-    std::fs::create_dir_all(&dir).unwrap();
-    let write = |n: &str, b: &[u8]| std::fs::write(dir.join(n), b).unwrap();
+    println!("image: {}\nenvironment root: {}", hex(&image()), hex(&env.root()));
+    std::fs::create_dir_all(dir).unwrap();
+    let write = |n: &str, b: &[u8]| match new {
+        true => std::fs::write(dir.join(n), b).unwrap(),
+        false => assert!(std::fs::read(dir.join(n)).unwrap() == b, "{n} differs: is the guest the reproducible one?"),
+    };
     write("config.json", config(LIST_KEY).as_bytes());
     write("published.bin", &postcard::to_allocvec(&published).unwrap());
     write("manifest.json", &files.manifest);
@@ -151,6 +168,7 @@ fn prove_and_verify() {
     let receipt = match saved.filter(|r| r.journal.bytes == journal && r.verify(image()).is_ok()) {
         Some(r) => r,
         None => {
+            assert!(new, "the receipt is not of this run");
             let r = prove(&built.run, &[]).unwrap();
             write("receipt.bin", &bincode::serialize(&r).unwrap());
             r

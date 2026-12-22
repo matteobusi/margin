@@ -74,14 +74,10 @@ the same circuits, and a proof shows a difference only at its end. (So the circu
 pinned too.)
 
 `prove_and_verify` passes: from Lean's export to a receipt that the verifier accepts, and altered
-receipts, leaves and lists that it refuses. (Last run before terms were tables: 20 million cycles; now
-the demo is 18 million.) The receipt is 224 kB. It took 33 seconds on an RTX 4090 (24 GB), after a build of 23 minutes; a CPU with 8 threads needs
-about 7 hours. The files go to `zkvm/target/demo`, for `margin-verify`:
-
-```sh
-D=zkvm/target/demo
-cargo run --release --bin margin-verify -- $D/config.json $D/receipt.bin $D/published.bin --lists $D
-```
+receipts, leaves and lists that it refuses. The demo is 18 million cycles; its receipt is 224 kB. On an
+NVIDIA L4 (24 GB) the test took 64 seconds, after a build of 28 minutes; a CPU with 8 threads needs about
+7 hours. **[`demo/`](demo/README.md) has this receipt, and how to check it.** A new one goes to
+`zkvm/target/demo`.
 
 **On a GPU** (needs `nvcc`, CUDA 12): add `--features cuda`, and set `MARGIN_SEGMENT_PO2=21`.
 

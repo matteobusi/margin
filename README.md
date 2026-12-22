@@ -49,6 +49,8 @@ the Rust compiler; the signed lists of good programs and environments.
 
 ## Try it
 
+**[Check a receipt](shell/demo/README.md)**: one command, and then a full check from the sources.
+
 ```sh
 cd shell && cargo test --release                 # the checks, natively
 cd zkvm && cargo test --release                  # the same program in the zkVM, without a proof

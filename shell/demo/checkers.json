@@ -1,0 +1,5 @@
+{"format": 2, "default_policy": {"require": [["nanoda_lib@0.4.33/7aa17cf6d5aca6a298db935f5a317076db2d1e25/ded278a00dae2022854577e3e00c346ec7f00fcc282f64f60a7847febfbfc4a2/5cdabe1a454b09b36e673468dacf426eaeec4188d82f3f8d0e82005851fa8d53"]], "env_require": [["lean4@611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"]]}, "checkers": [{"image_id": "d4c8d32a8f336976f8bdcdc67c09db9e34f35d4da33e9aa2628338b2f79889c4", "format_version": "ce1",
+"status": "accepted", "status_reason": "", "since": "2026-12-22T00:00:00Z", "margin": {},
+"kernels": [{"name": "nanoda_lib", "version": "0.4.33", "source": "7aa17cf6d5aca6a298db935f5a317076db2d1e25", "patches": "ded278a00dae2022854577e3e00c346ec7f00fcc282f64f60a7847febfbfc4a2", "config": "5cdabe1a454b09b36e673468dacf426eaeec4188d82f3f8d0e82005851fa8d53"}],
+"axioms": {"allowed": ["Classical.choice", "Quot.sound", "propext"]}, "guest_lock": "",
+"risc0": {"version": "3.1.0", "control_root": "e6feef13db7aed4a731c7b0852de1f5c89b137726073f625d05333184d3a551d"}, "toolchain": {}, "verification": null, "rebuild": ""}]}
