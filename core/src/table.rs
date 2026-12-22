@@ -59,7 +59,7 @@ fn height(children: &[u32], heights: &[u32]) -> u32 {
     h
 }
 
-fn mark(children: &[u32], used: &mut Vec<bool>) {
+fn mark(children: &[u32], used: &mut [bool]) {
     let mut i = 0;
     while i < children.len() {
         used[children[i] as usize] = true;

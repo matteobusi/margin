@@ -161,28 +161,22 @@ theorem height_ok {c hs : Slice Std.U32} {r : Std.U32} (h : table.height c hs = 
     (fun o i ↦ by simp only [table.height_loop.body, Std.bind_assoc, lift, Std.bind_ok]) h
   rw [this, List.foldl_eq_foldr]; rfl
 
-theorem index_mut_ok {α : Type} {v : alloc.vec.Vec α} {i : Usize} {p : α × (α → alloc.vec.Vec α)}
-    (h : alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice α) v i = ok p) (x : α) :
-    (p.2 x).val = v.val.set i.val x := by
-  rw [alloc.vec.Vec.index_mut_slice_index, alloc.vec.Vec.index_mut_usize] at h
-  obtain ⟨y, -, h⟩ := bind_eq_ok.1 h
-  obtain rfl := ok_eq_ok.1 h
-  exact alloc.vec.Vec.set_val_eq v i x
+theorem update_ok {α : Type} {v r : Slice α} {i : Usize} {x : α} (h : Slice.update v i x = ok r) :
+    r.val = v.val.set i.val x := by
+  unfold Slice.update at h
+  split at h
+  · simp at h
+  · obtain rfl := ok_eq_ok.1 h; simp
 
-theorem mark_ok {c : Slice Std.U32} {u r : alloc.vec.Vec Bool} (h : table.mark c u = ok r) :
+theorem mark_ok {c : Slice Std.U32} {u r : Slice Bool} (h : table.mark c u = ok r) :
     r.val.length = u.val.length ∧
       ∀ i, r.val[i]? = some true → u.val[i]? = some true ∨ i ∈ c.val.map (·.val) := by
   exact each_loop (l := c)
     (P := fun l u r ↦ r.val.length = u.val.length ∧
       ∀ i, r.val[i]? = some true → u.val[i]? = some true ∨ i ∈ l.map (·.val))
-    (f := fun (x : Std.U32) (o : alloc.vec.Vec Bool) ↦ do
-      let p ← alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Bool) o
-        (UScalar.cast .Usize x)
-      ok (p.2 true))
+    (f := fun (x : Std.U32) (o : Slice Bool) ↦ Slice.update o (UScalar.cast .Usize x) true)
     (fun o ↦ ⟨rfl, fun _ h ↦ .inl h⟩) (fun {x l o o' r} h h' ↦ by
-      run at h
-      obtain ⟨p, hp, rfl⟩ := h
-      have hp := index_mut_ok hp true
+      have hp := update_ok h
       rw [u32_usize] at hp
       refine ⟨by rw [h'.1, hp, List.length_set], fun i hi ↦ ?_⟩
       rw [List.map_cons, List.mem_cons]
@@ -192,7 +186,7 @@ theorem mark_ok {c : Slice Std.U32} {u r : alloc.vec.Vec Bool} (h : table.mark c
         · rw [hp, List.getElem?_set_ne hx] at h; exact .inl h
       · exact .inr (.inr h))
     (fun o i ↦ by
-      simp only [table.mark_loop.body, Std.bind_assoc, lift, Std.bind_ok]; rfl) h
+      simp only [table.mark_loop.body, lift, Std.bind_ok]) h
 
 theorem all_used_ok {u : Slice Bool} (h : table.all_used u = ok true) :
     ∀ i, i + 1 < u.val.length → u.val[i]? = some true := by
@@ -244,8 +238,10 @@ theorem read_ok {T : Table} {s s' : table.Seen} {n : ce.Node} (hT : Read T s)
   obtain ⟨k, hk, y, hy, b, hf, h⟩ := h
   cases b
   · simp at h
-  simp only [↓reduceIte, bind_eq_ok, ok_eq_ok, Prod.mk.injEq, true_and] at h
-  obtain ⟨u, hu, hs', hhs, us, hus, rfl⟩ := h
+  simp only [↓reduceIte, lift, Std.bind_ok, alloc.vec.Vec.deref_mut] at h
+  obtain ⟨u, hu, h⟩ := bind_eq_ok.1 h
+  simp only [bind_eq_ok, ok_eq_ok, Prod.mk.injEq, true_and] at h
+  obtain ⟨hs', hhs, us, hus, rfl⟩ := h
   have hc := children_ok hc
   have len : s.heights.val.length = T.length := by
     simpa [Draft.scan_size] using congrArg List.length hT.heights
@@ -266,6 +262,9 @@ theorem read_ok {T : Table} {s s' : table.Seen} {n : ce.Node} (hT : Read T s)
     exact this
   obtain ⟨hul, hum⟩ := mark_ok hu
   rw [deref_val, hc] at hum
+  change u.val.length = s.used.val.length at hul
+  change ∀ i, u.val[i]? = some true → s.used.val[i]? = some true ∨ _ at hum
+  have hus : us.val = u.val ++ [false] := push_ok hus
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro i hi j hj
     simp only [List.length_append, List.length_singleton] at hi
@@ -312,9 +311,9 @@ theorem read_ok {T : Table} {s s' : table.Seen} {n : ce.Node} (hT : Read T s)
     intro k hk
     simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or, Option.mem_some_iff] at hk
     subst hk; exact hy.symm
-  · rw [push_ok hus]; simp [hul, hT.length]
+  · rw [hus]; simp [hul, hT.length]
   · intro i hi
-    rw [push_ok hus] at hi
+    rw [hus] at hi
     rw [List.flatMap_append, List.mem_append]
     by_cases hl : i < u.val.length
     · rw [List.getElem?_append_left hl] at hi

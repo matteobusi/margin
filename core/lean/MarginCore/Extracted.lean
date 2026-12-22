@@ -11730,28 +11730,25 @@ def table.follows
     Source: 'src/table.rs', lines 64:4-67:5 -/
 @[rust_loop_body]
 def table.mark_loop.body
-  (children : Slice Std.U32) (used : alloc.vec.Vec Bool) (i : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec Bool) × Std.Usize) (alloc.vec.Vec Bool))
+  (children : Slice Std.U32) (used : Slice Bool) (i : Std.Usize) :
+  Result (ControlFlow ((Slice Bool) × Std.Usize) (Slice Bool))
   := do
   let i1 := Slice.len children
   if i < i1
   then
     let i2 ← Slice.index_usize children i
     let i3 ← lift (UScalar.cast .Usize i2)
-    let (_, index_mut_back) ←
-      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Bool) used
-        i3
+    let s ← Slice.update used i3 true
     let i4 ← i + 1#usize
-    let used1 := index_mut_back true
-    ok (cont (used1, i4))
+    ok (cont (s, i4))
   else ok (done used)
 
 /-- [margin_core::table::mark]: loop 0:
     Source: 'src/table.rs', lines 64:4-67:5 -/
 @[rust_loop]
 def table.mark_loop
-  (children : Slice Std.U32) (used : alloc.vec.Vec Bool) (i : Std.Usize) :
-  Result (alloc.vec.Vec Bool)
+  (children : Slice Std.U32) (used : Slice Bool) (i : Std.Usize) :
+  Result (Slice Bool)
   := do
   loop
     (fun (used1, i1) => table.mark_loop.body children used1 i1)
@@ -11761,9 +11758,7 @@ def table.mark_loop
     Source: 'src/table.rs', lines 62:0-68:1 -/
 @[reducible]
 def table.mark
-  (children : Slice Std.U32) (used : alloc.vec.Vec Bool) :
-  Result (alloc.vec.Vec Bool)
-  := do
+  (children : Slice Std.U32) (used : Slice Bool) : Result (Slice Bool) := do
   table.mark_loop children used 0#usize
 
 /-- [margin_core::table::height]: loop body 0:
@@ -11884,10 +11879,12 @@ def table.read
     if b2
     then
       let s4 := alloc.vec.Vec.deref c
-      let v ← table.mark s4 seen.used
-      let v1 ← alloc.vec.Vec.push seen.heights h
-      let v2 ← alloc.vec.Vec.push v false
-      ok (true, { heights := v1, used := v2, last := b1 })
+      let (s5, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut seen.used)
+      let s6 ← table.mark s4 s5
+      let v ← alloc.vec.Vec.push seen.heights h
+      let v1 := deref_mut_back s6
+      let v2 ← alloc.vec.Vec.push v1 false
+      ok (true, { heights := v, used := v2, last := b1 })
     else ok (false, seen)
   else ok (false, seen)
 
