@@ -49,8 +49,8 @@ trusted lists are reproduced by a second party (`--recheck`).
      `zkvm/methods/guest/src/main.rs`, plus dependencies). Document each invariant.
    - `cargo tree` of the guest: remove what the guest does not need; review the remainder
      (`cargo vet` or `cargo crev`); CI fails on any lockfile change without review.
-   - The release build runs `check-frames.py` on the guest: no stack frame is as large as the
-     guard zone.
+   - The release build runs `check-frames.py` on the guest: the two largest stack
+     frames are together smaller than the guard zone.
    - CI asserts the release image is built with `disable-dev-mode` and without
      `unsound-skip-typecheck` (the image ID already pins this; add the explicit check).
 3. **Independent rebuilds.** Anyone can rebuild the guest image ID and each `env_root`

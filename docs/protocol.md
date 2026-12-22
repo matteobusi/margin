@@ -409,8 +409,8 @@ An implementation must make the same bytes.
   constructor types.
 
   For an inductive block, `refs(d)` does not hold the names that the block defines. For
-  `Quot`, `refs(d)` is `Eq`. `refs(d)` never holds the names in the field `all` of a
-  definition (its mutual siblings, which `d` defines or which come later). (Lean's kernel refuses a
+  `Quot`, `refs(d)` is `Eq`. CE does not hold the field `all` of a definition (its
+  mutual siblings): kernels do not use it, and it can hold private names. (Lean's kernel refuses a
   declaration that is not a block and mentions its own name.)
 - **Safe.** A definition is safe if its safety is `safe` (not `unsafe` and not
   `partial`). A declaration of a different kind is safe if it does not have the mark
@@ -944,6 +944,9 @@ verifier built from source at a commit that the operator examined.
 shows them as `x0`, `x1`, … It must show each term whole. If a term is too long, the
 verifier can write each repeated part one time, with a name. It must show which
 variables a part mentions at each place that uses the part.
+
+Two published names can look the same. Thus the verifier shows each published name with
+a mark and a number, and different names have different numbers.
 
 **How the verifier shows names.** A verifier reads a name as the declaration that
 defines it. This is a declaration of the environment, or the published leaf whose

@@ -30,9 +30,12 @@ allow-lists of exact IDs.
 Every list file and the manifest are I-JSON (RFC 7493), read strictly, so that two
 verifiers never read one signed file differently:
 
-- UTF-8, no byte-order mark; a duplicate member name anywhere refuses the file;
+- UTF-8, no byte-order mark; a duplicate member name refuses the file;
 - a member the verifier does not know refuses the file (as do unknown statuses and
   formats, "Statuses");
+- these two rules do not apply inside build data (such as `margin`, `toolchain`,
+  `verification`, `exporter`, `envbuild`): `margin-verify` does not read it. A tool that
+  does, such as `--recheck`, must read it strictly;
 - digests, image IDs, keys and commits are lowercase hex of their exact length (32-byte
   digests: 64 characters; git commits: 40);
 - numbers are integers in `[0, 2^53)`;
