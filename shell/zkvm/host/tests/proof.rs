@@ -98,7 +98,15 @@ fn versions_agree() {
 #[test]
 #[ignore = "makes a proof"]
 fn prove_and_verify() {
-    demo(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/demo"), true);
+    demo(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/demo"), Make::Receipt);
+}
+
+/// To prove on another machine: this writes the files and `input.bin` for `margin-prove`. With its
+/// `receipt.bin` in the same directory, `prove_and_verify` makes no proof, and checks that one.
+#[test]
+#[ignore = "only prepares a proof"]
+fn prepare() {
+    demo(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/demo"), Make::Input);
 }
 
 /// The published demo is what these sources give: the image, the environment, the leaves and the
@@ -106,10 +114,18 @@ fn prove_and_verify() {
 #[test]
 #[ignore = "needs the reproducible guest: MARGIN_REPRODUCIBLE=1"]
 fn published_demo() {
-    demo(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../demo"), false);
+    demo(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../demo"), Make::Nothing);
 }
 
-fn demo(dir: &Path, new: bool) {
+#[derive(PartialEq)]
+enum Make {
+    Input,
+    Receipt,
+    Nothing,
+}
+
+fn demo(dir: &Path, make: Make) {
+    let new = make != Make::Nothing;
     // Prove.
     let all = read(&include_bytes!("../../../prover/tests/demo.ndjson")[..]).unwrap();
     let all = all.into_iter().filter(|x| show(&x.names[0]) != "bad_claim");
@@ -162,6 +178,9 @@ fn demo(dir: &Path, new: bool) {
     let j = &published.journal;
     let host = Real { outside: Rehearsal };
     margin_core::verifier::verify(&host, &policy, NOW, &l.lists, j.self_id, j, &published.leaves).unwrap();
+    if make == Make::Input {
+        return write("input.bin", &margin_host::input_bytes(&built.run).unwrap());
+    }
 
     // Prove; or take the receipt of an earlier run of this test, if it is of this very run.
     let saved = std::fs::read(dir.join("receipt.bin")).ok().and_then(|b| bincode::deserialize::<Receipt>(&b).ok());

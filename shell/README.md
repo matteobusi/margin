@@ -44,7 +44,7 @@ which its checks do not read, and a reader sees `x0`, `x1`, …
 
 ## Not trusted
 
-- `prover/` and `zkvm/host/`: they propose the input of a run. A wrong input is refused.
+- `prover/`, `zkvm/host/` and `zkvm/prove/`: they propose the input of a run. A wrong input is refused.
 - What a run reads that CE does not hold (`Hint`: recursors, counts, types of `Quot`): nanoda
   derives it again and compares.
 - `postcard`, which carries inputs and leaves: the core encodes again all that it hashes. A
@@ -80,6 +80,12 @@ NVIDIA L4 (24 GB) the test took 64 seconds, after a build of 28 minutes; a CPU w
 `zkvm/target/demo`.
 
 **On a GPU** (needs `nvcc`, CUDA 12): add `--features cuda`, and set `MARGIN_SEGMENT_PO2=21`.
+
+**On another machine.** `margin-prove GUEST INPUT RECEIPT` proves the run of a guest given as a file.
+It does not depend on Margin's code, so its GPU build (half an hour) is needed only once. Write the
+input with the test `prepare`, or with `cargo run --release -p margin-host --example theorem -- EXPORT
+NAME DIR` for one theorem of a Lean export; put the receipt next to it as `receipt.bin`; run
+`prove_and_verify`, or the same command, to check it.
 
 **The same image ID everywhere.** The guest holds paths of the machine that built it, so its image
 ID depends on the machine. `MARGIN_REPRODUCIBLE=1 cargo build --release -p margin-guest-methods`

@@ -6,20 +6,15 @@ license = "MIT"
 description = "Runs and proves the guest. Not trusted."
 
 [features]
-# Proves in this process, on an NVIDIA GPU. To build, it needs the CUDA toolkit (`nvcc`).
-cuda = ["risc0-zkvm/cuda"]
+# As in `margin-prove`.
+cuda = ["margin-prove/cuda"]
 
 [dependencies]
 margin-guest-methods = { path = "../methods" }
+margin-prove = { path = "../prove" }
 margin-run = { path = "../../run" }
 postcard = { version = "1", default-features = false, features = ["alloc"] }
-# `client`: executes and proves with the `r0vm` binary of the RISC Zero toolchain.
 risc0-zkvm = { version = "=3.1.0", default-features = false, features = ["client"] }
-# The circuits set the verifier's parameters, and `risc0-zkvm` does not fix their versions.
-risc0-circuit-keccak = { version = "=4.1.0", default-features = false }
-risc0-circuit-recursion = { version = "=4.1.0", default-features = false }
-risc0-circuit-rv32im = { version = "=4.1.0", default-features = false }
-risc0-groth16 = { version = "=3.0.6", default-features = false }
 
 [dev-dependencies]
 margin-prover = { path = "../../prover" }

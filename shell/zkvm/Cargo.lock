@@ -2371,14 +2371,11 @@ dependencies = [
  "margin-core",
  "margin-guest-methods",
  "margin-nanoda",
+ "margin-prove",
  "margin-prover",
  "margin-run",
  "margin-verifier",
  "postcard",
- "risc0-circuit-keccak",
- "risc0-circuit-recursion",
- "risc0-circuit-rv32im",
- "risc0-groth16",
  "risc0-zkvm",
 ]
 
@@ -2391,6 +2388,19 @@ dependencies = [
  "num-bigint 0.5.1",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "margin-prove"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "risc0-binfmt",
+ "risc0-circuit-keccak",
+ "risc0-circuit-recursion",
+ "risc0-circuit-rv32im",
+ "risc0-groth16",
+ "risc0-zkvm",
 ]
 
 [[package]]
