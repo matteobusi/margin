@@ -24,5 +24,6 @@ pub mod guest;
 pub mod host;
 pub mod list;
 pub mod real;
+pub mod table;
 pub mod tree;
 pub mod verifier;

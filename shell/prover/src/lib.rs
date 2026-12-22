@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub mod export;
 mod merkle;
+pub mod table;
 use export::Exported;
 use merkle::Tree;
 

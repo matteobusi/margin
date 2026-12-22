@@ -1,6 +1,6 @@
 //! The bytes of the protocol (`docs/protocol.md`, "Formats"): each function adds the
 //! encoding of a value to `out`. There is no decoder: nothing the core decides rests on one.
-use crate::ce::{BinderInfo, ConstVal, Ctor, Decl, Expr, Hints, IndType, Level, Literal, Name};
+use crate::ce::{ConstVal, Ctor, Decl, Expr, Hints, IndType, Level, Literal, Name, Node};
 use crate::ce::{Safety, StmtKind};
 use crate::data::{Journal, Use};
 use alloc::vec::Vec;
@@ -110,15 +110,6 @@ pub fn levels(l: &[Level], out: &mut Vec<u8>) {
     }
 }
 
-pub fn binder_info(b: &BinderInfo, out: &mut Vec<u8>) {
-    match b {
-        BinderInfo::Default => out.push(0),
-        BinderInfo::Implicit => out.push(1),
-        BinderInfo::StrictImplicit => out.push(2),
-        BinderInfo::InstImplicit => out.push(3),
-    }
-}
-
 pub fn literal(l: &Literal, out: &mut Vec<u8>) {
     match l {
         Literal::Nat(n) => {
@@ -132,58 +123,68 @@ pub fn literal(l: &Literal, out: &mut Vec<u8>) {
     }
 }
 
-pub fn expr(e: &Expr, out: &mut Vec<u8>) {
-    match e {
-        Expr::BVar(i) => {
+/// A child: its place.
+fn child(c: u32, out: &mut Vec<u8>) {
+    uvar(c as u64, out);
+}
+
+pub fn node(n: &Node, out: &mut Vec<u8>) {
+    match n {
+        Node::BVar(i) => {
             out.push(0);
             uvar(*i, out);
         }
-        Expr::Sort(l) => {
+        Node::Sort(l) => {
             out.push(1);
             level(l, out);
         }
-        Expr::Const(n, us) => {
+        Node::Const(n, us) => {
             out.push(2);
             name(n, out);
             levels(us, out);
         }
-        Expr::App(f, a) => {
+        Node::App(f, a) => {
             out.push(3);
-            expr(f, out);
-            expr(a, out);
+            child(*f, out);
+            child(*a, out);
         }
-        Expr::Lam(n, t, b, bi) => {
+        Node::Lam(t, b) => {
             out.push(4);
-            name(n, out);
-            expr(t, out);
-            expr(b, out);
-            binder_info(bi, out);
+            child(*t, out);
+            child(*b, out);
         }
-        Expr::Forall(n, t, b, bi) => {
+        Node::Forall(t, b) => {
             out.push(5);
-            name(n, out);
-            expr(t, out);
-            expr(b, out);
-            binder_info(bi, out);
+            child(*t, out);
+            child(*b, out);
         }
-        Expr::Let(n, t, v, b, nondep) => {
+        Node::Let(t, v, b, nondep) => {
             out.push(6);
-            name(n, out);
-            expr(t, out);
-            expr(v, out);
-            expr(b, out);
+            child(*t, out);
+            child(*v, out);
+            child(*b, out);
             boolean(*nondep, out);
         }
-        Expr::Lit(l) => {
+        Node::Lit(l) => {
             out.push(7);
             literal(l, out);
         }
-        Expr::Proj(s, i, x) => {
+        Node::Proj(s, i, x) => {
             out.push(8);
             name(s, out);
             uvar(*i, out);
-            expr(x, out);
+            child(*x, out);
         }
+    }
+}
+
+/// A term: its table.
+pub fn expr(e: &Expr, out: &mut Vec<u8>) {
+    uvar(e.nodes.len() as u64, out);
+    let mut i = 0;
+    while i < e.nodes.len() {
+        node(&e.nodes[i], out);
+        i += 1;
     }
 }
 

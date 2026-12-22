@@ -263,50 +263,51 @@ theorem levels_adds {l : alloc.vec.Vec ce.Level} {o r : alloc.vec.Vec Std.U8}
   have := list_adds level_adds (fun o i ↦ rfl) h1 h2
   rwa [deref_val] at this
 
-theorem binder_adds {b : ce.BinderInfo} {o r : alloc.vec.Vec Std.U8}
-    (h : encode.binder_info b o = ok r) : Adds (enc b) o r := by
-  unfold encode.binder_info at h; cases b <;> exact tag_only h
-
 theorem literal_adds {l : ce.Literal} {o r : alloc.vec.Vec Std.U8} (h : encode.literal l o = ok r) :
     Adds (enc l) o r := by
   unfold encode.literal at h
   cases l <;> run at h <;> obtain ⟨o1, h1, h2⟩ := h <;> exact tag h1 (vec_bytes h2)
 
+theorem child_adds {c : Std.U32} {o r : alloc.vec.Vec Std.U8} (h : encode.child c o = ok r) :
+    Adds (enc c.val) o r := by
+  unfold encode.child at h; run at h
+  have := uvar_adds h
+  rwa [UScalar.cast_val_mod_pow_of_inBounds_eq _ _ (by scalar_tac)] at this
+
+theorem node_adds {n : ce.Node} {o r : alloc.vec.Vec Std.U8} (h : encode.node n o = ok r) :
+    Adds (enc n) o r := by
+  unfold encode.node at h
+  cases n with
+  | BVar i => run at h; obtain ⟨o1, h1, h2⟩ := h; exact tag h1 (uvar_adds h2)
+  | «Sort» l => run at h; obtain ⟨o1, h1, h2⟩ := h; exact tag h1 (level_adds h2)
+  | Lit l => run at h; obtain ⟨o1, h1, h2⟩ := h; exact tag h1 (literal_adds h2)
+  | Const n us =>
+    run at h; obtain ⟨o1, h1, o2, h2, h3⟩ := h
+    exact tag h1 ((name_adds h2).trans (levels_adds h3))
+  | App a b | Lam a b | Forall a b =>
+    run at h; obtain ⟨o1, h1, o2, h2, h3⟩ := h
+    exact tag h1 ((child_adds h2).trans (child_adds h3))
+  | Let t v b nd =>
+    run at h; obtain ⟨o1, h1, o2, h2, o3, h3, o4, h4, h5⟩ := h
+    exact tag h1 ((((child_adds h2).trans (child_adds h3)).trans (child_adds h4)).trans (bool_adds h5))
+  | Proj s i x =>
+    run at h; obtain ⟨o1, h1, o2, h2, o3, h3, h4⟩ := h
+    exact tag h1 (((name_adds h2).trans (uvar_adds h3)).trans (child_adds h4))
+
+theorem enc_expr (e : ce.Expr) : enc e = enc e.nodes.val := by
+  have : ∀ l : List ce.Node, encAll (l.map nodeOf) = encAll l := fun l ↦ by
+    induction l with
+    | nil => rfl
+    | cons a l ih => rw [List.map_cons, encAll, encAll, ih]; rfl
+  show enc (e.nodes.val.map nodeOf).length ++ encAll (e.nodes.val.map nodeOf) = _
+  rw [this, List.length_map]; rfl
+
 theorem expr_adds {e : ce.Expr} {o r : alloc.vec.Vec Std.U8} (h : encode.expr e o = ok r) :
     Adds (enc e) o r := by
-  induction e generalizing o r with
-  | BVar i =>
-    rw [encode.expr] at h; run at h
-    obtain ⟨o1, h1, h2⟩ := h
-    exact tag h1 (uvar_adds h2)
-  | «Sort» l =>
-    rw [encode.expr] at h; run at h
-    obtain ⟨o1, h1, h2⟩ := h
-    exact tag h1 (level_adds h2)
-  | Const n us =>
-    rw [encode.expr] at h; run at h
-    obtain ⟨o1, h1, o2, h2, h3⟩ := h
-    exact tag h1 ((name_adds h2).trans (levels_adds h3))
-  | App f a ihf iha =>
-    rw [encode.expr] at h; run at h
-    obtain ⟨o1, h1, o2, h2, h3⟩ := h
-    exact tag h1 ((ihf h2).trans (iha h3))
-  | Lam n t b bi iht ihb | Forall n t b bi iht ihb =>
-    rw [encode.expr] at h; run at h
-    obtain ⟨o1, h1, o2, h2, o3, h3, o4, h4, h5⟩ := h
-    exact tag h1 ((((name_adds h2).trans (iht h3)).trans (ihb h4)).trans (binder_adds h5))
-  | Let n t v b nd iht ihv ihb =>
-    rw [encode.expr] at h; run at h
-    obtain ⟨o1, h1, o2, h2, o3, h3, o4, h4, o5, h5, h6⟩ := h
-    exact tag h1 (((((name_adds h2).trans (iht h3)).trans (ihv h4)).trans (ihb h5)).trans (bool_adds h6))
-  | Lit l =>
-    rw [encode.expr] at h; run at h
-    obtain ⟨o1, h1, h2⟩ := h
-    exact tag h1 (literal_adds h2)
-  | Proj s i x ih =>
-    rw [encode.expr] at h; run at h
-    obtain ⟨o1, h1, o2, h2, o3, h3, h4⟩ := h
-    exact tag h1 (((name_adds h2).trans (uvar_adds h3)).trans (ih h4))
+  unfold encode.expr at h; run at h
+  obtain ⟨o1, h1, h2⟩ := h
+  rw [enc_expr]
+  exact list_adds (l := e.nodes.slice) node_adds (fun o i ↦ rfl) h1 h2
 
 theorem const_adds {c : ce.ConstVal} {o r : alloc.vec.Vec Std.U8} (h : encode.const_val c o = ok r) :
     Adds (enc c) o r := by

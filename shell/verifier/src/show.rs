@@ -2,20 +2,42 @@
 //! names"): every term in full, without notation, implicit arguments or coercions to guess.
 //!
 //! A name is the environment's unless a published leaf defines it: the interface is closed
-//! (`cone_closed`), so it can be nothing else. Published names have the mark `†`. A bound
-//! variable has a number, `x#3`, so two with one name are not confused.
+//! (`cone_closed`), so it can be nothing else. Published names have the mark `†`. A receipt
+//! has no names of bound variables: they are `x0`, `x1`, … from the outside in, and a constant
+//! with such a name is in `«»`.
+//!
+//! **Nothing is left out.** A term can be too long to write, because it repeats its parts. Then
+//! each repeated part is written once, below the term, under a name: `s4[y0, y1] := …`. The `y`s
+//! stand for the bound variables that the part mentions; where the part is used, `s4[x2, x5]` says
+//! which they are. A part mentions only parts with lower numbers.
 use crate::Leaf;
-use margin_core::ce::{name_eq, Ctor, Decl, Expr, Level, Literal, Name, StmtKind};
+use margin_core::ce::{name_eq, Ctor, Decl, Expr, Level, Literal, Name, Node, StmtKind};
+use std::cell::Cell;
+use std::collections::BTreeSet;
+
+/// A term of at most `FULL` nodes, written as a tree, is written in full.
+const FULL: u64 = 1000;
+/// A repeated part with fewer nodes is written each time.
+const SMALL: u64 = 6;
+/// So that a deep term does not exhaust the stack, a part of this height has a name too.
+const HEIGHT: u32 = 200;
 
 /// Text from the owner: control, invisible and bidirectional characters are escaped.
 pub fn text(s: &[u8]) -> String {
-    String::from_utf8_lossy(s).chars().map(|c| if c == '»' { "\\u{bb}".into() } else { c.escape_debug().to_string() }).collect()
+    let escape = |c: char| match c {
+        '»' => "\\u{bb}".into(),
+        '\'' => "'".into(), // common in Lean's names, and harmless
+        c => c.escape_debug().to_string(),
+    };
+    String::from_utf8_lossy(s).chars().map(escape).collect()
 }
 
-/// A component that is not a plain identifier is in `«»`.
+/// A component that is not a plain identifier, or looks like a bound variable or a part, is in
+/// `«»`.
 fn component(s: &[u8]) -> String {
     let t = String::from_utf8_lossy(s);
-    let plain = t.chars().all(|c| c.is_alphanumeric() || "_'?!".contains(c));
+    let bound = t.strip_prefix(['x', 'y', 's']).is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+    let plain = !bound && t.chars().all(|c| c.is_alphanumeric() || "_'?!".contains(c));
     if plain && !t.starts_with(|c: char| c.is_numeric()) && !t.is_empty() { text(s) } else { format!("«{}»", text(s)) }
 }
 
@@ -49,8 +71,86 @@ fn number(digits: &[u8]) -> String {
 
 struct Printer<'a> {
     leaves: &'a [Leaf],
-    /// The names of the bound variables in scope.
-    bound: Vec<String>,
+    /// How many parts have a name so far.
+    parts: Cell<usize>,
+}
+
+fn children(n: &Node) -> Vec<usize> {
+    let l = match n {
+        Node::App(a, b) | Node::Lam(a, b) | Node::Forall(a, b) => vec![*a, *b],
+        Node::Let(a, b, c, _) => vec![*a, *b, *c],
+        Node::Proj(_, _, a) => vec![*a],
+        _ => vec![],
+    };
+    l.into_iter().map(|c| c as usize).collect()
+}
+
+/// A part of a term with a name of its own.
+struct Part {
+    number: usize,
+    /// The bound variables of the term that it mentions (de Bruijn indices), the outermost first.
+    free: Vec<u64>,
+}
+
+/// Which nodes of a term have a name: none, if the term as a tree has at most `full` nodes.
+fn parts(nodes: &[Node], full: u64, next: &Cell<usize>) -> Vec<Option<Part>> {
+    let mut uses = vec![0u32; nodes.len()];
+    for c in nodes.iter().flat_map(children) {
+        uses[c] += 1;
+    }
+    // Of each node as a tree: its nodes, its height (0 for a part), the variables it mentions.
+    let (mut size, mut height, mut free) = (Vec::<u64>::new(), Vec::<u32>::new(), Vec::<BTreeSet<u64>>::new());
+    for n in nodes {
+        size.push(children(n).iter().fold(1, |s, c| s.saturating_add(size[*c])));
+        height.push(children(n).iter().map(|c| height[*c] + 1).max().unwrap_or(0));
+        // The last child of a binder is below one more variable.
+        let binds = matches!(n, Node::Lam(..) | Node::Forall(..) | Node::Let(..));
+        let mut vars = BTreeSet::new();
+        if let Node::BVar(i) = n {
+            vars.insert(*i);
+        }
+        for (k, c) in children(n).iter().enumerate() {
+            let under = u64::from(binds && k + 1 == children(n).len());
+            vars.extend(free[*c].iter().filter_map(|i| i.checked_sub(under)));
+        }
+        free.push(vars);
+    }
+    let all = size.last().is_none_or(|s| *s <= full) && height.last().is_none_or(|h| *h < HEIGHT);
+    let mut above = vec![0u32; nodes.len()];
+    let mut out = Vec::new();
+    for (i, n) in nodes.iter().enumerate() {
+        above[i] = children(n).iter().map(|c| above[*c] + 1).max().unwrap_or(0);
+        let repeated = uses[i] > 1 && size[i] >= SMALL;
+        out.push((!all && i + 1 < nodes.len() && (repeated || above[i] >= HEIGHT)).then(|| {
+            above[i] = 0;
+            next.set(next.get() + 1);
+            Part { number: next.get(), free: free[i].iter().rev().copied().collect() }
+        }));
+    }
+    out
+}
+
+/// A term that is being written.
+struct Term<'a> {
+    nodes: &'a [Node],
+    parts: &'a [Option<Part>],
+    /// The variables that `y0`, `y1`, … stand for, in the part that is being written.
+    params: &'a [u64],
+    out: String,
+}
+
+impl Term<'_> {
+    /// Bound variable `i`, below `bound` bound variables.
+    fn var(&self, i: u64, bound: u64) -> String {
+        match i.checked_sub(bound) {
+            None => format!("x{}", bound - 1 - i),
+            Some(i) => self.params.iter().position(|p| *p == i).map_or("<unbound>".into(), |k| format!("y{k}")),
+        }
+    }
+}
+
+fn listed(l: Vec<String>) -> String {
+    if l.is_empty() { String::new() } else { format!("[{}]", l.join(", ")) }
 }
 
 impl Printer<'_> {
@@ -62,59 +162,104 @@ impl Printer<'_> {
         format!("{}{}", name(n), if self.published(n) { "†" } else { "" })
     }
 
-    fn binder(&mut self, open: &str, n: &Name, ty: &Expr, body: &Expr) -> String {
-        let ty = self.expr(ty);
-        let x = format!("{}#{}", name(n), self.bound.len());
-        self.bound.push(x.clone());
-        let body = self.expr(body);
-        self.bound.pop();
-        format!("({open} ({x} : {ty}), {body})")
+    fn expr(&self, e: &Expr) -> String {
+        self.term(&e.nodes, FULL)
     }
 
-    fn expr(&mut self, e: &Expr) -> String {
-        match e {
-            Expr::BVar(i) => {
-                let k = usize::try_from(*i).ok().and_then(|i| self.bound.len().checked_sub(i + 1));
-                k.map_or("<unbound>".into(), |k| self.bound[k].clone())
+    /// The term, and below it its parts, if some have a name.
+    fn term(&self, nodes: &[Node], full: u64) -> String {
+        let parts = parts(nodes, full, &self.parts);
+        let write = |at: usize, params: &[u64]| {
+            let mut t = Term { nodes, parts: &parts, params, out: String::new() };
+            self.node(&mut t, at, 0);
+            t.out
+        };
+        let mut out = write(nodes.len().wrapping_sub(1), &[]);
+        for (at, p) in parts.iter().enumerate() {
+            if let Some(p) = p {
+                let params = listed((0..p.free.len()).map(|k| format!("y{k}")).collect());
+                out += &format!("\n      s{}{params} := {}", p.number, write(at, &p.free));
             }
-            Expr::Sort(Level::Zero) => "Prop".into(),
-            Expr::Sort(l) => format!("Sort {}", level(l)),
-            Expr::Const(n, us) if us.is_empty() => self.global(n),
-            Expr::Const(n, us) => {
-                format!("{}.{{{}}}", self.global(n), us.iter().map(level).collect::<Vec<_>>().join(", "))
+        }
+        out
+    }
+
+    /// Add child `c`: its name, if it has one.
+    fn child(&self, t: &mut Term, c: u32, bound: u64) {
+        match t.parts.get(c as usize) {
+            Some(Some(p)) => {
+                let args = listed(p.free.iter().map(|i| t.var(*i, bound)).collect());
+                t.out += &format!("s{}{args}", p.number);
             }
-            Expr::App(f, a) => {
-                let f = self.expr(f);
-                // `(f a) b` is shown `(f a b)`.
-                let f = if f.starts_with('(') && matches!(e, Expr::App(g, _) if matches!(**g, Expr::App(..))) {
-                    f[1..f.len() - 1].to_string()
-                } else {
-                    f
-                };
-                format!("({f} {})", self.expr(a))
-            }
-            Expr::Lam(n, t, b, _) => self.binder("fun", n, t, b),
-            Expr::Forall(n, t, b, _) => self.binder("∀", n, t, b),
-            Expr::Let(n, t, v, b, _) => {
-                let v = self.expr(v);
-                format!("(let := {v}; {})", self.binder("in", n, t, b))
-            }
-            Expr::Lit(Literal::Nat(d)) => number(d),
-            Expr::Lit(Literal::Str(s)) => format!("\"{}\"", text(s)),
-            Expr::Proj(s, i, x) => format!("({}.proj[{i}] {})", self.global(s), self.expr(x)),
+            _ => self.node(t, c as usize, bound),
         }
     }
 
-    fn decl(&mut self, d: &Decl) -> String {
-        let head = |kind: &str, c: &margin_core::ce::ConstVal, p: &mut Self| {
+    /// Add node `at`, below `bound` bound variables.
+    fn node(&self, t: &mut Term, at: usize, bound: u64) {
+        let nodes = t.nodes;
+        let sub = |t: &mut Term, c: &u32, bound| self.child(t, *c, bound);
+        // `(open x : type sep body)`, and for a `let` the value after the type.
+        let binder = |t: &mut Term, open: &str, ty: &u32, v: Option<&u32>, sep: &str, body: &u32| {
+            t.out += &format!("({open}x{bound} : ");
+            sub(t, ty, bound);
+            if let Some(v) = v {
+                t.out += " := ";
+                sub(t, v, bound);
+            }
+            t.out += sep;
+            sub(t, body, bound + 1);
+            t.out += ")";
+        };
+        match nodes.get(at) {
+            None => t.out += "<no term>",
+            Some(Node::BVar(i)) => t.out += &t.var(*i, bound),
+            Some(Node::Sort(Level::Zero)) => t.out += "Prop",
+            Some(Node::Sort(l)) => t.out += &format!("Sort {}", level(l)),
+            Some(Node::Const(n, us)) => {
+                t.out += &self.global(n);
+                if !us.is_empty() {
+                    t.out += &format!(".{{{}}}", us.iter().map(level).collect::<Vec<_>>().join(", "));
+                }
+            }
+            // `((f a) b)` is shown `(f a b)`.
+            Some(Node::App(f, a)) => {
+                let (mut head, mut args) = (f, vec![a]);
+                while let (Some(Node::App(f, a)), Some(None)) = (nodes.get(*head as usize), t.parts.get(*head as usize)) {
+                    head = f;
+                    args.push(a);
+                }
+                t.out += "(";
+                sub(t, head, bound);
+                for a in args.into_iter().rev() {
+                    t.out += " ";
+                    sub(t, a, bound);
+                }
+                t.out += ")";
+            }
+            Some(Node::Lam(ty, b)) => binder(t, "fun (", ty, None, "), ", b),
+            Some(Node::Forall(ty, b)) => binder(t, "∀ (", ty, None, "), ", b),
+            Some(Node::Let(ty, v, b, _)) => binder(t, "let ", ty, Some(v), "; ", b),
+            Some(Node::Lit(Literal::Nat(d))) => t.out += &number(d),
+            Some(Node::Lit(Literal::Str(s))) => t.out += &format!("\"{}\"", text(s)),
+            Some(Node::Proj(s, i, x)) => {
+                t.out += &format!("({}.proj[{i}] ", self.global(s));
+                sub(t, x, bound);
+                t.out += ")";
+            }
+        }
+    }
+
+    fn decl(&self, d: &Decl) -> String {
+        let head = |kind: &str, c: &margin_core::ce::ConstVal| {
             let us = c.lparams.iter().map(name).collect::<Vec<_>>().join(", ");
             let us = if us.is_empty() { us } else { format!(".{{{us}}}") };
-            format!("{kind} {}{us} :\n    {}", p.global(&c.name), p.expr(&c.ty))
+            format!("{kind} {}{us} :\n    {}", self.global(&c.name), self.expr(&c.ty))
         };
         match d {
-            Decl::Stmt(StmtKind::Thm, c) => head("theorem", c, self),
-            Decl::Defn(c, v, ..) => format!("{} :=\n    {}", head("def", c, self), self.expr(v)),
-            Decl::Opaque(c, v, ..) => format!("{} :=\n    {}", head("opaque", c, self), self.expr(v)),
+            Decl::Stmt(StmtKind::Thm, c) => head("theorem", c),
+            Decl::Defn(c, v, ..) => format!("{} :=\n    {}", head("def", c), self.expr(v)),
+            Decl::Opaque(c, v, ..) => format!("{} :=\n    {}", head("opaque", c), self.expr(v)),
             Decl::Induct(us, params, types, _) => {
                 let us = us.iter().map(name).collect::<Vec<_>>().join(", ");
                 let mut out = format!("inductive (universes: {us}; parameters: {params})");
@@ -127,9 +272,9 @@ impl Printer<'_> {
                 out
             }
             // The guest publishes none of these (`user_kinds`, `is_entry`).
-            Decl::Axiom(c, _) => head("AXIOM", c, self),
-            Decl::Thm(c, ..) => head("theorem (with its proof)", c, self),
-            Decl::Stmt(_, c) => head("STATEMENT ONLY", c, self),
+            Decl::Axiom(c, _) => head("AXIOM", c),
+            Decl::Thm(c, ..) => head("theorem (with its proof)", c),
+            Decl::Stmt(_, c) => head("STATEMENT ONLY", c),
             Decl::Quot => "Quot".into(),
         }
     }
@@ -154,7 +299,7 @@ impl Printer<'_> {
 
 /// The published declarations, theorems first.
 pub fn leaves(leaves: &[Leaf]) -> String {
-    let mut p = Printer { leaves, bound: vec![] };
+    let p = Printer { leaves, parts: Cell::new(0) };
     let mut out = String::new();
     let theorem = |x: &&Leaf| matches!(x.decl, Decl::Stmt(StmtKind::Thm, _));
     let (theorems, others): (Vec<_>, Vec<_>) = leaves.iter().partition(theorem);
@@ -170,10 +315,73 @@ pub fn leaves(leaves: &[Leaf]) -> String {
     out
 }
 
-#[test]
-fn owners_text_is_escaped() {
-    let n = Name::Str(Box::new(Name::Anonymous), "a\u{202e}b».c".as_bytes().to_vec());
-    assert_eq!(name(&n), "«a\\u{202e}b\\u{bb}.c»");
-    assert_eq!(name(&Name::Str(Box::new(Name::Anonymous), b"1".to_vec())), "«1»");
-    assert_eq!(name(&Name::Num(Box::new(Name::Anonymous), 1)), "1");
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn str(s: &str) -> Name {
+        Name::Str(Box::new(Name::Anonymous), s.as_bytes().to_vec())
+    }
+
+    #[test]
+    fn owners_text_is_escaped() {
+        assert_eq!(name(&str("a\u{202e}b».c")), "«a\\u{202e}b\\u{bb}.c»");
+        assert_eq!(name(&str("1")), "«1»");
+        assert_eq!(name(&str("x1")), "«x1»");
+        assert_eq!(name(&str("xs")), "xs");
+        assert_eq!(name(&str("add_comm'")), "add_comm'");
+        assert_eq!(text(b"a\"\\"), "a\\\"\\\\");
+        assert_eq!(name(&Name::Num(Box::new(Name::Anonymous), 1)), "1");
+    }
+
+    fn shown(nodes: Vec<Node>, full: u64) -> String {
+        Printer { leaves: &[], parts: Cell::new(0) }.term(&nodes, full)
+    }
+
+    fn c(s: &str) -> Node {
+        Node::Const(str(s), vec![])
+    }
+
+    /// `∀ (x0 : N) (x1 : N), f x0 x1`, with `N` and the function once in the table.
+    #[test]
+    fn bound_variables() {
+        let t = vec![
+            Node::BVar(0), Node::BVar(1), c("N"), c("f"),
+            Node::App(3, 1), Node::App(4, 0), Node::Forall(2, 5), Node::Forall(2, 6),
+        ];
+        assert_eq!(shown(t, FULL), "(∀ (x0 : N), (∀ (x1 : N), (f x0 x1)))");
+        let t = vec![Node::BVar(0), c("N"), c("n"), Node::Let(1, 2, 0, false)];
+        assert_eq!(shown(t, FULL), "(let x0 : N := n; x0)");
+        assert_eq!(shown(vec![Node::BVar(0)], FULL), "<unbound>");
+    }
+
+    /// One node, `f #0 #1 #1`, below two variables and below three: it is not the same term in
+    /// the two places, and the arguments say so.
+    #[test]
+    fn repeated_parts_have_names() {
+        let t = vec![
+            Node::BVar(0), Node::BVar(1), c("N"), c("f"), c("g"),
+            Node::App(3, 0), Node::App(5, 1), Node::App(6, 1), // 7: f #0 #1 #1
+            Node::Lam(2, 7), Node::App(4, 7), Node::App(9, 8), // 10: g 7 (fun _ : N, 7)
+            Node::Forall(2, 10), Node::Forall(2, 11),
+        ];
+        assert_eq!(
+            shown(t.clone(), 0),
+            "(∀ (x0 : N), (∀ (x1 : N), (g s1[x0, x1] (fun (x2 : N), s1[x1, x2]))))\n      s1[y0, y1] := (f y1 y0 y0)"
+        );
+        assert_eq!(shown(t, FULL), "(∀ (x0 : N), (∀ (x1 : N), (g (f x1 x0 x0) (fun (x2 : N), (f x2 x1 x1)))))");
+    }
+
+    /// Terms of 2^60 nodes, and of 100,000 levels, are shown whole, in a text as long as the
+    /// table: each node adds a few characters.
+    #[test]
+    fn nothing_is_left_out() {
+        let mut t = vec![c("a")];
+        t.extend((0..60).map(|i| Node::App(i, i)));
+        let s = shown(t, FULL);
+        assert!(s.starts_with("(s58 s58)\n") && s.ends_with("\n      s58 := (s57 s57)"), "{s}");
+        let mut deep = vec![Node::Sort(Level::Zero)];
+        deep.extend((0..100_000).map(|i| Node::Forall(0, i)));
+        assert_eq!(shown(deep, FULL).matches('∀').count(), 100_000);
+    }
 }

@@ -96,6 +96,10 @@ open MarginModel
 #print axioms Sanity.freshKey_needed
 #print axioms Sanity.closedOneSource_needed
 #print axioms Formats.Draft.instDeclFormNameExprDecl
+#print axioms Formats.Draft.tableEquiv
+#print axioms Formats.Draft.check_iff
+#print axioms Formats.Draft.enc_term_iff
+#print axioms Formats.Draft.Table.mem_refs
 #print axioms Formats.DeclForm.header_proof_free
 #print axioms Formats.instCodecJournal
 #print axioms Formats.climbFrom_eq

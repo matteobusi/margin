@@ -24,6 +24,10 @@ proof about the code; P8 is layer 1's theorem about any guest. `real_shown_true`
 gets: if `verify` accepts, the statements shown are true. It is P2 for `real`, with Margin's
 assumptions A6–A8.
 
+**Terms are tables**: each distinct subterm once (`src/table.rs`). `check` refuses a declaration
+of the module, or one opened from the environment, with a table that is not the only valid one
+of its term (`run_tables` and `table_unique`, in `lean/MarginCore/Real/Tables.lean`).
+
 It is proved in two steps. `core`: `check` and `verify` refine layer 1 with any host that is
 `Correct`. `real_correct`: the real host is, if SHA-256 has no collision among the inputs hashed.
 
@@ -74,7 +78,8 @@ Two things are read, not proved in Lean:
 
 `cargo test` runs the code on a toy host (`tests/toy.rs`): an honest module and a public
 development that uses it pass; and each check refuses an input that only it refuses.
-`tests/bytes.rs` compares the encoder with the byte vectors of the model. `../shell` tests the
+`tests/bytes.rs` compares the encoder with the byte vectors of the model, and checks that wrong
+tables are refused. `../shell` tests the
 real host, with nanoda.
 
 ## Building the proof
@@ -96,7 +101,7 @@ cd lean && lake build && lake env lean Axioms.lean
 
 ## Speed
 
-The checks search lists (names, axioms, `uses`) from the start each time, so their cost grows with the
+Reading a table takes time linear in its size. The checks search lists (names, axioms, `uses`) from the start each time, so their cost grows with the
 square of the run's size. That is simple to read and to prove. The run of a
 small development (`../shell/prover/tests/Demo.lean`: 3 declarations, 23 of the environment)
-takes 20 million cycles in the zkVM, with nanoda and one signature check.
+takes 18 million cycles in the zkVM, with nanoda and one signature check.

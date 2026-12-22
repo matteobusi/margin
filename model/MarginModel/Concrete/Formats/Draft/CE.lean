@@ -15,11 +15,14 @@ one whose `assumed` leaves out axioms meets them too, and `ax(d)` then misses th
 It encodes what Lean's kernel checks: names, universe levels, expressions and
 declarations, in the form a kernel receives them (`Lean.Declaration`), plus the statement
 form `stmt` that `header(d)` gives, which keeps the declaration's kind. Each type is a tag byte and its fields, in order.
-Left out: `mdata` (kernels ignore it), free and meta variables, and `mutualDefnDecl`
+**An expression is encoded as its table** (`Table.lean`): each distinct subterm once. The
+type of a declaration and its value or proof have separate tables, so a statement form is
+a copy of the first and holds nothing of the second.
+Left out: the names of bound variables and binder kinds, `mdata` (kernels ignore them), free and meta variables, and `mutualDefnDecl`
 (only for unsafe and partial definitions, exported one at a time). Recursors are not
 encoded: kernels generate them from an `induct` declaration.
 
-| Tag | `Name` | `Level` | `Expr` | `Decl` |
+| Tag | `Name` | `Level` | node of an `Expr` | `Decl` |
 |---|---|---|---|---|
 | 0 | `anonymous` | `zero` | `bvar` | `axiom` |
 | 1 | `str` | `succ` | `sort` | `defn` |
@@ -34,6 +37,7 @@ encoded: kernels generate them from an `induct` declaration.
 module
 
 public import MarginModel.Concrete.Formats.Hash
+public import MarginModel.Concrete.Formats.Draft.Table
 public import Mathlib.Data.Nat.Digits.Lemmas
 
 @[expose] public section
@@ -110,17 +114,6 @@ instance : Codec Level := ⟨Level.enc, Level.unamb⟩
 
 /-! ## Expressions -/
 
-/-- How a binder is shown. It does not change what a term means; it is encoded so that a
-declaration hash fixes how its statement reads. -/
-inductive BinderInfo where
-  | default | implicit | strictImplicit | instImplicit
-  deriving DecidableEq, Repr
-
-instance : Codec BinderInfo where
-  enc
-    | .default => [0] | .implicit => [1] | .strictImplicit => [2] | .instImplicit => [3]
-  unamb {a a' r r'} h := by cases a <;> cases a' <;> simp_all
-
 /-- The digits of `n` in base 256, low first, with no zero at the end: how the number of a
 literal, which can be large, is encoded (as a list of bytes). -/
 def natBytes (n : ℕ) : Bytes := (Nat.digits 256 n).map Nat.toUInt8
@@ -155,54 +148,8 @@ instance : Codec Literal where
   unamb {a a' r r'} h := by
     cases a <;> cases a' <;> peel <;> simp_all [natBytes_inj.eq_iff]
 
-/-- An expression, as the kernel sees it. -/
-inductive Expr where
-  | bvar : ℕ → Expr
-  | sort : Level → Expr
-  | const : Name → List Level → Expr
-  | app : Expr → Expr → Expr
-  | lam : Name → Expr → Expr → BinderInfo → Expr
-  | forallE : Name → Expr → Expr → BinderInfo → Expr
-  | letE : Name → Expr → Expr → Expr → Bool → Expr
-  | lit : Literal → Expr
-  | proj : Name → ℕ → Expr → Expr
-  deriving DecidableEq, Repr
-
-def Expr.enc : Expr → Bytes
-  | .bvar i => 0 :: Codec.enc i
-  | .sort l => 1 :: Codec.enc l
-  | .const n us => 2 :: (Codec.enc n ++ Codec.enc us)
-  | .app f a => 3 :: (f.enc ++ a.enc)
-  | .lam n t b bi => 4 :: (Codec.enc n ++ t.enc ++ b.enc ++ Codec.enc bi)
-  | .forallE n t b bi => 5 :: (Codec.enc n ++ t.enc ++ b.enc ++ Codec.enc bi)
-  | .letE n t v b nd => 6 :: (Codec.enc n ++ t.enc ++ v.enc ++ b.enc ++ Codec.enc nd)
-  | .lit l => 7 :: Codec.enc l
-  | .proj s i e => 8 :: (Codec.enc s ++ Codec.enc i ++ e.enc)
-
-theorem Expr.unamb {a a' : Expr} {r r' : Bytes} (h : a.enc ++ r = a'.enc ++ r') :
-    a = a' ∧ r = r' := by
-  induction a generalizing a' r r' with
-  | bvar | sort | const | lit =>
-    cases a' <;> simp only [Expr.enc] at h <;> peel
-    simp_all
-  | app f x ihf ihx =>
-    cases a' <;> simp only [Expr.enc] at h <;> peel
-    simp only [iff_of ihf, iff_of ihx] at h
-    obtain ⟨rfl, rfl, rfl⟩ := h; simp
-  | lam n t b bi iht ihb | forallE n t b bi iht ihb =>
-    cases a' <;> simp only [Expr.enc] at h <;> peel
-    simp only [iff_of iht, iff_of ihb, enc_append_eq] at h
-    obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h; simp
-  | letE n t v b nd iht ihv ihb =>
-    cases a' <;> simp only [Expr.enc] at h <;> peel
-    simp only [iff_of iht, iff_of ihv, iff_of ihb, enc_append_eq] at h
-    obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h; simp
-  | proj s i e ih =>
-    cases a' <;> simp only [Expr.enc] at h <;> peel
-    simp only [iff_of ih] at h
-    obtain ⟨rfl, rfl, rfl, rfl⟩ := h; simp
-
-instance : Codec Expr := ⟨Expr.enc, Expr.unamb⟩
+/-- An expression, as the kernel sees it: `Node` lists its forms. -/
+abbrev Expr := Term Name Level Literal
 
 /-! ## Declarations -/
 
@@ -329,7 +276,7 @@ def Decl.levels : Decl → List Name
 
 def Decl.type : Decl → Expr
   | .axiom c _ | .defn c _ _ _ _ | .thm c _ _ | .opaque c _ _ _ | .stmt _ c => c.type
-  | _ => .sort .zero
+  | _ => ⟨.sort .zero⟩
 
 def Decl.isStmt : Decl → Bool
   | .stmt .. => true
@@ -365,25 +312,23 @@ def natName : Name := .str .anonymous "Nat"
 def stringName : Name := .str .anonymous "String"
 def eqName : Name := .str .anonymous "Eq"
 
+def Literal.type : Literal → Name
+  | .natVal _ => natName
+  | .strVal _ => stringName
+
 /-- The names an expression mentions: constants, the structures of projections, and the
-types of literals. -/
-def Expr.refs : Expr → List Name
-  | .bvar _ | .sort _ => []
-  | .const n _ => [n]
-  | .app f a => f.refs ++ a.refs
-  | .lam _ t b _ | .forallE _ t b _ => t.refs ++ b.refs
-  | .letE _ t v b _ => t.refs ++ v.refs ++ b.refs
-  | .lit (.natVal _) => [natName]
-  | .lit (.strVal _) => [stringName]
-  | .proj s _ e => s :: e.refs
+types of literals (`Term.refs`). -/
+def Expr.refs (e : Expr) : List Name := Term.refs Literal.type e
+
+@[simp] theorem Expr.refs_sort (l : Level) : Expr.refs ⟨.sort l⟩ = [] := by simp [Expr.refs, Term.refs]
 
 /-- `refs(d)`: in its type, value and proof (not `all`); a block's types and constructor
 types, without the block's own names; `Quot`'s, `Eq`. -/
 def Decl.refs : Decl → List Name
-  | .axiom c _ | .stmt _ c => c.type.refs
-  | .defn c v _ _ _ | .thm c v _ | .opaque c v _ _ => c.type.refs ++ v.refs
+  | .axiom c _ | .stmt _ c => Expr.refs c.type
+  | .defn c v _ _ _ | .thm c v _ | .opaque c v _ _ => Expr.refs c.type ++ Expr.refs v
   | .quot => [eqName]
-  | d@(.induct _ _ ts _) => (ts.flatMap fun t ↦ t.type.refs ++ t.ctors.flatMap (·.type.refs)).filter
+  | d@(.induct _ _ ts _) => (ts.flatMap fun t ↦ Expr.refs t.type ++ t.ctors.flatMap (Expr.refs ·.type)).filter
       (· ∉ d.names)
 
 /-- `body(d)`: a value or proof; a block's types and constructor types. -/
@@ -486,14 +431,14 @@ instance : DeclForm Name Expr Decl where
       simp only [Decl.refs, List.mem_filter, decide_not, Bool.not_eq_eq_eq_not, Bool.not_true,
         decide_eq_false_iff_not]
       refine ⟨?_, hnot⟩
-      simp only [Decl.type, Decl.body, List.flatMap_cons, Expr.refs, List.nil_append,
+      simp only [Decl.type, Decl.body, List.flatMap_cons, Expr.refs_sort, List.nil_append,
         List.mem_flatMap, List.mem_cons, List.mem_map] at hn ⊢
       obtain ⟨e, ⟨t, ht, he⟩, hne⟩ := hn
       refine ⟨t, ht, ?_⟩
       rcases he with rfl | ⟨c, hc, rfl⟩
       · exact List.mem_append_left _ hne
       · exact List.mem_append_right _ (List.mem_flatMap.2 ⟨c, hc, hne⟩)
-    | _ => simp_all [Decl.refs, Decl.type, Decl.body, Expr.refs]
+    | _ => simp_all [Decl.refs, Decl.type, Decl.body]
   assumed_stmt d h := by cases d <;> simp_all [Decl.isStmt, Decl.assumed]
   assumed_kind d h := by cases d <;> simp_all [Decl.isStmt, Decl.assumed, Decl.kind]
   safe_header d := by
@@ -516,11 +461,15 @@ example (sha : Bytes → Digest) (l l' : Leaf Name Decl) (h : leafHash sha l = l
 
 example : enc natName = [0x01, 0x00, 0x03, 0x4e, 0x61, 0x74] := by decide +kernel
 
--- `axiom Nat : Type`: tag 0, then `ConstVal` (name, no universe parameters,
--- `Sort (succ zero)`), then `isUnsafe = false`.
-example : enc (Decl.axiom ⟨natName, [], .sort (.succ .zero)⟩ false) =
-    [0x00, 0x01, 0x00, 0x03, 0x4e, 0x61, 0x74, 0x00, 0x01, 0x01, 0x00, 0x00] := by
-  decide +kernel
+-- `axiom Nat : Type`: tag 0, then `ConstVal` (name, no universe parameters, and the table
+-- of `Sort (succ zero)`: one node), then `isUnsafe = false`.
+example : enc (Decl.axiom ⟨natName, [], ⟨.sort (.succ .zero)⟩⟩ false) =
+    [0x00, 0x01, 0x00, 0x03, 0x4e, 0x61, 0x74, 0x00, 0x01, 0x01, 0x01, 0x00, 0x00] := by
+  have : table (⟨.sort (.succ .zero)⟩ : Expr) = [.sort (.succ .zero)] :=
+    table_eq_iff.2 (by decide +kernel)
+  show 0 :: (enc natName ++ enc ([] : List Name) ++
+    enc (table (⟨.sort (.succ .zero)⟩ : Expr)) ++ enc false) = _
+  rw [this]; decide +kernel
 
 -- The literal `300`: tag 0, then its two digits in base 256.
 example : enc (Literal.natVal 300) = [0x00, 0x02, 0x2c, 0x01] := by

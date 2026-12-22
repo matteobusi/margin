@@ -7,7 +7,10 @@ formats:
 * **`DeclForm Name Expr Decl`**: what a declaration is called, defines and mentions, its
   statement form and its entry. The definitions are those of the model's
   `Formats/Draft/CE.lean`, on the Rust types;
-* `Codec`: their bytes, in the same order. A text is the bytes of its UTF-8 form.
+* `Codec`: their bytes, in the same order. A text is the bytes of its UTF-8 form;
+* **a term is its table** (`table`): the nodes that the code holds, never written out. The
+  code accepts a declaration only if its tables are valid (`Real/Tables.lean`), so that a
+  term has one table.
 
 `core/src/encode.rs` and `core/src/ce.rs` compute these: `Proofs/Encode.lean` and
 `Proofs/Syntax.lean`.
@@ -16,6 +19,7 @@ module
 
 public import MarginCore.Extracted
 public import MarginModel.Concrete.Formats.Journal
+public import MarginModel.Concrete.Formats.Draft.Table
 
 @[expose] public section
 
@@ -126,46 +130,37 @@ instance : Codec Level where
       obtain ⟨rfl, rfl, rfl⟩ := h; simp
     | Param n => cases a' <;> simp only [levelEnc] at h <;> peel; simp_all
 
-instance : Codec BinderInfo where
-  enc | .Default => [0] | .Implicit => [1] | .StrictImplicit => [2] | .InstImplicit => [3]
-  unamb {a a' r r'} h := by cases a <;> cases a' <;> simp_all
-
 instance : Codec Literal where
   enc | .Nat n => 0 :: enc n | .Str s => 1 :: enc s
   unamb {a a' r r'} h := by cases a <;> cases a' <;> peel <;> simp_all
 
-def exprEnc : Expr → Bytes
-  | .BVar i => 0 :: enc i
-  | .Sort l => 1 :: enc l
-  | .Const n us => 2 :: (enc n ++ enc us)
-  | .App f a => 3 :: (exprEnc f ++ exprEnc a)
-  | .Lam n t b bi => 4 :: (enc n ++ exprEnc t ++ exprEnc b ++ enc bi)
-  | .Forall n t b bi => 5 :: (enc n ++ exprEnc t ++ exprEnc b ++ enc bi)
-  | .Let n t v b nd => 6 :: (enc n ++ exprEnc t ++ exprEnc v ++ exprEnc b ++ enc nd)
-  | .Lit l => 7 :: enc l
-  | .Proj s i e => 8 :: (enc s ++ enc i ++ exprEnc e)
+/-- A node, as one of `Formats/Draft/Table.lean`. -/
+def nodeOf : Node → Draft.Node Name Level Literal ℕ
+  | .BVar i => .bvar i.val
+  | .Sort l => .sort l
+  | .Const n us => .const n us.val
+  | .App a b => .app a.val b.val
+  | .Lam a b => .lam a.val b.val
+  | .Forall a b => .forallE a.val b.val
+  | .Let a b c nd => .letE a.val b.val c.val nd
+  | .Lit l => .lit l
+  | .Proj s i a => .proj s i.val a.val
 
-instance : Codec Expr where
-  enc := exprEnc
-  unamb {a a' r r'} h := by
-    induction a generalizing a' r r' with
-    | BVar | «Sort» | Const | Lit => cases a' <;> simp only [exprEnc] at h <;> peel; simp_all
-    | App f x ihf ihx =>
-      cases a' <;> simp only [exprEnc] at h <;> peel
-      simp only [iff_of ihf, iff_of ihx] at h
-      obtain ⟨rfl, rfl, rfl⟩ := h; simp
-    | Lam n t b bi iht ihb | Forall n t b bi iht ihb =>
-      cases a' <;> simp only [exprEnc] at h <;> peel
-      simp only [iff_of iht, iff_of ihb, enc_append_eq] at h
-      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h; simp
-    | Let n t v b nd iht ihv ihb =>
-      cases a' <;> simp only [exprEnc] at h <;> peel
-      simp only [iff_of iht, iff_of ihv, iff_of ihb, enc_append_eq] at h
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h; simp
-    | Proj s i e ih =>
-      cases a' <;> simp only [exprEnc] at h <;> peel
-      simp only [iff_of ih] at h
-      obtain ⟨rfl, rfl, rfl, rfl⟩ := h; simp
+theorem nodeOf_inj : Function.Injective nodeOf := by
+  have u32 {a b : Std.U32} : a.val = b.val ↔ a = b := ⟨fun h ↦ by scalar_tac, fun h ↦ h ▸ rfl⟩
+  have u64 {a b : Std.U64} : a.val = b.val ↔ a = b := ⟨fun h ↦ by scalar_tac, fun h ↦ h ▸ rfl⟩
+  intro a b h
+  cases a <;> cases b <;> simp_all [nodeOf, vec_val_inj.eq_iff]
+
+/-- The table of a term. -/
+def table (e : Expr) : Draft.Table Name Level Literal := e.nodes.val.map nodeOf
+
+theorem table_inj : Function.Injective table := by
+  rintro ⟨a⟩ ⟨b⟩ h
+  exact congrArg _ (vec_val_inj (List.map_injective_iff.2 nodeOf_inj h))
+
+instance : Codec Node := codecOf nodeOf nodeOf_inj
+instance : Codec Expr := codecOf table table_inj
 
 instance : Codec ConstVal where
   enc c := enc c.name ++ enc c.lparams ++ enc c.ty
@@ -270,9 +265,10 @@ def levels : Decl → List Name
   | .Quot => []
   | .Induct ls _ _ _ => ls.val
 
+/-- (A block and `Quot` have none: the empty table.) -/
 def type : Decl → Expr
   | .Axiom c _ | .Defn c _ _ _ _ | .Thm c _ _ | .Opaque c _ _ _ | .Stmt _ c => c.ty
-  | _ => .Sort .Zero
+  | _ => ⟨.new _⟩
 
 def isStmt : Decl → Bool
   | .Stmt .. => true
@@ -303,16 +299,18 @@ def names : Decl → List Name
 /-- `key(d)`. -/
 def key (d : Decl) : Name := (names d).headD .Anonymous
 
-/-- The names an expression mentions. -/
-def exprRefs : Expr → List Name
-  | .BVar _ | .Sort _ => []
-  | .Const n _ => [n]
-  | .App f a => exprRefs f ++ exprRefs a
-  | .Lam _ t b _ | .Forall _ t b _ => exprRefs t ++ exprRefs b
-  | .Let _ t v b _ => exprRefs t ++ exprRefs v ++ exprRefs b
-  | .Lit (.Nat _) => [top "Nat"]
-  | .Lit (.Str _) => [top "String"]
-  | .Proj s _ e => s :: exprRefs e
+def litType : Literal → Name
+  | .Nat _ => top "Nat"
+  | .Str _ => top "String"
+
+/-- The names in the nodes of a term. For a valid table, those that the term mentions
+(`mem_exprRefs`). -/
+def exprRefs (e : Expr) : List Name := (table e).flatMap (Draft.Node.refs litType)
+
+theorem mem_exprRefs {e : Expr} (h : (table e).Valid) {n : Name} :
+    n ∈ exprRefs e ↔ n ∈ (table e).expand.refs litType := Draft.Table.mem_refs h
+
+theorem exprRefs_none : exprRefs ⟨.new _⟩ = [] := by simp [exprRefs, table]
 
 open Classical in
 /-- `refs(d)`. -/
@@ -410,14 +408,14 @@ noncomputable instance : DeclForm Name Expr Decl where
     | Induct ls k ts u =>
       simp only [CE.refs, List.mem_filter, decide_eq_true_eq]
       refine ⟨?_, hnot⟩
-      simp only [CE.type, CE.body, List.flatMap_cons, CE.exprRefs, List.nil_append,
+      simp only [CE.type, CE.body, List.flatMap_cons, CE.exprRefs_none, List.nil_append,
         List.mem_flatMap, List.mem_cons, List.mem_map, List.mem_append] at hn ⊢
       obtain ⟨e, ⟨t, ht, he⟩, hne⟩ := hn
       refine ⟨t, ht, ?_⟩
       rcases he with rfl | ⟨c, hc, rfl⟩
       · exact .inl hne
       · exact .inr ⟨c, hc, hne⟩
-    | _ => simp_all [CE.refs, CE.type, CE.body, CE.exprRefs]
+    | _ => simp_all [CE.refs, CE.type, CE.body, CE.exprRefs_none]
   assumed_stmt d h := by cases d <;> simp_all [CE.isStmt, CE.assumed]
   assumed_kind d h := by cases d <;> simp_all [CE.isStmt, CE.assumed, CE.kind]
   names_key d := by

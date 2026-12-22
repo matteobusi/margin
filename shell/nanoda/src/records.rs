@@ -1,6 +1,7 @@
 //! Declarations in CE as nanoda's export records. nanoda wants each name, level and expression
-//! once, before its first use; so equal ones are given one number.
-use margin_core::ce::{self, name_eq, BinderInfo, ConstVal, Decl, Expr, Hints, IndType, Level, Literal, Name};
+//! once, before its first use; so equal ones are given one number. A term stays a table: each
+//! node becomes one record.
+use margin_core::ce::{self, name_eq, ConstVal, Decl, Expr, Hints, IndType, Level, Literal, Name, Node};
 use nanoda_lib::env::ReducibilityHint;
 use nanoda_lib::expr::BinderStyle;
 use nanoda_lib::parser::{
@@ -55,16 +56,16 @@ pub struct RuleHint {
     pub rhs: Expr,
 }
 
-/// An expression, with numbers for its parts.
+/// A node, with nanoda's numbers for its parts.
 #[derive(PartialEq, Eq, Hash, Clone)]
-enum Node<'a> {
+enum ExprNode<'a> {
     BVar(u16),
     Sort(u32),
     Const(u32, Vec<u32>),
     App(u32, u32),
-    Lam(u32, u32, u32, BinderStyle),
-    Pi(u32, u32, u32, BinderStyle),
-    Let(u32, u32, u32, u32, bool),
+    Lam(u32, u32),
+    Pi(u32, u32),
+    Let(u32, u32, u32, bool),
     Nat(&'a [u8]),
     Str(&'a str),
     Proj(u32, usize, u32),
@@ -91,7 +92,7 @@ pub struct Records<'a> {
     names: HashMap<(u32, Last<'a>), u32>,
     /// Numbers from 1: 0 is level zero.
     levels: HashMap<LevelNode, u32>,
-    exprs: HashMap<Node<'a>, u32>,
+    exprs: HashMap<ExprNode<'a>, u32>,
     hints: std::slice::Iter<'a, Hint>,
 }
 
@@ -103,14 +104,9 @@ fn small<T: TryFrom<u64>>(n: u64) -> Result<T, String> {
     T::try_from(n).map_err(|_| format!("{n} is too large for nanoda"))
 }
 
-fn style(b: &BinderInfo) -> BinderStyle {
-    match b {
-        BinderInfo::Default => BinderStyle::Default,
-        BinderInfo::Implicit => BinderStyle::Implicit,
-        BinderInfo::StrictImplicit => BinderStyle::StrictImplicit,
-        BinderInfo::InstImplicit => BinderStyle::InstanceImplicit,
-    }
-}
+/// CE has no names of bound variables and no binder kinds, and nanoda's checks read neither:
+/// every bound variable gets the anonymous name (number 0) and the default kind.
+const BINDER: (u32, BinderStyle) = (0, BinderStyle::Default);
 
 impl<'a> Records<'a> {
     pub fn new(hints: &'a [Hint]) -> Self {
@@ -193,48 +189,55 @@ impl<'a> Records<'a> {
         Ok(names)
     }
 
+    /// The number of the term with table `e`: that of its last node. (That `e` is the only
+    /// table of its term is `run`'s to check, not needed here.)
     fn expr(&mut self, e: &'a Expr) -> Result<u32, String> {
-        let node = match e {
-            Expr::BVar(i) => Node::BVar(small(*i)?),
-            Expr::Sort(l) => Node::Sort(self.level(l)?),
-            Expr::Const(n, us) => {
+        // The numbers of the nodes so far.
+        let mut done = Vec::with_capacity(e.nodes.len());
+        for n in &e.nodes {
+            done.push(self.node(n, &done)?);
+        }
+        done.pop().ok_or("a term without nodes".into())
+    }
+
+    fn node(&mut self, n: &'a Node, done: &[u32]) -> Result<u32, String> {
+        let child = |c: &u32| done.get(*c as usize).copied().ok_or("a child that is not an earlier node");
+        let node = match n {
+            Node::BVar(i) => ExprNode::BVar(small(*i)?),
+            Node::Sort(l) => ExprNode::Sort(self.level(l)?),
+            Node::Const(n, us) => {
                 let n = self.name(n)?;
-                Node::Const(n, us.iter().map(|u| self.level(u)).collect::<Result<_, _>>()?)
+                ExprNode::Const(n, us.iter().map(|u| self.level(u)).collect::<Result<_, _>>()?)
             }
-            Expr::App(f, a) => Node::App(self.expr(f)?, self.expr(a)?),
-            Expr::Lam(n, t, b, i) => Node::Lam(self.name(n)?, self.expr(t)?, self.expr(b)?, style(i)),
-            Expr::Forall(n, t, b, i) => Node::Pi(self.name(n)?, self.expr(t)?, self.expr(b)?, style(i)),
-            Expr::Let(n, t, v, b, have) => {
-                Node::Let(self.name(n)?, self.expr(t)?, self.expr(v)?, self.expr(b)?, *have)
-            }
-            Expr::Lit(Literal::Nat(digits)) => {
+            Node::App(f, a) => ExprNode::App(child(f)?, child(a)?),
+            Node::Lam(t, b) => ExprNode::Lam(child(t)?, child(b)?),
+            Node::Forall(t, b) => ExprNode::Pi(child(t)?, child(b)?),
+            Node::Let(t, v, b, have) => ExprNode::Let(child(t)?, child(v)?, child(b)?, *have),
+            Node::Lit(Literal::Nat(digits)) => {
                 if digits.last() == Some(&0) {
                     return Err("a number with a zero as its last digit".into());
                 }
-                Node::Nat(digits)
+                ExprNode::Nat(digits)
             }
-            Expr::Lit(Literal::Str(s)) => Node::Str(text(s)?),
-            Expr::Proj(s, i, x) => Node::Proj(self.name(s)?, small(*i)?, self.expr(x)?),
+            Node::Lit(Literal::Str(s)) => ExprNode::Str(text(s)?),
+            Node::Proj(s, i, x) => ExprNode::Proj(self.name(s)?, small(*i)?, child(x)?),
         };
         if let Some(i) = self.exprs.get(&node) {
             return Ok(*i);
         }
         let i = small(self.exprs.len() as u64)?;
+        let (binder_name, binder_info) = BINDER;
         let val = match node.clone() {
-            Node::BVar(i) => V::ExprBVar(i),
-            Node::Sort(l) => V::ExprSort(l),
-            Node::Const(name, levels) => V::ExprConst { name, levels },
-            Node::App(fun, arg) => V::ExprApp { fun, arg },
-            Node::Lam(binder_name, binder_type, body, binder_info) => {
-                V::ExprLambda { binder_name, binder_type, body, binder_info }
-            }
-            Node::Pi(binder_name, binder_type, body, binder_info) => {
-                V::ExprPi { binder_name, binder_type, body, binder_info }
-            }
-            Node::Let(name, ty, value, body, nondep) => V::ExprLet { name, ty, value, body, nondep },
-            Node::Nat(digits) => V::NatLit(BigUint::from_bytes_le(digits)),
-            Node::Str(s) => V::StrLit(Cow::Borrowed(s)),
-            Node::Proj(type_name, idx, structure) => V::ExprProj { type_name, idx, structure },
+            ExprNode::BVar(i) => V::ExprBVar(i),
+            ExprNode::Sort(l) => V::ExprSort(l),
+            ExprNode::Const(name, levels) => V::ExprConst { name, levels },
+            ExprNode::App(fun, arg) => V::ExprApp { fun, arg },
+            ExprNode::Lam(binder_type, body) => V::ExprLambda { binder_name, binder_type, body, binder_info },
+            ExprNode::Pi(binder_type, body) => V::ExprPi { binder_name, binder_type, body, binder_info },
+            ExprNode::Let(ty, value, body, nondep) => V::ExprLet { name: binder_name, ty, value, body, nondep },
+            ExprNode::Nat(digits) => V::NatLit(BigUint::from_bytes_le(digits)),
+            ExprNode::Str(s) => V::StrLit(Cow::Borrowed(s)),
+            ExprNode::Proj(type_name, idx, structure) => V::ExprProj { type_name, idx, structure },
         };
         self.exprs.insert(node, i);
         self.push(val, Some(BackRef::Ie(i)));

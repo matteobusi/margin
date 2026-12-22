@@ -1,9 +1,10 @@
 //! Lean's names and declarations (`docs/protocol.md`, "CE"), and what the core asks of them.
 //!
 //! This is the Rust form of `model/MarginModel/Concrete/Formats/Draft/CE.lean`: the same
-//! types, in the same order. Text is the bytes of its UTF-8 form; the natural number of a
-//! literal is its digits in base 256, low first. A kernel's adapter refuses text that is not
-//! UTF-8 and numbers with a zero as the last digit.
+//! types, in the same order, with each term as its table (`Draft/Table.lean`). Text is the
+//! bytes of its UTF-8 form; the natural number of a literal is its digits in base 256, low
+//! first. A kernel's adapter refuses text that is not UTF-8 and numbers with a zero as the
+//! last digit.
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
@@ -24,31 +25,32 @@ pub enum Level {
 }
 
 #[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
-pub enum BinderInfo {
-    Default,
-    Implicit,
-    StrictImplicit,
-    InstImplicit,
-}
-
-#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub enum Literal {
     Nat(Vec<u8>),
     Str(Vec<u8>),
 }
 
+/// A node of a term. A `u32` is a child: the place of an earlier node in the table.
 #[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
-pub enum Expr {
+pub enum Node {
     BVar(u64),
     Sort(Level),
     Const(Name, Vec<Level>),
-    App(Box<Expr>, Box<Expr>),
-    Lam(Name, Box<Expr>, Box<Expr>, BinderInfo),
-    Forall(Name, Box<Expr>, Box<Expr>, BinderInfo),
-    /// Name, type, value, body, and whether it is a `have`.
-    Let(Name, Box<Expr>, Box<Expr>, Box<Expr>, bool),
+    App(u32, u32),
+    /// Type and body. (The names of bound variables and binder kinds are left out.)
+    Lam(u32, u32),
+    Forall(u32, u32),
+    /// Type, value, body, and whether it is a `have`.
+    Let(u32, u32, u32, bool),
     Lit(Literal),
-    Proj(Name, u64, Box<Expr>),
+    Proj(Name, u64, u32),
+}
+
+/// A term, as its table: each distinct subterm once, the term itself last. Only one table of
+/// a term is accepted: see `table.rs`.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
+pub struct Expr {
+    pub nodes: Vec<Node>,
 }
 
 /// What every constant has.
@@ -123,6 +125,21 @@ pub fn bytes_eq(a: &[u8], b: &[u8]) -> bool {
         i += 1;
     }
     true
+}
+
+/// Whether `a` comes before `b`: byte by byte, a proper prefix first.
+pub fn bytes_lt(a: &[u8], b: &[u8]) -> bool {
+    let mut i = 0;
+    while i < a.len() && i < b.len() {
+        if a[i] < b[i] {
+            return true;
+        }
+        if a[i] > b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    a.len() < b.len()
 }
 
 pub fn copy_bytes(a: &[u8]) -> Vec<u8> {
@@ -252,36 +269,23 @@ fn add_name(n: &Name, out: &mut Vec<Name>) {
     }
 }
 
-/// Add the names that `e` mentions: its constants, the structures of its projections, and
-/// the types of its literals.
+/// Add the names in a node: a constant, the structure of a projection, the type of a literal.
+fn add_node_refs(n: &Node, out: &mut Vec<Name>) {
+    match n {
+        Node::Const(n, _) => add_name(n, out),
+        Node::Lit(Literal::Nat(_)) => add_name(&top(b"Nat"), out),
+        Node::Lit(Literal::Str(_)) => add_name(&top(b"String"), out),
+        Node::Proj(s, _, _) => add_name(s, out),
+        _ => {}
+    }
+}
+
+/// Add the names that `e` mentions: those in its nodes.
 pub fn add_refs(e: &Expr, out: &mut Vec<Name>) {
-    match e {
-        Expr::BVar(_) => {}
-        Expr::Sort(_) => {}
-        Expr::Const(n, _) => add_name(n, out),
-        Expr::App(f, a) => {
-            add_refs(f, out);
-            add_refs(a, out);
-        }
-        Expr::Lam(_, t, b, _) => {
-            add_refs(t, out);
-            add_refs(b, out);
-        }
-        Expr::Forall(_, t, b, _) => {
-            add_refs(t, out);
-            add_refs(b, out);
-        }
-        Expr::Let(_, t, v, b, _) => {
-            add_refs(t, out);
-            add_refs(v, out);
-            add_refs(b, out);
-        }
-        Expr::Lit(Literal::Nat(_)) => add_name(&top(b"Nat"), out),
-        Expr::Lit(Literal::Str(_)) => add_name(&top(b"String"), out),
-        Expr::Proj(s, _, x) => {
-            add_name(s, out);
-            add_refs(x, out);
-        }
+    let mut i = 0;
+    while i < e.nodes.len() {
+        add_node_refs(&e.nodes[i], out);
+        i += 1;
     }
 }
 

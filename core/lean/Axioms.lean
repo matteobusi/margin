@@ -22,3 +22,6 @@ open MarginCore
 #print axioms real_zero_knowledge
 #print axioms real_hiding
 #print axioms real_composition
+#print axioms table_unique
+#print axioms run_tables
+#print axioms CE.mem_exprRefs

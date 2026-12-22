@@ -28,6 +28,9 @@ The byte formats of `docs/protocol.md`, as Lean definitions: the specification t
   parses; what an owner gives a citer (`Citation`); what the verifier gets to mark names
   (`EnvNames`).
 * `Formats/Vectors.lean`: exact bytes for small values.
+* `Formats/Draft/Table.lean`, **not normative**: a term as a table, each distinct subterm
+  once. A term has exactly one valid table (`tableEquiv`), and a reader checks that it got
+  that one by comparing each node with the one before (`check_iff`).
 * `Formats/Draft/CE.lean`, **not normative**: a CE for Lean's names, levels, expressions
   and declarations that satisfies the requirements. The real CE is fixed with
   `margin-core`, in the Aeneas phase.
