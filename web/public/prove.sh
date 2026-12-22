@@ -145,6 +145,9 @@ done
 [ ${#POS[@]} -ge 2 ] || { printf 'usage: bash prove.sh [options] <Module> <theorem>...\n\n' >&2; usage 2; }
 MODULE="${POS[0]}"; THEOREMS=("${POS[@]:1}")
 
+warn "known flaw in $MARGIN_VERSION and earlier: a dishonest prover can make a receipt show a false
+    statement as proved. Do not rely on receipts. See https://github.com/matteobusi/margin#readme"
+
 # ---- 1. project --------------------------------------------------------------------
 step "Checking your project"
 [ -f lean-toolchain ] || die "no lean-toolchain here. Run this script in the root of your Lake project."
