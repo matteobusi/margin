@@ -34,7 +34,11 @@ declines as the line it stands for. The one difference is that the records route
 `meta` line, and so no export-format version check. Margin builds the records from its
 own canonical form, so there is no export file whose version could be checked.
 
-The adapter (`crates/kernel-nanoda/src/records.rs`) builds the records. It is correct if
+The adapter of the current code is `shell/nanoda/src/records.rs`. It builds the records from
+`margin-core`'s declarations; it has no such comparison with a JSON writer, and is to be read
+(`shell/README.md`).
+
+The adapter of the legacy code (`crates/kernel-nanoda/src/records.rs`) builds the records too. It is correct if
 every record equals nanoda's serde parse of the JSON line that Margin's writer produces for
 it. `records::check_equivalent` checks exactly that, record by record. It runs:
 

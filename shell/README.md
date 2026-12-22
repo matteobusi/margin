@@ -22,15 +22,16 @@ Four conditions go with the table:
 - **An owner's key signs only Margin's approvals.** `OutsideSays.signed` says that each message
   that `signed` accepts is one. So make a new key for Margin, and use it for nothing else.
 - **A7 must hold for any hints.** The prover gives nanoda hints (`Hint`), which go around the
-  core. A kernel is sound only if no hint can make it accept a wrong declaration.
+  core. A kernel is sound only if no hint can make it accept a wrong declaration. (In Lean,
+  `kernel_accepts` is a function of the declarations: read it as "some hints make nanoda accept".)
 
 - **The configuration file is trusted.** It holds the list key and the kernels that a reader
   requires. A reader must not take it from the prover. The policy in the signed lists is not used.
 - **The clock is right.** The verifier compares the lists' expiry with the computer's time.
 
 The guest runs on a stack from the heap, with a guard zone below it. `zkvm/check-frames.py ELF`
-checks that no stack frame of the built guest is as large as the zone: run it on each guest that
-is released.
+checks that the two largest stack frames of the built guest are together smaller than the zone: run
+it on each guest that is released.
 
 Also trusted: `verifier/src/show.rs` (what a reader sees), the Rust compiler, RISC Zero.
 
@@ -53,7 +54,8 @@ which its checks do not read, and a reader sees `x0`, `x1`, …
 
 - CE is a draft, and so are the `postcard` files. No receipt made now stays valid.
 - The verifier shows every term whole. One that is long because it repeats its parts is shown with
-  the parts written once, under names.
+  the parts written once, under names. It does not show what changes no meaning: the reducibility
+  hint of a definition, and whether a `let` is a `have`.
 - One kernel, nanoda. `--recheck` and the pins' build are not here.
 - The environment is opened with theorems as statements. A proof that unfolds a theorem
   of the environment is refused by nanoda.

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Every stack frame of the guest is smaller than its guard zone (`guest/src/main.rs`), so
-an overflow cannot jump over the zone. Usage: check-frames.py GUEST_ELF"""
+"""The two largest stack frames of the guest are together smaller than its guard zone
+(`guest/src/main.rs`), so an overflow cannot jump over the zone: a function that calls saves its
+return address at the top of its frame, and only the last one, which calls nothing, may not. Usage: check-frames.py GUEST_ELF"""
 import glob, os, re, subprocess, sys
 
 main = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "guest/src/main.rs")).read()
@@ -41,4 +42,6 @@ large = sorted(((n, f) for f, n in frames.items()), reverse=True)
 print(f"guard zone: {zone} bytes; the largest of {len(large)} functions:")
 for n, f in large[:3]:
     print(f"  {n:6} {f[:90]}")
-sys.exit("a frame is not smaller than the zone" if not large or large[0][0] >= zone else 0)
+two = sum(n for n, _ in large[:2])
+print(f"  {two:6} the two largest together")
+sys.exit("two frames are not smaller than the zone" if not large or two >= zone else 0)

@@ -90,9 +90,9 @@ fn declarations() {
     use Node::BVar;
     let all = |ty: &dyn Fn() -> Expr, v: &dyn Fn() -> Expr| {
         [
-            Decl::Defn(c(ty()), v(), Hints::Abbrev, Safety::Safe, vec![]),
-            Decl::Thm(c(ty()), v(), vec![]),
-            Decl::Opaque(c(ty()), v(), false, vec![]),
+            Decl::Defn(c(ty()), v(), Hints::Abbrev, Safety::Safe),
+            Decl::Thm(c(ty()), v()),
+            Decl::Opaque(c(ty()), v(), false),
             ind(ty(), v()),
         ]
     };

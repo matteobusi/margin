@@ -155,9 +155,9 @@ pub fn decl_ok(d: &Decl) -> bool {
     match d {
         Decl::Axiom(c, _) => expr_ok(&c.ty),
         Decl::Stmt(_, c) => expr_ok(&c.ty),
-        Decl::Defn(c, v, _, _, _) => expr_ok(&c.ty) && expr_ok(v),
-        Decl::Thm(c, v, _) => expr_ok(&c.ty) && expr_ok(v),
-        Decl::Opaque(c, v, _, _) => expr_ok(&c.ty) && expr_ok(v),
+        Decl::Defn(c, v, _, _) => expr_ok(&c.ty) && expr_ok(v),
+        Decl::Thm(c, v) => expr_ok(&c.ty) && expr_ok(v),
+        Decl::Opaque(c, v, _) => expr_ok(&c.ty) && expr_ok(v),
         Decl::Quot => true,
         Decl::Induct(_, _, types, _) => types_ok(types),
     }

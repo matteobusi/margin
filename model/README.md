@@ -190,7 +190,7 @@ verifier's configuration); `shown_true` takes the assumptions bundled
 |---|---|---|---|
 | `Execution` | what principals can do (A1, A2) | cryptography, the roles | no |
 | `Refinement.KeysHide` (A3, only for P7) | someone without the keys `sealKey m k`, `k ∈ ks`, learns only `blind m ks j` of a journal `j`, and a key shows neither the seed nor another key; for Margin, a root, the audit paths and places of other leaves, and their salts show nothing of a leaf whose salt one lacks | the hash, salts of 32 random bytes, fresh for each run | no |
-| A4, good images run the guest (`guest`, `image`) | Margin's image | for what the core checks, the proof of layer 4 (`../core`), if the code around it is correct (`MarginCore.Correct`); that code is not written yet | no |
+| A4, good images run the guest (`guest`, `image`) | Margin's image | for what the core checks, the proof of layer 4 (`../core`), if the code around it is correct (`../shell/README.md` lists what must be true of it) | no |
 | `Commitment` (A5), `HashLaws` (layer 3) | roots bind their leaves | SHA-256, with the domains of `Formats/` | no |
 | `TrustedLists` (A6) | Margin's list key and the lists it signs, from the verifier's `minSeq` on (older ones may be wrong); the verifier's pinned entries | Margin (key kept secret, correct lists), or the verifier's operator, who recomputed the pinned entries (`--recheck`); non-vacuous (`lists_satisfiable`) | no: it can only recompute entries, which is pinning |
 | `SoundPolicy` (A7) | which kernels are sound | the verifier's choice of policy | no: trust in kernels |

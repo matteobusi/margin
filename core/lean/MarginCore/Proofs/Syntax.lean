@@ -400,7 +400,7 @@ theorem refs_ok {d : ce.Decl} {l : alloc.vec.Vec ce.Name} (h : ce.refs d = ok l)
 theorem is_safe_ok {d : ce.Decl} {b : Bool} (h : ce.is_safe d = ok b) : b = CE.safe d := by
   unfold ce.is_safe at h
   cases d with
-  | Defn c v hs s all => cases s <;> simpa [CE.safe] using h.symm
+  | Defn c v hs s => cases s <;> simpa [CE.safe] using h.symm
   | _ => simpa [CE.safe] using h.symm
 
 theorem is_statement_ok {d : ce.Decl} (h : ce.is_statement d = ok true) : CE.isStmt d = true := by

@@ -56,8 +56,8 @@ pub fn name(text: &str) -> Name {
 fn header(d: &Decl) -> Decl {
     match d {
         Decl::Thm(c, ..) => Decl::Stmt(StmtKind::Thm, c.clone()),
-        Decl::Defn(c, _, _, ce::Safety::Safe, _) => Decl::Stmt(StmtKind::Defn, c.clone()),
-        Decl::Opaque(c, _, false, _) => Decl::Stmt(StmtKind::Opaque, c.clone()),
+        Decl::Defn(c, _, _, ce::Safety::Safe) => Decl::Stmt(StmtKind::Defn, c.clone()),
+        Decl::Opaque(c, _, false) => Decl::Stmt(StmtKind::Opaque, c.clone()),
         d => d.clone(),
     }
 }

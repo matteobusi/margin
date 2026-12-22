@@ -254,26 +254,23 @@ pub fn decl(d: &Decl, out: &mut Vec<u8>) {
             const_val(c, out);
             boolean(*u, out);
         }
-        Decl::Defn(c, v, h, s, all) => {
+        Decl::Defn(c, v, h, s) => {
             out.push(1);
             const_val(c, out);
             expr(v, out);
             hints(h, out);
             safety(s, out);
-            names(all, out);
         }
-        Decl::Thm(c, v, all) => {
+        Decl::Thm(c, v) => {
             out.push(2);
             const_val(c, out);
             expr(v, out);
-            names(all, out);
         }
-        Decl::Opaque(c, v, u, all) => {
+        Decl::Opaque(c, v, u) => {
             out.push(3);
             const_val(c, out);
             expr(v, out);
             boolean(*u, out);
-            names(all, out);
         }
         Decl::Quot => out.push(4),
         Decl::Induct(ls, n, types, u) => {
@@ -291,9 +288,9 @@ pub fn decl(d: &Decl, out: &mut Vec<u8>) {
 /// constant; `d` itself otherwise.
 pub fn header(d: &Decl, out: &mut Vec<u8>) {
     match d {
-        Decl::Thm(c, _, _) => statement(&StmtKind::Thm, c, out),
-        Decl::Defn(c, _, _, Safety::Safe, _) => statement(&StmtKind::Defn, c, out),
-        Decl::Opaque(c, _, false, _) => statement(&StmtKind::Opaque, c, out),
+        Decl::Thm(c, _) => statement(&StmtKind::Thm, c, out),
+        Decl::Defn(c, _, _, Safety::Safe) => statement(&StmtKind::Defn, c, out),
+        Decl::Opaque(c, _, false) => statement(&StmtKind::Opaque, c, out),
         _ => decl(d, out),
     }
 }
@@ -301,7 +298,7 @@ pub fn header(d: &Decl, out: &mut Vec<u8>) {
 /// `entry(d)`: the statement form of a theorem; `d` itself otherwise.
 pub fn entry(d: &Decl, out: &mut Vec<u8>) {
     match d {
-        Decl::Thm(c, _, _) => statement(&StmtKind::Thm, c, out),
+        Decl::Thm(c, _) => statement(&StmtKind::Thm, c, out),
         _ => decl(d, out),
     }
 }

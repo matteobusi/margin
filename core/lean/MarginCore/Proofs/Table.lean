@@ -378,7 +378,7 @@ namespace CE
 /-- The terms of a declaration. -/
 def terms : ce.Decl → List ce.Expr
   | .Axiom c _ | .Stmt _ c => [c.ty]
-  | .Defn c v _ _ _ | .Thm c v _ | .Opaque c v _ _ => [c.ty, v]
+  | .Defn c v _ _ | .Thm c v | .Opaque c v _ => [c.ty, v]
   | .Quot => []
   | d@(.Induct ..) => body d
 
@@ -422,7 +422,7 @@ theorem decl_ok_ok {d : ce.Decl} (h : table.decl_ok d = ok true) :
   unfold table.decl_ok at h
   cases d with
   | Axiom c u | Stmt k c => simpa [CE.terms] using expr_ok_ok h
-  | Defn _ _ _ _ _ | Thm _ _ _ | Opaque _ _ _ _ =>
+  | Defn _ _ _ _ | Thm _ _ | Opaque _ _ _ =>
     simpa [CE.terms] using ⟨expr_ok_ok (and_ok.1 h).1, expr_ok_ok (and_ok.1 h).2⟩
   | Quot => simp [CE.terms]
   | Induct ls n ts u =>

@@ -403,19 +403,18 @@ theorem decl_adds {d : ce.Decl} {o r : alloc.vec.Vec Std.U8} (h : encode.decl d 
     run at h
     obtain ⟨o1, h1, o2, h2, h3⟩ := h
     exact tag h1 ((const_adds h2).trans (bool_adds h3))
-  | Defn c v hs s all =>
-    run at h
-    obtain ⟨o1, h1, o2, h2, o3, h3, o4, h4, o5, h5, h6⟩ := h
-    exact tag h1 ((((const_adds h2).trans (expr_adds h3)).trans (hints_adds h4)).trans
-      (safety_adds h5) |>.trans (vec_names h6))
-  | Thm c v all =>
-    run at h
-    obtain ⟨o1, h1, o2, h2, o3, h3, h4⟩ := h
-    exact tag h1 (((const_adds h2).trans (expr_adds h3)).trans (vec_names h4))
-  | Opaque c v u all =>
+  | Defn c v hs s =>
     run at h
     obtain ⟨o1, h1, o2, h2, o3, h3, o4, h4, h5⟩ := h
-    exact tag h1 ((((const_adds h2).trans (expr_adds h3)).trans (bool_adds h4)).trans (vec_names h5))
+    exact tag h1 ((((const_adds h2).trans (expr_adds h3)).trans (hints_adds h4)).trans (safety_adds h5))
+  | Thm c v =>
+    run at h
+    obtain ⟨o1, h1, o2, h2, h3⟩ := h
+    exact tag h1 ((const_adds h2).trans (expr_adds h3))
+  | Opaque c v u =>
+    run at h
+    obtain ⟨o1, h1, o2, h2, o3, h3, h4⟩ := h
+    exact tag h1 (((const_adds h2).trans (expr_adds h3)).trans (bool_adds h4))
   | Quot => exact tag_only h
   | Induct ls n ts u =>
     run at h
@@ -427,22 +426,22 @@ theorem header_adds {d : ce.Decl} {o r : alloc.vec.Vec Std.U8} (h : encode.heade
     Adds (enc (DeclForm.header d)) o r := by
   unfold encode.header at h
   cases d with
-  | Thm c v all => exact statement_adds h
-  | Defn c v hs s all =>
+  | Thm c v => exact statement_adds h
+  | Defn c v hs s =>
     cases s
     · exact statement_adds h
     all_goals exact decl_adds h
-  | Opaque c v u all =>
+  | Opaque c v u =>
     cases u
     · exact statement_adds (by simpa using h)
-    · exact decl_adds (d := .Opaque c v true all) (by simpa using h)
+    · exact decl_adds (d := .Opaque c v true) (by simpa using h)
   | _ => exact decl_adds h
 
 theorem entry_adds {d : ce.Decl} {o r : alloc.vec.Vec Std.U8} (h : encode.entry d o = ok r) :
     Adds (enc (DeclForm.entry d)) o r := by
   unfold encode.entry at h
   cases d with
-  | Thm c v all => exact statement_adds h
+  | Thm c v => exact statement_adds h
   | _ => exact decl_adds h
 
 /-! ## Journals -/

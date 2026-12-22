@@ -13,9 +13,10 @@ risc0_zkvm::guest::entry!(main);
 const STACK_BYTES: usize = 256 << 20;
 
 /// The zkVM has no guard pages: an overflow of the stack would write to the memory below it.
-/// So the words below the stack hold a pattern, which must be there when the run ends. No
-/// frame of the guest may be larger than this zone; each frame that calls saves its return
-/// address, which is never the pattern. `check-frames.py` checks the frames.
+/// So the words below the stack hold a pattern, which must be there when the run ends. Each
+/// frame that calls saves its return address, which is never the pattern, at its top. So an
+/// overflow writes to the zone, if a frame and the frame of a function that calls nothing are
+/// together smaller than it. `check-frames.py` checks this for the two largest frames.
 const GUARD_BYTES: usize = 128 << 10;
 const GUARD_WORD: u32 = 0xA5C3_5A3C;
 

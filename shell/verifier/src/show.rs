@@ -2,7 +2,9 @@
 //! names"): every term in full, without notation, implicit arguments or coercions to guess.
 //!
 //! A name is the environment's unless a published leaf defines it: the interface is closed
-//! (`cone_closed`), so it can be nothing else. Published names have the mark `†`. A receipt
+//! (`cone_closed`), so it can be nothing else. **A published name has the mark `†` and a number of
+//! its own**: `Good†2`. Two names can look the same, or use letters that do; the numbers are
+//! those of two declarations. A receipt
 //! has no names of bound variables: they are `x0`, `x1`, … from the outside in, and a constant
 //! with such a name is in `«»`.
 //!
@@ -13,7 +15,7 @@
 use crate::Leaf;
 use margin_core::ce::{name_eq, Ctor, Decl, Expr, Level, Literal, Name, Node, StmtKind};
 use std::cell::Cell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A term of at most `FULL` nodes, written as a tree, is written in full.
 const FULL: u64 = 1000;
@@ -44,7 +46,7 @@ fn component(s: &[u8]) -> String {
 pub fn name(n: &Name) -> String {
     let join = |p: &Name, s: String| if let Name::Anonymous = p { s } else { format!("{}.{s}", name(p)) };
     match n {
-        Name::Anonymous => "«»".into(),
+        Name::Anonymous => "[anonymous]".into(),
         Name::Str(p, s) => join(p, component(s)),
         Name::Num(p, i) => join(p, i.to_string()),
     }
@@ -70,7 +72,8 @@ fn number(digits: &[u8]) -> String {
 }
 
 struct Printer<'a> {
-    leaves: &'a [Leaf],
+    /// The published declarations, in the order in which they are shown.
+    leaves: Vec<&'a Leaf>,
     /// How many parts have a name so far.
     parts: Cell<usize>,
 }
@@ -98,11 +101,22 @@ fn parts(nodes: &[Node], full: u64, next: &Cell<usize>) -> Vec<Option<Part>> {
     for c in nodes.iter().flat_map(children) {
         uses[c] += 1;
     }
-    // Of each node as a tree: its nodes, its height (0 for a part), the variables it mentions.
-    let (mut size, mut height, mut free) = (Vec::<u64>::new(), Vec::<u32>::new(), Vec::<BTreeSet<u64>>::new());
+    // Of each node as a tree: its nodes, and its height.
+    let (mut size, mut height) = (Vec::<u64>::new(), Vec::<u32>::new());
     for n in nodes {
         size.push(children(n).iter().fold(1, |s, c| s.saturating_add(size[*c])));
         height.push(children(n).iter().map(|c| height[*c] + 1).max().unwrap_or(0));
+    }
+    let all = size.last().is_none_or(|s| *s <= full) && height.last().is_none_or(|h| *h < HEIGHT);
+    if all {
+        return nodes.iter().map(|_| None).collect();
+    }
+    // The variables that a node mentions, until its last use; its height above named parts.
+    let mut free: Vec<BTreeSet<u64>> = Vec::new();
+    let mut left = uses.clone();
+    let mut above = vec![0u32; nodes.len()];
+    let mut out = Vec::new();
+    for (i, n) in nodes.iter().enumerate() {
         // The last child of a binder is below one more variable.
         let binds = matches!(n, Node::Lam(..) | Node::Forall(..) | Node::Let(..));
         let mut vars = BTreeSet::new();
@@ -111,21 +125,24 @@ fn parts(nodes: &[Node], full: u64, next: &Cell<usize>) -> Vec<Option<Part>> {
         }
         for (k, c) in children(n).iter().enumerate() {
             let under = u64::from(binds && k + 1 == children(n).len());
-            vars.extend(free[*c].iter().filter_map(|i| i.checked_sub(under)));
+            left[*c] -= 1;
+            if left[*c] == 0 && under == 0 {
+                vars.append(&mut free[*c]);
+            } else {
+                vars.extend(free[*c].iter().filter_map(|i| i.checked_sub(under)));
+            }
+            if left[*c] == 0 {
+                free[*c].clear();
+            }
         }
-        free.push(vars);
-    }
-    let all = size.last().is_none_or(|s| *s <= full) && height.last().is_none_or(|h| *h < HEIGHT);
-    let mut above = vec![0u32; nodes.len()];
-    let mut out = Vec::new();
-    for (i, n) in nodes.iter().enumerate() {
         above[i] = children(n).iter().map(|c| above[*c] + 1).max().unwrap_or(0);
         let repeated = uses[i] > 1 && size[i] >= SMALL;
-        out.push((!all && i + 1 < nodes.len() && (repeated || above[i] >= HEIGHT)).then(|| {
+        out.push((i + 1 < nodes.len() && (repeated || above[i] >= HEIGHT)).then(|| {
             above[i] = 0;
             next.set(next.get() + 1);
-            Part { number: next.get(), free: free[i].iter().rev().copied().collect() }
+            Part { number: next.get(), free: vars.iter().rev().copied().collect() }
         }));
+        free.push(vars);
     }
     out
 }
@@ -154,12 +171,13 @@ fn listed(l: Vec<String>) -> String {
 }
 
 impl Printer<'_> {
-    fn published(&self, n: &Name) -> bool {
-        self.leaves.iter().any(|x| x.names.iter().any(|m| name_eq(m, n)))
+    /// The number of a published name: its place among all of them, from 1.
+    fn number(&self, n: &Name) -> Option<usize> {
+        self.leaves.iter().flat_map(|x| &x.names).position(|m| name_eq(m, n)).map(|i| i + 1)
     }
 
     fn global(&self, n: &Name) -> String {
-        format!("{}{}", name(n), if self.published(n) { "†" } else { "" })
+        name(n) + &self.number(n).map_or(String::new(), |i| format!("†{i}"))
     }
 
     fn expr(&self, e: &Expr) -> String {
@@ -281,29 +299,26 @@ impl Printer<'_> {
 
     /// The published names that `x` reaches, through published definitions.
     fn reached(&self, x: &Leaf) -> Vec<String> {
-        let (mut out, mut todo) = (Vec::new(), x.refs.iter().collect::<Vec<_>>());
+        let (mut out, mut todo) = (BTreeMap::new(), x.refs.iter().collect::<Vec<_>>());
         while let Some(n) = todo.pop() {
-            let shown = name(n);
-            if out.contains(&shown) {
-                continue;
-            }
-            if let Some(y) = self.leaves.iter().find(|y| y.names.iter().any(|m| name_eq(m, n))) {
-                out.push(shown);
-                todo.extend(&y.refs);
+            let Some(i) = self.number(n) else { continue };
+            if out.insert(i, self.global(n)).is_none() {
+                let y = self.leaves.iter().find(|y| y.names.iter().any(|m| name_eq(m, n)));
+                todo.extend(y.iter().flat_map(|y| &y.refs));
             }
         }
-        out.sort();
-        out
+        out.into_values().collect()
     }
 }
 
 /// The published declarations, theorems first.
 pub fn leaves(leaves: &[Leaf]) -> String {
-    let p = Printer { leaves, parts: Cell::new(0) };
-    let mut out = String::new();
     let theorem = |x: &&Leaf| matches!(x.decl, Decl::Stmt(StmtKind::Thm, _));
-    let (theorems, others): (Vec<_>, Vec<_>) = leaves.iter().partition(theorem);
-    for x in theorems.into_iter().chain(others) {
+    let (mut shown, others): (Vec<_>, Vec<_>) = leaves.iter().partition(theorem);
+    shown.extend(others);
+    let p = Printer { leaves: shown, parts: Cell::new(0) };
+    let mut out = String::new();
+    for x in &p.leaves {
         let axioms = x.axioms.iter().map(name).collect::<Vec<_>>().join(", ");
         out += &format!("{}\n  axioms: {}\n", p.decl(&x.decl), if axioms.is_empty() { "none" } else { &axioms });
         let reached = p.reached(x).join(", ");
@@ -334,8 +349,32 @@ mod tests {
         assert_eq!(name(&Name::Num(Box::new(Name::Anonymous), 1)), "1");
     }
 
+    /// `Good` twice, once with a Cyrillic letter; and the two names without letters.
+    #[test]
+    fn names_that_look_the_same() {
+        let def = |n: &Name, v: Node, refs| Leaf {
+            decl: Decl::Defn(
+                margin_core::ce::ConstVal { name: n.clone(), lparams: vec![], ty: Expr { nodes: vec![Node::Sort(Level::Zero)] } },
+                Expr { nodes: vec![v] },
+                margin_core::ce::Hints::Abbrev,
+                margin_core::ce::Safety::Safe,
+            ),
+            axioms: vec![],
+            names: vec![n.clone()],
+            refs,
+        };
+        for (a, b) in [(str("Good"), str("G\u{43e}od")), (Name::Anonymous, str(""))] {
+            let claim = def(&str("claim"), Node::Const(b.clone(), vec![]), vec![b.clone()]);
+            let l = [def(&a, c("True"), vec![]), def(&b, c("False"), vec![]), claim];
+            let s = leaves(&l);
+            assert!(s.contains(&format!("def claim†3 :\n    Prop :=\n    {}†2", name(&b))), "{s}");
+            assert!(s.contains(&format!("def {}†1 :\n    Prop :=\n    True\n", name(&a))), "{s}");
+            assert!(s.contains(&format!("published names: {}†2\n", name(&b))), "{s}");
+        }
+    }
+
     fn shown(nodes: Vec<Node>, full: u64) -> String {
-        Printer { leaves: &[], parts: Cell::new(0) }.term(&nodes, full)
+        Printer { leaves: vec![], parts: Cell::new(0) }.term(&nodes, full)
     }
 
     fn c(s: &str) -> Node {
@@ -372,8 +411,8 @@ mod tests {
         assert_eq!(shown(t, FULL), "(∀ (x0 : N), (∀ (x1 : N), (g (f x1 x0 x0) (fun (x2 : N), (f x2 x1 x1)))))");
     }
 
-    /// Terms of 2^60 nodes, and of 100,000 levels, are shown whole, in a text as long as the
-    /// table: each node adds a few characters.
+    /// Terms of 2^60 nodes, and of 100,000 levels, are shown whole. (Each node adds a few
+    /// characters, and the variables that it mentions if it has a name.)
     #[test]
     fn nothing_is_left_out() {
         let mut t = vec![c("a")];

@@ -103,9 +103,9 @@ pub enum StmtKind {
 #[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub enum Decl {
     Axiom(ConstVal, bool),
-    Defn(ConstVal, Expr, Hints, Safety, Vec<Name>),
-    Thm(ConstVal, Expr, Vec<Name>),
-    Opaque(ConstVal, Expr, bool, Vec<Name>),
+    Defn(ConstVal, Expr, Hints, Safety),
+    Thm(ConstVal, Expr),
+    Opaque(ConstVal, Expr, bool),
     Quot,
     Induct(Vec<Name>, u64, Vec<IndType>, bool),
     Stmt(StmtKind, ConstVal),
@@ -192,9 +192,9 @@ fn has_name(n: &Name, l: &[Name]) -> bool {
 pub fn key(d: &Decl) -> Name {
     match d {
         Decl::Axiom(c, _) => copy_name(&c.name),
-        Decl::Defn(c, _, _, _, _) => copy_name(&c.name),
-        Decl::Thm(c, _, _) => copy_name(&c.name),
-        Decl::Opaque(c, _, _, _) => copy_name(&c.name),
+        Decl::Defn(c, _, _, _) => copy_name(&c.name),
+        Decl::Thm(c, _) => copy_name(&c.name),
+        Decl::Opaque(c, _, _) => copy_name(&c.name),
         Decl::Stmt(_, c) => copy_name(&c.name),
         Decl::Quot => top(b"Quot"),
         Decl::Induct(_, _, types, _) => {
@@ -326,15 +326,15 @@ pub fn refs(d: &Decl) -> Vec<Name> {
     match d {
         Decl::Axiom(c, _) => add_refs(&c.ty, &mut out),
         Decl::Stmt(_, c) => add_refs(&c.ty, &mut out),
-        Decl::Defn(c, v, _, _, _) => {
+        Decl::Defn(c, v, _, _) => {
             add_refs(&c.ty, &mut out);
             add_refs(v, &mut out);
         }
-        Decl::Thm(c, v, _) => {
+        Decl::Thm(c, v) => {
             add_refs(&c.ty, &mut out);
             add_refs(v, &mut out);
         }
-        Decl::Opaque(c, v, _, _) => {
+        Decl::Opaque(c, v, _) => {
             add_refs(&c.ty, &mut out);
             add_refs(v, &mut out);
         }
@@ -359,10 +359,10 @@ pub fn is_statement(d: &Decl) -> bool {
 pub fn is_safe(d: &Decl) -> bool {
     match d {
         Decl::Axiom(_, u) => !*u,
-        Decl::Opaque(_, _, u, _) => !*u,
+        Decl::Opaque(_, _, u) => !*u,
         Decl::Induct(_, _, _, u) => !*u,
-        Decl::Defn(_, _, _, Safety::Safe, _) => true,
-        Decl::Defn(_, _, _, _, _) => false,
+        Decl::Defn(_, _, _, Safety::Safe) => true,
+        Decl::Defn(_, _, _, _) => false,
         _ => true,
     }
 }

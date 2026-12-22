@@ -260,7 +260,7 @@ impl<'a> Records<'a> {
                 let (name, uparams, ty) = self.constant(c)?;
                 V::Axiom { name, uparams, ty, is_unsafe: false }
             }
-            Decl::Defn(c, v, h, _, _) => {
+            Decl::Defn(c, v, h, _) => {
                 let (name, uparams, ty) = self.constant(c)?;
                 let hint = match h {
                     Hints::Opaque => ReducibilityHint::Opaque,
@@ -270,11 +270,11 @@ impl<'a> Records<'a> {
                 };
                 V::Defn { name, uparams, ty, value: self.expr(v)?, hint, safety: DefinitionSafety::Safe }
             }
-            Decl::Thm(c, v, _) => {
+            Decl::Thm(c, v) => {
                 let (name, uparams, ty) = self.constant(c)?;
                 V::Thm { name, uparams, ty, value: self.expr(v)? }
             }
-            Decl::Opaque(c, v, _, _) => {
+            Decl::Opaque(c, v, _) => {
                 let (name, uparams, ty) = self.constant(c)?;
                 V::Opaque { name, uparams, ty, value: self.expr(v)?, is_unsafe: false }
             }

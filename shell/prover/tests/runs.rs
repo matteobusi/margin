@@ -102,8 +102,8 @@ fn nanoda_decides() {
 
     let mut wrong = good.clone();
     let at = |n| good.iter().position(|x| show(&x.names[0]) == n).unwrap();
-    let Decl::Thm(_, helper, _) = good[at("secret_helper")].decl.clone() else { panic!() };
-    let Decl::Thm(_, proof, _) = &mut wrong[at("double_comm")].decl else { panic!() };
+    let Decl::Thm(_, helper) = good[at("secret_helper")].decl.clone() else { panic!() };
+    let Decl::Thm(_, proof) = &mut wrong[at("double_comm")].decl else { panic!() };
     *proof = helper;
     refused("proof", build(job(&env, wrong, &[], &["double_comm"])).unwrap().run);
 
@@ -155,7 +155,7 @@ fn big() -> Exported {
         x = p.add(Node::App(f, x));
     }
     let c = ConstVal { name: name("big"), lparams: vec![], ty: p.table(nat) };
-    let decl = Decl::Defn(c, p.table(x), Hints::Regular(1), Safety::Safe, vec![name("big")]);
+    let decl = Decl::Defn(c, p.table(x), Hints::Regular(1), Safety::Safe);
     Exported { names: vec![name("big")], decl, hint: None }
 }
 

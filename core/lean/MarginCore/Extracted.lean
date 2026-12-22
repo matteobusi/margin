@@ -125,20 +125,9 @@ inductive ce.StmtKind where
 @[discriminant isize]
 inductive ce.Decl where
 | Axiom : ce.ConstVal → Bool → ce.Decl
-| Defn :
-  ce.ConstVal →
-  ce.Expr →
-  ce.Hints →
-  ce.Safety →
-  alloc.vec.Vec ce.Name →
-  ce.Decl
-| Thm : ce.ConstVal → ce.Expr → alloc.vec.Vec ce.Name → ce.Decl
-| Opaque :
-  ce.ConstVal →
-  ce.Expr →
-  Bool →
-  alloc.vec.Vec ce.Name →
-  ce.Decl
+| Defn : ce.ConstVal → ce.Expr → ce.Hints → ce.Safety → ce.Decl
+| Thm : ce.ConstVal → ce.Expr → ce.Decl
+| Opaque : ce.ConstVal → ce.Expr → Bool → ce.Decl
 | Quot : ce.Decl
 | Induct :
   alloc.vec.Vec ce.Name →
@@ -336,9 +325,9 @@ def ce.has_name (n : ce.Name) (l : Slice ce.Name) : Result Bool := do
 def ce.key (d : ce.Decl) : Result ce.Name := do
   match d with
   | ce.Decl.Axiom c _ => ce.copy_name c.name
-  | ce.Decl.Defn c _ _ _ _ => ce.copy_name c.name
-  | ce.Decl.Thm c _ _ => ce.copy_name c.name
-  | ce.Decl.Opaque c _ _ _ => ce.copy_name c.name
+  | ce.Decl.Defn c _ _ _ => ce.copy_name c.name
+  | ce.Decl.Thm c _ => ce.copy_name c.name
+  | ce.Decl.Opaque c _ _ => ce.copy_name c.name
   | ce.Decl.Quot =>
     let s ←
       lift (Array.to_slice
@@ -518,13 +507,13 @@ def ce.names (d : ce.Decl) : Result (alloc.vec.Vec ce.Name) := do
   | ce.Decl.Axiom _ _ =>
     let n ← ce.key d
     alloc.vec.Vec.push (alloc.vec.Vec.new ce.Name) n
-  | ce.Decl.Defn _ _ _ _ _ =>
+  | ce.Decl.Defn _ _ _ _ =>
     let n ← ce.key d
     alloc.vec.Vec.push (alloc.vec.Vec.new ce.Name) n
-  | ce.Decl.Thm _ _ _ =>
+  | ce.Decl.Thm _ _ =>
     let n ← ce.key d
     alloc.vec.Vec.push (alloc.vec.Vec.new ce.Name) n
-  | ce.Decl.Opaque _ _ _ _ =>
+  | ce.Decl.Opaque _ _ _ =>
     let n ← ce.key d
     alloc.vec.Vec.push (alloc.vec.Vec.new ce.Name) n
   | ce.Decl.Quot =>
@@ -781,13 +770,13 @@ def ce.without
 def ce.refs (d : ce.Decl) : Result (alloc.vec.Vec ce.Name) := do
   match d with
   | ce.Decl.Axiom c _ => ce.add_refs c.ty (alloc.vec.Vec.new ce.Name)
-  | ce.Decl.Defn c v _ _ _ =>
+  | ce.Decl.Defn c v _ _ =>
     let out ← ce.add_refs c.ty (alloc.vec.Vec.new ce.Name)
     ce.add_refs v out
-  | ce.Decl.Thm c v _ =>
+  | ce.Decl.Thm c v =>
     let out ← ce.add_refs c.ty (alloc.vec.Vec.new ce.Name)
     ce.add_refs v out
-  | ce.Decl.Opaque c v _ _ =>
+  | ce.Decl.Opaque c v _ =>
     let out ← ce.add_refs c.ty (alloc.vec.Vec.new ce.Name)
     ce.add_refs v out
   | ce.Decl.Quot =>
@@ -809,9 +798,9 @@ def ce.refs (d : ce.Decl) : Result (alloc.vec.Vec ce.Name) := do
 def ce.is_statement (d : ce.Decl) : Result Bool := do
   match d with
   | ce.Decl.Axiom _ _ => ok false
-  | ce.Decl.Defn _ _ _ _ _ => ok false
-  | ce.Decl.Thm _ _ _ => ok false
-  | ce.Decl.Opaque _ _ _ _ => ok false
+  | ce.Decl.Defn _ _ _ _ => ok false
+  | ce.Decl.Thm _ _ => ok false
+  | ce.Decl.Opaque _ _ _ => ok false
   | ce.Decl.Quot => ok false
   | ce.Decl.Induct _ _ _ _ => ok false
   | ce.Decl.Stmt _ _ => ok true
@@ -822,13 +811,13 @@ def ce.is_statement (d : ce.Decl) : Result Bool := do
 def ce.is_safe (d : ce.Decl) : Result Bool := do
   match d with
   | ce.Decl.Axiom _ u => ok (¬ u)
-  | ce.Decl.Defn _ _ _ s _ =>
+  | ce.Decl.Defn _ _ _ s =>
     match s with
     | ce.Safety.Safe => ok true
     | ce.Safety.Unsafe => ok false
     | ce.Safety.Partial => ok false
-  | ce.Decl.Thm _ _ _ => ok true
-  | ce.Decl.Opaque _ _ u _ => ok (¬ u)
+  | ce.Decl.Thm _ _ => ok true
+  | ce.Decl.Opaque _ _ u => ok (¬ u)
   | ce.Decl.Quot => ok true
   | ce.Decl.Induct _ _ _ u => ok (¬ u)
   | ce.Decl.Stmt _ _ => ok true
@@ -839,9 +828,9 @@ def ce.is_safe (d : ce.Decl) : Result Bool := do
 def ce.is_module_kind (d : ce.Decl) : Result Bool := do
   match d with
   | ce.Decl.Axiom _ _ => ok false
-  | ce.Decl.Defn _ _ _ _ _ => ce.is_safe d
-  | ce.Decl.Thm _ _ _ => ce.is_safe d
-  | ce.Decl.Opaque _ _ _ _ => ce.is_safe d
+  | ce.Decl.Defn _ _ _ _ => ce.is_safe d
+  | ce.Decl.Thm _ _ => ce.is_safe d
+  | ce.Decl.Opaque _ _ _ => ce.is_safe d
   | ce.Decl.Quot => ok false
   | ce.Decl.Induct _ _ _ _ => ce.is_safe d
   | ce.Decl.Stmt _ _ => ok false
@@ -1755,7 +1744,7 @@ def encode.statement
   encode.const_val c out2
 
 /-- [margin_core::encode::decl]:
-    Source: 'src/encode.rs', lines 250:0-288:1
+    Source: 'src/encode.rs', lines 250:0-285:1
     Visibility: public -/
 def encode.decl
   (d : ce.Decl) (out : alloc.vec.Vec Std.U8) :
@@ -1766,27 +1755,21 @@ def encode.decl
     let out1 ← alloc.vec.Vec.push out 0#u8
     let out2 ← encode.const_val c out1
     encode.boolean u out2
-  | ce.Decl.Defn c v h s all =>
+  | ce.Decl.Defn c v h s =>
     let out1 ← alloc.vec.Vec.push out 1#u8
     let out2 ← encode.const_val c out1
     let out3 ← encode.expr v out2
     let out4 ← encode.hints h out3
-    let out5 ← encode.safety s out4
-    let s1 := alloc.vec.Vec.deref all
-    encode.names s1 out5
-  | ce.Decl.Thm c v all =>
+    encode.safety s out4
+  | ce.Decl.Thm c v =>
     let out1 ← alloc.vec.Vec.push out 2#u8
     let out2 ← encode.const_val c out1
-    let out3 ← encode.expr v out2
-    let s := alloc.vec.Vec.deref all
-    encode.names s out3
-  | ce.Decl.Opaque c v u all =>
+    encode.expr v out2
+  | ce.Decl.Opaque c v u =>
     let out1 ← alloc.vec.Vec.push out 3#u8
     let out2 ← encode.const_val c out1
     let out3 ← encode.expr v out2
-    let out4 ← encode.boolean u out3
-    let s := alloc.vec.Vec.deref all
-    encode.names s out4
+    encode.boolean u out3
   | ce.Decl.Quot => alloc.vec.Vec.push out 4#u8
   | ce.Decl.Induct ls n types u =>
     let out1 ← alloc.vec.Vec.push out 5#u8
@@ -1799,7 +1782,7 @@ def encode.decl
   | ce.Decl.Stmt k c => encode.statement k c out
 
 /-- [margin_core::encode::header]:
-    Source: 'src/encode.rs', lines 292:0-299:1
+    Source: 'src/encode.rs', lines 289:0-296:1
     Visibility: public -/
 def encode.header
   (d : ce.Decl) (out : alloc.vec.Vec Std.U8) :
@@ -1807,13 +1790,13 @@ def encode.header
   := do
   match d with
   | ce.Decl.Axiom _ _ => encode.decl d out
-  | ce.Decl.Defn c _ _ s _ =>
+  | ce.Decl.Defn c _ _ s =>
     match s with
     | ce.Safety.Safe => encode.statement ce.StmtKind.Defn c out
     | ce.Safety.Unsafe => encode.decl d out
     | ce.Safety.Partial => encode.decl d out
-  | ce.Decl.Thm c _ _ => encode.statement ce.StmtKind.Thm c out
-  | ce.Decl.Opaque c _ b _ =>
+  | ce.Decl.Thm c _ => encode.statement ce.StmtKind.Thm c out
+  | ce.Decl.Opaque c _ b =>
     if b
     then encode.decl d out
     else encode.statement ce.StmtKind.Opaque c out
@@ -1822,7 +1805,7 @@ def encode.header
   | ce.Decl.Stmt _ _ => encode.decl d out
 
 /-- [margin_core::encode::entry]:
-    Source: 'src/encode.rs', lines 302:0-307:1
+    Source: 'src/encode.rs', lines 299:0-304:1
     Visibility: public -/
 def encode.entry
   (d : ce.Decl) (out : alloc.vec.Vec Std.U8) :
@@ -1830,15 +1813,15 @@ def encode.entry
   := do
   match d with
   | ce.Decl.Axiom _ _ => encode.decl d out
-  | ce.Decl.Defn _ _ _ _ _ => encode.decl d out
-  | ce.Decl.Thm c _ _ => encode.statement ce.StmtKind.Thm c out
-  | ce.Decl.Opaque _ _ _ _ => encode.decl d out
+  | ce.Decl.Defn _ _ _ _ => encode.decl d out
+  | ce.Decl.Thm c _ => encode.statement ce.StmtKind.Thm c out
+  | ce.Decl.Opaque _ _ _ => encode.decl d out
   | ce.Decl.Quot => encode.decl ce.Decl.Quot out
   | ce.Decl.Induct _ _ _ _ => encode.decl d out
   | ce.Decl.Stmt _ _ => encode.decl d out
 
 /-- [margin_core::encode::kernel_id]:
-    Source: 'src/encode.rs', lines 311:0-317:1
+    Source: 'src/encode.rs', lines 308:0-314:1
     Visibility: public -/
 def encode.kernel_id
   (k : encode.KernelId) (out : alloc.vec.Vec Std.U8) :
@@ -1854,7 +1837,7 @@ def encode.kernel_id
   encode.digest k.config out4
 
 /-- [margin_core::encode::kernel_ids]: loop body 0:
-    Source: 'src/encode.rs', lines 322:4-325:5
+    Source: 'src/encode.rs', lines 319:4-322:5
     Visibility: public -/
 @[rust_loop_body]
 def encode.kernel_ids_loop.body
@@ -1872,7 +1855,7 @@ def encode.kernel_ids_loop.body
   else ok (done out)
 
 /-- [margin_core::encode::kernel_ids]: loop 0:
-    Source: 'src/encode.rs', lines 322:4-325:5
+    Source: 'src/encode.rs', lines 319:4-322:5
     Visibility: public -/
 @[rust_loop]
 def encode.kernel_ids_loop
@@ -1884,7 +1867,7 @@ def encode.kernel_ids_loop
     (out, i)
 
 /-- [margin_core::encode::kernel_ids]:
-    Source: 'src/encode.rs', lines 319:0-326:1
+    Source: 'src/encode.rs', lines 316:0-323:1
     Visibility: public -/
 def encode.kernel_ids
   (l : Slice encode.KernelId) (out : alloc.vec.Vec Std.U8) :
@@ -1896,7 +1879,7 @@ def encode.kernel_ids
   encode.kernel_ids_loop l out1 0#usize
 
 /-- [margin_core::encode::one_use]:
-    Source: 'src/encode.rs', lines 328:0-332:1
+    Source: 'src/encode.rs', lines 325:0-329:1
     Visibility: public -/
 def encode.one_use
   (u : data.Use (Array Std.U8 32#usize) (alloc.vec.Vec Std.U8))
@@ -1909,7 +1892,7 @@ def encode.one_use
   encode.digest u.owner out2
 
 /-- [margin_core::encode::uses]: loop body 0:
-    Source: 'src/encode.rs', lines 337:4-340:5
+    Source: 'src/encode.rs', lines 334:4-337:5
     Visibility: public -/
 @[rust_loop_body]
 def encode.uses_loop.body
@@ -1928,7 +1911,7 @@ def encode.uses_loop.body
   else ok (done out)
 
 /-- [margin_core::encode::uses]: loop 0:
-    Source: 'src/encode.rs', lines 337:4-340:5
+    Source: 'src/encode.rs', lines 334:4-337:5
     Visibility: public -/
 @[rust_loop]
 def encode.uses_loop
@@ -1941,7 +1924,7 @@ def encode.uses_loop
     (out, i)
 
 /-- [margin_core::encode::uses]:
-    Source: 'src/encode.rs', lines 334:0-341:1
+    Source: 'src/encode.rs', lines 331:0-338:1
     Visibility: public -/
 def encode.uses
   (l : Slice (data.Use (Array Std.U8 32#usize) (alloc.vec.Vec Std.U8)))
@@ -1954,7 +1937,7 @@ def encode.uses
   encode.uses_loop l out1 0#usize
 
 /-- [margin_core::encode::journal]:
-    Source: 'src/encode.rs', lines 343:0-355:1
+    Source: 'src/encode.rs', lines 340:0-352:1
     Visibility: public -/
 def encode.journal
   (j : data.Journal (Array Std.U8 32#usize) encode.KernelId (alloc.vec.Vec
@@ -12014,17 +11997,17 @@ def table.types_ok (l : Slice ce.IndType) : Result Bool := do
 def table.decl_ok (d : ce.Decl) : Result Bool := do
   match d with
   | ce.Decl.Axiom c _ => table.expr_ok c.ty
-  | ce.Decl.Defn c v _ _ _ =>
+  | ce.Decl.Defn c v _ _ =>
     let b ← table.expr_ok c.ty
     if b
     then table.expr_ok v
     else ok false
-  | ce.Decl.Thm c v _ =>
+  | ce.Decl.Thm c v =>
     let b ← table.expr_ok c.ty
     if b
     then table.expr_ok v
     else ok false
-  | ce.Decl.Opaque c v _ _ =>
+  | ce.Decl.Opaque c v _ =>
     let b ← table.expr_ok c.ty
     if b
     then table.expr_ok v

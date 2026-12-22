@@ -191,9 +191,9 @@ instance : Codec StmtKind where
 
 def declEnc : Decl → Bytes
   | .Axiom c u => 0 :: (enc c ++ enc u)
-  | .Defn c v h s all => 1 :: (enc c ++ enc v ++ enc h ++ enc s ++ enc all)
-  | .Thm c v all => 2 :: (enc c ++ enc v ++ enc all)
-  | .Opaque c v u all => 3 :: (enc c ++ enc v ++ enc u ++ enc all)
+  | .Defn c v h s => 1 :: (enc c ++ enc v ++ enc h ++ enc s)
+  | .Thm c v => 2 :: (enc c ++ enc v)
+  | .Opaque c v u => 3 :: (enc c ++ enc v ++ enc u)
   | .Quot => [4]
   | .Induct ls n ts u => 5 :: (enc ls ++ enc n ++ enc ts ++ enc u)
   | .Stmt k c => 6 :: (enc k ++ enc c)
@@ -240,14 +240,14 @@ namespace CE
 
 /-- `header(d)`. -/
 def header : Decl → Decl
-  | .Thm c _ _ => .Stmt .Thm c
-  | .Defn c _ _ .Safe _ => .Stmt .Defn c
-  | .Opaque c _ false _ => .Stmt .Opaque c
+  | .Thm c _ => .Stmt .Thm c
+  | .Defn c _ _ .Safe => .Stmt .Defn c
+  | .Opaque c _ false => .Stmt .Opaque c
   | d => d
 
 /-- `entry(d)`. -/
 def entry : Decl → Decl
-  | .Thm c _ _ => .Stmt .Thm c
+  | .Thm c _ => .Stmt .Thm c
   | d => d
 
 def stmtKind : StmtKind → Kind
@@ -255,19 +255,19 @@ def stmtKind : StmtKind → Kind
 
 def kind : Decl → Kind
   | .Thm .. => .thm
-  | .Defn _ _ _ .Safe _ => .defn
-  | .Opaque _ _ false _ => .opaque
+  | .Defn _ _ _ .Safe => .defn
+  | .Opaque _ _ false => .opaque
   | .Stmt k _ => stmtKind k
   | _ => .other
 
 def levels : Decl → List Name
-  | .Axiom c _ | .Defn c _ _ _ _ | .Thm c _ _ | .Opaque c _ _ _ | .Stmt _ c => c.lparams.val
+  | .Axiom c _ | .Defn c _ _ _ | .Thm c _ | .Opaque c _ _ | .Stmt _ c => c.lparams.val
   | .Quot => []
   | .Induct ls _ _ _ => ls.val
 
 /-- (A block and `Quot` have none: the empty table.) -/
 def type : Decl → Expr
-  | .Axiom c _ | .Defn c _ _ _ _ | .Thm c _ _ | .Opaque c _ _ _ | .Stmt _ c => c.ty
+  | .Axiom c _ | .Defn c _ _ _ | .Thm c _ | .Opaque c _ _ | .Stmt _ c => c.ty
   | _ => ⟨.new _⟩
 
 def isStmt : Decl → Bool
@@ -280,8 +280,8 @@ def assumed : Decl → Bool
   | _ => false
 
 def safe : Decl → Bool
-  | .Axiom _ u | .Opaque _ _ u _ | .Induct _ _ _ u => !u
-  | .Defn _ _ _ .Safe _ => true
+  | .Axiom _ u | .Opaque _ _ u | .Induct _ _ _ u => !u
+  | .Defn _ _ _ .Safe => true
   | .Defn .. => false
   | .Thm .. | .Quot | .Stmt .. => true
 
@@ -291,7 +291,7 @@ def top (s : String) : Name := dot .Anonymous s
 
 /-- `names(d)`, for a block that is not nested. -/
 def names : Decl → List Name
-  | .Axiom c _ | .Defn c _ _ _ _ | .Thm c _ _ | .Opaque c _ _ _ | .Stmt _ c => [c.name]
+  | .Axiom c _ | .Defn c _ _ _ | .Thm c _ | .Opaque c _ _ | .Stmt _ c => [c.name]
   | .Quot => [top "Quot", dot (top "Quot") "mk", dot (top "Quot") "lift", dot (top "Quot") "ind"]
   | .Induct _ _ ts _ => ts.val.map (·.name) ++ ts.val.flatMap (·.ctors.val.map (·.name)) ++
       ts.val.map (dot ·.name "rec")
@@ -316,14 +316,14 @@ open Classical in
 /-- `refs(d)`. -/
 noncomputable def refs : Decl → List Name
   | .Axiom c _ | .Stmt _ c => exprRefs c.ty
-  | .Defn c v _ _ _ | .Thm c v _ | .Opaque c v _ _ => exprRefs c.ty ++ exprRefs v
+  | .Defn c v _ _ | .Thm c v | .Opaque c v _ => exprRefs c.ty ++ exprRefs v
   | .Quot => [top "Eq"]
   | .Induct ls n ts u => (ts.val.flatMap fun t ↦ exprRefs t.ty ++
       t.ctors.val.flatMap (exprRefs ·.ty)).filter (· ∉ names (.Induct ls n ts u))
 
 /-- A value or proof; a block's types and constructor types. -/
 def body : Decl → List Expr
-  | .Defn _ v _ _ _ | .Thm _ v _ | .Opaque _ v _ _ => [v]
+  | .Defn _ v _ _ | .Thm _ v | .Opaque _ v _ => [v]
   | .Induct _ _ ts _ => ts.val.flatMap fun t ↦ t.ty :: t.ctors.val.map (·.ty)
   | _ => []
 
@@ -331,17 +331,17 @@ theorem header_eq (d : Decl) (h : kind d ≠ .other) :
     ∃ (k : StmtKind) (c : ConstVal), stmtKind k = kind d ∧ header d = .Stmt k c ∧ c.name = key d ∧
       c.lparams.val = levels d ∧ c.ty = type d := by
   cases d with
-  | Defn c v hs s all => cases s <;> simp_all [kind, header, key, names, levels, type, stmtKind]
-  | Opaque c v u all => cases u <;> simp_all [kind, header, key, names, levels, type, stmtKind]
-  | Thm c v all => exact ⟨.Thm, c, rfl, rfl, rfl, rfl, rfl⟩
+  | Defn c v hs s => cases s <;> simp_all [kind, header, key, names, levels, type, stmtKind]
+  | Opaque c v u => cases u <;> simp_all [kind, header, key, names, levels, type, stmtKind]
+  | Thm c v => exact ⟨.Thm, c, rfl, rfl, rfl, rfl, rfl⟩
   | Stmt k c => exact ⟨k, c, rfl, rfl, rfl, rfl, rfl⟩
   | _ => simp [kind] at h
 
 /-- Split a declaration by its form, its safety and its kind, then compute. -/
 macro "by_form" d:ident : tactic => `(tactic| (
   cases $d:ident with
-  | Defn _ _ _ s _ => cases s <;> rfl
-  | Opaque _ _ u _ => cases u <;> rfl
+  | Defn _ _ _ s => cases s <;> rfl
+  | Opaque _ _ u => cases u <;> rfl
   | Stmt k _ => cases k <;> rfl
   | _ => rfl))
 
@@ -372,8 +372,8 @@ noncomputable instance : DeclForm Name Expr Decl where
   header_stmt d h := by obtain ⟨k, c, -, hc, -⟩ := CE.header_eq d h; rw [hc]; rfl
   header_other d h := by
     cases d with
-    | Defn c v h s all => cases s <;> simp_all [CE.kind, CE.header]
-    | Opaque c v u all => cases u <;> simp_all [CE.kind, CE.header]
+    | Defn c v h s => cases s <;> simp_all [CE.kind, CE.header]
+    | Opaque c v u => cases u <;> simp_all [CE.kind, CE.header]
     | Stmt k c => rfl
     | _ => simp_all [CE.kind, CE.header]
   header_det d d' h hk hl ht hkd := by
@@ -389,19 +389,19 @@ noncomputable instance : DeclForm Name Expr Decl where
   stmt_fixed d h := by cases d <;> simp_all [CE.isStmt, CE.header, CE.entry]
   refs_header d := by
     cases d with
-    | Defn c v h s all => cases s <;> simp [CE.header, CE.refs]
-    | Opaque c v u all => cases u <;> simp [CE.header, CE.refs]
-    | Thm c v all => simp [CE.header, CE.refs]
+    | Defn c v h s => cases s <;> simp [CE.header, CE.refs]
+    | Opaque c v u => cases u <;> simp [CE.header, CE.refs]
+    | Thm c v => simp [CE.header, CE.refs]
     | _ => exact List.Subset.refl _
   body_stmt d h := by cases d <;> simp_all [CE.isStmt, CE.body]
   thm_any_proof d p h := by
     cases d with
-    | Thm c v all => exact ⟨.Thm c p all, rfl, rfl, rfl, rfl, rfl⟩
+    | Thm c v => exact ⟨.Thm c p, rfl, rfl, rfl, rfl, rfl⟩
     | Stmt k c =>
       cases k <;> simp only [CE.kind, CE.stmtKind, reduceCtorEq] at h
-      exact ⟨.Thm c p (.new _), rfl, rfl, rfl, rfl, rfl⟩
-    | Defn c v hs s all => cases s <;> simp [CE.kind] at h
-    | Opaque c v u all => cases u <;> simp [CE.kind] at h
+      exact ⟨.Thm c p, rfl, rfl, rfl, rfl, rfl⟩
+    | Defn c v hs s => cases s <;> simp [CE.kind] at h
+    | Opaque c v u => cases u <;> simp [CE.kind] at h
     | _ => simp [CE.kind] at h
   refs_complete d n hn hnot := by
     cases d with

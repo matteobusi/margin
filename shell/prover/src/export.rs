@@ -204,9 +204,9 @@ pub fn read(input: impl BufRead) -> Result<Vec<Exported>, Error> {
                 continue;
             }
             "axiom" => Decl::Axiom(r.constant(x)?, field(x, "isUnsafe")?),
-            "thm" => Decl::Thm(r.constant(x)?, r.field_expr(x, "value")?, r.names(x, "all")?),
+            "thm" => Decl::Thm(r.constant(x)?, r.field_expr(x, "value")?),
             "opaque" => {
-                Decl::Opaque(r.constant(x)?, r.field_expr(x, "value")?, field(x, "isUnsafe")?, r.names(x, "all")?)
+                Decl::Opaque(r.constant(x)?, r.field_expr(x, "value")?, field(x, "isUnsafe")?)
             }
             "def" => {
                 let hints = match &x["hints"] {
@@ -220,7 +220,7 @@ pub fn read(input: impl BufRead) -> Result<Vec<Exported>, Error> {
                     "partial" => Safety::Partial,
                     s => return Err(format!("safety {s}")),
                 };
-                Decl::Defn(r.constant(x)?, r.field_expr(x, "value")?, hints, safety, r.names(x, "all")?)
+                Decl::Defn(r.constant(x)?, r.field_expr(x, "value")?, hints, safety)
             }
             "quot" => {
                 let c = r.constant(x)?;
