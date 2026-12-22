@@ -57,6 +57,9 @@ Besides the assumptions of the model (A1–A3, A5–A8):
 Failing is always safe: each statement about the code is "if it returns, then …". What a
 kernel's "yes" is worth is A7: nothing is assumed of `kernel_accepts`.
 
+`../shell/README.md` lists the code that these are about, and two conditions of use: an owner's key
+signs only Margin's approvals, and a kernel is sound for any hints of the prover.
+
 Two things are read, not proved in Lean:
 
 - `Assumed.inputs` stands for all that an execution hashed: in the runs, in the verifiers, and

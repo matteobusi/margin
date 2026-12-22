@@ -17,6 +17,13 @@ listed here with the lines that must be true. **To audit this code, check the ta
 | A7, for the kernel ID of nanoda: what `kernel_accepts` accepts is what nanoda accepts | `nanoda/src/lib.rs`, `nanoda/src/records.rs`; nanoda itself |
 | A6: the lists are read as they were meant | `verifier/src/lists.rs` |
 
+Two conditions go with the table:
+
+- **An owner's key signs only Margin's approvals.** `OutsideSays.signed` says that each message
+  that `signed` accepts is one. So make a new key for Margin, and use it for nothing else.
+- **A7 must hold for any hints.** The prover gives nanoda hints (`Hint`), which go around the
+  core. A kernel is sound only if no hint can make it accept a wrong declaration.
+
 The guest runs on a stack from the heap, with a guard zone below it. `zkvm/check-frames.py ELF`
 checks that no stack frame of the built guest is as large as the zone: run it on each guest that
 is released.
