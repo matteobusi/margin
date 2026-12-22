@@ -192,12 +192,11 @@ fn other_tables_are_refused() {
     let at = first.iter().position(|x| show(&x.names[0]) == "double").unwrap();
     pad(&mut first[at].decl);
     let ann = build(Job { public: false, ..job(&env, first, &[], &["double", "secret_helper"]) }).unwrap();
-    let not_table = "a term is not given by its table";
-    assert_eq!(go(ann.run, &[]).unwrap_err(), not_table);
+    assert_eq!(go(ann.run, &[]).unwrap_err(), "UserKinds");
     let receipt = journal_bytes(&ann.module.journal);
     let deps = [ann.module];
     let r = build(job(&env, pick(&own, &["double_comm"]), &deps, &["double_comm"])).unwrap().run;
-    assert_eq!(go(r, &[receipt]).unwrap_err(), not_table);
+    assert_eq!(go(r, &[receipt]).unwrap_err(), "a term is not given by its table");
 
     // No term at all: the adapter alone.
     let accepts = |nodes| {

@@ -100,4 +100,4 @@ cd lean && lake build && lake env lean Axioms.lean
 Reading a table takes time linear in its size. The checks search lists (names, axioms, `uses`) from the start each time, so their cost grows with the
 square of the run's size. That is simple to read and to prove. The run of a
 small development (`../shell/prover/tests/Demo.lean`: 3 declarations, 23 of the environment)
-takes 20 million cycles in the zkVM, with nanoda and one signature check.
+takes 18 million cycles in the zkVM, with nanoda and one signature check.

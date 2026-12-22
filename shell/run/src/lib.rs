@@ -106,9 +106,9 @@ pub fn run(x: RunInput, verified: impl Fn(&Digest, &[u8]) -> bool) -> Result<Vec
     if !input.items.iter().all(|x| strictly_sorted(&x.axioms, encoded_name)) {
         return Err("axioms are not sorted".into());
     }
-    // One table for each term. The core checks the declarations of the module and those from
-    // the environment; those from a dependency (which come after the environment's) are left.
-    if !input.items.iter().skip(input.env_proofs.len()).all(|x| decl_ok(&x.decl)) {
+    // One table for each term. The core checks the declarations of the environment and of the
+    // module. Between them in `items` are those opened from dependencies: they are checked here.
+    if !input.items.iter().skip(input.env_proofs.len()).take(input.opened.len()).all(|x| decl_ok(&x.decl)) {
         return Err("a term is not given by its table".into());
     }
     if std::str::from_utf8(&journal.module).is_err() || std::str::from_utf8(&journal.note).is_err() {

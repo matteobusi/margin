@@ -23,6 +23,13 @@ is released.
 
 Also trusted: `verifier/src/show.rs` (what a reader sees), the Rust compiler, RISC Zero.
 
+**Terms are tables** (`core/src/table.rs`), from Lean's export to nanoda and to the reader; no
+code writes one as a tree. A term has one valid table, and `decl_ok` (proved) accepts no other. The
+core calls it on the declarations of the module and of the environment; `run` on those opened from
+dependencies; the verifier on those it shows. The adapter needs less: that each child is an earlier
+node, which it checks itself. CE has no names of bound variables: nanoda gets the anonymous name,
+which its checks do not read, and a reader sees `x0`, `x1`, …
+
 ## Not trusted
 
 - `prover/` and `zkvm/host/`: they propose the input of a run. A wrong input is refused.
@@ -34,8 +41,7 @@ Also trusted: `verifier/src/show.rs` (what a reader sees), the Rust compiler, RI
 ## Limits
 
 - CE is a draft, and so are the `postcard` files. No receipt made now stays valid.
-- CE writes a term as a tree. A term that shares much is much larger as a tree, so large
-  developments do not fit yet.
+- The verifier shows at most 20,000 characters of a term, and says so when it cuts one.
 - One kernel, nanoda. `--recheck` and the pins' build are not here.
 - The environment is opened with theorems as statements. A proof that unfolds a theorem
   of the environment is refused by nanoda.
@@ -54,8 +60,8 @@ the same circuits, and a proof shows a difference only at its end. (So the circu
 pinned too.)
 
 `prove_and_verify` passes: from Lean's export to a receipt that the verifier accepts, and altered
-receipts, leaves and lists that it refuses. The demo is 20 million cycles; the receipt is 224 kB.
-It took 33 seconds on an RTX 4090 (24 GB), after a build of 23 minutes; a CPU with 8 threads needs
+receipts, leaves and lists that it refuses. (Last run before terms were tables: 20 million cycles; now
+the demo is 18 million.) The receipt is 224 kB. It took 33 seconds on an RTX 4090 (24 GB), after a build of 23 minutes; a CPU with 8 threads needs
 about 7 hours. The files go to `zkvm/target/demo`, for `margin-verify`:
 
 ```sh
