@@ -5,6 +5,13 @@ edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Margin's trusted core: what the guest checks before it commits a journal, and what the verifier checks before it accepts one."
 
+[features]
+# Derives serde for the data types, to carry the input of a run. Nothing rests on it.
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { version = "1", default-features = false, features = ["derive", "alloc"], optional = true }
+
 [lib]
 name = "margin_core"
 

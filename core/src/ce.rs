@@ -7,12 +7,14 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub enum Name {
     Anonymous,
     Str(Box<Name>, Vec<u8>),
     Num(Box<Name>, u64),
 }
 
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub enum Level {
     Zero,
     Succ(Box<Level>),
@@ -21,6 +23,7 @@ pub enum Level {
     Param(Name),
 }
 
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub enum BinderInfo {
     Default,
     Implicit,
@@ -28,11 +31,13 @@ pub enum BinderInfo {
     InstImplicit,
 }
 
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub enum Literal {
     Nat(Vec<u8>),
     Str(Vec<u8>),
 }
 
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub enum Expr {
     BVar(u64),
     Sort(Level),
@@ -47,30 +52,35 @@ pub enum Expr {
 }
 
 /// What every constant has.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct ConstVal {
     pub name: Name,
     pub lparams: Vec<Name>,
     pub ty: Expr,
 }
 
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub enum Hints {
     Opaque,
     Abbrev,
     Regular(u32),
 }
 
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub enum Safety {
     Safe,
     Unsafe,
     Partial,
 }
 
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct Ctor {
     pub name: Name,
     pub ty: Expr,
 }
 
 /// A type of an inductive block.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct IndType {
     pub name: Name,
     pub ty: Expr,
@@ -78,6 +88,7 @@ pub struct IndType {
 }
 
 /// The kind that a statement form keeps.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub enum StmtKind {
     Thm,
     Defn,
@@ -87,6 +98,7 @@ pub enum StmtKind {
 /// A declaration, or its statement form (`Stmt`). `Vec<Name>` in a definition, theorem or
 /// opaque constant: the names of the mutual block it was written in. In `Induct`: the
 /// universe parameters, the number of parameters, the types, whether it is `unsafe`.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub enum Decl {
     Axiom(ConstVal, bool),
     Defn(ConstVal, Expr, Hints, Safety, Vec<Name>),

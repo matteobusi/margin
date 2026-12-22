@@ -1,0 +1,57 @@
+# The proved core and the code around it.
+name: core
+on: [push, pull_request]
+env:
+  AENEAS_TAG: nightly-2026.12.21-6aaefc2
+  AENEAS_SHA256: 95f26748677273e24d451bc9e2e02367343121b0a6011b6f842f9f166b40ee97
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
+        working-directory: core
+      - run: cargo test --release
+        working-directory: shell
+  guest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          # rzup asks the GitHub API, which limits requests without a token.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -sSfL https://risczero.com/install -o rzup-install.sh
+          bash rzup-install.sh -q
+          "$HOME/.risc0/bin/rzup" install rust 1.97.0
+          "$HOME/.risc0/bin/rzup" install cpp 2024.1.5
+          "$HOME/.risc0/bin/rzup" install r0vm 3.1.0
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: cargo test --release
+        working-directory: shell/zkvm
+      - run: ./check-frames.py "$(find target/riscv-guest -path '*release/margin-guest' -type f | head -1)"
+        working-directory: shell/zkvm
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly-2026-11-25 --profile minimal --component rustc-dev,llvm-tools,rust-src
+      # The proofs are about this code only if the translation is of this code.
+      - name: The translation is up to date
+        run: |
+          mkdir -p "$RUNNER_TEMP/aeneas"
+          curl -sSfL -o "$RUNNER_TEMP/aeneas.tar.gz" \
+            "https://github.com/AeneasVerif/aeneas/releases/download/$AENEAS_TAG/aeneas-linux-x86_64.tar.gz"
+          echo "$AENEAS_SHA256  $RUNNER_TEMP/aeneas.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/aeneas.tar.gz" -C "$RUNNER_TEMP/aeneas"
+          AENEAS="$RUNNER_TEMP/aeneas" core/extract.sh
+          git diff --exit-code core/lean/MarginCore/Extracted.lean
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: lake exe cache get && lake build && ../core/check-axioms.sh
+        working-directory: model
+      - run: lake build && ../check-axioms.sh
+        working-directory: core/lean

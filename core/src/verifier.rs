@@ -10,6 +10,7 @@ type Lists<H> = TrustLists<<H as Host>::Digest, <H as Host>::Kernel>;
 type Pol<H> = Policy<<H as Host>::Digest, <H as Host>::Kernel>;
 
 /// The check that failed.
+#[cfg_attr(feature = "serde", derive(Debug, PartialEq))]
 pub enum VCheck {
     ConfigOK,
     ListsOK,

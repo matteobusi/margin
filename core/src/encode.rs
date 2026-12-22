@@ -8,6 +8,7 @@ use alloc::vec::Vec;
 pub type Digest = [u8; 32];
 
 /// A kernel ID.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct KernelId {
     pub name: Vec<u8>,
     pub version: Vec<u8>,

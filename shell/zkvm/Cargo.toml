@@ -1,0 +1,7 @@
+# A workspace of its own: building the guest needs the RISC Zero toolchain (`rzup install`).
+[workspace]
+resolver = "2"
+members = ["methods", "host"]
+
+[profile.release]
+overflow-checks = true

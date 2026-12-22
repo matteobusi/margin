@@ -7,25 +7,30 @@ guarantees of the protocol model (`../model`).
 - `verifier::verify` decides whether a verifier accepts a receipt.
 
 Both only *check*: the prover proposes everything, the journal included. The crate has no
-dependency and no `unsafe`.
+`unsafe`, and no dependency (`serde` is optional, and the proof is about the crate without it).
+What it needs from outside is in one trait, `real::Outside`: SHA-256, the kernels, receipts and
+signatures. `../shell` has that code.
 
 ## What is proved
 
-`core` (`lean/MarginCore/Refinement.lean`): this code is a `Refinement` of layer 1 of the
-model. So the model's P1–P8 (soundness, truth, approval, attribution, completeness, zero
-knowledge, hiding, composition) hold for it, for every execution, attacker included.
-`core_shown_true` is what a reader gets: if `verify` accepts, the statements shown are
-true.
+`real` (`lean/MarginCore/Real/Refinement.lean`): this code, with its real declarations, bytes
+and hash inputs, is a `Refinement` of layer 1 of the model. So the model's P1–P8 (soundness,
+truth, approval, attribution, completeness, zero knowledge, hiding, composition) hold for it,
+for every execution, attacker included. `real_shown_true` is what a reader gets: if `verify`
+accepts, the statements shown are true.
+
+It is proved in two steps. `core`: `check` and `verify` refine layer 1 with any host that is
+`Correct`. `real_correct`: the real host is, if SHA-256 has no collision among the inputs hashed.
 
 ## What to read
 
 1. Layer 1 of the model, and `margin_fills` (`../model/README.md`, "How to check it").
-2. `lean/MarginCore/Refinement.lean`: `core`, and `core_fills`, which says what the words
-   of layer 1 mean here.
-3. `lean/MarginCore/Host.lean`: `Correct` and `Says`, all that is assumed of the code
-   around the core.
-4. `lean/MarginCore/Reading.lean`: `coreGuest`, `CoreAccepts`, `CoreAdmits` (these call
-   the Rust functions) and `params`.
+2. `lean/MarginCore/Real/Refinement.lean`: `Assumed`, `realGuest`, `RealAccepts` and `real`.
+   They call the Rust functions by name.
+3. `lean/MarginCore/Real/Host.lean`: `Hashes` and `OutsideSays`, all that is assumed of the
+   code outside the crate.
+4. `lean/MarginCore/Refinement.lean`: `core_fills`, which says what the words of layer 1 mean
+   here.
 5. The output of `cd lean && lake env lean Axioms.lean`: only Lean's standard axioms.
 
 The Rust code need not be read to believe the guarantees; nor `Proofs/`, nor
@@ -37,37 +42,30 @@ Besides the assumptions of the model (A1–A3, A5–A8):
 
 | Assumption | Where |
 |---|---|
-| The functions of `Host` (syntax, hashes, comparisons), **if they return**, return what they should. Failing is always safe | `Correct` |
-| The host takes as verified only receipts and signatures that are there | `Says` |
-| The hash has no collision among the inputs that were hashed (A5) | `correct_of_computes`, in `Hashing.lean` |
-| Good images run `guest::check`, and commit its journal only if it passes (A4) | `coreGuest` |
+| SHA-256 is a function, with no collision among the inputs hashed (A5) | `Assumed.hashes`, `Assumed.no_collision` |
+| The code outside takes as verified only receipts and signatures that are there (A1, A2) | `OutsideSays` |
+| Good images run `guest::check`, and commit its journal only if it passes (A4) | `realGuest` |
+| `ce::builtin_names` has every name that nanoda treats specially (K3) | `Assumed.builtins_named` |
 | Aeneas's translation is faithful; the Rust compiler is correct | — |
 
-`Correct` compares the host with one whose hashes are injective (`Ideal`). A 32-byte hash that
-hashes everything cannot meet it: it has collisions. So `core` applies to the real host `H`
-through `guard H sha used`: `H`, but failing on any hash input outside `used`, the inputs hashed
-in the execution. `correct_of_computes`: if `sha` has no collision in `used`, that host is `Correct`.
-That each run of `H` is one of `guard H sha used`, for `used` large enough, is not stated in Lean.
+Failing is always safe: each statement about the code is "if it returns, then …". What a
+kernel's "yes" is worth is A7: nothing is assumed of `kernel_accepts`.
 
-`Sanity.lean` has a host that meets `Correct` and `Says`. All fields of `Correct` are used in
-the proof. What a kernel's "yes" is worth is A7: `Correct` says nothing of
-`kernel_accepts`.
+Two things are read, not proved in Lean:
 
-**Not written yet**: a real `Host` (the CE decoder, SHA-256, the kernel adapters, ML-DSA) and
-the zkVM program around the core. Until then `Correct` is an assumption about code that does
-not exist, and nothing here can make a receipt. That code must also:
+- `Assumed.inputs` stands for all that an execution hashed. `keep O inputs` is `O` with a hash
+  that fails on other inputs: a run that hashes only `inputs` returns the same with both.
+- Aeneas's arithmetic fails on overflow. So the profile of each program's root crate must have
+  `overflow-checks = true`.
 
-- encode a journal in one way only, and refuse `kernels` or `ax(d)` that are not strictly
-  sorted (the core uses them as sets);
-- fail on arithmetic overflow, as Aeneas's model does: `overflow-checks = true` in the
-  profile of the program's root crate;
-- refuse a kernel ID that the image does not contain, and a verifier's leaf that does not
-  decode.
+`Sanity.lean` has a host that meets `Correct` and `Says`, so these can hold.
 
 ## Tests
 
 `cargo test` runs the code on a toy host (`tests/toy.rs`): an honest module and a public
 development that uses it pass; and each check refuses an input that only it refuses.
+`tests/bytes.rs` compares the encoder with the byte vectors of the model. `../shell` tests the
+real host, with nanoda.
 
 ## Building the proof
 
@@ -89,4 +87,6 @@ cd lean && lake build && lake env lean Axioms.lean
 ## Speed
 
 The checks search lists (names, axioms, `uses`) from the start each time, so their cost grows with the
-square of the run's size. That is simple to read and to prove. Cycles in the zkVM are not measured yet.
+square of the run's size. That is simple to read and to prove. The run of a
+small development (`../shell/prover/tests/Demo.lean`: 3 declarations, 23 of the environment)
+takes 20 million cycles in the zkVM, with nanoda and one signature check.

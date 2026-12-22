@@ -1,0 +1,16 @@
+[package]
+name = "margin-nanoda"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "nanoda_lib as a kernel of margin-core."
+
+[dependencies]
+margin-core = { path = "../../core", features = ["serde"] }
+nanoda_lib = { path = "../../third_party/nanoda_lib" }
+num-bigint = "0.5.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+sha2 = "0.10"

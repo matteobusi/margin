@@ -1,0 +1,49 @@
+# The code around margin-core
+
+`../core` decides; this code gives it what it needs from outside. Its proof
+(`../core/lean/MarginCore/Real/Refinement.lean`) assumes a few things of this code. They are
+listed here with the lines that must be true. **To audit this code, check the table.**
+
+## Trusted
+
+| Assumed (`Real/Host.lean`, `Real/Refinement.lean`) | Code to read |
+|---|---|
+| `Hashes`: the hash is SHA-256 | `sha256` in `run/src/lib.rs`; the crate `sha2` (in the guest, RISC Zero's patch of it) |
+| `OutsideSays.receipt`, in the guest | `verified` in `zkvm/guest/src/main.rs`: `env::verify` |
+| `OutsideSays.receipt`, in the verifier | `Received::receipt` in `verifier/src/lib.rs`: `Receipt::verify` |
+| `OutsideSays.signed` | `signed` in `run/src/keys.rs`; the crate `ml-dsa` |
+| `OutsideSays.lists_signed` | `Received::lists_signed`, and `read_lists` in `verifier/src/lists.rs` |
+| `realGuest`: a good image commits a journal only if the check passes (A4) | `run` in `run/src/lib.rs`; `zkvm/guest/src/main.rs` |
+| A7, for the kernel ID of nanoda: what `kernel_accepts` accepts is what nanoda accepts | `nanoda/src/lib.rs`, `nanoda/src/records.rs`; nanoda itself |
+| A6: the lists are read as they were meant | `verifier/src/lists.rs` |
+
+The guest runs on a stack from the heap, with a guard zone below it. `zkvm/check-frames.py ELF`
+checks that no stack frame of the built guest is as large as the zone: run it on each guest that
+is released.
+
+Also trusted: `verifier/src/show.rs` (what a reader sees), the Rust compiler, RISC Zero.
+
+## Not trusted
+
+- `prover/` and `zkvm/host/`: they propose the input of a run. A wrong input is refused.
+- What a run reads that CE does not hold (`Hint`: recursors, counts, types of `Quot`): nanoda
+  derives it again and compares.
+- `postcard`, which carries inputs and leaves: the core encodes again all that it hashes. A
+  wrong value is one that somebody could have sent.
+
+## Limits
+
+- CE is a draft, and so are the `postcard` files. No receipt made now stays valid.
+- CE writes a term as a tree. A term that shares much is much larger as a tree, so large
+  developments do not fit yet.
+- One kernel, nanoda. `--recheck` and the pins' build are not here.
+- The environment is opened with theorems as statements. A proof that unfolds a theorem
+  of the environment is refused by nanoda.
+
+## Running
+
+```sh
+cargo test --release                   # natively: nanoda, hashes, signatures, lists
+cd zkvm && cargo test --release        # the guest in the zkVM's executor (needs `rzup install`)
+cd zkvm && cargo test --release -- --ignored   # a proof, and the verifier on its receipt (slow)
+```

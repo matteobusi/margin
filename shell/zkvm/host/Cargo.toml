@@ -1,0 +1,20 @@
+[package]
+name = "margin-host"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Runs and proves the guest. Not trusted."
+
+[dependencies]
+margin-guest-methods = { path = "../methods" }
+margin-run = { path = "../../run" }
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+# `client`: executes and proves with the `r0vm` binary of the RISC Zero toolchain.
+risc0-zkvm = { version = "=3.1.0", default-features = false, features = ["client"] }
+
+[dev-dependencies]
+margin-prover = { path = "../../prover" }
+margin-core = { path = "../../../core", features = ["serde"] }
+margin-verifier = { path = "../../verifier" }
+margin-nanoda = { path = "../../nanoda" }
+bincode = "1"

@@ -19,6 +19,7 @@ pub type It<H> = Item<<H as Host>::Name, <H as Host>::Decl>;
 type Us<H> = Use<<H as Host>::Digest, <H as Host>::Module>;
 
 /// The check that failed.
+#[cfg_attr(feature = "serde", derive(Debug, PartialEq))]
 pub enum Check {
     Shape,
     EnvRoot,

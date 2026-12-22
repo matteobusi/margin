@@ -3,12 +3,14 @@
 use alloc::vec::Vec;
 
 /// `(iface_root, module, owner)` of a module of another owner.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct Use<D, M> {
     pub iface: D,
     pub module: M,
     pub owner: D,
 }
 
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct Journal<D, K, M> {
     pub self_id: D,
     pub kernels: Vec<K>,
@@ -22,6 +24,7 @@ pub struct Journal<D, K, M> {
     pub size: usize,
 }
 
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub enum Purpose {
     Publish,
     Cite,
@@ -29,6 +32,7 @@ pub enum Purpose {
 
 /// A declaration, with the names it defines (the key first), the names it mentions, and
 /// its axioms, `ax(d)`. In an interface, `decl` is `entry(d)`.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct Item<N, T> {
     pub decl: T,
     pub names: Vec<N>,
@@ -37,6 +41,7 @@ pub struct Item<N, T> {
 }
 
 /// An audit path (RFC 9162): the leaf's index, and the siblings from the leaf up.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct Path<D> {
     pub index: usize,
     pub siblings: Vec<D>,
@@ -44,12 +49,14 @@ pub struct Path<D> {
 
 /// Why an environment declaration is one: its path; and, if the run has it as a statement
 /// form only, the hash of the full declaration.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct EnvProof<D> {
     pub full: Option<D>,
     pub path: Path<D>,
 }
 
 /// Where an opened declaration comes from: `deps[dep]`, its leaf's salt and path.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct Source<D> {
     pub dep: usize,
     pub salt: D,
@@ -57,6 +64,7 @@ pub struct Source<D> {
 }
 
 /// A leaf of the environment's name tree.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct NameLeaf<D> {
     pub name: D,
     pub key: D,
@@ -64,6 +72,7 @@ pub struct NameLeaf<D> {
 }
 
 /// An absence proof: the neighbours of a name hash in the name tree.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub enum Absence<D> {
     Between(NameLeaf<D>, NameLeaf<D>),
     BelowFirst(NameLeaf<D>),
@@ -73,6 +82,7 @@ pub enum Absence<D> {
 
 /// A declaration of the module: in full, with the names it mentions; and an absence proof
 /// for each name it defines, in order.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct Own<N, T, D> {
     pub full: T,
     pub refs: Vec<N>,
@@ -80,6 +90,7 @@ pub struct Own<N, T, D> {
 }
 
 /// The two trees that an environment root commits.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct EnvTrees<D> {
     pub decls: D,
     pub decl_count: usize,
@@ -88,6 +99,7 @@ pub struct EnvTrees<D> {
 }
 
 /// The private input of a run.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct Input<N, T, D, K, M> {
     pub env: EnvTrees<D>,
     pub deps: Vec<Journal<D, K, M>>,
@@ -106,12 +118,14 @@ pub struct Input<N, T, D, K, M> {
     pub salt: D,
 }
 
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub enum Status {
     Accepted,
     Superseded,
     Revoked,
 }
 
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct ImageEntry<D, K> {
     pub image: D,
     pub kernels: Vec<K>,
@@ -120,6 +134,7 @@ pub struct ImageEntry<D, K> {
     pub status: Status,
 }
 
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct EnvEntry<D, K> {
     pub root: D,
     pub format: u32,
@@ -127,6 +142,7 @@ pub struct EnvEntry<D, K> {
     pub status: Status,
 }
 
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct TrustLists<D, K> {
     pub sequence: u64,
     pub not_after: u64,
@@ -135,12 +151,14 @@ pub struct TrustLists<D, K> {
 }
 
 /// An image and an environment that the operator tested together (nested blocks, A6).
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct Pair<D> {
     pub image: D,
     pub env: D,
 }
 
 /// A verifier's configuration.
+#[cfg_attr(feature = "serde", derive(Clone, serde::Serialize, serde::Deserialize))]
 pub struct Policy<D, K> {
     pub list_key: D,
     pub use_lists: bool,
