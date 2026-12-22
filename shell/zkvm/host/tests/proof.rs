@@ -2,6 +2,10 @@
 //! the verifier refuses. See `../../README.md`.
 //!
 //! The files of the receipt go to `target/demo`, for `margin-verify` to read.
+use margin_core::ce::{Decl, Name};
+use margin_core::data::{Item, Own, TrustLists};
+use margin_core::encode::{Digest, KernelId};
+use margin_core::real::{Outside, Real};
 use margin_host::{image, prove, prove_tiny};
 use margin_prover::{build, export::read, name, show, Env, Job};
 use margin_run::sha256;
@@ -59,6 +63,27 @@ fn policy_json() -> String {
     )
 }
 
+/// Says that the receipt and the lists are good: to try the other checks without a proof.
+struct Rehearsal;
+
+impl Outside for Rehearsal {
+    fn sha256(x: &[u8]) -> Digest {
+        sha256(x)
+    }
+    fn kernel_accepts(_: &KernelId, _: &[Item<Name, Decl>], _: &[Own<Name, Decl, Digest>]) -> bool {
+        false
+    }
+    fn receipt(&self, _: &Digest, _: &[u8]) -> bool {
+        true
+    }
+    fn signed(&self, _: &Digest, _: &[u8]) -> bool {
+        false
+    }
+    fn lists_signed(&self, _: &Digest, _: &TrustLists<Digest, KernelId>) -> bool {
+        true
+    }
+}
+
 /// The short proof: run it before a long one.
 #[test]
 #[ignore = "makes a proof"]
@@ -90,19 +115,12 @@ fn prove_and_verify() {
         salt: [9; 32],
     };
     let built = build(job).unwrap();
-    let receipt: Receipt = prove(&built.run, &[]).unwrap();
-
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/demo");
-    std::fs::create_dir_all(&dir).unwrap();
-    let write = |n: &str, b: &[u8]| std::fs::write(dir.join(n), b).unwrap();
-    write("receipt.bin", &bincode::serialize(&receipt).unwrap());
-
     // Publish: the leaves in their order.
     let input = &built.run.input;
     let leaves = input.iface.iter().map(|p| input.items[*p].clone()).collect();
     let published = Published { journal: built.run.journal.clone(), leaves };
 
-    // Verify.
+    // The verifier's files.
     let files = lists(&env.root(), &image());
     let config = |key: [u8; 32]| {
         let pk = hex(&margin_run::keys::public_key(&key));
@@ -111,17 +129,40 @@ fn prove_and_verify() {
     let mut extra = Extra::default();
     let l = read_lists(&files, &mut extra).unwrap();
     let policy = read_policy(config(LIST_KEY).as_bytes(), None, &mut extra).unwrap();
-    verify(&policy, Some(&l), &extra, NOW, &receipt, &published).unwrap();
-    let text = shown::leaves(&published.leaves);
-    println!("{text}");
-    assert!(text.contains("theorem double_comm†") && !text.contains("secret_helper"));
-
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/demo");
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |n: &str, b: &[u8]| std::fs::write(dir.join(n), b).unwrap();
     write("config.json", config(LIST_KEY).as_bytes());
     write("published.bin", &postcard::to_allocvec(&published).unwrap());
     write("manifest.json", &files.manifest);
     write("manifest.sig.json", &files.signature);
     write("checkers.json", &files.checkers);
     write("envs.json", &files.envs);
+
+    // Before the long proof: the guest accepts, and so does every check but the receipt's.
+    let (journal, _) = margin_host::execute(&built.run, &[]).unwrap();
+    assert_eq!(journal, margin_run::journal_bytes(&published.journal));
+    let j = &published.journal;
+    let host = Real { outside: Rehearsal };
+    margin_core::verifier::verify(&host, &policy, NOW, &l.lists, j.self_id, j, &published.leaves).unwrap();
+
+    // Prove; or take the receipt of an earlier run of this test, if it is of this very run.
+    let saved = std::fs::read(dir.join("receipt.bin")).ok().and_then(|b| bincode::deserialize::<Receipt>(&b).ok());
+    let receipt = match saved.filter(|r| r.journal.bytes == journal && r.verify(image()).is_ok()) {
+        Some(r) => r,
+        None => {
+            let r = prove(&built.run, &[]).unwrap();
+            write("receipt.bin", &bincode::serialize(&r).unwrap());
+            r
+        }
+    };
+
+    // Verify.
+    verify(&policy, Some(&l), &extra, NOW, &receipt, &published).unwrap();
+    let text = shown::leaves(&published.leaves);
+    println!("{text}");
+    assert!(text.contains("theorem double_comm†") && !text.contains("secret_helper"));
+
 
     // Refuse.
     let check = |l, now, r: &Receipt, p: &Published| verify(&policy, l, &extra, now, r, p).unwrap_err();

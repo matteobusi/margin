@@ -5,6 +5,10 @@ edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "The verifier of Margin's receipts, around margin-core's rules."
 
+[[bin]]
+name = "margin-verify"
+path = "src/main.rs"
+
 [dependencies]
 bincode = "1"
 margin-core = { path = "../../core", features = ["serde"] }
