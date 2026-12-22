@@ -7,7 +7,10 @@ open MarginCore
 #print axioms verify_holds
 #print axioms admits_accepts
 #print axioms core_fills
-#print axioms guard_correct
+#print axioms correct_of_computes
 #print axioms Sanity.correct
 #print axioms Sanity.host_says
 #print axioms Sanity.trusted_lists
+#print axioms real_correct
+#print axioms real
+#print axioms real_shown_true

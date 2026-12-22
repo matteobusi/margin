@@ -39,14 +39,14 @@ Besides the assumptions of the model (A1–A3, A5–A8):
 |---|---|
 | The functions of `Host` (syntax, hashes, comparisons), **if they return**, return what they should. Failing is always safe | `Correct` |
 | The host takes as verified only receipts and signatures that are there | `Says` |
-| The hash has no collision among the inputs that were hashed (A5) | `guard_correct`, in `Hashing.lean` |
+| The hash has no collision among the inputs that were hashed (A5) | `correct_of_computes`, in `Hashing.lean` |
 | Good images run `guest::check`, and commit its journal only if it passes (A4) | `coreGuest` |
 | Aeneas's translation is faithful; the Rust compiler is correct | — |
 
 `Correct` compares the host with one whose hashes are injective (`Ideal`). A 32-byte hash that
 hashes everything cannot meet it: it has collisions. So `core` applies to the real host `H`
 through `guard H sha used`: `H`, but failing on any hash input outside `used`, the inputs hashed
-in the execution. `guard_correct`: if `sha` has no collision in `used`, that host is `Correct`.
+in the execution. `correct_of_computes`: if `sha` has no collision in `used`, that host is `Correct`.
 That each run of `H` is one of `guard H sha used`, for `used` large enough, is not stated in Lean.
 
 `Sanity.lean` has a host that meets `Correct` and `Says`. All fields of `Correct` are used in

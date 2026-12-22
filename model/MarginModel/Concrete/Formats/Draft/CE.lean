@@ -34,6 +34,7 @@ encoded: kernels generate them from an `induct` declaration.
 module
 
 public import MarginModel.Concrete.Formats.Hash
+public import Mathlib.Data.Nat.Digits.Lemmas
 
 @[expose] public section
 
@@ -120,6 +121,27 @@ instance : Codec BinderInfo where
     | .default => [0] | .implicit => [1] | .strictImplicit => [2] | .instImplicit => [3]
   unamb {a a' r r'} h := by cases a <;> cases a' <;> simp_all
 
+/-- The digits of `n` in base 256, low first, with no zero at the end: how the number of a
+literal, which can be large, is encoded (as a list of bytes). -/
+def natBytes (n : ℕ) : Bytes := (Nat.digits 256 n).map Nat.toUInt8
+
+theorem natBytes_inj : Function.Injective natBytes := by
+  intro m n h
+  have : ∀ {l l' : List ℕ}, (∀ d ∈ l, d < 256) → (∀ d ∈ l', d < 256) →
+      l.map Nat.toUInt8 = l'.map Nat.toUInt8 → l = l' := by
+    intro l
+    induction l with
+    | nil => intro l' _ _ h; simpa using h
+    | cons a l ih =>
+      intro l' h1 h2 h
+      cases l' with
+      | nil => simp at h
+      | cons b l' =>
+        simp only [List.map_cons, List.cons.injEq, List.forall_mem_cons] at h h1 h2
+        rw [toUInt8_inj h1.1 h2.1 h.1, ih h1.2 h2.2 h.2]
+  exact Nat.digits_inj_iff.1 (this (fun _ h ↦ Nat.digits_lt_base (by norm_num) h)
+    (fun _ h ↦ Nat.digits_lt_base (by norm_num) h) h)
+
 /-- A literal. -/
 inductive Literal where
   | natVal : ℕ → Literal
@@ -128,9 +150,10 @@ inductive Literal where
 
 instance : Codec Literal where
   enc
-    | .natVal n => 0 :: Codec.enc n
+    | .natVal n => 0 :: Codec.enc (natBytes n)
     | .strVal s => 1 :: Codec.enc s
-  unamb {a a' r r'} h := by cases a <;> cases a' <;> peel <;> simp_all
+  unamb {a a' r r'} h := by
+    cases a <;> cases a' <;> peel <;> simp_all [natBytes_inj.eq_iff]
 
 /-- An expression, as the kernel sees it. -/
 inductive Expr where
@@ -498,5 +521,11 @@ example : enc natName = [0x01, 0x00, 0x03, 0x4e, 0x61, 0x74] := by decide +kerne
 example : enc (Decl.axiom ⟨natName, [], .sort (.succ .zero)⟩ false) =
     [0x00, 0x01, 0x00, 0x03, 0x4e, 0x61, 0x74, 0x00, 0x01, 0x01, 0x00, 0x00] := by
   decide +kernel
+
+-- The literal `300`: tag 0, then its two digits in base 256.
+example : enc (Literal.natVal 300) = [0x00, 0x02, 0x2c, 0x01] := by
+  have : natBytes 300 = [0x2c, 0x01] := by simp [natBytes]
+  show 0 :: enc (natBytes 300) = _
+  rw [this]; decide +kernel
 
 end MarginModel.Formats.Draft

@@ -10,5 +10,5 @@ one does. `Proofs/` need not be read.
 module
 
 public import MarginCore.Refinement
-public import MarginCore.Hashing
+public import MarginCore.Real.Refinement
 public import MarginCore.Sanity

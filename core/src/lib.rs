@@ -17,9 +17,12 @@
 #![forbid(unsafe_code)]
 extern crate alloc;
 
+pub mod ce;
 pub mod data;
+pub mod encode;
 pub mod guest;
 pub mod host;
 pub mod list;
+pub mod real;
 pub mod tree;
 pub mod verifier;

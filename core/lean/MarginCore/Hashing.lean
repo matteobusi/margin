@@ -1,17 +1,12 @@
 /-
-# A real hash: correct on the inputs that do not collide
+# A real hash: correct if its inputs do not collide
 
 `Correct` compares the host's hashes with ideal, injective ones. No hash of 32 bytes is
-injective, so no real host that hashes every input is `Correct`. What holds of a real
-host is:
+injective. What holds of a real host is `Computes`: its hash functions return `sha x`, for
+the input `x` they are given; and `x` is in `used`, the inputs that were hashed.
 
-* its hash functions return `sha x`, for the input `x` they are given (`Computes`);
-* `sha` has no collision among the inputs `used` that were hashed (A5).
-
-`guard H used` is host `H`, but it fails on an input outside `used`. **`guard_correct`**:
-then `guard H used` is `Correct`, for some ideal host. So `core` holds of the guest and the
-verifier that run with `H`, in any execution whose hashed inputs are all in `used`, if
-these inputs have no collision. (An execution is finite, so there is such a finite set.)
+**`correct_of_computes`**: if `sha` has no collision in `used` (A5), the host is `Correct`,
+for some ideal host.
 -/
 module
 
@@ -41,50 +36,33 @@ inductive HashInput (N T D : Type) where
 
 variable {N E T S D K M : Type} [DeclForm N E T]
 
-/-- **Host `H` hashes with `sha`**: each hash function, if it returns, returns `sha` of
-its input. `num` reads a digest as a number, `module` and `kernel` name IDs, and `lt` is
-the order of `uses`. -/
+/-- **Host `H` hashes with `sha`, and only inputs in `used`**: each hash function, if it
+returns, returns `sha` of its input. `num` reads a digest as a number; `lt` is the order of
+`uses`. -/
 structure Computes (H : host.Host S N T D K M) (Ax : List N) (builtins : List (Decl (syn N E T)))
-    (sha : HashInput N T D → D) (num : D → ℕ) (lt : data.Use D M → data.Use D M → Prop) : Prop
+    (sha : HashInput N T D → D) (used : Set (HashInput N T D)) (num : D → ℕ)
+    (lt : data.Use D M → data.Use D M → Prop) : Prop
     extends Basics H Ax builtins where
   digest_lt : ∀ {a b}, H.digest_lt a b = ok true → num a < num b
   use_lt : ∀ {a b}, H.use_lt a b = ok true → lt a b
-  hash_empty : ∀ {r}, H.hash_empty = ok r → r = sha .empty
-  hash_node : ∀ {a b r}, H.hash_node a b = ok r → r = sha (.node a b)
-  hash_name : ∀ {n r}, H.hash_name n = ok r → r = sha (.nameOf n)
-  hash_leaf_salt : ∀ {s i r}, H.hash_leaf_salt s i = ok r → r = sha (.leafSalt s i.val)
-  hash_private_leaf : ∀ {s d a r}, H.hash_private_leaf s d a = ok r → r = sha (.privLeaf s d a.val)
-  hash_public_leaf : ∀ {d a r}, H.hash_public_leaf d a = ok r → r = sha (.pubLeaf d a.val)
-  hash_env_decl : ∀ {d a n r}, H.hash_env_decl d a n = ok r →
+  hash_empty : ∀ {r}, H.hash_empty = ok r → .empty ∈ used ∧ r = sha .empty
+  hash_node : ∀ {a b r}, H.hash_node a b = ok r → .node a b ∈ used ∧ r = sha (.node a b)
+  hash_name : ∀ {n r}, H.hash_name n = ok r → .nameOf n ∈ used ∧ r = sha (.nameOf n)
+  hash_leaf_salt : ∀ {s i r}, H.hash_leaf_salt s i = ok r →
+    .leafSalt s i.val ∈ used ∧ r = sha (.leafSalt s i.val)
+  hash_private_leaf : ∀ {s d a r}, H.hash_private_leaf s d a = ok r →
+    .privLeaf s d a.val ∈ used ∧ r = sha (.privLeaf s d a.val)
+  hash_public_leaf : ∀ {d a r}, H.hash_public_leaf d a = ok r →
+    .pubLeaf d a.val ∈ used ∧ r = sha (.pubLeaf d a.val)
+  hash_env_decl : ∀ {d a n r}, H.hash_env_decl d a n = ok r → .decl d ∈ used ∧
+    .envDecl (DeclForm.header d) (sha (.decl d)) a.val n.val ∈ used ∧
     r = sha (.envDecl (DeclForm.header d) (sha (.decl d)) a.val n.val)
   hash_env_statement : ∀ {h x a n r}, H.hash_env_statement h x a n = ok r →
-    r = sha (.envDecl h x a.val n.val)
-  hash_env_name : ∀ {a b r}, H.hash_env_name a b = ok r → r = sha (.envName a b)
+    .envDecl h x a.val n.val ∈ used ∧ r = sha (.envDecl h x a.val n.val)
+  hash_env_name : ∀ {a b r}, H.hash_env_name a b = ok r →
+    .envName a b ∈ used ∧ r = sha (.envName a b)
   hash_env_root : ∀ {a n b m r}, H.hash_env_root a n b m = ok r →
-    r = sha (.envRoot a n.val b m.val)
-
-open Classical in
-/-- `r`, if `p`; else fail. -/
-noncomputable def onlyIf {α : Type} (p : Prop) (r : Result α) : Result α := if p then r else fail .panic
-
-theorem onlyIf_ok {α : Type} {p : Prop} {r : Result α} {a : α} : onlyIf p r = ok a ↔ p ∧ r = ok a := by
-  unfold onlyIf; split <;> simp_all
-
-/-- Host `H`, but it fails on a hash input outside `used`. -/
-noncomputable def guard (H : host.Host S N T D K M) (sha : HashInput N T D → D)
-    (used : Set (HashInput N T D)) : host.Host S N T D K M :=
-  { H with
-    hash_empty := onlyIf (.empty ∈ used) H.hash_empty
-    hash_node a b := onlyIf (.node a b ∈ used) (H.hash_node a b)
-    hash_name n := onlyIf (.nameOf n ∈ used) (H.hash_name n)
-    hash_leaf_salt s i := onlyIf (.leafSalt s i.val ∈ used) (H.hash_leaf_salt s i)
-    hash_private_leaf s d a := onlyIf (.privLeaf s d a.val ∈ used) (H.hash_private_leaf s d a)
-    hash_public_leaf d a := onlyIf (.pubLeaf d a.val ∈ used) (H.hash_public_leaf d a)
-    hash_env_decl d a n := onlyIf (.decl d ∈ used ∧
-      .envDecl (DeclForm.header d) (sha (.decl d)) a.val n.val ∈ used) (H.hash_env_decl d a n)
-    hash_env_statement h x a n := onlyIf (.envDecl h x a.val n.val ∈ used) (H.hash_env_statement h x a n)
-    hash_env_name a b := onlyIf (.envName a b ∈ used) (H.hash_env_name a b)
-    hash_env_root a n b m := onlyIf (.envRoot a n.val b m.val ∈ used) (H.hash_env_root a n b m) }
+    .envRoot a n.val b m.val ∈ used ∧ r = sha (.envRoot a n.val b m.val)
 
 /-! ## The ideal host: `sha` on `used`, a numbering elsewhere -/
 
@@ -286,17 +264,17 @@ theorem leaf_ne (hn : Function.Injective num) (hs : Set.InjOn sha used)
 end Hashing
 
 open Hashing in
-/-- **A real host is correct on inputs without collisions.** If `H` hashes with `sha`, and
-`sha` has no collision among the inputs `used`, then `H`, kept to these inputs, is correct
-for some ideal host with the same axioms and built-in names. -/
-theorem guard_correct [Countable N] [Countable T] {H : host.Host S N T D K M} {Ax : List N}
+/-- **A real host is correct if its inputs do not collide**, for some ideal host with the
+given kernels, modules, axioms and built-in names. -/
+theorem correct_of_computes [Countable N] [Countable T] {H : host.Host S N T D K M} {Ax : List N}
     {builtins : List (Decl (syn N E T))} {sha : HashInput N T D → D} {num : D → ℕ}
-    {lt : data.Use D M → data.Use D M → Prop} (C : Computes H Ax builtins sha num lt)
+    {lt : data.Use D M → data.Use D M → Prop} {used : Set (HashInput N T D)}
+    (C : Computes H Ax builtins sha used num lt)
     (kernel : K → Kernel) {module : M → Module} (hm : Function.Injective module)
     (hn : Function.Injective num) (lt_trans : ∀ {a b c}, lt a b → lt b c → lt a c)
-    (lt_irrefl : ∀ a, ¬ lt a a) {used : Set (HashInput N T D)} (hs : Set.InjOn sha used) :
+    (lt_irrefl : ∀ a, ¬ lt a a) (hs : Set.InjOn sha used) :
     ∃ W : Ideal N E T D K M, W.kernel = kernel ∧ W.module = module ∧ W.Ax = Ax ∧
-      W.builtins = builtins ∧ Correct (guard H sha used) W := by
+      W.builtins = builtins ∧ Correct H W := by
   obtain ⟨code, hc⟩ := exists_code (N := N) (E := E) (T := T)
   have hi := ideal_inj (code := code) hn hs hc
   have hu := fun x hx ↦ ideal_used (sha := sha) (used := used) (code := code) hn (x := x) hx
@@ -346,49 +324,45 @@ theorem guard_correct [Countable N] [Countable T] {H : host.Host S N T D K M} {A
         rintro _ ⟨u, v, rfl, hv, h⟩
         cases use_inj hv
         exact lt_irrefl _ h }
-  have basics : Basics (guard H sha used) W.Ax W.builtins := { C.toBasics with }
-  refine ⟨W, rfl, rfl, rfl, rfl, ⟨basics, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
+  refine ⟨W, rfl, rfl, rfl, rfl, ⟨C.toBasics, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
   · intro a b h
     have := C.digest_lt h
     show 2 * num a < 2 * num b
     omega
   · intro r h
-    obtain ⟨hx, h⟩ := onlyIf_ok.1 h
-    rw [C.hash_empty h]; exact (hu _ hx).symm
+    obtain ⟨hx, rfl⟩ := C.hash_empty h
+    exact (hu _ hx).symm
   · intro a b r h
-    obtain ⟨hx, h⟩ := onlyIf_ok.1 h
-    rw [C.hash_node h]; exact (hu _ hx).symm
+    obtain ⟨hx, rfl⟩ := C.hash_node h
+    exact (hu _ hx).symm
   · intro n r h
-    obtain ⟨hx, h⟩ := onlyIf_ok.1 h
-    rw [C.hash_name h]; exact (hu _ hx).symm
+    obtain ⟨hx, rfl⟩ := C.hash_name h
+    exact (hu _ hx).symm
   · intro s i r h
-    obtain ⟨hx, h⟩ := onlyIf_ok.1 h
-    rw [C.hash_leaf_salt h]; exact (hu _ hx).symm
+    obtain ⟨hx, rfl⟩ := C.hash_leaf_salt h
+    exact (hu _ hx).symm
   · intro s d a r h hd
-    obtain ⟨hx, h⟩ := onlyIf_ok.1 h
-    rw [C.hash_private_leaf h]
+    obtain ⟨hx, rfl⟩ := C.hash_private_leaf h
     show digest num _ = leaf sha num used code _
     rw [leaf, input_priv _ _ hd]; exact (hu _ hx).symm
   · intro d a r h hd
-    obtain ⟨hx, h⟩ := onlyIf_ok.1 h
-    rw [C.hash_public_leaf h]
+    obtain ⟨hx, rfl⟩ := C.hash_public_leaf h
     show digest num _ = leaf sha num used code _
     rw [leaf, input_pub _ hd]; exact (hu _ hx).symm
   · intro d a n r h
-    obtain ⟨⟨hd, hx⟩, h⟩ := onlyIf_ok.1 h
-    rw [C.hash_env_decl h]
+    obtain ⟨hd, hx, rfl⟩ := C.hash_env_decl h
     show _ = I (.envDecl _ (I (.decl d)) _ _)
     rw [show I (.decl d) = digest num (sha (.decl d)) from hu _ hd]
     exact (hu _ hx).symm
   · intro h x a n r he
-    obtain ⟨hx, he⟩ := onlyIf_ok.1 he
-    rw [C.hash_env_statement he]; exact (hu _ hx).symm
+    obtain ⟨hx, rfl⟩ := C.hash_env_statement he
+    exact (hu _ hx).symm
   · intro a b r h
-    obtain ⟨hx, h⟩ := onlyIf_ok.1 h
-    rw [C.hash_env_name h]; exact (hu _ hx).symm
+    obtain ⟨hx, rfl⟩ := C.hash_env_name h
+    exact (hu _ hx).symm
   · intro a n b m r h
-    obtain ⟨hx, h⟩ := onlyIf_ok.1 h
-    rw [C.hash_env_root h]; exact (hu _ hx).symm
+    obtain ⟨hx, rfl⟩ := C.hash_env_root h
+    exact (hu _ hx).symm
   · intro a b h
     exact ⟨a, b, rfl, rfl, C.use_lt h⟩
 

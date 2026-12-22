@@ -446,24 +446,34 @@ theorem leaves_pass (C : Correct H W) {x : RunInput N T D K M} (hp : Passed H h�
   simp only [hread, hl', ho', Std.bind_ok, ite_true]
   exact hc
 
-/-- **The core's verifier is complete**: it accepts the receipt of a run that it admits,
-shown the run's interface; so shown all that the receipt claims. -/
-theorem admits_accepts (C : Correct H W) {Good : Image → Prop} {a : VInput D K} {i : Image}
-    {w sigs : Msg} {x : RunInput N T D K M} {J : Journal} (hG : Good i)
-    (hr : (coreGuest H W Good).Run i w x (.jr J)) (ha : CoreAdmits H W v a sigs i J) :
-    CoreAccepts H W v a (claims (params H W) i J) sigs i J := by
-  obtain ⟨hge, h, d, j, hs, hadm, rfl, rfl⟩ := ha
+/-- **The core's verifier is complete**: if `admit` passes for the journal of a run, `verify`
+passes for the run's interface; and that is all that the receipt claims. -/
+theorem admit_verifies (C : Correct H W) {Good : Image → Prop} {a : VInput D K} {i : Image}
+    {w : Msg} {x : RunInput N T D K M} {h : S} {d : D} {j : data.Journal D K M} (hG : Good i)
+    (hr : (coreGuest H W Good).Run i w x (.jr (W.journal j))) (hge : (params H W).GoodEnv (W.journal j).env)
+    (hadm : verifier.admit H h v a.now a.lists d j = ok (.Ok ())) :
+    ∃ leaves, verifier.verify H h v a.now a.lists d j leaves = ok (.Ok ()) ∧
+      claims (params H W) (W.image d) (W.journal j) =
+        shownStmts (params H W) (W.journal j).env (leaves.val.map itemEntry) := by
   obtain ⟨hj, h₁, hs₁, hc⟩ := hr.2 hG
   have hj : W.journal x.journal = W.journal j := (Abstract.Msg.jr.inj hj).symm
   have hp := check_ok hc
   obtain ⟨-, -, -, -, hpub, hself, -⟩ := admit_ok.1 hadm
   obtain ⟨leaves, hl, hall⟩ := leaves_pass C hp hj hpub
-  refine ⟨h, d, j, leaves, hs, verify_ok.2 ⟨hall, hadm⟩, rfl, rfl, ?_⟩
+  refine ⟨leaves, verify_ok.2 ⟨hall, hadm⟩, ?_⟩
   have ho := (out_read C hp).trans hj
   have hself : (out (params H W) (x.read H W)).self = W.image d := by
     rw [ho]; exact congrArg W.image ((C.digest_eq hself).1 rfl)
   rw [hl, ← read_iface (H := H) (W := W), ← ho]
   exact claims_out (by show x.journal.is_public = true; exact (congrArg Journal.isPublic hj).trans hpub)
     hself (by rw [ho]; exact hge)
+
+theorem admits_accepts (C : Correct H W) {Good : Image → Prop} {a : VInput D K} {i : Image}
+    {w sigs : Msg} {x : RunInput N T D K M} {J : Journal} (hG : Good i)
+    (hr : (coreGuest H W Good).Run i w x (.jr J)) (ha : CoreAdmits H W v a sigs i J) :
+    CoreAccepts H W v a (claims (params H W) i J) sigs i J := by
+  obtain ⟨hge, h, d, j, hs, hadm, rfl, rfl⟩ := ha
+  obtain ⟨leaves, hv, hc⟩ := admit_verifies C hG hr hge hadm
+  exact ⟨h, d, j, leaves, hs, hv, rfl, rfl, hc⟩
 
 end MarginCore
