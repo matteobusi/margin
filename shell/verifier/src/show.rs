@@ -18,7 +18,12 @@ const CUT: &str = "[CUT: THIS TERM IS NOT SHOWN IN FULL]";
 
 /// Text from the owner: control, invisible and bidirectional characters are escaped.
 pub fn text(s: &[u8]) -> String {
-    String::from_utf8_lossy(s).chars().map(|c| if c == '»' { "\\u{bb}".into() } else { c.escape_debug().to_string() }).collect()
+    let escape = |c: char| match c {
+        '»' => "\\u{bb}".into(),
+        '\'' => "'".into(), // common in Lean's names, and harmless
+        c => c.escape_debug().to_string(),
+    };
+    String::from_utf8_lossy(s).chars().map(escape).collect()
 }
 
 /// A component that is not a plain identifier, or looks like a bound variable, is in `«»`.
@@ -231,6 +236,8 @@ mod tests {
         assert_eq!(name(&str("1")), "«1»");
         assert_eq!(name(&str("x1")), "«x1»");
         assert_eq!(name(&str("xs")), "xs");
+        assert_eq!(name(&str("add_comm'")), "add_comm'");
+        assert_eq!(text(b"a\"\\"), "a\\\"\\\\");
         assert_eq!(name(&Name::Num(Box::new(Name::Anonymous), 1)), "1");
     }
 
