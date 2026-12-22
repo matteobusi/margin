@@ -8,8 +8,8 @@ names of formats, checks or Lean definitions.
 
 ## About this document
 
-This document is the specification of the Margin protocol. `margin-core` will
-implement it.
+This document is the specification of the Margin protocol. `margin-core`
+implements its checks, and a proof in Lean shows that this code obeys the model.
 
 This specification comes from a symbolic model in Lean. The model also checks it. The
 model is in `model/`, on branch `model/strands`. The section "Model" tells how the two agree.
@@ -243,7 +243,9 @@ These rules are not in the Lean. They are normative too:
 - the JSON format of the trust lists (`docs/trust-lists-v2.md`);
 - the serialization of the RISC Zero `Receipt` ("Verification").
 
-The encoders and parsers of `margin-core` must refine the Lean formats.
+The encoders of `margin-core` give the bytes of the Lean formats. This is proved for the hash
+inputs of a run (`MarginCore.real_correct`). `margin-core` has no parsers: it encodes again
+each value that it hashes or compares. Thus a reader of bytes is not trusted.
 
 **Basic encodings**
 
@@ -262,9 +264,9 @@ The encoders and parsers of `margin-core` must refine the Lean formats.
 
 **CE**
 
-`CE` is the canonical encoding of Lean's names and declarations. The bytes of CE will
-be fixed together with `margin-core`, in the Aeneas phase. They will follow the types of
-the implementation.
+`CE` is the canonical encoding of Lean's names and declarations. The bytes of CE are a
+draft (`Formats/Draft/CE.lean`), and `margin-core` uses this draft. A natural number of a
+literal is a `list u8`: its digits in base 256, low first, with no zero at the end.
 
 The protocol fixes only the requirements for CE. These are `DeclForm` in
 `Formats/Hash.lean`, with its laws:
@@ -1433,7 +1435,8 @@ model and the independent reviews found.
 - Layer 3: the concrete protocol (`Concrete/`). It has the roles as algorithms that
   run (`Algorithms/`), the bytes (`Formats/`), and lemmas between them (`Link/`).
 - Layer 4: the Rust code of the checks (`margin-core`, in `core/`), translated to Lean by
-  Aeneas. It is a refinement of layer 2 (`MarginCore.core`).
+  Aeneas, with its real bytes and hash inputs. It is a refinement of layer 2
+  (`MarginCore.real`).
 
 The algorithms are a refinement of `margin` (`Algorithms.implementation`). Layer 2's
 guest can commit each journal that `run` commits. Layer 2's verifier accepts each
@@ -1469,15 +1472,20 @@ Layer 4 is not a refinement of layer 3, because the two do different work. The g
 layer 3 computes the journal and the interface. The Rust code checks a journal and an
 interface that the prover proposes. Thus the Rust code is smaller.
 
-`margin-core` gets the syntax, the hashes, the kernels, the receipts and the signatures
-from outside (the trait `Host`). The proof assumes that these functions are correct if
-they return a result (`Correct`), and that receipts and signatures are not invented
-(`Says`). `core/README.md` gives all the assumptions. These parts are not written yet:
+`margin-core` gets only these things from outside (the trait `Outside`): SHA-256, the
+answers of the kernels, the verified receipts and the verified signatures. The proof assumes:
 
-- the code outside: the CE decoder, the hashes of `Formats/`, the kernel adapters, the
-  signatures, and the zkVM program;
-- the encoder of the journal. It must refuse `kernels` that are not strictly sorted by
-  encoding. The layers of the model use `kernels` as a set.
+- SHA-256 has no collision among the inputs of the execution (A5);
+- receipts and signatures are not invented (`OutsideSays`, for A1 and A2);
+- a good image commits a journal only if the check passes (A4).
+
+`core/README.md` gives all the assumptions. The code outside is in `shell/`: the zkVM program,
+the adapter of nanoda, the signatures, the trust lists and the verifier. It is not proved.
+`shell/README.md` tells which lines to read. The guest in `shell/` also refuses `kernels` and
+`ax(d)` that are not strictly sorted. The layers of the model use them as sets.
+
+These parts are not written yet: con-ron as a second kernel, the build of the lists and
+`--recheck`, and a CE that shares equal parts of a term.
 
 ## Decisions
 

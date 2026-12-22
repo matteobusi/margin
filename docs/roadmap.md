@@ -127,11 +127,13 @@ verifier policy accepts.
 
 ## Phase 2 — Formal verification of Margin's code (months)
 
-> **State, 2026-12-21.** The spec is the model (`model/`), and the checks of the guest and of
-> the verifier are proved against it (`core/`, `MarginCore.core`). This is a new crate, not
-> the legacy guest: items 2.4.1, 2.4.2, 2.4.3 and 2.4.6 are done there, without the byte
-> formats. Not done: the decoder and encoder (2.4.4, which needs a final CE), the kernel
-> adapters (2.4.5), the zkVM program, and CI (2.5).
+> **State, 2026-12-22.** The spec is the model (`model/`). The new crate `core/` has the checks
+> of the guest and of the verifier, the syntax, the encoders and the hash inputs, proved against
+> it (`MarginCore.real`): items 2.4.1–2.4.4 and 2.4.6, but for the `lean4export` writer, which
+> is not needed with nanoda. `shell/` has the zkVM program, the nanoda adapter (2.4.5: tested,
+> not proved) and the verifier. CI checks the proofs and the translation (2.5). This code
+> replaces the legacy guest when CE is final (terms with sharing) and its cost is measured on
+> large developments.
 
 Exit criterion: a Lean theorem that a valid journal implies the stated guarantee, under
 explicit assumptions on the kernel, hash and proof system; the guest code proved to
