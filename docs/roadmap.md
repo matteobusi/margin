@@ -15,8 +15,10 @@ State: 2026-12-23. The plan that led here is in [`legacy/roadmap.md`](legacy/roa
 1. **An outside reader** of the adapter to nanoda (`shell/nanoda/src/`), the most critical code that is
    not proved.
 2. **Real developments**: receipts of them, with their cost.
-3. **Frozen formats** (CE and the files), with a version, so that receipts stay valid.
-4. **Signed lists** by the release key, and the handover from the old key.
+3. **No code of ours in the assumptions** ([the rule](../core/README.md#the-rule-our-code-is-not-in-the-assumptions)): first the
+   adapter to nanoda. Then lower the cost of a proof.
+4. **Frozen formats** (CE and the files), with a version, so that receipts stay valid.
+5. **Signed lists** by the release key, and the handover from the old key.
 
 ## After
 

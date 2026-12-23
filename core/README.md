@@ -74,6 +74,32 @@ Two things are read, not proved in Lean:
 
 `Sanity.lean` has a host that meets `Correct` and `Says`, so these can hold.
 
+## The rule: our code is not in the assumptions
+
+**An assumption may be only about what others made**: RISC Zero, SHA-256 and ML-DSA, the compiler and
+Aeneas, the kernels. For code of ours that an assumption speaks of, we prove that the code meets it.
+
+- **It composes.** Each such proof goes into `real`. So the model's P1–P8 hold for the whole, with fewer
+  assumptions. A proof about one part alone is not enough.
+- **A change that breaks a guarantee breaks a proof.** So we optimize only code that is under `real`, or that
+  nothing trusts.
+- **Glue is the only exception**: the lines that call the zkVM, a kernel or a library. Glue passes data; it
+  decides nothing and transforms nothing. `../shell/README.md` lists it, with what must be true of it.
+- **Statements stay short.** The rule moves trust from code to the statements of theorems, which a person must read.
+
+The code does not follow the rule yet. What is left:
+
+| Our code | Assumption | To do |
+|---|---|---|
+| the adapter, `../shell/nanoda/src/` | A7 | a pure part here, proved: its records describe exactly the declarations that were checked. Outside, only glue |
+| the patch of nanoda's parser, `../third_party/nanoda-patches/` | A7 | a smaller entry point, or a proof |
+| `run` and the reading of its input, `../shell/run/`, `../shell/zkvm/guest/` | A4 | logic moves here; glue stays |
+| `builtin_names` in `src/ce.rs` | K3 (`builtins_named`) | compare with the names in nanoda's source, in CI |
+| the reading of lists, `../shell/verifier/src/lists.rs` | A6 | logic moves here |
+| what a reader sees, `../shell/verifier/src/show.rs` | the reader's | prove that different statements are shown differently |
+| the list builder, `../shell/lists/`, `../shell/prover/src/export.rs` | A6 | last: Lean's kernel checks its result again, and anyone can compute it |
+| the website | the reader's | stays small; `margin verify` does without it |
+
 ## Tests
 
 `cargo test` runs the code on a toy host (`tests/toy.rs`): an honest module and a public
