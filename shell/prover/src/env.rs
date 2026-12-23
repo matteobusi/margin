@@ -269,3 +269,47 @@ impl Env {
 }
 
 type Opened = (It, EnvProof<Digest>, Option<Hint>);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::export::read;
+
+    /// `Demo.lean` as an environment and a module: the export has both, and the index only one.
+    #[test]
+    fn a_module_over_an_index() {
+        let all = read(&include_bytes!("../tests/demo.ndjson")[..]).unwrap();
+        let mine = |x: &Exported| ["secret_helper", "double", "double_comm", "bad_claim"].contains(&show(&x.names[0]).as_str());
+        let mut index = Indexer::default();
+        for x in all.iter().filter(|x| !mine(x)) {
+            index.add(x).unwrap();
+        }
+        let index = index.finish();
+        let (root, file) = (index.root(), index.to_bytes());
+        let again = || Index::from_bytes(&file).unwrap();
+        assert_eq!(again().root(), root);
+
+        let (env, own) = Env::split(again(), all.clone()).unwrap();
+        assert_eq!((env.root(), own.len()), (root, all.iter().filter(|x| mine(x)).count()));
+        // What the export lacks is an error, not an absence.
+        let (env, _) = Env::split(again(), vec![]).unwrap();
+        assert!(env.open([name("Nat")]).err().unwrap().contains("does not have Nat"));
+
+        // A declaration of the environment that is another in the project.
+        let mut other = all.clone();
+        let i = other.iter().position(|x| !mine(x) && matches!(x.decl, Decl::Thm(..))).unwrap();
+        let Decl::Thm(c, _) = other[i].decl.clone() else { unreachable!() };
+        other[i].decl = Decl::Thm(c.clone(), c.ty);
+        assert!(Env::split(again(), other).err().unwrap().contains("is not as in the environment"));
+
+        // Other files: each byte counts, and none is too much for the reader.
+        for bad in [&file[1..], &file[..file.len() - 1], &file[..20], &[]] {
+            assert!(Index::from_bytes(bad).is_err());
+        }
+        for i in (24..file.len()).step_by(997) {
+            let mut bad = file.clone();
+            bad[i] ^= 1;
+            assert!(Index::from_bytes(&bad).map_or(true, |x| x.root() != root), "byte {i}");
+        }
+    }
+}
