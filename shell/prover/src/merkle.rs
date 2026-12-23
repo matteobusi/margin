@@ -25,6 +25,10 @@ impl Tree {
         self.levels[0].len()
     }
 
+    pub fn leaf(&self, i: usize) -> &Digest {
+        &self.levels[0][i]
+    }
+
     pub fn root(&self) -> Digest {
         self.levels.last().unwrap().first().copied().unwrap_or_else(|| root::<H>(&[]))
     }

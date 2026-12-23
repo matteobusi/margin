@@ -16,11 +16,15 @@ mod key;
 mod pin;
 
 const USAGE: &str = "usage:
-  margin-lists env EXPORT --lean LEAN --rebuild TEXT [--lake-manifest FILE]   > DIR/envs/NAME.json
+  margin-lists env NEW-DIR --lean LEAN --module MODULE [--package URL@COMMIT] [--cache yes]
+                   [--export FILE]                                            > DIR/envs/NAME.json
   margin-lists image NEW-DIR --release NAME --since INSTANT                   > DIR/images/NAME.json
   margin-lists make DIR --sequence N --not-after INSTANT
   margin-lists sign DIR --key PRIVATE-KEY --public LIST-KEY.json
-  margin-lists pin NEW-DIR --lean LEAN --module MODULE";
+  margin-lists pin NEW-DIR --lean LEAN --module MODULE [--package URL@COMMIT] [--cache yes]
+
+`--package`: MODULE is of that commit, for example of Mathlib. This runs the code of its packages.
+`--cache yes`: take Mathlib's build from its servers, in place of building it.";
 
 /// The top directory of these sources.
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -194,9 +198,9 @@ fn go() -> Result<String, Error> {
         return Err(USAGE.into());
     }
     let known: &[&str] = match command.as_str() {
-        "env" => &["--lean", "--rebuild", "--lake-manifest"],
+        "env" => &["--lean", "--module", "--package", "--cache", "--export"],
         "image" => &["--release", "--since"],
-        "pin" => &["--lean", "--module"],
+        "pin" => &["--lean", "--module", "--package", "--cache"],
         "make" => &["--sequence", "--not-after"],
         "sign" => &["--key", "--public"],
         _ => return Err(USAGE.into()),
@@ -207,14 +211,18 @@ fn go() -> Result<String, Error> {
     let option = |n: &str| options.chunks(2).find(|o| o[0] == n).map(|o| o[1].as_str());
     let need = |n: &str| option(n).ok_or_else(|| format!("{n} is missing\n{USAGE}"));
     let path = Path::new(file);
+    let cache = match option("--cache") {
+        None => false,
+        Some("yes") => true,
+        Some(_) => return Err(USAGE.into()),
+    };
     match command.as_str() {
         "env" => {
-            let manifest = option("--lake-manifest").map(Path::new);
-            let s = env::entry(need("--lean")?, path, manifest, need("--rebuild")?)?;
+            let s = pin::env(path, need("--lean")?, need("--module")?, option("--package"), cache, option("--export"))?;
             Ok(pretty(&json!(s)))
         }
         "image" => Ok(pretty(&image(&pin::new_dir(path)?, need("--release")?, need("--since")?)?)),
-        "pin" => pin::pin(path, need("--lean")?, need("--module")?),
+        "pin" => pin::pin(path, need("--lean")?, need("--module")?, option("--package"), cache),
         "make" => {
             make(path, need("--sequence")?.parse().map_err(|_| "--sequence is not a number")?, need("--not-after")?)
         }

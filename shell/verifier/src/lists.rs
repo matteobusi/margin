@@ -205,8 +205,7 @@ struct EnvJson {
     #[serde(rename = "lake_manifest")]
     _lake_manifest: Value,
     checked_by: Vec<String>,
-    #[serde(rename = "rebuild")]
-    _rebuild: String,
+    rebuild: String,
 }
 
 #[derive(Deserialize)]
@@ -220,6 +219,7 @@ struct LeanJson {
 #[serde(deny_unknown_fields)]
 struct PackageJson {
     name: String,
+    url: String,
     rev: String,
 }
 
@@ -301,8 +301,9 @@ fn env_entry(e: &EnvJson, extra: &mut Extra) -> Result<EnvEntry<Digest, KernelId
     let mut words = format!("Lean {:?} ({})", e.lean.version, e.lean.githash);
     for p in &e.packages {
         hex::<20>(&p.rev)?;
-        words += &format!(", {:?} at {}", p.name, p.rev);
+        words += &format!("\n  package {:?}, {:?} at {}", p.name, p.url, p.rev);
     }
+    words += &format!("\n  made by: {:?}", e.rebuild);
     extra.envs.push((root, words));
     Ok(EnvEntry {
         root,

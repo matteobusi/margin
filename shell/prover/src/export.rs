@@ -40,13 +40,15 @@ pub fn lean_export(lean: &Path, lean_path: Option<&str>, args: &[&str], out: &Pa
     }
 }
 
-#[derive(Default)]
-struct Reader {
+/// The parts of the declarations of an export that is read.
+pub struct Reader {
     names: Vec<Name>,
     levels: Vec<Level>,
     pool: Pool,
     /// The place in `pool` of each expression of the export.
     exprs: Vec<u32>,
+    /// What the export says of the exporter and of Lean.
+    pub meta: Value,
 }
 
 fn field<T: for<'a> Deserialize<'a>>(v: &Value, k: &str) -> Result<T, Error> {
@@ -183,79 +185,103 @@ impl Reader {
 
 /// The declarations of an export, in its order.
 pub fn read(input: impl BufRead) -> Result<Vec<Exported>, Error> {
-    Ok(read_with_meta(input)?.1)
+    let mut r = Reader::default();
+    let mut out = Vec::new();
+    r.each(input, |r, lines| Ok(out.push(r.declaration(lines)?)))?;
+    Ok(out)
 }
 
-/// What the export says of the exporter and of Lean, and its declarations, in its order.
-pub fn read_with_meta(input: impl BufRead) -> Result<(Value, Vec<Exported>), Error> {
-    let mut meta = Value::Null;
-    let mut r = Reader { names: vec![Name::Anonymous], levels: vec![Level::Zero], ..Reader::default() };
-    let mut out = Vec::new();
-    let mut quot = Vec::new();
-    for line in input.lines() {
-        let line = line.map_err(|e| e.to_string())?;
-        if line.trim().is_empty() {
-            continue;
+fn kind(v: &Value) -> Result<(&str, &Value), Error> {
+    let part = |k: &str| k == "in" || k == "il" || k == "ie";
+    let x = v.as_object().and_then(|o| o.iter().find(|(k, _)| !part(k)));
+    x.map(|(k, x)| (k.as_str(), x)).ok_or_else(|| format!("line {v}"))
+}
+
+impl Default for Reader {
+    fn default() -> Reader {
+        let (names, levels) = (vec![Name::Anonymous], vec![Level::Zero]);
+        Reader { names, levels, pool: Pool::default(), exprs: vec![], meta: Value::Null }
+    }
+}
+
+impl Reader {
+    /// Read an export, and call `f` for each declaration, with its line. (`Quot` has four.) The
+    /// reader keeps the parts of all of them, so it can give each declaration again.
+    pub fn each(&mut self, input: impl BufRead, mut f: impl FnMut(&Reader, &str) -> Result<(), Error>) -> Result<(), Error> {
+        let mut quot = Vec::new();
+        for line in input.lines() {
+            let line = line.map_err(|e| e.to_string())?;
+            if line.trim().is_empty() || self.part(&line)? {
+                continue;
+            }
+            if line.starts_with("{\"quot\"") {
+                quot.push(line);
+                if quot.len() == 4 {
+                    f(self, &std::mem::take(&mut quot).join("\n"))?;
+                }
+                continue;
+            }
+            f(self, &line)?;
         }
-        let v: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
+        if quot.is_empty() { Ok(()) } else { Err("a part of `Quot`".into()) }
+    }
+
+    /// Read a line that gives a name, a level, an expression, or what the export says of itself.
+    /// Whether it is one.
+    fn part(&mut self, line: &str) -> Result<bool, Error> {
+        // The lines of declarations are read by `declaration`.
+        if ["{\"axiom\"", "{\"def\"", "{\"inductive\"", "{\"opaque\"", "{\"quot\"", "{\"thm\""].iter().any(|k| line.starts_with(k)) {
+            return Ok(false);
+        }
+        let v: Value = serde_json::from_str(line).map_err(|e| e.to_string())?;
         // Each line has the number that a reader who counts gives it.
-        for (k, next) in [("in", r.names.len()), ("il", r.levels.len()), ("ie", r.exprs.len())] {
+        for (k, next) in [("in", self.names.len()), ("il", self.levels.len()), ("ie", self.exprs.len())] {
             if v.get(k).is_some_and(|i| *i != next) {
                 return Err(format!("not number {next}: {line}"));
             }
         }
         if v.get("ie").is_some() {
-            r.add_expr(&v)?;
-            continue;
+            self.add_expr(&v)?;
+            return Ok(true);
         }
-        let (kind, x) = v
-            .as_object()
-            .and_then(|o| o.iter().find(|(k, _)| *k != "in" && *k != "il"))
-            .ok_or_else(|| format!("line {line}"))?;
-        let pair = |r: &Reader| -> Result<(Box<Level>, Box<Level>), Error> {
+        let (kind, x) = kind(&v)?;
+        let pair = || -> Result<(Box<Level>, Box<Level>), Error> {
             let [a, b] = field::<[usize; 2]>(&v, kind)?;
-            Ok((Box::new(r.level(a)?), Box::new(r.level(b)?)))
+            Ok((Box::new(self.level(a)?), Box::new(self.level(b)?)))
         };
-        let decl = match kind.as_str() {
+        let level = match kind {
             "meta" => {
-                meta = x.clone();
-                continue;
+                self.meta = x.clone();
+                return Ok(true);
             }
             "str" => {
-                let n = Name::Str(Box::new(r.field_name(x, "pre")?), field::<String>(x, "str")?.into_bytes());
-                r.names.push(n);
-                continue;
+                let n = Name::Str(Box::new(self.field_name(x, "pre")?), field::<String>(x, "str")?.into_bytes());
+                self.names.push(n);
+                return Ok(true);
             }
             "num" => {
-                let n = Name::Num(Box::new(r.field_name(x, "pre")?), field(x, "i")?);
-                r.names.push(n);
-                continue;
+                let n = Name::Num(Box::new(self.field_name(x, "pre")?), field(x, "i")?);
+                self.names.push(n);
+                return Ok(true);
             }
-            "succ" => {
-                let l = Level::Succ(Box::new(r.level(field(&v, kind)?)?));
-                r.levels.push(l);
-                continue;
-            }
-            "max" => {
-                let (a, b) = pair(&r)?;
-                r.levels.push(Level::Max(a, b));
-                continue;
-            }
-            "imax" => {
-                let (a, b) = pair(&r)?;
-                r.levels.push(Level::IMax(a, b));
-                continue;
-            }
-            "param" => {
-                let l = Level::Param(r.name(field(&v, kind)?)?);
-                r.levels.push(l);
-                continue;
-            }
-            "axiom" => Decl::Axiom(r.constant(x)?, field(x, "isUnsafe")?),
-            "thm" => Decl::Thm(r.constant(x)?, r.field_expr(x, "value")?),
-            "opaque" => {
-                Decl::Opaque(r.constant(x)?, r.field_expr(x, "value")?, field(x, "isUnsafe")?)
-            }
+            "succ" => Level::Succ(Box::new(self.level(field(&v, kind)?)?)),
+            "max" => pair().map(|(a, b)| Level::Max(a, b))?,
+            "imax" => pair().map(|(a, b)| Level::IMax(a, b))?,
+            "param" => Level::Param(self.name(field(&v, kind)?)?),
+            _ => return Err(format!("line {kind}")),
+        };
+        self.levels.push(level);
+        Ok(true)
+    }
+
+    /// The declaration of `lines`, which `each` gave.
+    pub fn declaration(&self, lines: &str) -> Result<Exported, Error> {
+        let values = lines.lines().map(serde_json::from_str).collect::<Result<Vec<Value>, _>>().map_err(|e| e.to_string())?;
+        let (kind, x) = kind(values.first().ok_or("no line")?)?;
+        let decl = match kind {
+            "axiom" => Decl::Axiom(self.constant(x)?, field(x, "isUnsafe")?),
+            "thm" => Decl::Thm(self.constant(x)?, self.field_expr(x, "value")?),
+            "opaque" => Decl::Opaque(self.constant(x)?, self.field_expr(x, "value")?, field(x, "isUnsafe")?),
             "def" => {
                 let hints = match &x["hints"] {
                     Value::String(s) if s == "opaque" => Hints::Opaque,
@@ -268,24 +294,16 @@ pub fn read_with_meta(input: impl BufRead) -> Result<(Value, Vec<Exported>), Err
                     "partial" => Safety::Partial,
                     s => return Err(format!("safety {s}")),
                 };
-                Decl::Defn(r.constant(x)?, r.field_expr(x, "value")?, hints, safety)
+                Decl::Defn(self.constant(x)?, self.field_expr(x, "value")?, hints, safety)
             }
             "quot" => {
-                let c = r.constant(x)?;
-                quot.push((c.lparams, c.ty));
-                if quot.len() == 4 {
-                    let hint = Some(Hint::Quot(std::mem::take(&mut quot)));
-                    out.push(Exported { decl: Decl::Quot, names: names(&Decl::Quot), hint });
-                }
-                continue;
+                let parts = values.iter().map(|v| self.constant(&v["quot"]).map(|c| (c.lparams, c.ty)));
+                let hint = Some(Hint::Quot(parts.collect::<Result<_, _>>()?));
+                return Ok(Exported { decl: Decl::Quot, names: names(&Decl::Quot), hint });
             }
-            "inductive" => {
-                out.push(r.block(x)?);
-                continue;
-            }
+            "inductive" => return self.block(x),
             _ => return Err(format!("line {kind}")),
         };
-        out.push(Exported { names: names(&decl), decl, hint: None });
+        Ok(Exported { names: names(&decl), decl, hint: None })
     }
-    Ok((meta, out))
 }

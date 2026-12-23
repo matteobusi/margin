@@ -1,6 +1,7 @@
 //! Entries that nobody has to sign: whoever runs this computes them, and pins them
 //! (`docs/trust-lists-v2.md`, "Pinning and recheck").
-use crate::{commit, env, image, kernel_id, pretty, Error, ROOT};
+use crate::env::{self, Package};
+use crate::{commit, image, kernel_id, pretty, Error, ROOT};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -53,16 +54,112 @@ pub fn new_dir(dir: &Path) -> Result<PathBuf, Error> {
     std::fs::create_dir(dir).and_then(|()| dir.canonicalize()).map_err(err)
 }
 
+/// What `git` prints.
+fn git(dir: &Path, args: &[&str]) -> Result<Vec<u8>, Error> {
+    let out = Command::new("git").arg("-C").arg(dir).args(args).output().map_err(|e| format!("git: {e}"))?;
+    match out.status.success() {
+        true => Ok(out.stdout),
+        false => Err(format!("git {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr))),
+    }
+}
+
+/// The commit that `spec`, `URL@COMMIT`, names, in the new directory `dir`. Git checks that the files
+/// are those of the commit.
+pub fn package(dir: &Path, spec: &str) -> Result<Package, Error> {
+    let bad = || format!("{spec}: not URL@COMMIT, with the 40 digits of the commit");
+    let (url, rev) = spec.rsplit_once('@').ok_or_else(bad)?;
+    if rev.len() != 40 || !rev.bytes().all(|c| c.is_ascii_hexdigit()) || !url.starts_with("https://") {
+        return Err(bad());
+    }
+    std::fs::create_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    git(dir, &["init", "-q"])?;
+    git(dir, &["fetch", "-q", "--depth", "1", url, rev])?;
+    git(dir, &["checkout", "-q", "--detach", rev])?;
+    let manifest = git(dir, &["show", &format!("{rev}:lake-manifest.json")])?;
+    let m: serde_json::Value = serde_json::from_slice(&manifest).map_err(|e| format!("lake-manifest.json: {e}"))?;
+    let name = m["name"].as_str().ok_or("lake-manifest.json has no name")?.to_string();
+    Ok(Package { name, url: url.into(), rev: rev.into(), manifest })
+}
+
+/// Build `module` of the package in `dir` with the `lake` next to `lean`; where its modules are.
+/// **This runs the code of the packages.** With `cache`, it takes Mathlib's build from its servers.
+fn build(lean: &Path, dir: &Path, module: &str, cache: bool) -> Result<String, Error> {
+    let bin = lean.parent().ok_or("not the path of `lean`")?;
+    let old = std::env::var_os("PATH").unwrap_or_default();
+    let path = std::env::join_paths([bin.to_path_buf()].into_iter().chain(std::env::split_paths(&old)));
+    let path = path.map_err(|e| e.to_string())?;
+    let lake = |args: &[&str]| {
+        let mut c = Command::new(bin.join("lake"));
+        for v in ["LEAN_PATH", "LEAN_SYSROOT", "ELAN_TOOLCHAIN"] {
+            c.env_remove(v);
+        }
+        c.current_dir(dir).env("PATH", &path).args(args);
+        c
+    };
+    if cache {
+        run(&mut lake(&["exe", "cache", "get"]))?;
+        run(&mut lake(&["build", module]))?;
+    } else {
+        run(&mut lake(&["build", "--no-cache", module]))?;
+    }
+    let out = lake(&["env", "printenv", "LEAN_PATH"]).output().map_err(|e| format!("lake: {e}"))?;
+    if !out.status.success() {
+        return Err("lake env: it failed".into());
+    }
+    // Lake uses the commits of the manifest. It keeps a changed file if one was there: none was.
+    if !git(dir, &["status", "--porcelain", "--untracked-files=no"])?.is_empty() {
+        return Err("the build changed the package's files".into());
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).trim().into())
+}
+
+/// The export of `module`, in `dir`: of Lean; or of the package `spec`, built there.
+pub fn export(dir: &Path, lean: &Path, module: &str, spec: Option<&str>, cache: bool) -> Result<(PathBuf, Option<Package>), Error> {
+    let file = dir.join("export.ndjson");
+    let Some(spec) = spec else {
+        margin_prover::export::lean_export(lean, None, &[module], &file)?;
+        return Ok((file, None));
+    };
+    let src = dir.join("package");
+    let package = package(&src, spec)?;
+    let lean_path = build(lean, &src, module, cache)?;
+    margin_prover::export::lean_export(lean, Some(&lean_path), &[module], &file)?;
+    std::fs::remove_dir_all(&src).map_err(|e| e.to_string())?;
+    Ok((file, Some(package)))
+}
+
+/// How to make an environment again, in words.
+pub fn rebuild(module: &str, spec: Option<&str>) -> String {
+    let package = spec.map(|s| format!(" --package {s}")).unwrap_or_default();
+    format!("margin-lists pin NEW-DIR --lean LEAN --module {module}{package}")
+}
+
+/// The environment's entry, and in the new directory `dir` its index. `file`: an export that is there
+/// already, made as `rebuild` says; then no code of a package runs here.
+pub fn env(dir: &Path, lean: &str, module: &str, spec: Option<&str>, cache: bool, file: Option<&str>) -> Result<crate::Source, Error> {
+    let path = Path::new(lean).canonicalize().map_err(|e| format!("{lean}: {e}"))?;
+    let dir = new_dir(dir)?;
+    let (made, package) = match file {
+        Some(f) => (PathBuf::from(f), spec.map(|s| package(&dir.join("package"), s)).transpose()?),
+        None => export(&dir, &path, module, spec, cache)?,
+    };
+    let (s, index) = env::entry(&path.to_string_lossy(), &made, package.as_ref(), &rebuild(module, spec))?;
+    std::fs::write(dir.join("env.index"), index.to_bytes()).map_err(|e| format!("env.index: {e}"))?;
+    Ok(s)
+}
+
 /// Make, in the new directory `dir`, the two pinned entries (this guest; `module` of Lean, and all
-/// that it imports) and a configuration that uses them and no signed list.
-pub fn pin(dir: &Path, lean: &str, module: &str) -> Result<String, Error> {
+/// that it imports; or of the package `spec`), a configuration that uses them and no signed list, and
+/// the environment's index, for `margin prove`.
+pub fn pin(dir: &Path, lean: &str, module: &str, spec: Option<&str>, cache: bool) -> Result<String, Error> {
     let lean = Path::new(lean).canonicalize().map_err(|e| format!("{lean}: {e}"))?;
     let dir = new_dir(dir)?;
     // The environment first: it is the faster one to fail.
-    let export = dir.join("export.ndjson");
-    margin_prover::export::lean_export(&lean, None, &[module], &export)?;
-    let env = env::entry(&lean.to_string_lossy(), &export, None, &format!("leanexport {module}"))?.entry;
+    let (export, package) = export(&dir, &lean, module, spec, cache)?;
+    let (env, index) = env::entry(&lean.to_string_lossy(), &export, package.as_ref(), &rebuild(module, spec))?;
+    let env = env.entry;
     std::fs::remove_file(&export).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("env.index"), index.to_bytes()).map_err(|e| format!("env.index: {e}"))?;
     let image = image(&dir, "", "1970-01-01T00:00:00Z")?;
     // `entry` ran the kernel of these sources, the guest's only one, on the nested blocks.
     let pair = [&image["image_id"], &env["env_root"]];

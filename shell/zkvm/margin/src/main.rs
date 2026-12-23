@@ -1,9 +1,10 @@
 //! `margin`: from a Lean project to a receipt that shows the statements of some of its theorems,
 //! and hides the rest. Nothing here is trusted: a wrong run is one that the guest refuses. But it
 //! handles secrets, the owner's key and the hidden proofs: see `Files`.
-use margin_core::ce::{allowed_axioms, name_eq, Name};
+use margin_core::ce::{allowed_axioms, builtin_names, name_eq, Name};
 use margin_prover::export::{lean_export, read, Exported};
-use margin_prover::{build, show, Env, Job};
+use margin_prover::env::Indexer;
+use margin_prover::{build, show, Env, Index, Job};
 use margin_verifier::{show as shown, Published};
 use std::io::{BufReader, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -12,16 +13,19 @@ use std::process::{Command, ExitCode, Stdio};
 
 const USAGE: &str = "usage:
   margin key NEW-FILE
-  margin prove MODULE NAME... --guest GUEST --key FILE --out NEW-DIR
-               [--project DIR] [--env MODULE] [--note TEXT] [--prepare]
+  margin prove MODULE[,MODULE...] NAME... --guest GUEST --key FILE --out NEW-DIR
+               [--project DIR] [--env INDEX] [--note TEXT] [--prepare]
+  margin prove MODULE[,MODULE...] --all   (with the same options)
   margin prove-input GUEST INPUT RECEIPT
   margin image GUEST
   margin verify DIR
 
 `key` makes an owner's key. `verify` checks the receipt in DIR (`receipt.bin`, `published.bin`) with
 the programs and environments that this release names. `image` gives
-the image ID of a guest. `prove` builds MODULE of the Lake project DIR (default: here), and proves
-that the theorems NAME hold over Lean's module --env (default: Init). --prepare stops before the
+the image ID of a guest. `prove` builds each MODULE of the Lake project DIR (default: here), and
+proves that the theorems NAME hold, in one receipt; with --all, all theorems of these modules but the
+private ones. They hold over an environment: --env is the index that `margin-lists` makes of it
+(default: that of Lean's Init, made here). --prepare stops before the
 proof, to make it on another machine, or here with `prove-input`.";
 
 type Error = String;
@@ -64,14 +68,18 @@ fn lake(project: &Path, args: &[&str]) -> Result<String, Error> {
     if out.status.success() { Ok(text) } else { Err(format!("lake {}: {}\n{text}", args.join(" "), out.status)) }
 }
 
+/// Lists the theorems of modules.
+const THEOREMS: &str = include_str!("Theorems.lean");
+
 struct Options<'a> {
-    module: &'a str,
-    names: Vec<&'a str>,
+    modules: Vec<&'a str>,
+    /// None: all theorems of the modules.
+    names: Option<Vec<&'a str>>,
     guest: &'a Path,
     key: &'a Path,
     out: &'a Path,
     project: &'a Path,
-    env: &'a str,
+    env: Option<&'a Path>,
     note: &'a str,
     prepare: bool,
 }
@@ -82,10 +90,27 @@ struct Files {
     publish: PathBuf,
 }
 
-/// The declarations of the project that `x.names` need, their environment, and `x.names`.
+/// The theorems to show: each name as Lean reads it, and as `show` writes it.
+fn theorems(x: &Options, files: &Files) -> Result<Vec<(String, String)>, Error> {
+    if let Some(names) = &x.names {
+        return Ok(names.iter().map(|n| (n.to_string(), n.replace(['«', '»'], ""))).collect());
+    }
+    let script = files.private.join("Theorems.lean");
+    at(&script, std::fs::write(&script, THEOREMS))?;
+    let path = at(&script, script.canonicalize())?;
+    let all = lake(x.project, &[&["env", "lean", "--run", &path.to_string_lossy()], &x.modules[..]].concat())?;
+    at(&script, std::fs::remove_file(&script))?;
+    let all: Vec<_> = all.lines().filter_map(|l| l.split_once('\t')).map(|(a, b)| (a.into(), b.into())).collect();
+    if all.is_empty() {
+        return Err(format!("{} has no theorem", x.modules.join(", ")));
+    }
+    Ok(all)
+}
+
+/// The declarations of the project that the theorems need, their environment, and the theorems.
 fn declarations(x: &Options, files: &Files) -> Result<(Vec<Exported>, Env, Vec<Name>), Error> {
-    eprintln!("building {}", x.module);
-    lake(x.project, &["build", x.module])?;
+    eprintln!("building {}", x.modules.join(", "));
+    lake(x.project, &[&["build"], &x.modules[..]].concat())?;
     let lean = PathBuf::from(lake(x.project, &["env", "printenv", "LEAN_SYSROOT"])?).join("bin/lean");
     let lean_path = lake(x.project, &["env", "printenv", "LEAN_PATH"])?;
     let export = |file: &str, lean_path, args: &[&str]| {
@@ -95,19 +120,34 @@ fn declarations(x: &Options, files: &Files) -> Result<(Vec<Exported>, Env, Vec<N
         at(&path, std::fs::remove_file(&path))?;
         all
     };
+    let wanted = theorems(x, files)?;
+    // A run opens the names that kernels make literals from, also if no theorem mentions them.
+    let builtin: Vec<String> = builtin_names().iter().map(show).collect();
+    let names = wanted.iter().map(|n| n.0.as_str()).chain(builtin.iter().map(|n| n.as_str()));
+    let args: Vec<&str> = x.modules.iter().copied().chain(["--"]).chain(names).collect();
     // The module first: a wrong name then shows at once.
-    let mut own = export("module.ndjson", Some(&lean_path), &[&[x.module, "--"], &x.names[..]].concat())?;
-    if let Some(n) = x.names.iter().find(|n| !own.iter().flat_map(|x| &x.names).any(|m| show(m) == **n)) {
-        return Err(format!("{} has no {n}", x.module));
+    let all = export("module.ndjson", Some(&lean_path), &args)?;
+    if let Some((_, n)) = wanted.iter().find(|n| !all.iter().flat_map(|x| &x.names).any(|m| show(m) == n.1)) {
+        return Err(format!("{} has no {n}", x.modules.join(", ")));
     }
-    eprintln!("reading the environment, {}", x.env);
-    let env = Env::new(export("env.ndjson", None, &[x.env])?)?;
-    own.retain(|x| !env.defines(&x.names[0]));
-    let find = |n: &&str| match own.iter().flat_map(|x| &x.names).find(|m| show(m) == **n) {
+    let index = match x.env {
+        Some(f) => Index::from_bytes(&at(f, std::fs::read(f))?).map_err(|e| format!("{}: {e}", f.display()))?,
+        None => {
+            eprintln!("reading the environment, Init");
+            let mut index = Indexer::default();
+            for x in export("env.ndjson", None, &["Init"])? {
+                index.add(&x)?;
+            }
+            index.finish()
+        }
+    };
+    println!("The environment's root: {}", hex(&index.root()));
+    let (env, own) = Env::split(index, all)?;
+    let find = |(_, n): &(String, String)| match own.iter().flat_map(|x| &x.names).find(|m| show(m) == *n) {
         Some(m) => Ok(m.clone()),
         None => Err(format!("{n} is of the environment: there is nothing to prove")),
     };
-    let names = x.names.iter().map(find).collect::<Result<_, _>>()?;
+    let names = wanted.iter().map(find).collect::<Result<_, _>>()?;
     Ok((own, env, names))
 }
 
@@ -121,6 +161,7 @@ fn prove(x: &Options) -> Result<(), Error> {
         at(d, std::fs::create_dir(d))?;
     }
     let (own, env, exports) = declarations(x, &files)?;
+    let module = x.modules.join(", ");
     let mine: Vec<String> = own.iter().map(|x| show(&x.names[0])).collect();
     let run = build(Job {
         image: image.into(),
@@ -129,7 +170,7 @@ fn prove(x: &Options) -> Result<(), Error> {
         deps: &[],
         exports,
         secret: &secret,
-        module: x.module,
+        module: &module,
         note: x.note,
         public: true,
         salt: random()?,
@@ -145,7 +186,7 @@ fn prove(x: &Options) -> Result<(), Error> {
     // What a reader will see.
     let leaves = run.input.iface.iter().map(|p| run.input.items[*p].clone()).collect();
     let published = Published { journal: run.journal.clone(), leaves };
-    println!("Everybody will see this, the module's name (\"{}\"), and the note (\"{}\"):\n", x.module, x.note);
+    println!("Everybody will see this, the module's name (\"{}\"), and the note (\"{}\"):\n", module, x.note);
     println!("{}", shown::leaves(&published.leaves));
     let seen = |n: &String| published.leaves.iter().any(|l| show(&l.names[0]) == *n);
     let hidden: Vec<&str> = mine.iter().filter(|n| !seen(n)).map(|n| n.as_str()).collect();
@@ -188,11 +229,12 @@ fn prove_input(guest: &[u8], input: &[u8], out: &Path) -> Result<(), Error> {
 fn go() -> Result<(), Error> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (command, args) = args.split_first().ok_or(USAGE)?;
-    let (mut words, mut options, mut prepare) = (Vec::new(), Vec::new(), false);
+    let (mut words, mut options, mut prepare, mut all) = (Vec::new(), Vec::new(), false, false);
     let mut it = args.iter().map(|a| a.as_str());
     while let Some(a) = it.next() {
         match a {
             "--prepare" => prepare = true,
+            "--all" if command == "prove" => all = true,
             "--guest" | "--key" | "--out" | "--project" | "--env" | "--note" => options.push((a, it.next().ok_or(USAGE)?)),
             _ if a.starts_with('-') => return Err(USAGE.into()),
             _ => words.push(a),
@@ -224,14 +266,14 @@ fn go() -> Result<(), Error> {
             println!("ACCEPTED\n\n{}", shown.map_err(|e| format!("REFUSED: {e}"))?);
             Ok(())
         }
-        ("prove", [module, names @ ..]) if !names.is_empty() => prove(&Options {
-            module,
-            names: names.to_vec(),
+        ("prove", [modules, names @ ..]) if names.is_empty() == all => prove(&Options {
+            modules: modules.split(',').collect(),
+            names: (!all).then(|| names.to_vec()),
             guest: Path::new(need("--guest")?),
             key: Path::new(need("--key")?),
             out: Path::new(need("--out")?),
             project: Path::new(option("--project").unwrap_or(".")),
-            env: option("--env").unwrap_or("Init"),
+            env: option("--env").map(Path::new),
             note: option("--note").unwrap_or(""),
             prepare,
         }),

@@ -9,7 +9,8 @@ use std::collections::HashMap;
 pub struct Pool {
     nodes: Vec<Node>,
     heights: Vec<u32>,
-    places: HashMap<Vec<u8>, u32>,
+    /// By the first half of the SHA-256 of the node's bytes: a pool can have 10^8 nodes.
+    places: HashMap<[u8; 16], u32>,
 }
 
 fn bytes(n: &Node) -> Vec<u8> {
@@ -43,7 +44,8 @@ impl Pool {
     /// The place of `n`, whose children are places in the pool.
     pub fn add(&mut self, n: Node) -> u32 {
         let next = u32::try_from(self.nodes.len()).expect("too many nodes");
-        let place = *self.places.entry(bytes(&n)).or_insert(next);
+        let hash = margin_run::sha256(&bytes(&n));
+        let place = *self.places.entry(hash[..16].try_into().expect("16 bytes")).or_insert(next);
         if place == next {
             self.heights.push(children(&n).iter().map(|c| self.heights[*c as usize] + 1).max().unwrap_or(0));
             self.nodes.push(n);

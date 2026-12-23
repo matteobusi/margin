@@ -1,21 +1,25 @@
 //! Builds the input of a run from Lean exports. **Nothing here is trusted**: a wrong input is
 //! one that the guest refuses.
-use margin_core::ce::{self, name_eq, Decl, Name, StmtKind};
+use margin_core::ce::{self, Decl, Name, StmtKind};
 use margin_core::data::*;
 use margin_core::encode::{self, Digest, KernelId};
 use margin_core::host::Host;
-use margin_core::real::{self, approval_message, Outside, Real};
+use margin_core::real::{approval_message, Outside, Real};
 use margin_nanoda::Hint;
 use margin_run::keys::{self, Signature};
 use margin_run::{In, Jr, RunInput};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+pub mod env;
 pub mod export;
 mod merkle;
 pub mod table;
+use env::AxiomSets;
 use export::Exported;
 use merkle::Tree;
+
+pub use env::{Env, Index};
 
 /// The functions of the real host that need only SHA-256.
 pub struct Sha;
@@ -62,26 +66,9 @@ fn header(d: &Decl) -> Decl {
     }
 }
 
-fn entry(d: &Decl) -> Decl {
+/// `d` as a run opens it: a theorem as its statement.
+pub fn entry(d: &Decl) -> Decl {
     if let Decl::Thm(..) = d { header(d) } else { d.clone() }
-}
-
-type Axioms = BTreeMap<Vec<u8>, Name>;
-
-/// `ax(d)`, from the axioms of what `d` mentions.
-fn axioms(d: &Decl, known: &HashMap<Vec<u8>, Axioms>) -> Result<Axioms, String> {
-    let mut out = Axioms::new();
-    if let Decl::Axiom(c, _) = d {
-        out.insert(bytes(&c.name), c.name.clone());
-    }
-    for n in ce::refs(d) {
-        match known.get(&bytes(&n)) {
-            Some(a) => out.extend(a.clone()),
-            None if ce::names(d).iter().any(|m| name_eq(m, &n)) => {}
-            None => return Err(format!("{} mentions a name that nothing defines: {}", show(&ce::key(d)), show(&n))),
-        }
-    }
-    Ok(out)
 }
 
 pub fn show(n: &Name) -> String {
@@ -89,122 +76,6 @@ pub fn show(n: &Name) -> String {
         Name::Anonymous => String::new(),
         Name::Str(p, s) => format!("{}.{}", show(p), String::from_utf8_lossy(s)).trim_start_matches('.').into(),
         Name::Num(p, i) => format!("{}.{i}", show(p)),
-    }
-}
-
-/// An environment: its declarations, and its two trees.
-pub struct Env {
-    decls: Vec<(It, Option<Hint>)>,
-    /// The declaration that defines a name.
-    defined: HashMap<Vec<u8>, usize>,
-    axioms: HashMap<Vec<u8>, Axioms>,
-    /// The leaf of each declaration.
-    position: Vec<usize>,
-    decl_tree: Tree,
-    /// `(name hash, key hash)`, sorted.
-    names: Vec<(Digest, Digest)>,
-    name_tree: Tree,
-}
-
-impl Env {
-    /// The environment of an export. (It takes the declarations as they are: it is for
-    /// whoever lists an environment to check them.)
-    pub fn new(exported: Vec<Exported>) -> Result<Env, String> {
-        let mut ax: HashMap<Vec<u8>, Axioms> = HashMap::new();
-        let mut defined = HashMap::new();
-        let mut decls = Vec::new();
-        for x in exported {
-            let a = axioms(&x.decl, &ax)?;
-            for n in &x.names {
-                defined.insert(bytes(n), decls.len());
-                ax.insert(bytes(n), a.clone());
-            }
-            let item = Item { refs: ce::refs(&x.decl), decl: x.decl, names: x.names, axioms: a.into_values().collect() };
-            decls.push((item, x.hint));
-        }
-        let key = |x: &It| H::hash_name(&x.names[0]);
-        let mut order: Vec<usize> = (0..decls.len()).collect();
-        order.sort_by_key(|i| key(&decls[*i].0));
-        let mut position = vec![0; decls.len()];
-        for (p, i) in order.iter().enumerate() {
-            position[*i] = p;
-        }
-        let leaf = |i: &usize| {
-            let x = &decls[*i].0;
-            H::hash_env_decl(&x.decl, &x.axioms, &x.names)
-        };
-        let decl_tree = Tree::new(order.iter().map(leaf).collect());
-        let names = decls.iter().flat_map(|(x, _)| x.names.iter().map(move |n| (H::hash_name(n), key(x))));
-        let mut names: Vec<_> = names.collect();
-        names.sort();
-        let name_tree = Tree::new(names.iter().map(|(n, k)| H::hash_env_name(*n, *k)).collect());
-        Ok(Env { decls, defined, axioms: ax, position, decl_tree, names, name_tree })
-    }
-
-    pub fn trees(&self) -> EnvTrees<Digest> {
-        EnvTrees {
-            decls: self.decl_tree.root(),
-            decl_count: self.decl_tree.count(),
-            names: self.name_tree.root(),
-            name_count: self.name_tree.count(),
-        }
-    }
-
-    pub fn root(&self) -> Digest {
-        let t = self.trees();
-        H::hash_env_root(t.decls, t.decl_count, t.names, t.name_count)
-    }
-
-    /// The declarations, in the export's order, with their hints.
-    pub fn decls(&self) -> &[(It, Option<Hint>)] {
-        &self.decls
-    }
-
-    /// The declaration of `n` and all that it needs, for a kernel; with their hints.
-    pub fn context(&self, n: &Name) -> (Vec<It>, Vec<Hint>) {
-        let (items, hints): (Vec<_>, Vec<_>) = self.open([n.clone()]).into_iter().map(|(x, _, h)| (x, h)).unzip();
-        (items, hints.into_iter().flatten().collect())
-    }
-
-    pub fn defines(&self, n: &Name) -> bool {
-        self.defined.contains_key(&bytes(n))
-    }
-
-    fn absent(&self, n: &Name) -> Absence<Digest> {
-        let h = H::hash_name(n);
-        let leaf = |i: usize| NameLeaf { name: self.names[i].0, key: self.names[i].1, path: self.name_tree.path(i) };
-        match (self.names.partition_point(|(m, _)| *m < h), self.names.len()) {
-            (_, 0) => Absence::EmptyTree,
-            (0, _) => Absence::BelowFirst(leaf(0)),
-            (i, k) if i == k => Absence::AboveLast(leaf(k - 1)),
-            (i, _) => Absence::Between(leaf(i - 1), leaf(i)),
-        }
-    }
-
-    /// The openings of what `names` need: declarations in full, but theorems as statements.
-    fn open(&self, names: impl IntoIterator<Item = Name>) -> Vec<(It, EnvProof<Digest>, Option<Hint>)> {
-        let mut need = BTreeSet::new();
-        let mut todo: Vec<Name> = names.into_iter().collect();
-        while let Some(n) = todo.pop() {
-            let Some(i) = self.defined.get(&bytes(&n)) else { continue };
-            if !need.insert(*i) {
-                continue;
-            }
-            todo.extend(ce::refs(&entry(&self.decls[*i].0.decl)));
-            // nanoda makes the terms of a literal from these.
-            let string = name_eq(&n, &name("String"));
-            if string {
-                todo.extend(ce::builtin_names());
-            }
-        }
-        let open = need.into_iter().map(|i| {
-            let (x, hint) = &self.decls[i];
-            let decl = entry(&x.decl);
-            let full = matches!(decl, Decl::Stmt(..)).then(|| real::decl_hash::<Sha>(&x.decl));
-            let item = Item { refs: ce::refs(&decl), decl, names: x.names.clone(), axioms: x.axioms.clone() };
-            (item, EnvProof { full, path: self.decl_tree.path(self.position[i]) }, hint.clone())
-        });
-        open.collect()
     }
 }
 
@@ -290,22 +161,22 @@ pub fn build(job: Job) -> Result<Built, String> {
     let opened = known.len();
 
     // The module's declarations.
-    let mut ax: HashMap<Vec<u8>, Axioms> = HashMap::new();
-    let set = |l: &[Name]| -> Axioms { l.iter().map(|n| (bytes(n), n.clone())).collect() };
+    let mut ax = AxiomSets::default();
     for x in &known {
-        ax.extend(x.item.names.iter().map(|n| (bytes(n), set(&x.item.axioms))));
+        ax.insert(&x.item.names, &x.item.axioms);
     }
     for x in &job.own {
-        for n in ce::refs(&x.decl) {
-            if let Some(a) = env.axioms.get(&bytes(&n)) {
-                ax.insert(bytes(&n), a.clone());
+        let refs = ce::refs(&x.decl);
+        for n in &refs {
+            if let Some(a) = env.axioms.get(n) {
+                ax.insert(std::slice::from_ref(n), a);
             }
         }
-        let a = axioms(&x.decl, &ax)?;
-        ax.extend(x.names.iter().map(|n| (bytes(n), a.clone())));
+        let axioms = ax.of(&x.decl, &refs)?;
+        ax.insert(&x.names, &axioms);
         index.extend(x.names.iter().map(|n| (bytes(n), known.len())));
         let decl = entry(&x.decl);
-        let item = Item { refs: ce::refs(&decl), decl, names: x.names.clone(), axioms: a.into_values().collect() };
+        let item = Item { refs: ce::refs(&decl), decl, names: x.names.clone(), axioms };
         known.push(Known { item, hint: x.hint.clone(), sources: vec![], full: Some(x.decl.clone()) });
     }
 
@@ -355,7 +226,7 @@ pub fn build(job: Job) -> Result<Built, String> {
         Some(d) => ce::refs(d),
         None => x.item.refs.clone(),
     });
-    let env_open = env.open(mentioned);
+    let env_open = env.open(mentioned)?;
 
     // The journal.
     let owner = keys::key_hash(&keys::public_key(job.secret));
