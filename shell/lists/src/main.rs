@@ -13,12 +13,17 @@ use std::process::{Command, ExitCode};
 
 mod env;
 mod key;
+mod pin;
 
 const USAGE: &str = "usage:
   margin-lists env EXPORT --lean LEAN --rebuild TEXT [--lake-manifest FILE]   > DIR/envs/NAME.json
-  margin-lists image GUEST --release NAME --since INSTANT --docker DIGEST     > DIR/images/NAME.json
+  margin-lists image NEW-DIR --release NAME --since INSTANT                   > DIR/images/NAME.json
   margin-lists make DIR --sequence N --not-after INSTANT
-  margin-lists sign DIR --key PRIVATE.pem --public LIST-KEY.json";
+  margin-lists sign DIR --key PRIVATE.pem --public LIST-KEY.json
+  margin-lists pin NEW-DIR --lean LEAN --module MODULE";
+
+/// The top directory of these sources.
+const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
 type Error = String;
 
@@ -29,6 +34,10 @@ type Error = String;
 struct Source {
     entry: Value,
     nested_blocks: Vec<String>,
+}
+
+fn pretty(v: &Value) -> String {
+    serde_json::to_string_pretty(v).expect("JSON")
 }
 
 fn hex(b: &[u8]) -> String {
@@ -48,8 +57,7 @@ fn kernel_id() -> String {
 /// The commit of these sources. An error if they are changed since.
 fn commit() -> Result<String, Error> {
     let git = |args: &[&str]| -> Result<String, Error> {
-        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
-        let out = Command::new("git").args(["-C", root]).args(args).output().map_err(|e| format!("git: {e}"))?;
+        let out = Command::new("git").args(["-C", ROOT]).args(args).output().map_err(|e| format!("git: {e}"))?;
         if !out.status.success() {
             return Err(String::from_utf8_lossy(&out.stderr).into());
         }
@@ -79,10 +87,9 @@ fn entries(dir: &Path) -> Result<Vec<PathBuf>, Error> {
     Ok(files)
 }
 
-/// The entry of a guest. It takes the guest as it is: build it from this commit, in the pinned
-/// image (`MARGIN_REPRODUCIBLE=1`), `docker`.
-fn image(guest: &str, release: &str, since: &str, docker: &str) -> Result<Value, Error> {
-    let id = risc0_zkvm::compute_image_id(&read(guest)?).map_err(|e| format!("{guest}: {e}"))?;
+/// The entry of the guest of this commit, which it builds in `dir`.
+fn image(dir: &Path, release: &str, since: &str) -> Result<Value, Error> {
+    let id = risc0_zkvm::compute_image_id(&read(pin::guest(dir)?)?).map_err(|e| format!("the guest: {e}"))?;
     let k = margin_nanoda::id();
     let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
     let root = SuccinctReceiptVerifierParameters::default().control_root;
@@ -100,7 +107,7 @@ fn image(guest: &str, release: &str, since: &str, docker: &str) -> Result<Value,
         "axioms": {"allowed": ["Classical.choice", "Quot.sound", "propext"]},
         "guest_lock": hex(&sha256(include_bytes!("../../zkvm/guest/Cargo.lock"))),
         "risc0": {"version": risc0_zkvm::VERSION, "control_root": hex(root.as_bytes())},
-        "toolchain": {"rust": "1.97.0", "docker": docker},
+        "toolchain": {"rust": "1.97.0", "docker": include_str!("../../zkvm/methods/docker-tag").trim()},
         "verification": null,
         "rebuild": "MARGIN_REPRODUCIBLE=1 cargo build --release -p margin-guest-methods, in shell/zkvm",
     }))
@@ -121,7 +128,7 @@ fn make(dir: &Path, sequence: u64, not_after: &str) -> Result<String, Error> {
         envs.push(s.entry);
         tested.push((f, s.nested_blocks));
     }
-    let text = |v: Value| serde_json::to_string_pretty(&v).expect("JSON") + "\n";
+    let text = |v: Value| pretty(&v) + "\n";
     let checkers = text(json!({"format": 2, "default_policy": json_file(&dir.join("policy.json"))?, "checkers": images}));
     let envs = text(json!({"format": 2, "envs": envs}));
     let manifest = text(json!({
@@ -188,7 +195,8 @@ fn go() -> Result<String, Error> {
     }
     let known: &[&str] = match command.as_str() {
         "env" => &["--lean", "--rebuild", "--lake-manifest"],
-        "image" => &["--release", "--since", "--docker"],
+        "image" => &["--release", "--since"],
+        "pin" => &["--lean", "--module"],
         "make" => &["--sequence", "--not-after"],
         "sign" => &["--key", "--public"],
         _ => return Err(USAGE.into()),
@@ -198,7 +206,6 @@ fn go() -> Result<String, Error> {
     }
     let option = |n: &str| options.chunks(2).find(|o| o[0] == n).map(|o| o[1].as_str());
     let need = |n: &str| option(n).ok_or_else(|| format!("{n} is missing\n{USAGE}"));
-    let pretty = |v: &Value| serde_json::to_string_pretty(v).expect("JSON");
     let path = Path::new(file);
     match command.as_str() {
         "env" => {
@@ -206,7 +213,8 @@ fn go() -> Result<String, Error> {
             let s = env::entry(need("--lean")?, path, manifest, need("--rebuild")?)?;
             Ok(pretty(&json!(s)))
         }
-        "image" => Ok(pretty(&image(file, need("--release")?, need("--since")?, need("--docker")?)?)),
+        "image" => Ok(pretty(&image(&pin::new_dir(path)?, need("--release")?, need("--since")?)?)),
+        "pin" => pin::pin(path, need("--lean")?, need("--module")?),
         "make" => {
             make(path, need("--sequence")?.parse().map_err(|_| "--sequence is not a number")?, need("--not-after")?)
         }

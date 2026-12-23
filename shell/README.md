@@ -58,7 +58,7 @@ which its checks do not read, and a reader sees `x0`, `x1`, …
 
 ```sh
 margin-lists env EXPORT --lean LEAN --rebuild TEXT [--lake-manifest FILE]   > DIR/envs/NAME.json
-margin-lists image GUEST --release NAME --since INSTANT --docker DIGEST     > DIR/images/NAME.json
+margin-lists image NEW-DIR --release NAME --since INSTANT                   > DIR/images/NAME.json
 margin-lists make DIR --sequence N --not-after INSTANT                      # checkers, envs, manifest
 margin-lists sign DIR --key PRIVATE.pem --public LIST-KEY.json              # manifest.sig.json
 ```
@@ -74,9 +74,33 @@ margin-lists sign DIR --key PRIVATE.pem --public LIST-KEY.json              # ma
 - our nanoda accepts each nested block with exactly these names. `make` refuses an image whose
   kernel was not tested so on each listed environment.
 
-**The entries are right only if the exporter ran on a clean build, and the guest is the
-reproducible build of the commit.** The tool cannot see that: whoever signs must. It also trusts
-`prover/src/export.rs` to read each term as Lean does.
+`image` builds the guest itself, in `NEW-DIR`: from the committed files alone, in RISC Zero's Docker
+image, which `zkvm/methods/docker-tag` names by its hash.
+
+**An environment's entry is right only if the exporter ran on a clean build.** The tool cannot see
+that: whoever signs must. It also trusts `prover/src/export.rs` to read each term as Lean does.
+
+## Without the signed lists
+
+Whoever does not trust the list key computes the two entries of a receipt, and pins them
+(`docs/trust-lists-v2.md`, "Pinning and recheck"). In a checkout of the commit whose guest made the
+receipt, with Docker, `rzup install` and Lean:
+
+```sh
+margin-lists pin NEW-DIR --lean LEAN --module Init
+margin-verify NEW-DIR/config.json RECEIPT PUBLISHED --pinned NEW-DIR/pinned.json
+```
+
+`pin` builds the guest, exports the module with all that it imports, and makes the same checks as
+`env` and `image`. It reads nothing that Margin signed, and nothing of the receipt: if the receipt is
+of another program or environment, `margin-verify` refuses it. The pins serve for each receipt of
+that program and environment. They do not expire, and know of no revocation.
+
+Give the program `lean` itself (`elan which lean`), of a Lean release that you trust: `config.json`
+accepts that release, and this commit's kernel. Edit it for another policy.
+
+Not here yet: environments with packages, as Mathlib. To build them runs their code, which needs a
+sandbox; and the export of all Mathlib does not fit in the memory of a common computer.
 
 ## Limits
 
@@ -84,7 +108,7 @@ reproducible build of the commit.** The tool cannot see that: whoever signs must
 - The verifier shows every term whole. One that is long because it repeats its parts is shown with
   the parts written once, under names. It does not show what changes no meaning: the reducibility
   hint of a definition, and whether a `let` is a `have`.
-- One kernel, nanoda. `--recheck` and the pins' build are not here.
+- One kernel, nanoda. Pins are for Lean's own modules only, without packages.
 - The environment is opened with theorems as statements. A proof that unfolds a theorem
   of the environment is refused by nanoda.
 

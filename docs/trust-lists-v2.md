@@ -321,6 +321,11 @@ A pinned entry does not expire, and its `status` is what the operator sets: to f
 revocations, the operator reads the signed lists (a revocation there refuses even a
 pinned entry, if the verifier uses them), or removes the entry.
 
+In the code, recheck is two commands, `margin-lists pin` and then `margin-verify --pinned`
+(`shell/README.md`, "Without the signed lists"), for now for Lean's own modules only. It is simpler than
+the steps above: it reads no list, since the operator names the Lean program and the module; and the
+one recipe of a guest is the commit that is checked out.
+
 What recheck still trusts, and the stolen-key caveat, are in `docs/protocol.md`
 ("Verification"). Phase 2 proofs (`verification`) reduce the trust in the release.
 

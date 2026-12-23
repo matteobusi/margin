@@ -16,7 +16,8 @@ fn main() {
         let mut options = GuestOptionsBuilder::default();
         if std::env::var("MARGIN_REPRODUCIBLE").as_deref() == Ok("1") {
             let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").canonicalize().unwrap();
-            options.use_docker(DockerOptionsBuilder::default().root_dir(root).build().unwrap());
+            let tag = include_str!("docker-tag").trim().to_string();
+            options.use_docker(DockerOptionsBuilder::default().root_dir(root).docker_container_tag(tag).build().unwrap());
         }
         options.build().unwrap()
     };
