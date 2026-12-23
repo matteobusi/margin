@@ -44,12 +44,35 @@ which its checks do not read, and a reader sees `x0`, `x1`, …
 
 ## Not trusted
 
-- `prover/`, `zkvm/host/` and `zkvm/prove/`: they propose the input of a run. A wrong input is refused.
+- `prover/`, `zkvm/host/`, `zkvm/prove/` and `zkvm/margin/`: they propose the input of a run. A wrong input is refused.
   (But whoever signs the lists trusts `prover/` for the environment root: see "The trust lists".)
 - What a run reads that CE does not hold (`Hint`: recursors, counts, types of `Quot`): nanoda
   derives it again and compares.
 - `postcard`, which carries inputs and leaves: the core encodes again all that it hashes. A
   wrong value is one that somebody could have sent.
+
+## Proving a theorem of your project
+
+`zkvm/margin/` does it in one command. It needs Lean, `rzup install`, and the guest that the trust
+lists name, `margin-guest.bin` (`margin-lists pin` or `image` builds it):
+
+```sh
+cd zkvm && cargo install --path margin          # with a GPU: --features cuda
+margin key owner.key                            # once: your key, for Margin only
+cd YOUR-LAKE-PROJECT
+margin prove MODULE THEOREM --guest margin-guest.bin --key owner.key --out NEW-DIR
+```
+
+It builds the module, shows what a reader will see and which names stay hidden, runs the guest without
+a proof, and then proves. **Publish only `NEW-DIR/publish`; `NEW-DIR/private` can hold the hidden
+proofs.** The module's name, the note (`--note`) and your key's hash are public.
+
+A reader sees the theorem and each definition that its statement needs. The project's lemmas that
+the proof uses are checked and stay hidden. Those of packages count as the project's: all that the
+theorem needs is proved again, over Lean's `Init` (or `--env`).
+
+Without a GPU, a proof takes hours. `--prepare` stops before it, and says how to make it on another
+machine. **That machine sees the hidden proofs.**
 
 ## The trust lists
 

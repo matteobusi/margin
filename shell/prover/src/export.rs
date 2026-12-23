@@ -6,6 +6,8 @@ use num_bigint::BigUint;
 use serde::Deserialize;
 use serde_json::Value;
 use std::io::BufRead;
+use std::path::Path;
+use std::process::Command;
 
 /// A declaration, the names that it defines, and its hint (a block's or `Quot`'s).
 #[derive(Clone)]
@@ -16,6 +18,27 @@ pub struct Exported {
 }
 
 type Error = String;
+
+/// Run the `leanexport` next to `lean`, with `args`, and write what it gives to `out`. `lean_path`:
+/// where modules are, other than Lean's own.
+pub fn lean_export(lean: &Path, lean_path: Option<&str>, args: &[&str], out: &Path) -> Result<(), Error> {
+    let bin = lean.parent().ok_or("not the path of `lean`")?;
+    let err = |e: std::io::Error| format!("{}: {e}", out.display());
+    // The exporter asks the `lean` of `PATH` where the library is.
+    let old = std::env::var_os("PATH").unwrap_or_default();
+    let path = std::env::join_paths([bin.to_path_buf()].into_iter().chain(std::env::split_paths(&old)));
+    let mut c = Command::new(bin.join("leanexport"));
+    c.env("PATH", path.map_err(|e| e.to_string())?).env_remove("LEAN_PATH").env_remove("LEAN_SYSROOT");
+    c.env("LEAN_BACKTRACE", "0");
+    if let Some(p) = lean_path {
+        c.env("LEAN_PATH", p);
+    }
+    let s = c.args(args).stdout(std::fs::File::create(out).map_err(err)?).status();
+    match s.map_err(|e| format!("leanexport: {e}"))?.success() {
+        true => Ok(()),
+        false => Err(format!("leanexport {}: it failed", args.join(" "))),
+    }
+}
 
 #[derive(Default)]
 struct Reader {

@@ -51,20 +51,10 @@ pub fn new_dir(dir: &Path) -> Result<PathBuf, Error> {
 /// that it imports) and a configuration that uses them and no signed list.
 pub fn pin(dir: &Path, lean: &str, module: &str) -> Result<String, Error> {
     let lean = Path::new(lean).canonicalize().map_err(|e| format!("{lean}: {e}"))?;
-    let bin = lean.parent().expect("a file");
     let dir = new_dir(dir)?;
     // The environment first: it is the faster one to fail.
     let export = dir.join("export.ndjson");
-    let file = std::fs::File::create(&export).map_err(|e| e.to_string())?;
-    // The exporter asks the `lean` on the path where the library is.
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    let path = std::env::join_paths([bin.to_path_buf()].into_iter().chain(std::env::split_paths(&path)));
-    run(Command::new(bin.join("leanexport"))
-        .arg(module)
-        .env("PATH", path.map_err(|e| e.to_string())?)
-        .env_remove("LEAN_PATH")
-        .env_remove("LEAN_SYSROOT")
-        .stdout(file))?;
+    margin_prover::export::lean_export(&lean, None, &[module], &export)?;
     let env = env::entry(&lean.to_string_lossy(), &export, None, &format!("leanexport {module}"))?.entry;
     std::fs::remove_file(&export).map_err(|e| e.to_string())?;
     let image = image(&dir, "", "1970-01-01T00:00:00Z")?;

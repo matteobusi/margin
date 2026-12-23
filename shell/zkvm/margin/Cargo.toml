@@ -1,0 +1,20 @@
+[package]
+name = "margin"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Proves theorems of a Lean project, and shows only their statements. Not trusted."
+
+[features]
+# As in `margin-prove`.
+cuda = ["margin-prove/cuda"]
+
+[dependencies]
+bincode = "1"
+margin-core = { path = "../../../core", features = ["serde"] }
+margin-prove = { path = "../prove" }
+margin-prover = { path = "../../prover" }
+margin-run = { path = "../../run" }
+margin-verifier = { path = "../../verifier" }
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+risc0-binfmt = "=3.0.6"

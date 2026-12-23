@@ -1,0 +1,221 @@
+//! `margin`: from a Lean project to a receipt that shows the statements of some of its theorems,
+//! and hides the rest. Nothing here is trusted: a wrong run is one that the guest refuses. But it
+//! handles secrets, the owner's key and the hidden proofs: see `Files`.
+use margin_core::ce::{allowed_axioms, name_eq, Name};
+use margin_prover::export::{lean_export, read, Exported};
+use margin_prover::{build, show, Env, Job};
+use margin_verifier::{show as shown, Published};
+use std::io::{BufReader, Read, Write};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode, Stdio};
+
+const USAGE: &str = "usage:
+  margin key NEW-FILE
+  margin prove MODULE NAME... --guest GUEST --key FILE --out NEW-DIR
+               [--project DIR] [--env MODULE] [--note TEXT] [--prepare]
+
+`key` makes an owner's key. `prove` builds MODULE of the Lake project DIR (default: here), and proves
+that the theorems NAME hold over Lean's module --env (default: Init). --prepare stops before the
+proof, to make it on another machine.";
+
+type Error = String;
+
+fn at<T>(path: &Path, r: std::io::Result<T>) -> Result<T, Error> {
+    r.map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Write a new file that only its owner reads.
+fn write_secret(path: &Path, b: &[u8]) -> Result<(), Error> {
+    let f = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(path);
+    at(path, f.and_then(|mut f| f.write_all(b)))
+}
+
+fn random() -> Result<[u8; 32], Error> {
+    let (path, mut b) = (Path::new("/dev/urandom"), [0; 32]);
+    at(path, std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut b)))?;
+    Ok(b)
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The key in a file that `margin key` made. The errors never show a part of it.
+fn read_key(path: &Path) -> Result<[u8; 32], Error> {
+    let s = at(path, std::fs::read_to_string(path))?;
+    let s = s.trim();
+    if s.len() != 64 || !s.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return Err(format!("{}: not a key of `margin key`", path.display()));
+    }
+    Ok(std::array::from_fn(|i| u8::from_str_radix(&s[2 * i..][..2], 16).expect("two digits")))
+}
+
+/// Run a `lake` command in the project: what it prints.
+fn lake(project: &Path, args: &[&str]) -> Result<String, Error> {
+    let out = Command::new("lake").args(args).current_dir(project).stderr(Stdio::inherit()).output();
+    let out = out.map_err(|e| format!("lake: {e}"))?;
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if out.status.success() { Ok(text) } else { Err(format!("lake {}: {}\n{text}", args.join(" "), out.status)) }
+}
+
+struct Options<'a> {
+    module: &'a str,
+    names: Vec<&'a str>,
+    guest: &'a Path,
+    key: &'a Path,
+    out: &'a Path,
+    project: &'a Path,
+    env: &'a str,
+    note: &'a str,
+    prepare: bool,
+}
+
+/// `private/` holds the proofs; only `publish/` is for others.
+struct Files {
+    private: PathBuf,
+    publish: PathBuf,
+}
+
+/// The declarations of the project that `x.names` need, their environment, and `x.names`.
+fn declarations(x: &Options, files: &Files) -> Result<(Vec<Exported>, Env, Vec<Name>), Error> {
+    eprintln!("building {}", x.module);
+    lake(x.project, &["build", x.module])?;
+    let lean = PathBuf::from(lake(x.project, &["env", "printenv", "LEAN_SYSROOT"])?).join("bin/lean");
+    let lean_path = lake(x.project, &["env", "printenv", "LEAN_PATH"])?;
+    let export = |file: &str, lean_path, args: &[&str]| {
+        let path = files.private.join(file);
+        lean_export(&lean, lean_path, args, &path)?;
+        let all = read(BufReader::new(at(&path, std::fs::File::open(&path))?));
+        at(&path, std::fs::remove_file(&path))?;
+        all
+    };
+    // The module first: a wrong name then shows at once.
+    let mut own = export("module.ndjson", Some(&lean_path), &[&[x.module, "--"], &x.names[..]].concat())?;
+    if let Some(n) = x.names.iter().find(|n| !own.iter().flat_map(|x| &x.names).any(|m| show(m) == **n)) {
+        return Err(format!("{} has no {n}", x.module));
+    }
+    eprintln!("reading the environment, {}", x.env);
+    let env = Env::new(export("env.ndjson", None, &[x.env])?)?;
+    own.retain(|x| !env.defines(&x.names[0]));
+    let find = |n: &&str| match own.iter().flat_map(|x| &x.names).find(|m| show(m) == **n) {
+        Some(m) => Ok(m.clone()),
+        None => Err(format!("{n} is of the environment: there is nothing to prove")),
+    };
+    let names = x.names.iter().map(find).collect::<Result<_, _>>()?;
+    Ok((own, env, names))
+}
+
+fn prove(x: &Options) -> Result<(), Error> {
+    let secret = read_key(x.key)?;
+    let guest = at(x.guest, std::fs::read(x.guest))?;
+    let image = risc0_binfmt::compute_image_id(&guest).map_err(|e| format!("{}: {e}", x.guest.display()))?;
+    at(x.out, std::fs::DirBuilder::new().mode(0o700).create(x.out))?;
+    let files = Files { private: x.out.join("private"), publish: x.out.join("publish") };
+    for d in [&files.private, &files.publish] {
+        at(d, std::fs::create_dir(d))?;
+    }
+    let (own, env, exports) = declarations(x, &files)?;
+    let mine: Vec<String> = own.iter().map(|x| show(&x.names[0])).collect();
+    let run = build(Job {
+        image: image.into(),
+        env: &env,
+        own,
+        deps: &[],
+        exports,
+        secret: &secret,
+        module: x.module,
+        note: x.note,
+        public: true,
+        salt: random()?,
+    })?;
+    let run = run.run;
+    // The guest refuses other axioms, but does not say which.
+    for l in &run.input.items[run.input.env_proofs.len()..] {
+        if let Some(a) = l.axioms.iter().find(|a| !allowed_axioms().iter().any(|b| name_eq(a, b))) {
+            return Err(format!("{} uses {}, an axiom that Margin does not allow", show(&l.names[0]), show(a)));
+        }
+    }
+
+    // What a reader will see.
+    let leaves = run.input.iface.iter().map(|p| run.input.items[*p].clone()).collect();
+    let published = Published { journal: run.journal.clone(), leaves };
+    println!("Everybody will see this, the module's name (\"{}\"), and the note (\"{}\"):\n", x.module, x.note);
+    println!("{}", shown::leaves(&published.leaves));
+    let seen = |n: &String| published.leaves.iter().any(|l| show(&l.names[0]) == *n);
+    let hidden: Vec<&str> = mine.iter().filter(|n| !seen(n)).map(|n| n.as_str()).collect();
+    println!("Hidden: all proofs{}{}", if hidden.is_empty() { "" } else { "; and also " }, hidden.join(", "));
+    // Try it without a proof.
+    let input = postcard::to_allocvec(&run).map_err(|e| e.to_string())?;
+    let (journal, cycles) = margin_prove::execute(&guest, &input, &[])?;
+    if journal != margin_run::journal_bytes(&published.journal) {
+        return Err("the guest gave another journal".into());
+    }
+    println!("The guest accepts: {} million cycles", cycles.div_ceil(1_000_000));
+    let file = files.publish.join("published.bin");
+    at(&file, std::fs::write(&file, postcard::to_allocvec(&published).map_err(|e| e.to_string())?))?;
+    let receipt = files.publish.join("receipt.bin");
+    if x.prepare {
+        let file = files.private.join("input.bin");
+        write_secret(&file, &input)?;
+        println!(
+            "Now, on a machine that may see the proofs:\n  margin-prove {} {} {}",
+            x.guest.display(),
+            file.display(),
+            receipt.display()
+        );
+        return Ok(());
+    }
+    println!("Proving");
+    let r = margin_prove::prove(&guest, &input, &[])?;
+    r.verify(image).map_err(|e| format!("the receipt does not verify: {e}"))?;
+    at(&receipt, std::fs::write(&receipt, bincode::serialize(&r).map_err(|e| e.to_string())?))?;
+    println!("Done. Publish the two files of {}", files.publish.display());
+    Ok(())
+}
+
+fn go() -> Result<(), Error> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let (command, args) = args.split_first().ok_or(USAGE)?;
+    let (mut words, mut options, mut prepare) = (Vec::new(), Vec::new(), false);
+    let mut it = args.iter().map(|a| a.as_str());
+    while let Some(a) = it.next() {
+        match a {
+            "--prepare" => prepare = true,
+            "--guest" | "--key" | "--out" | "--project" | "--env" | "--note" => options.push((a, it.next().ok_or(USAGE)?)),
+            _ if a.starts_with('-') => return Err(USAGE.into()),
+            _ => words.push(a),
+        }
+    }
+    let option = |n: &str| options.iter().find(|o| o.0 == n).map(|o| o.1);
+    let need = |n: &str| option(n).ok_or_else(|| format!("{n} is missing\n{USAGE}"));
+    match (command.as_str(), &words[..]) {
+        ("key", [file]) if options.is_empty() && !prepare => {
+            write_secret(Path::new(file), (hex(&random()?) + "\n").as_bytes())?;
+            println!("{file}: keep it secret, make a copy, and use it only for Margin");
+            Ok(())
+        }
+        ("prove", [module, names @ ..]) if !names.is_empty() => prove(&Options {
+            module,
+            names: names.to_vec(),
+            guest: Path::new(need("--guest")?),
+            key: Path::new(need("--key")?),
+            out: Path::new(need("--out")?),
+            project: Path::new(option("--project").unwrap_or(".")),
+            env: option("--env").unwrap_or("Init"),
+            note: option("--note").unwrap_or(""),
+            prepare,
+        }),
+        _ => Err(USAGE.into()),
+    }
+}
+
+fn main() -> ExitCode {
+    match go() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}

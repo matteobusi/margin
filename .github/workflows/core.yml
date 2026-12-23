@@ -32,6 +32,17 @@ jobs:
         working-directory: shell/zkvm
       - run: ./check-frames.py "$(find target/riscv-guest -path '*release/margin-guest' -type f | head -1)"
         working-directory: shell/zkvm
+      - name: From a Lean project to the input of a proof
+        working-directory: shell/zkvm
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          margin="$PWD/target/release/margin"
+          cargo build --release -p margin
+          "$margin" key "$RUNNER_TEMP/owner.key"
+          "$margin" prove Demo double_comm --project margin/example --prepare --key "$RUNNER_TEMP/owner.key" \
+            --guest "$(find target/riscv-guest -name margin-guest.bin | head -1)" --out "$RUNNER_TEMP/out"
+          ! grep -q secret_helper "$RUNNER_TEMP/out/publish/published.bin"
   proof:
     runs-on: ubuntu-latest
     steps:
