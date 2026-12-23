@@ -31,13 +31,14 @@ Go to the commit that made the receipt, as the program of a later one can differ
 ```sh
 git checkout $(git log -1 --format=%H -- shell/demo/receipt.bin)
 cd shell
-cargo run --release --bin margin-lists -- pin PINS --module Init \
+cargo run --release --bin margin-lists -- pin ../../margin-pins --module Init \
   --lean "$(elan run leanprover/lean4:v4.36.0 lean --print-prefix)/bin/lean"
-cargo run --release --bin margin-verify -- PINS/config.json demo/receipt.bin demo/published.bin --pinned PINS/pinned.json
+cargo run --release --bin margin-verify -- ../../margin-pins/config.json demo/receipt.bin \
+  demo/published.bin --pinned ../../margin-pins/pinned.json
 ```
 
-`pin` builds the program in Docker, and lets Lean's kernel check all of `Init` again; `PINS` is a new
-directory. It took 7 minutes on a laptop that had Docker's image and the crates already; the first
+`pin` builds the program in Docker, and lets Lean's kernel check all of `Init` again. It writes to a new
+directory, `margin-pins`, next to the repository. It took 7 minutes on a laptop that had Docker's image and the crates already; the first
 time can take an hour. It must print:
 
 ```

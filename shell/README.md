@@ -116,7 +116,7 @@ margin-lists pin NEW-DIR --lean LEAN --module Init
 margin-verify NEW-DIR/config.json RECEIPT PUBLISHED --pinned NEW-DIR/pinned.json
 ```
 
-`pin` builds the guest, exports the module with all that it imports, and makes the same checks as
+`NEW-DIR` must be outside the checkout. `pin` builds the guest, exports the module with all that it imports, and makes the same checks as
 `env` and `image`. It reads nothing that Margin signed, and nothing of the receipt: if the receipt is
 of another program or environment, `margin-verify` refuses it. The pins serve for each receipt of
 that program and environment. They do not expire, and know of no revocation.

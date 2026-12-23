@@ -42,9 +42,15 @@ pub fn guest(dir: &Path) -> Result<PathBuf, Error> {
     Ok(guest)
 }
 
-/// A new directory, by its full path.
+/// A new directory, by its full path. Not inside these sources, which must stay as committed.
 pub fn new_dir(dir: &Path) -> Result<PathBuf, Error> {
-    std::fs::create_dir(dir).and_then(|()| dir.canonicalize()).map_err(|e| format!("{}: {e}", dir.display()))
+    let err = |e| format!("{}: {e}", dir.display());
+    commit()?;
+    let parent = dir.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    if parent.canonicalize().map_err(err)?.starts_with(Path::new(ROOT).canonicalize().map_err(err)?) {
+        return Err(format!("{}: choose a directory outside Margin's sources", dir.display()));
+    }
+    std::fs::create_dir(dir).and_then(|()| dir.canonicalize()).map_err(err)
 }
 
 /// Make, in the new directory `dir`, the two pinned entries (this guest; `module` of Lean, and all
