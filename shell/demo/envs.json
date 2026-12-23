@@ -1,3 +1,28 @@
-{"format": 2, "envs": [{"env_root": "7e2bdfac1255a8cc8626ae63cbde5e817b2966bdf644263b72318c80f9b07ade", "format_version": "ce1", "status": "accepted",
-"lean": {"version": "4.36.0", "githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"}, "exporter": {}, "envbuild": {}, "packages": [],
-"lake_manifest": null, "checked_by": ["lean4@611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"], "rebuild": ""}]}
+{
+  "envs": [
+    {
+      "checked_by": [
+        "lean4@611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+      ],
+      "env_root": "9bb7dfec72449345562f760d5aee65b0c5a9122c7a699153619d3ce9e161f4c4",
+      "envbuild": {
+        "commit": "c915b33ef85d233171998a751610dbcb3e4a2ccf"
+      },
+      "exporter": {
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "name": "lean4export",
+        "version": "3.1.0"
+      },
+      "format_version": "ce1",
+      "lake_manifest": null,
+      "lean": {
+        "githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "version": "4.36.0"
+      },
+      "packages": [],
+      "rebuild": "leanexport Init",
+      "status": "accepted"
+    }
+  ],
+  "format": 2
+}

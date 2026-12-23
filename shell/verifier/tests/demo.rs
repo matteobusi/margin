@@ -1,0 +1,92 @@
+//! The published demo (`../../demo`): accepted; and refused for each thing that is changed.
+use margin_core::ce::Name;
+use margin_verifier::lists::{read_lists, read_policy, Extra, ListFiles, Policy, SignedLists};
+use margin_verifier::{show, sign_lists, verify, Published};
+use risc0_zkvm::Receipt;
+
+/// 2027-01-01, before the lists expire; and after.
+const NOW: u64 = 1_798_761_600;
+const LATER: u64 = 1_830_297_600;
+/// The public test key that signs the demo's lists.
+const LIST_KEY: [u8; 32] = [5; 32];
+
+fn file(n: &str) -> Vec<u8> {
+    std::fs::read(format!("{}/../demo/{n}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+}
+
+fn text(n: &str) -> String {
+    String::from_utf8(file(n)).unwrap()
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The demo's lists with `from` in place of `to`, signed again.
+fn lists(from: &str, to: &str, extra: &mut Extra) -> SignedLists {
+    let [checkers, envs] = ["checkers.json", "envs.json"].map(|n| text(n).replace(from, to));
+    let manifest = text("manifest.json")
+        .replace(&hex(&margin_run::sha256(&file("checkers.json"))), &hex(&margin_run::sha256(checkers.as_bytes())))
+        .replace(&hex(&margin_run::sha256(&file("envs.json"))), &hex(&margin_run::sha256(envs.as_bytes())));
+    let s = sign_lists(&LIST_KEY, manifest.as_bytes());
+    let signature = format!(r#"{{"format": 2, "pk": "{}", "sig": "{}"}}"#, hex(&s.public_key), hex(&s.signature));
+    let f = ListFiles { manifest: manifest.into(), signature: signature.into(), checkers: checkers.into(), envs: envs.into() };
+    read_lists(&f, extra).unwrap()
+}
+
+fn policy(config: &str) -> Policy {
+    read_policy(config.as_bytes(), None, &mut Extra::default()).unwrap()
+}
+
+#[test]
+fn accepted_and_refused() {
+    let mut extra = Extra::default();
+    let f = ListFiles {
+        manifest: file("manifest.json"),
+        signature: file("manifest.sig.json"),
+        checkers: file("checkers.json"),
+        envs: file("envs.json"),
+    };
+    let l = read_lists(&f, &mut extra).unwrap();
+    let config = text("config.json");
+    let good = policy(&config);
+    let receipt: Receipt = bincode::deserialize(&file("receipt.bin")).unwrap();
+    let published: Published = postcard::from_bytes(&file("published.bin")).unwrap();
+
+    assert_eq!(verify(&good, Some(&l), &extra, NOW, &receipt, &published), Ok(()));
+    let shown = show::leaves(&published.leaves);
+    assert!(shown.contains("theorem double_comm†") && !shown.contains("secret_helper"));
+
+    let check = |l, now, r: &Receipt, p: &Published| verify(&good, l, &extra, now, r, p).unwrap_err();
+    assert_eq!(check(None, NOW, &receipt, &published), "Signed");
+    assert_eq!(check(Some(&l), LATER, &receipt, &published), "Recent");
+    let mut p = published.clone();
+    p.leaves.pop();
+    assert_eq!(check(Some(&l), NOW, &receipt, &p), "AllLeaves");
+    let mut p = published.clone();
+    p.leaves[0].axioms.push(Name::Str(Box::new(Name::Anonymous), b"propext".to_vec()));
+    assert_eq!(check(Some(&l), NOW, &receipt, &p), "AllLeaves");
+    let mut p = published.clone();
+    p.journal.note = b"another note".to_vec();
+    assert_eq!(check(Some(&l), NOW, &receipt, &p), "ReceiptOK");
+    // The receipt says the other note too: the proof does not.
+    let mut r = receipt.clone();
+    r.journal.bytes = margin_run::journal_bytes(&p.journal);
+    assert_eq!(check(Some(&l), NOW, &r, &p), "ReceiptOK");
+
+    // Another list key; lists without this environment, without this image, and with it revoked.
+    let j = &published.journal;
+    let key = |k| hex(&margin_run::keys::public_key(k));
+    let other = policy(&config.replace(&key(&LIST_KEY), &key(&[6; 32])));
+    assert_eq!(verify(&other, Some(&l), &extra, NOW, &receipt, &published), Err("Signed".into()));
+    let none = "00".repeat(32);
+    for (from, to, why) in [
+        (hex(&j.env), none.as_str(), "EnvListed"),
+        (hex(&j.self_id), none.as_str(), "ImageListed"),
+        ("\"accepted\"".into(), "\"revoked\"", "ImageListed"),
+    ] {
+        let mut extra = Extra::default();
+        let l = lists(&from, to, &mut extra);
+        assert_eq!(verify(&good, Some(&l), &extra, NOW, &receipt, &published), Err(why.into()), "{from}");
+    }
+}

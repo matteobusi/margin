@@ -1,11 +1,12 @@
 # A receipt to check
 
-A theorem about a small definition, and its proof that stays hidden
+A theorem about a small definition, over Lean's `Init`, and its proof that stays hidden
 ([`Demo.lean`](../prover/tests/Demo.lean); here the source is public, so that you can compare). The
 receipt shows `double_comm` and `double`. It does not show the private lemma `secret_helper`.
+`margin prove` made it ([`../README.md`](../README.md), "Proving a theorem of your project").
 
-**All keys here are public test keys** (see `../zkvm/host/tests/proof.rs`). So this shows how
-checking works; it does not show who made the receipt.
+**The keys here are public test keys**: 32 bytes `01` for the owner, `05` for the lists. So this
+shows how checking works; it does not show who made the receipt.
 
 ## Quick check
 
@@ -16,35 +17,34 @@ cargo run --release --bin margin-verify -- demo/config.json demo/receipt.bin dem
 ```
 
 It must print `ACCEPTED`, the statements, and the axioms they use. Change one byte of `published.bin`
-or `receipt.bin`: it must print `REFUSED`.
+or `receipt.bin`: it must print `REFUSED`. (The test `verifier/tests/demo.rs` tries more changes.)
 
 Here you trust `config.json` and the lists, which say that the program (`image`) and the environment
 are good. They come from the prover, so this check alone is not enough.
 
 ## Full check
 
-Compute them yourself from the sources **of the commit that made this receipt**: the program of a
-later commit can differ, and then it has another image ID. To go there, in the top directory:
+Compute them yourself, and use no file of the prover but the receipt and the statements. You need
+Docker, [`rzup install`](https://dev.risczero.com/api/zkvm/install) and Lean 4.36.0 (through `elan`).
+Go to the commit that made the receipt, as the program of a later one can differ:
 
 ```sh
 git checkout $(git log -1 --format=%H -- shell/demo/receipt.bin)
+cd shell
+cargo run --release --bin margin-lists -- pin PINS --module Init \
+  --lean "$(elan run leanprover/lean4:v4.36.0 lean --print-prefix)/bin/lean"
+cargo run --release --bin margin-verify -- PINS/config.json demo/receipt.bin demo/published.bin --pinned PINS/pinned.json
 ```
 
-This needs Docker and
-[`rzup install`](https://dev.risczero.com/api/zkvm/install), and it is slow: the build of the guest
-took 64 minutes on a laptop.
+`pin` builds the program in Docker, and lets Lean's kernel check all of `Init` again; `PINS` is a new
+directory. It took 7 minutes on a laptop that had Docker's image and the crates already; the first
+time can take an hour. It must print:
 
-Then, in `shell/`:
-
-```sh
-cd zkvm
-MARGIN_REPRODUCIBLE=1 cargo test --release -p margin-host --test proof published_demo -- --ignored --nocapture
 ```
-
-It builds the guest, and computes the image ID, the environment's root, the lists and `config.json`
-again. They must equal the files here, and the receipt must be of them. Then it alters the receipt, the
-leaves and the lists, and checks that each is refused.
+image db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62
+environment 9bb7dfec72449345562f760d5aee65b0c5a9122c7a699153619d3ce9e161f4c4
+```
 
 What remains to trust is in "Trusted" in [`../README.md`](../README.md).
 
-The lists expire on 2027-03-22: after that, `margin-verify` refuses them.
+The lists expire on 2027-03-23: after that, the quick check refuses them. The pins do not expire.

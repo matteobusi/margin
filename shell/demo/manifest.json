@@ -1,1 +1,7 @@
-{"format": 2, "sequence": 1, "not_after": "2027-03-22T00:00:00Z", "checkers": "45c4c8a41d40f302a6b14a8f0c31ad063e8121edbe4c94f5758a2c89acd53e5c", "envs": "5bb70e26639da3ba37097317306e69d3695a0b7c52a7600016ed2d3e5d4caf15"}
+{
+  "checkers": "588d35d6601e470a439118ad0a72d9750567e392940544f98935422236ba18d5",
+  "envs": "8efefff59108aece0cd096129abb64d68ab21ca530a0d3e15f35caf622c9ac24",
+  "format": 2,
+  "not_after": "2027-03-23T00:00:00Z",
+  "sequence": 2
+}

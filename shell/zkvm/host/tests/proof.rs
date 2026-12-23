@@ -1,8 +1,8 @@
 //! From Lean's export to an accepted receipt: prove, then verify with signed lists; and what
 //! the verifier refuses. See `../../README.md`.
 //!
-//! The files of the receipt go to `target/demo`, for `margin-verify` to read. Those of one proof
-//! are in `../../../demo`; `published_demo` checks them.
+//! The files of the receipt go to `target/demo`, for `margin-verify` to read. Its environment is a
+//! toy: the demo in `../../../demo`, made with `margin prove`, has Lean's `Init`.
 use margin_core::ce::{Decl, Name};
 use margin_core::data::{Item, Own, TrustLists};
 use margin_core::encode::{Digest, KernelId};
@@ -109,23 +109,13 @@ fn prepare() {
     demo(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/demo"), Make::Input);
 }
 
-/// The published demo is what these sources give: the image, the environment, the leaves and the
-/// lists are computed again, and the receipt is of them. No proof is made.
-#[test]
-#[ignore = "needs the reproducible guest: MARGIN_REPRODUCIBLE=1"]
-fn published_demo() {
-    demo(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../demo"), Make::Nothing);
-}
-
 #[derive(PartialEq)]
 enum Make {
     Input,
     Receipt,
-    Nothing,
 }
 
 fn demo(dir: &Path, make: Make) {
-    let new = make != Make::Nothing;
     // Prove.
     let all = read(&include_bytes!("../../../prover/tests/demo.ndjson")[..]).unwrap();
     let all = all.into_iter().filter(|x| show(&x.names[0]) != "bad_claim");
@@ -161,10 +151,7 @@ fn demo(dir: &Path, make: Make) {
     let policy = read_policy(config(LIST_KEY).as_bytes(), None, &mut extra).unwrap();
     println!("image: {}\nenvironment root: {}", hex(&image()), hex(&env.root()));
     std::fs::create_dir_all(dir).unwrap();
-    let write = |n: &str, b: &[u8]| match new {
-        true => std::fs::write(dir.join(n), b).unwrap(),
-        false => assert!(std::fs::read(dir.join(n)).unwrap() == b, "{n} differs: is the guest the reproducible one?"),
-    };
+    let write = |n: &str, b: &[u8]| std::fs::write(dir.join(n), b).unwrap();
     write("config.json", config(LIST_KEY).as_bytes());
     write("published.bin", &postcard::to_allocvec(&published).unwrap());
     write("manifest.json", &files.manifest);
@@ -187,7 +174,6 @@ fn demo(dir: &Path, make: Make) {
     let receipt = match saved.filter(|r| r.journal.bytes == journal && r.verify(image()).is_ok()) {
         Some(r) => r,
         None => {
-            assert!(new, "the receipt is not of this run");
             let r = prove(&built.run, &[]).unwrap();
             write("receipt.bin", &bincode::serialize(&r).unwrap());
             r

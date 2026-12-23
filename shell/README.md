@@ -155,13 +155,13 @@ pinned too.)
 receipts, leaves and lists that it refuses. Its receipt is 224 kB. A CPU
 with 8 threads needs about 7 hours for it. On an NVIDIA RTX 4090, after a build of 17 minutes:
 
-| Run | Declarations of the environment | Cycles | Proof |
+| Run | Declarations in the environment | Cycles | Proof |
 |---|---|---|---|
-| the demo | 23 | 18 million | 23 s |
+| the test `prove_and_verify` | 23 | 18 million | 23 s |
+| [the demo](demo/README.md), over Lean's `Init` | 58,544 | 18 million | 33 s |
 | Mathlib's `irrational_sqrt_two` | 1,160 | 648 million | 15 minutes |
 
-**[`demo/`](demo/README.md) has this receipt, and how to check it.** A new one goes to
-`zkvm/target/demo`.
+A run opens only the declarations that it needs, so a large environment costs little.
 
 **On a GPU** (needs `nvcc`, CUDA 12): add `--features cuda`, and set `MARGIN_SEGMENT_PO2=21`.
 
