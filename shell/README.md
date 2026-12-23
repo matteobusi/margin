@@ -60,7 +60,7 @@ which its checks do not read, and a reader sees `x0`, `x1`, …
 margin-lists env EXPORT --lean LEAN --rebuild TEXT [--lake-manifest FILE]   > DIR/envs/NAME.json
 margin-lists image NEW-DIR --release NAME --since INSTANT                   > DIR/images/NAME.json
 margin-lists make DIR --sequence N --not-after INSTANT                      # checkers, envs, manifest
-margin-lists sign DIR --key PRIVATE.pem --public LIST-KEY.json              # manifest.sig.json
+margin-lists sign DIR --key PRIVATE-KEY --public LIST-KEY.json              # manifest.sig.json
 ```
 
 `env` gives an entry only if:
@@ -73,6 +73,8 @@ margin-lists sign DIR --key PRIVATE.pem --public LIST-KEY.json              # ma
   declaration is `unsafe` or `partial`;
 - our nanoda accepts each nested block with exactly these names. `make` refuses an image whose
   kernel was not tested so on each listed environment.
+
+The private key is a file with the 32-byte seed in hexadecimal, or OpenSSL's PEM.
 
 `image` builds the guest itself, in `NEW-DIR`: from the committed files alone, in RISC Zero's Docker
 image, which `zkvm/methods/docker-tag` names by its hash.

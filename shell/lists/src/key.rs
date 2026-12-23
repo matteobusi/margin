@@ -1,14 +1,19 @@
-//! The secret list key: an ML-DSA-87 private key in PEM, as OpenSSL writes it (RFC 9881).
+//! The secret list key: the 32-byte seed of an ML-DSA-87 key, in hexadecimal; or a private key in
+//! PEM, as OpenSSL writes it (RFC 9881).
 
 /// Before the seed: a private key that is only its seed; or the seed and the expanded key.
 const SEED: &str = "3034020100300b060960864801650304031304228020";
 const BOTH: &str = "3082135e020100300b06096086480165030403130482134a308213460420";
 
 /// The seed of the key. The errors never show a part of the file.
-pub fn seed(pem: &str) -> Result<[u8; 32], String> {
-    let body = pem.trim().strip_prefix("-----BEGIN PRIVATE KEY-----");
+pub fn seed(file: &str) -> Result<[u8; 32], String> {
+    let file = file.trim();
+    if file.len() == 64 && file.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f')) {
+        return Ok(std::array::from_fn(|i| u8::from_str_radix(&file[2 * i..][..2], 16).expect("two digits")));
+    }
+    let body = file.strip_prefix("-----BEGIN PRIVATE KEY-----");
     let body = body.and_then(|s| s.strip_suffix("-----END PRIVATE KEY-----"));
-    let body = body.ok_or("the key file is not a private key in PEM (`BEGIN PRIVATE KEY`)")?;
+    let body = body.ok_or("the key file is not a private key: 64 hexadecimal digits, or PEM (`BEGIN PRIVATE KEY`)")?;
     let der = base64(body).ok_or("the key file is not base64")?;
     let hex = crate::hex(&der);
     let seed = [(SEED, 54), (BOTH, 4962)].iter().find_map(|(start, len)| {
@@ -67,6 +72,10 @@ fn keys() {
     let long = [unhex(BOTH), secret.to_vec(), unhex("04821320"), vec![7; 4896]].concat();
     assert_eq!(seed(&pem(&secret)), Ok(secret));
     assert_eq!(seed(&encode(&long)), Ok(secret));
+    let hex = crate::hex(&secret) + "\n";
+    assert_eq!(seed(&hex), Ok(secret));
+    assert!(seed(&hex[1..]).is_err());
+    assert!(seed(&hex.replace('0', "g")).is_err());
     assert!(seed(&encode(&long[1..])).is_err());
     assert!(seed(&pem(&secret).replace("PRIVATE", "PUBLIC")).unwrap_err().contains("not a private key"));
 }

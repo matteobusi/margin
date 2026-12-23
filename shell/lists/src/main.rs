@@ -19,7 +19,7 @@ const USAGE: &str = "usage:
   margin-lists env EXPORT --lean LEAN --rebuild TEXT [--lake-manifest FILE]   > DIR/envs/NAME.json
   margin-lists image NEW-DIR --release NAME --since INSTANT                   > DIR/images/NAME.json
   margin-lists make DIR --sequence N --not-after INSTANT
-  margin-lists sign DIR --key PRIVATE.pem --public LIST-KEY.json
+  margin-lists sign DIR --key PRIVATE-KEY --public LIST-KEY.json
   margin-lists pin NEW-DIR --lean LEAN --module MODULE";
 
 /// The top directory of these sources.
@@ -175,8 +175,8 @@ fn sign(dir: &Path, key: &str, public: &Path) -> Result<String, Error> {
     let unsigned = files(dir, vec![])?;
     read_unsigned(&unsigned, &mut Extra::default())?;
     let public = json_file(public)?["pk"].as_str().ok_or("no field `pk` in the public key")?.to_string();
-    let pem = String::from_utf8(read(key)?).map_err(|_| "the key file is not text")?;
-    let s = sign_lists(&key::seed(&pem)?, &unsigned.manifest);
+    let secret = String::from_utf8(read(key)?).map_err(|_| "the key file is not text")?;
+    let s = sign_lists(&key::seed(&secret)?, &unsigned.manifest);
     if hex(&s.public_key) != public {
         return Err("the private key is not that of the public key".into());
     }
