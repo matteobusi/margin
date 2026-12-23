@@ -12,8 +12,19 @@
 //! each repeated part is written once, below the term, under a name: `s4[y0, y1] := …`. The `y`s
 //! stand for the bound variables that the part mentions; where the part is used, `s4[x2, x5]` says
 //! which they are. A part mentions only parts with lower numbers.
+//!
+//! **Some declarations are set aside**, as they cannot change what the others say. They are listed, and
+//! shown on request. What decides is their content, never their names:
+//! - a theorem that a published declaration mentions: the kernel accepted its proof, and all proofs
+//!   of one statement are equal;
+//! - a declaration that decides a statement (`Decidable`, of the environment): all terms of such a type
+//!   are equal (`Subsingleton (Decidable p)`), so none can say another thing than the next;
+//! - what only these mention.
+//!
+//! A declaration that no other one mentions is never set aside.
 use crate::Leaf;
 use margin_core::ce::{name_eq, Ctor, Decl, Expr, Level, Literal, Name, Node, StmtKind};
+use serde::Serialize;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -71,9 +82,9 @@ fn number(digits: &[u8]) -> String {
     }
 }
 
-struct Printer<'a> {
-    /// The published declarations, in the order in which they are shown.
-    leaves: Vec<&'a Leaf>,
+struct Printer {
+    /// The number of each published name: its place among all of them, from 1.
+    numbers: BTreeMap<Vec<u8>, usize>,
     /// How many parts have a name so far.
     parts: Cell<usize>,
 }
@@ -170,10 +181,22 @@ fn listed(l: Vec<String>) -> String {
     if l.is_empty() { String::new() } else { format!("[{}]", l.join(", ")) }
 }
 
-impl Printer<'_> {
-    /// The number of a published name: its place among all of them, from 1.
+fn bytes(n: &Name) -> Vec<u8> {
+    postcard::to_allocvec(n).expect("a name is data")
+}
+
+impl Printer {
+    /// For these published declarations, in the order in which they are shown.
+    fn new(leaves: Vec<&Leaf>) -> Self {
+        let mut numbers = BTreeMap::new();
+        for (i, n) in leaves.iter().flat_map(|x| &x.names).enumerate() {
+            numbers.entry(bytes(n)).or_insert(i + 1);
+        }
+        Printer { numbers, parts: Cell::new(0) }
+    }
+
     fn number(&self, n: &Name) -> Option<usize> {
-        self.leaves.iter().flat_map(|x| &x.names).position(|m| name_eq(m, n)).map(|i| i + 1)
+        self.numbers.get(&bytes(n)).copied()
     }
 
     fn global(&self, n: &Name) -> String {
@@ -297,37 +320,163 @@ impl Printer<'_> {
         }
     }
 
-    /// The published names that `x` reaches, through published definitions.
-    fn reached(&self, x: &Leaf) -> Vec<String> {
-        let (mut out, mut todo) = (BTreeMap::new(), x.refs.iter().collect::<Vec<_>>());
-        while let Some(n) = todo.pop() {
-            let Some(i) = self.number(n) else { continue };
-            if out.insert(i, self.global(n)).is_none() {
-                let y = self.leaves.iter().find(|y| y.names.iter().any(|m| name_eq(m, n)));
-                todo.extend(y.iter().flat_map(|y| &y.refs));
-            }
+    /// The names of a block that its types do not show: the kernel makes them.
+    fn recursors(&self, x: &Leaf) -> String {
+        let Decl::Induct(_, _, types, _) = &x.decl else { return String::new() };
+        let written = types.len() + types.iter().map(|t| t.ctors.len()).sum::<usize>();
+        let made: Vec<_> = x.names.iter().skip(written).map(|n| self.global(n)).collect();
+        format!("\n  recursors, which the kernel makes from this: {}", made.join(", "))
+    }
+
+    fn entry(&self, x: &Leaf) -> Entry {
+        let axioms = x.axioms.iter().map(name).collect::<Vec<_>>().join(", ");
+        let axioms = if axioms.is_empty() { "none" } else { &axioms };
+        Entry {
+            name: x.names.first().map_or(String::new(), |n| self.global(n)),
+            numbers: x.names.iter().filter_map(|n| self.number(n)).collect(),
+            text: format!("{}{}\n  axioms: {axioms}", self.decl(&x.decl), self.recursors(x)),
         }
-        out.into_values().collect()
     }
 }
 
-/// The published declarations, theorems first.
-pub fn leaves(leaves: &[Leaf]) -> String {
-    let theorem = |x: &&Leaf| matches!(x.decl, Decl::Stmt(StmtKind::Thm, _));
-    let (mut shown, others): (Vec<_>, Vec<_>) = leaves.iter().partition(theorem);
-    shown.extend(others);
-    let p = Printer { leaves: shown, parts: Cell::new(0) };
-    let mut out = String::new();
-    for x in &p.leaves {
-        let axioms = x.axioms.iter().map(name).collect::<Vec<_>>().join(", ");
-        out += &format!("{}\n  axioms: {}\n", p.decl(&x.decl), if axioms.is_empty() { "none" } else { &axioms });
-        let reached = p.reached(x).join(", ");
-        if !reached.is_empty() {
-            out += &format!("  rests on these published names: {reached}\n");
+/// A declaration, as it is shown.
+#[derive(Clone, Serialize)]
+pub struct Entry {
+    /// Its first name, with its number.
+    pub name: String,
+    /// The numbers of all names that it defines.
+    pub numbers: Vec<usize>,
+    pub text: String,
+}
+
+/// What a reader sees of the published declarations: each is in one of the lists.
+#[derive(Serialize)]
+pub struct Shown {
+    /// What no other declaration mentions: the claims. Theorems first.
+    pub claims: Vec<Entry>,
+    /// What gives the claims their meaning, as they mention it: the first first.
+    pub meaning: Vec<Entry>,
+    /// For each claim, the names of `meaning` that it rests on.
+    pub rests_on: Vec<Vec<String>>,
+    /// Theorems that others mention.
+    pub proofs: Vec<Entry>,
+    /// Declarations that decide a statement, and that others mention.
+    pub decisions: Vec<Entry>,
+    /// What only `proofs` and `decisions` mention.
+    pub theirs: Vec<Entry>,
+}
+
+/// Whether all terms of the type of `x` are equal, as it says that a statement is decidable:
+/// `∀ …, Decidable p`, with the environment's `Decidable`, or one of the names that it has for that.
+fn decides(x: &Leaf, published: impl Fn(&Name) -> bool) -> bool {
+    let ty = match &x.decl {
+        Decl::Defn(c, ..) | Decl::Opaque(c, ..) => &c.ty.nodes,
+        _ => return false,
+    };
+    let mut at = ty.len().wrapping_sub(1);
+    loop {
+        match ty.get(at) {
+            Some(Node::Forall(_, b)) => at = *b as usize,
+            Some(Node::App(f, _)) => at = *f as usize,
+            Some(Node::Const(n, _)) => {
+                let top = |s: &str| Name::Str(Box::new(Name::Anonymous), s.into());
+                let all = ["Decidable", "DecidableEq", "DecidablePred", "DecidableRel"];
+                return !published(n) && all.iter().any(|s| name_eq(n, &top(s)));
+            }
+            _ => return false,
         }
-        out.push('\n');
+    }
+}
+
+/// The places that `from` reaches, in the order in which they are mentioned; not those that `stop`.
+fn reach(from: &[usize], refs: &[Vec<usize>], stop: &[bool]) -> Vec<usize> {
+    let mut seen: BTreeSet<usize> = from.iter().copied().collect();
+    let mut out = Vec::new();
+    let mut todo: std::collections::VecDeque<usize> = from.iter().copied().collect();
+    while let Some(i) = todo.pop_front() {
+        for j in &refs[i] {
+            if !stop[*j] && seen.insert(*j) {
+                out.push(*j);
+                todo.push_back(*j);
+            }
+        }
     }
     out
+}
+
+pub fn shown(leaves: &[Leaf]) -> Shown {
+    let mut defines = BTreeMap::new();
+    for (i, x) in leaves.iter().enumerate() {
+        for n in &x.names {
+            defines.entry(bytes(n)).or_insert(i);
+        }
+    }
+    // The other published declarations that each one mentions.
+    let place = |n: &Name| defines.get(&bytes(n)).copied();
+    let refs = |(i, x): (usize, &Leaf)| x.refs.iter().filter_map(place).filter(|j| *j != i).collect();
+    let refs: Vec<Vec<usize>> = leaves.iter().enumerate().map(refs).collect();
+    let mentioned: BTreeSet<usize> = refs.iter().flatten().copied().collect();
+    let theorem = |i: &usize| matches!(leaves[*i].decl, Decl::Stmt(StmtKind::Thm, _));
+    let decision = |i: &usize| decides(&leaves[*i], |n| place(n).is_some());
+    let aside: Vec<bool> = (0..leaves.len()).map(|i| mentioned.contains(&i) && (theorem(&i) || decision(&i))).collect();
+
+    let (mut claims, others): (Vec<_>, Vec<_>) = (0..leaves.len()).filter(|i| !mentioned.contains(i)).partition(theorem);
+    claims.extend(others);
+    let meaning = reach(&claims, &refs, &aside);
+    let (proofs, decisions): (Vec<_>, Vec<_>) = (0..leaves.len()).filter(|i| aside[*i]).partition(theorem);
+    let given: BTreeSet<usize> = [&claims, &meaning, &proofs, &decisions].into_iter().flatten().copied().collect();
+    let theirs: Vec<usize> = (0..leaves.len()).filter(|i| !given.contains(i)).collect();
+
+    let order = [&claims, &meaning, &proofs, &decisions, &theirs];
+    let p = Printer::new(order.into_iter().flatten().map(|i| &leaves[*i]).collect());
+    let entries = |l: &[usize]| l.iter().map(|i| p.entry(&leaves[*i])).collect::<Vec<_>>();
+    let names = |i: &usize| leaves[*i].names.first().map_or(String::new(), |n| p.global(n));
+    let rests_on = claims.iter().map(|c| reach(&[*c], &refs, &aside).iter().map(names).collect()).collect();
+    // In this order: the numbers of the repeated parts go up.
+    let [claims, meaning, proofs, decisions, theirs] = order.map(|l| entries(l));
+    Shown { claims, meaning, rests_on, proofs, decisions, theirs }
+}
+
+impl Shown {
+    /// In words. `full`: with the text of what is set aside; otherwise with its names.
+    pub fn words(&self, full: bool) -> String {
+        let mut out = String::new();
+        for (x, on) in self.claims.iter().zip(&self.rests_on) {
+            out += &format!("{}\n", x.text);
+            // With one claim, this is all that follows.
+            if self.claims.len() > 1 && !on.is_empty() {
+                out += &format!("  rests on: {}\n", on.join(", "));
+            }
+            out.push('\n');
+        }
+        for x in &self.meaning {
+            out += &format!("{}\n\n", x.text);
+        }
+        let aside = [
+            ("theorems, which the kernel checked (all proofs of a statement are equal)", &self.proofs),
+            ("ways to decide a statement (all of them are equal)", &self.decisions),
+            ("what only these mention", &self.theirs),
+        ];
+        let count: usize = aside.iter().map(|(_, l)| l.len()).sum();
+        if count > 0 {
+            out += &format!("Set aside: {count} published declarations that cannot change what the others say.\n");
+        }
+        for (what, l) in aside.iter().filter(|(_, l)| !l.is_empty()) {
+            let names: Vec<_> = l.iter().map(|x| x.name.as_str()).collect();
+            out += &format!("\n- {what}: {}\n", names.join(", "));
+        }
+        if full {
+            for x in aside.iter().flat_map(|(_, l)| *l) {
+                out += &format!("\n{}\n", x.text);
+            }
+        }
+        out
+    }
+}
+
+/// All published declarations, in words.
+pub fn leaves(leaves: &[Leaf]) -> String {
+    shown(leaves).words(true)
 }
 
 #[cfg(test)]
@@ -367,14 +516,80 @@ mod tests {
             let claim = def(&str("claim"), Node::Const(b.clone(), vec![]), vec![b.clone()]);
             let l = [def(&a, c("True"), vec![]), def(&b, c("False"), vec![]), claim];
             let s = leaves(&l);
-            assert!(s.contains(&format!("def claim†3 :\n    Prop :=\n    {}†2", name(&b))), "{s}");
+            // `a` is a claim too, as nothing mentions it.
+            assert!(s.contains(&format!("def claim†2 :\n    Prop :=\n    {}†3", name(&b))), "{s}");
             assert!(s.contains(&format!("def {}†1 :\n    Prop :=\n    True\n", name(&a))), "{s}");
-            assert!(s.contains(&format!("published names: {}†2\n", name(&b))), "{s}");
+            assert!(s.contains(&format!("  rests on: {}†3\n", name(&b))), "{s}");
         }
     }
 
-    fn shown(nodes: Vec<Node>, full: u64) -> String {
-        Printer { leaves: vec![], parts: Cell::new(0) }.term(&nodes, full)
+    /// A definition, or a theorem without `v`, of type `ty`.
+    fn leaf(n: &str, ty: Vec<Node>, v: Option<Node>, refs: &[&str]) -> Leaf {
+        use margin_core::ce::{ConstVal, Hints, Safety};
+        let c = ConstVal { name: str(n), lparams: vec![], ty: Expr { nodes: ty } };
+        let decl = match v {
+            Some(v) => Decl::Defn(c, Expr { nodes: vec![v] }, Hints::Abbrev, Safety::Safe),
+            None => Decl::Stmt(StmtKind::Thm, c),
+        };
+        Leaf { decl, axioms: vec![], names: vec![str(n)], refs: refs.iter().map(|r| str(r)).collect() }
+    }
+
+    fn names(l: &[Entry]) -> Vec<&str> {
+        l.iter().map(|x| x.name.split('†').next().unwrap()).collect()
+    }
+
+    /// `∀ _ : N, head N`.
+    fn of(head: &str) -> Vec<Node> {
+        vec![c("N"), c(head), Node::App(1, 0), Node::Forall(0, 2)]
+    }
+
+    #[test]
+    fn what_is_set_aside() {
+        let l = [
+            leaf("lemma", vec![c("Good")], None, &["Good", "OnlyLemma"]),
+            leaf("OnlyLemma", vec![Node::Sort(Level::Zero)], Some(c("True")), &[]),
+            leaf("inst", of("DecidableEq"), Some(c("help")), &["help"]),
+            leaf("help", vec![c("N")], Some(c("n")), &[]),
+            leaf("Good", vec![c("N")], Some(c("shared")), &["shared", "lemma", "inst", "Good"]),
+            leaf("shared", vec![c("N")], Some(c("n")), &[]),
+            leaf("claim", vec![c("Good")], None, &["Good"]),
+            leaf("alone", of("Decidable"), Some(c("shared")), &["shared"]),
+        ];
+        let s = shown(&l);
+        // `alone` decides something, but nothing mentions it: it is a claim.
+        assert_eq!(names(&s.claims), ["claim", "alone"]);
+        assert_eq!(names(&s.meaning), ["Good", "shared"]);
+        assert_eq!(s.rests_on, [vec!["Good†3", "shared†4"], vec!["shared†4"]]);
+        assert_eq!(names(&s.proofs), ["lemma"]);
+        assert_eq!(names(&s.decisions), ["inst"]);
+        assert_eq!(names(&s.theirs), ["OnlyLemma", "help"]);
+        // The short form names all; the full one shows all.
+        for x in [&s.proofs, &s.decisions, &s.theirs].into_iter().flatten() {
+            assert!(s.words(false).contains(&x.name) && !s.words(false).contains(&x.text));
+            assert!(s.words(true).contains(&x.text));
+        }
+    }
+
+    /// A name does not put a declaration aside: only its content does.
+    #[test]
+    fn names_do_not_decide() {
+        for n in ["_proof_1", "decEq", "noConfusion", "instDecidableEq", "match_1"] {
+            let l = [leaf("claim", vec![c(n)], None, &[n]), leaf(n, vec![c("N")], Some(c("n")), &[])];
+            assert_eq!(names(&shown(&l).meaning), [n]);
+        }
+        // Not Lean's `Decidable`, but one of the owner's; and something that only holds a decision.
+        let l = [
+            leaf("claim", vec![c("bad")], None, &["bad", "worse"]),
+            leaf("bad", of("Decidable"), Some(c("n")), &["Decidable"]),
+            leaf("Decidable", vec![c("N")], Some(c("n")), &[]),
+            leaf("worse", vec![c("Decidable"), c("List"), Node::App(1, 0)], Some(c("n")), &[]),
+        ];
+        let s = shown(&l);
+        assert_eq!((names(&s.meaning), s.decisions.len()), (vec!["bad", "worse", "Decidable"], 0));
+    }
+
+    fn shown_term(nodes: Vec<Node>, full: u64) -> String {
+        Printer::new(vec![]).term(&nodes, full)
     }
 
     fn c(s: &str) -> Node {
@@ -388,10 +603,10 @@ mod tests {
             Node::BVar(0), Node::BVar(1), c("N"), c("f"),
             Node::App(3, 1), Node::App(4, 0), Node::Forall(2, 5), Node::Forall(2, 6),
         ];
-        assert_eq!(shown(t, FULL), "(∀ (x0 : N), (∀ (x1 : N), (f x0 x1)))");
+        assert_eq!(shown_term(t, FULL), "(∀ (x0 : N), (∀ (x1 : N), (f x0 x1)))");
         let t = vec![Node::BVar(0), c("N"), c("n"), Node::Let(1, 2, 0, false)];
-        assert_eq!(shown(t, FULL), "(let x0 : N := n; x0)");
-        assert_eq!(shown(vec![Node::BVar(0)], FULL), "<unbound>");
+        assert_eq!(shown_term(t, FULL), "(let x0 : N := n; x0)");
+        assert_eq!(shown_term(vec![Node::BVar(0)], FULL), "<unbound>");
     }
 
     /// One node, `f #0 #1 #1`, below two variables and below three: it is not the same term in
@@ -405,10 +620,10 @@ mod tests {
             Node::Forall(2, 10), Node::Forall(2, 11),
         ];
         assert_eq!(
-            shown(t.clone(), 0),
+            shown_term(t.clone(), 0),
             "(∀ (x0 : N), (∀ (x1 : N), (g s1[x0, x1] (fun (x2 : N), s1[x1, x2]))))\n      s1[y0, y1] := (f y1 y0 y0)"
         );
-        assert_eq!(shown(t, FULL), "(∀ (x0 : N), (∀ (x1 : N), (g (f x1 x0 x0) (fun (x2 : N), (f x2 x1 x1)))))");
+        assert_eq!(shown_term(t, FULL), "(∀ (x0 : N), (∀ (x1 : N), (g (f x1 x0 x0) (fun (x2 : N), (f x2 x1 x1)))))");
     }
 
     /// Terms of 2^60 nodes, and of 100,000 levels, are shown whole. (Each node adds a few
@@ -417,10 +632,10 @@ mod tests {
     fn nothing_is_left_out() {
         let mut t = vec![c("a")];
         t.extend((0..60).map(|i| Node::App(i, i)));
-        let s = shown(t, FULL);
+        let s = shown_term(t, FULL);
         assert!(s.starts_with("(s58 s58)\n") && s.ends_with("\n      s58 := (s57 s57)"), "{s}");
         let mut deep = vec![Node::Sort(Level::Zero)];
         deep.extend((0..100_000).map(|i| Node::Forall(0, i)));
-        assert_eq!(shown(deep, FULL).matches('∀').count(), 100_000);
+        assert_eq!(shown_term(deep, FULL).matches('∀').count(), 100_000);
     }
 }

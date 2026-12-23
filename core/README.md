@@ -97,6 +97,8 @@ The code does not follow the rule yet. What is left:
 | `builtin_names` in `src/ce.rs` | K3 (`builtins_named`) | compare with the names in nanoda's source, in CI |
 | the reading of lists, `../shell/verifier/src/lists.rs` | A6 | logic moves here |
 | what a reader sees, `../shell/verifier/src/show.rs` | the reader's | prove that different statements are shown differently |
+| what `show.rs` sets aside (`shown`) | the reader's | a pure part here, proved: each published declaration is in exactly one list; what is set aside is a theorem, has a type `Decidable p`, or is mentioned only by such ones. Until then, `--full` shows all |
+| the comparison with an environment's index, `../shell/prover/src/env.rs` | none: the guest checks its result | nothing to prove. The list builder uses the same code: see its row |
 | the list builder, `../shell/lists/`, `../shell/prover/src/export.rs` | A6 | last: Lean's kernel checks its result again, and anyone can compute it |
 | the website | the reader's | stays small; `margin verify` does without it |
 

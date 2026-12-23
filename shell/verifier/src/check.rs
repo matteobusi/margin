@@ -33,7 +33,26 @@ fn report(j: &Jr, extra: &Extra) -> String {
     out
 }
 
-/// Whether to accept the receipt; if so, what it shows, in words.
+/// What an accepted receipt shows.
+#[derive(serde::Serialize)]
+pub struct Accepted {
+    /// The image, the environment, the kernels, and the owner.
+    pub report: String,
+    #[serde(flatten)]
+    pub shown: show::Shown,
+}
+
+const LEGEND: &str = "Names with † are the owner's: compare their numbers, as names can look alike. All others are the environment's.
+x0, x1, … are bound variables. s1, s2, … are repeated parts of a term, written once below it.";
+
+impl Accepted {
+    /// In words; `full`: also the declarations that cannot change what the others say.
+    pub fn words(&self, full: bool) -> String {
+        format!("{}\n{LEGEND}\n\n{}", self.report, self.shown.words(full))
+    }
+}
+
+/// Whether to accept the receipt; if so, what it shows.
 pub fn check(
     policy: &Policy,
     lists: Option<&SignedLists>,
@@ -41,19 +60,15 @@ pub fn check(
     now: u64,
     receipt: &[u8],
     published: &[u8],
-) -> Result<String, String> {
+) -> Result<Accepted, String> {
     let receipt = bincode::deserialize(receipt).map_err(|e| format!("the receipt: {e}"))?;
     let published: Published = postcard::from_bytes(published).map_err(|e| format!("the leaves: {e}"))?;
     verify(policy, lists, extra, now, &receipt, &published)?;
-    Ok(format!(
-        "{}\nNames with † are the owner's: compare their numbers, as names can look alike. All others are the environment's.\nx0, x1, … are bound variables. s1, s2, … are repeated parts of a term, written once below it.\n\n{}",
-        report(&published.journal, extra),
-        show::leaves(&published.leaves)
-    ))
+    Ok(Accepted { report: report(&published.journal, extra), shown: show::shown(&published.leaves) })
 }
 
 /// `check`, with the entries of this release. They do not expire, so the time is not read.
-pub fn check_release(receipt: &[u8], published: &[u8]) -> Result<String, String> {
+pub fn check_release(receipt: &[u8], published: &[u8]) -> Result<Accepted, String> {
     let mut extra = Extra::default();
     let policy = read_policy(CONFIG, Some(PINNED), &mut extra)?;
     check(&policy, None, &extra, 0, receipt, published)

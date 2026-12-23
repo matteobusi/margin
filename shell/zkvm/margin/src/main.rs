@@ -18,7 +18,7 @@ const USAGE: &str = "usage:
   margin prove MODULE[,MODULE...] --all   (with the same options)
   margin prove-input GUEST INPUT RECEIPT
   margin image GUEST
-  margin verify DIR
+  margin verify DIR [--full]
 
 `key` makes an owner's key. `verify` checks the receipt in DIR (`receipt.bin`, `published.bin`) with
 the programs and environments that this release names. `image` gives
@@ -229,12 +229,13 @@ fn prove_input(guest: &[u8], input: &[u8], out: &Path) -> Result<(), Error> {
 fn go() -> Result<(), Error> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (command, args) = args.split_first().ok_or(USAGE)?;
-    let (mut words, mut options, mut prepare, mut all) = (Vec::new(), Vec::new(), false, false);
+    let (mut words, mut options, mut prepare, mut all, mut full) = (Vec::new(), Vec::new(), false, false, false);
     let mut it = args.iter().map(|a| a.as_str());
     while let Some(a) = it.next() {
         match a {
             "--prepare" => prepare = true,
             "--all" if command == "prove" => all = true,
+            "--full" if command == "verify" => full = true,
             "--guest" | "--key" | "--out" | "--project" | "--env" | "--note" => options.push((a, it.next().ok_or(USAGE)?)),
             _ if a.starts_with('-') => return Err(USAGE.into()),
             _ => words.push(a),
@@ -263,7 +264,7 @@ fn go() -> Result<(), Error> {
                 at(&path, std::fs::read(&path))
             };
             let shown = margin_verifier::check::check_release(&file("receipt.bin")?, &file("published.bin")?);
-            println!("ACCEPTED\n\n{}", shown.map_err(|e| format!("REFUSED: {e}"))?);
+            println!("ACCEPTED\n\n{}", shown.map_err(|e| format!("REFUSED: {e}"))?.words(full));
             Ok(())
         }
         ("prove", [modules, names @ ..]) if names.is_empty() == all => prove(&Options {

@@ -1,11 +1,26 @@
 // Loads the verifier (built from shell/verifier-wasm with `npm run wasm` into public/wasm/verify).
 // It accepts the programs and environments of shell/verifier/release, compiled into it.
 
-export interface VerifyResult {
-  valid: boolean;
-  /** What the receipt shows; or why it is refused. */
-  report: string;
+/** A published declaration (`Entry` in shell/verifier/src/show.rs). */
+export interface Entry {
+  name: string;
+  /** The numbers after † of all names that it defines. */
+  numbers: number[];
+  text: string;
 }
+
+/** What an accepted receipt shows (`Accepted` in shell/verifier/src/check.rs). */
+export interface Accepted {
+  report: string;
+  claims: Entry[];
+  meaning: Entry[];
+  rests_on: string[][];
+  proofs: Entry[];
+  decisions: Entry[];
+  theirs: Entry[];
+}
+
+export type VerifyResult = { valid: true; shown: Accepted } | { valid: false; reason: string };
 
 let cached: Promise<any> | null = null;
 
@@ -29,8 +44,8 @@ function load(): Promise<any> {
 export async function verify(receipt: Uint8Array, published: Uint8Array): Promise<VerifyResult> {
   const mod = await load();
   try {
-    return { valid: true, report: mod.check(receipt, published) };
+    return { valid: true, shown: JSON.parse(mod.check(receipt, published)) };
   } catch (e) {
-    return { valid: false, report: e instanceof Error ? e.message : String(e) };
+    return { valid: false, reason: e instanceof Error ? e.message : String(e) };
   }
 }

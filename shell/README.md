@@ -83,7 +83,10 @@ Without a GPU, a proof takes hours. `--prepare` stops before it, and says how to
 machine. **That machine sees the hidden proofs.**
 
 `margin verify NEW-DIR/publish` checks the receipt with the entries of this release
-(`verifier/release/`), compiled into the program. So does the website, with the same code
+(`verifier/release/`), compiled into the program. It shows the theorems first, then the definitions that
+give them their meaning. It only names the published declarations that cannot change that meaning
+(theorems used in definitions, ways to decide a statement, and what only these use): `--full` shows
+them too. So does the website, with the same code
 (`verifier-wasm/`): there a reader also trusts the website.
 
 ## The trust lists

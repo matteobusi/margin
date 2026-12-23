@@ -147,6 +147,10 @@ thead th { font-weight: 400; color: var(--muted); border-bottom-color: var(--ink
 .result.ok .verdict, .author.ok b { color: var(--ok); }
 .result.bad .verdict, .author.bad b, .status.bad { color: var(--red); }
 .result .output { font-size: .75em; white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0 0; }
+.result h3 { margin: 24px 0 4px; }
+.result details { margin: 8px 0; }
+.result summary { cursor: pointer; }
+.decl:focus { outline: 1px solid var(--ok); }
 .author { overflow-wrap: anywhere; }
 b { font-weight: 600; }
 

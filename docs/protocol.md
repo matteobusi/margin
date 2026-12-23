@@ -968,7 +968,16 @@ For each published leaf, the verifier must:
 
 1. show its axiom set, and mark each name of the environment as such;
 2. list, separately from the statement, each non-environment name that its statement
-   reaches through published definitions, values included;
+   reaches through published definitions, values included. The verifier can set some of these
+   names apart, because they cannot change what the statement means:
+   - a published theorem that a different published declaration mentions. The kernel accepted
+     its proof, and all proofs of a statement are equal;
+   - a published declaration whose type is `Decidable p` (of the environment), after its
+     arguments. All terms of this type are equal;
+   - a name that only these declarations mention.
+
+   The verifier must find them from the content of the leaves, and not from their names. It
+   must list them, and show them completely when the reader asks;
 3. show each subterm that mentions such a name, explicitly;
 4. show notation, coercions, implicit arguments and instance arguments in these
    subterms. (`instance : OfNat Nat 2 := ⟨3⟩` makes `2 = 3` read as true.);

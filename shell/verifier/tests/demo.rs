@@ -95,7 +95,7 @@ fn accepted_and_refused() {
 fn accepted_with_the_entries_of_this_release() {
     use margin_verifier::check::check_release;
     let (receipt, published) = (file("receipt.bin"), file("published.bin"));
-    assert!(check_release(&receipt, &published).unwrap().contains("theorem double_comm†"));
+    assert!(check_release(&receipt, &published).unwrap().words(false).contains("theorem double_comm†1 "));
     for i in [0, published.len() / 2, published.len() - 1] {
         let mut p = published.clone();
         p[i] ^= 1;
