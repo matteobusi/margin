@@ -49,7 +49,10 @@ export function renderProve(root: HTMLElement) {
       h("li", {}, "A theorem without ", c("sorry"), ", ", c("native_decide"), " or axioms of your own."),
     ),
     h("p", {},
-      "Mathlib works, but what your theorem uses from it is proved again, and its definitions are shown as if they were yours."),
+      "With Mathlib v4.36.0, the receipt is directly over Mathlib. With another version of Mathlib it works too, but what your " +
+      "theorem uses from it is proved again, and its definitions are shown as if they were yours."),
+    h("p", {},
+      "For all theorems of a module in one receipt, write ", c("--all"), " in place of the theorem. Private ones stay hidden."),
 
     h("h2", {}, "Publish it"),
     h("p", {},

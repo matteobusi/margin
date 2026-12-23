@@ -5,6 +5,8 @@
 #
 #   curl -fsSL https://lean-margin.dev/prove.sh | bash -s -- MyProject.Basic my_theorem
 #
+# (or: MODULE,MODULE --all, for all theorems of these modules in one receipt)
+#
 # It builds your module, shows what a reader of the receipt will see, and tries the check without a
 # proof (a minute or two). Then, on a machine with an NVIDIA GPU, it asks, and makes the receipt.
 # Nothing about your project leaves this computer. Downloads go to ~/.margin; each is checked
@@ -16,15 +18,15 @@
 #   --cpu         make the proof without a GPU: very slow (hours for the smallest theorem)
 #   --note TEXT   a public note in the receipt
 #   --key FILE    your owner's key (default ~/.margin/owner.key, made the first time)
-#   --out DIR     a new directory for the results (default margin-out/THEOREM)
+#   --out DIR     a new directory for the results (default margin-out/THEOREM; with --all, margin-out/MODULE)
 set -euo pipefail
 
 main() {
-TAG="v0.1.0-preview.1"
+TAG="v0.1.0-preview.2"
 BASE="${MARGIN_BASE:-https://github.com/matteobusi/margin/releases/download/$TAG}"
 R0VM_URL="https://github.com/risc0/risc0/releases/download/v3.1.0/cargo-risczero-x86_64-unknown-linux-gnu.tgz"
-SHA_MARGIN="ff141e39449fd55cc913b071affb84d5ef8778604daf197930d361982e1ae698"
-SHA_PROVER="bed2df38122c1b460acd3fb526302199044efbaee7414be0742e21f79e6e720f"
+SHA_MARGIN=""
+SHA_PROVER=""
 SHA_GUEST="19b1deaf17d4d2ed0544fdf87ac98a25246f42dd04e1df9ea89b4817a077e885"
 SHA_R0VM_TGZ="415ca205d4408f5d768b9e4d623f2aac6b869329a6cf965f0c57a88a6dbb5871"
 # Lean versions whose `Init` this release accepts (shell/verifier/release/pinned.json).
@@ -37,6 +39,7 @@ say() { printf '\n==> %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 usage() {
   echo "usage: prove.sh [--check] [--yes] [--cpu] [--note TEXT] [--key FILE] [--out DIR] MODULE THEOREM..." >&2
+  echo "       prove.sh [options] MODULE[,MODULE...] --all" >&2
   exit 2
 }
 
@@ -57,7 +60,7 @@ while [ $# -gt 0 ]; do
 done
 [ $# -ge 2 ] || usage
 key="${key:-$home/owner.key}"
-out="${out:-margin-out/$2}"
+case " $* " in *" --all "*) out="${out:-margin-out/$1}" ;; *) out="${out:-margin-out/$2}" ;; esac
 
 # ---- the computer and the project ----
 [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] || die "this preview runs only on Linux, x86-64"

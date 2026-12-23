@@ -7,12 +7,15 @@ environments that it accepts. So a release has an order.
    [`../shell/README.md`](../shell/README.md)), and put its `config.json` and `pinned.json` in
    `shell/verifier/release/`. A second, clean build must give the same image ID.
    For another Lean version, add its entry (`margin-lists env`) to `envs`, its pair to `pairs`, and its
-   kernel to the one clause of `env_require`.
+   kernel to the one clause of `env_require`. For a Mathlib, add also a line to `MATHLIB` in `prove.sh`.
 2. **The tag.** Set `TAG` in `web/public/prove.sh`, and the same name in `web/public/agent.md` and
    `docs/release-notes.md`. Push the tag. The workflow `release` builds the three files, checks the guest
    against the entry, and makes a **draft** pre-release. (Run by hand on a branch, it only builds.)
 3. **Try the draft's files.** Download them, put their hashes in `prove.sh`, and run it with
    `MARGIN_BASE=file://DIRECTORY`: the check, and a proof on a GPU.
+   For each environment of packages, add its index to the draft by hand (`gh release upload TAG
+   mathlib-VERSION.index`): `margin-lists env` made it with the entry, and the workflow does not. `MATHLIB` in
+   `prove.sh` has its commit and its SHA-256.
 4. **Publish** the draft.
 5. **The website.** Commit the hashes to `prove.sh` and push to `main`: the workflow `deploy` builds the site
    with the browser's verifier. The build stops if a hash is missing, or if the pages, `prove.sh` and

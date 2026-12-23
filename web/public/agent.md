@@ -31,7 +31,7 @@ theorem's statement and check that a proof exists. Margin is a **research previe
 
    It takes a minute or two, longer for a large development.
 4. **Show the person what will be public**, from `margin-out/THEOREM/shown.txt`: the statement, each
-   definition that it rests on, the axioms, the module's name and the note. Say in plain words
+   definition of the project that it rests on, the axioms, the module's name and the note. Say in plain words
    what the statement claims. Ask whether they mean this, and agree to publish it. Tell them the
    cost: the script estimates the time on an RTX 4090.
 5. **Make the receipt**, if they agree. Remove `margin-out/THEOREM` (a result of step 3), and run:
@@ -42,9 +42,10 @@ theorem's statement and check that a proof exists. Margin is a **research previe
 
    Without a GPU here, the script stops after the check. Then offer to run the same on a machine of
    theirs that has one. Do not choose `--cpu` for them: it takes hours for the smallest theorem.
-6. **Verify and report.** Run `~/.margin/v0.1.0-preview.1/margin verify margin-out/THEOREM/publish`. Report
+6. **Verify and report.** Run `~/.margin/v0.1.0-preview.2/margin verify margin-out/THEOREM/publish`. Report
    `ACCEPTED` or the refusal, where the two files are, and that others can check them at
-   <https://lean-margin.dev/#/verify>. Remind the person to make a copy of `~/.margin/owner.key`.
+   <https://lean-margin.dev/#/verify>. `margin show`, with the same directory, writes the receipt as usual in Lean
+   (over Mathlib, add `--project .`). Remind the person to make a copy of `~/.margin/owner.key`.
 
 ## When it refuses
 
@@ -56,5 +57,12 @@ theorem's statement and check that a proof exists. Margin is a **research previe
 | `has no THEOREM` | wrong module, or a name without its namespace |
 | `is of the environment` | the theorem is Lean's own: there is nothing to prove |
 
-A development that uses Mathlib works, but every declaration of Mathlib that the theorem needs is proved
-again. That costs more, and a reader sees Mathlib's definitions as if they were the owner's.
+## Mathlib
+
+With Mathlib v4.36.0 (commit `fc4f59e577feb1a4956671bc04ac18aaaf8cd842` in `lake-manifest.json`), the receipt is
+over Mathlib: its definitions are shown as Mathlib's, and nothing of it is proved again. The first time, the script
+downloads 73 MB.
+
+With another commit of Mathlib, the script says so and goes on. Then each declaration of Mathlib that the theorem
+needs is proved again, which costs more, and a reader sees Mathlib's definitions as if they were the person's.
+Tell them, and do not change their Mathlib version unless they agree.

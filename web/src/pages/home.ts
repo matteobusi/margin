@@ -64,16 +64,19 @@ export function renderHome(root: HTMLElement) {
           "which excludes the last of those flaws. No external expert has audited it yet."),
         faq("How do I know that the statement means what its author says?",
           "Read it: that is why it is public. It is shown as the kernel sees it, without notation, and with the " +
-          "definitions it rests on. The owner’s names are marked with †, and numbered, because two names can look alike. " +
+          "definitions it rests on. The command `margin show` has your own Lean write it with the usual notation. The owner’s names are marked with †, and numbered, because two names can look alike. " +
           "Margin proves the formal statement, not its reading in words."),
         faq("Which projects can I use it on?",
           "Lake projects on Lean 4.35.0, Lean 4.36.0 or Lean 4.37.0-rc1, on Linux. The script tells you in a minute or two whether your theorem passes, and " +
           "what a reader would see, before any long computation.",
           "`sorry`, `native_decide` and axioms of your own are refused."),
         faq("Does it work with Mathlib?",
-          "Yes, with a cost for now. The library that readers take as given is Lean’s own `Init`. What your theorem uses " +
-          "from Mathlib is proved again in the receipt, and Mathlib’s definitions are shown as if they were yours.",
-          "Receipts directly over a Mathlib release are planned."),
+          "Yes. With Mathlib v4.36.0, a receipt is directly over Mathlib: readers see its definitions as Mathlib’s, and " +
+          "nothing of it is proved again.",
+          "With another version, what your theorem uses from Mathlib is proved again in the receipt, and Mathlib’s " +
+          "definitions are shown as if they were yours. More versions are planned.",
+          "We took Mathlib’s compiled files from its servers. Lean’s kernel checked all their proofs again, but we have not " +
+          "yet built Mathlib from source to confirm its definitions."),
         faq("How long does it take?",
           "On an NVIDIA RTX 4090: about 33 seconds for a very small theorem, 15 minutes for the irrationality of √2, " +
           "and about 80 minutes for a real result on a security protocol. Without such a GPU, " +
