@@ -30,6 +30,9 @@ SHA_R0VM_TGZ="415ca205d4408f5d768b9e4d623f2aac6b869329a6cf965f0c57a88a6dbb5871"
 # Lean versions whose `Init` this release accepts (shell/verifier/release/pinned.json).
 TOOLCHAINS="leanprover/lean4:v4.35.0 leanprover/lean4:v4.36.0 leanprover/lean4:v4.37.0-rc1"
 
+# Mathlib releases that this release accepts: commit, toolchain, name, SHA-256 of the file of hashes.
+MATHLIB="fc4f59e577feb1a4956671bc04ac18aaaf8cd842 leanprover/lean4:v4.36.0 v4.36.0 53b5a9bfb427dca11cd7edf4acbbd3e6ef41bf5a0e1219dd882c0f5487635bae"
+
 say() { printf '\n==> %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 usage() {
@@ -68,6 +71,18 @@ case " $TOOLCHAINS " in
 esac
 [ ! -e "$out" ] || die "$out exists already: remove it, or choose another with --out"
 
+# ---- the environment: Lean's Init, or a Mathlib that this release knows ----
+local rev tool name hash env_name="" env_hash=""
+if [ -f lake-manifest.json ]; then
+  while read -r rev tool name hash; do
+    if [ "$tool" = "$lean" ] && grep -q "\"$rev\"" lake-manifest.json; then env_name="$name" env_hash="$hash"; fi
+  done <<< "$MATHLIB"
+  if [ -z "$env_name" ] && grep -q '"mathlib"' lake-manifest.json; then
+    say "Note: this project does not use a Mathlib that this preview knows ($(cut -d' ' -f3 <<< "$MATHLIB" | paste -sd' '))."
+    echo "What the theorem uses from Mathlib is proved again, and shown as if it were yours." >&2
+  fi
+fi
+
 # ---- the tools ----
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 fetch() { # URL SHA-256 FILE
@@ -83,6 +98,11 @@ mkdir -p "$dir"
 fetch "$BASE/margin-linux-x86_64" "$SHA_MARGIN" "$dir/margin"
 fetch "$BASE/margin-guest.bin" "$SHA_GUEST" "$dir/margin-guest.bin"
 fetch "$R0VM_URL" "$SHA_R0VM_TGZ" "$dir/risczero.tgz"
+local env=()
+if [ -n "$env_name" ]; then
+  fetch "$BASE/mathlib-$env_name.index" "$env_hash" "$dir/mathlib-$env_name.index"
+  env=(--env "$dir/mathlib-$env_name.index")
+fi
 [ -x "$dir/r0vm" ] || tar -xzf "$dir/risczero.tgz" -C "$dir" r0vm
 chmod +x "$dir/margin"
 export RISC0_SERVER_PATH="$dir/r0vm"
@@ -92,9 +112,9 @@ if [ ! -f "$key" ]; then
 fi
 
 # ---- try the check, without a proof ----
-say "Checking $* (no proof yet)"
+say "Checking $* over ${env_name:+Mathlib $env_name and }Lean's Init (no proof yet)"
 mkdir -p "$(dirname "$out")"
-"$dir/margin" prove "$@" --guest "$dir/margin-guest.bin" --key "$key" --note "$note" --out "$out" --prepare \
+"$dir/margin" prove "$@" --guest "$dir/margin-guest.bin" --key "$key" "${env[@]}" --note "$note" --out "$out" --prepare \
   < /dev/null | sed '/^Now, on a machine/,$d' | tee "$out.txt" \
   || { rm -rf "$out" "$out.txt"; die "not checked: see the message above"; }
 mv "$out.txt" "$out/shown.txt"
@@ -134,6 +154,7 @@ fi
 "$dir/margin" verify "$out/publish" > /dev/null
 rm -f "$out/private/input.bin"
 say "Done. Publish the two files of $out/publish"
+echo "To read it as usual in Lean: $dir/margin show${env_name:+ --project .} $out/publish" >&2
 echo "Anyone can check them at https://lean-margin.dev/#/verify or with \`margin verify\`." >&2
 echo "Keep $key secret, and make a copy: it is what shows that the receipt is yours." >&2
 }

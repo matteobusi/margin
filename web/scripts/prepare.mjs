@@ -14,8 +14,13 @@ for (const { dir, from } of JSON.parse(text("../public/examples/index.json"))) {
 
 const sh = text("../public/prove.sh");
 const pinned = JSON.parse(text("../../shell/verifier/release/pinned.json"));
-const wants = pinned.envs.map((e) => `leanprover/lean4:v${e.lean.version}`).join(" ");
+const packages = pinned.envs.filter((e) => e.packages.length);
+const wants = pinned.envs.filter((e) => !e.packages.length).map((e) => `leanprover/lean4:v${e.lean.version}`).join(" ");
 if (sh.match(/^TOOLCHAINS="(.*)"$/m)?.[1] !== wants) fail(`prove.sh must accept exactly: ${wants}`);
+for (const e of packages) {
+  const line = `${e.packages[0].rev} leanprover/lean4:v${e.lean.version} v${e.lean.version} `;
+  if (e.packages[0].name !== "mathlib" || !sh.includes(line)) fail(`prove.sh does not have: ${line}`);
+}
 const tag = sh.match(/^TAG="(.*)"$/m)?.[1];
 if (!text("../public/agent.md").includes(`/${tag}/margin verify`)) fail(`agent.md does not name ${tag}`);
 for (const e of pinned.envs) {
