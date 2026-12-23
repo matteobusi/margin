@@ -148,7 +148,8 @@ Give the program `lean` itself (`elan which lean`), of a Lean release that you t
 accepts that release, and this commit's kernel. Edit it for another policy.
 
 For an environment of packages, run the command that its entry gives (`rebuild`), without `--cache yes`
-to trust only the sources. `pin` also writes `env.index`, to prove over that environment.
+to trust only the sources. `pin` also writes `env.index`, to prove over that environment, and `env.json`,
+its entry.
 
 ## Limits
 

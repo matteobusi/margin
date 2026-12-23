@@ -4,7 +4,7 @@ use crate::env::{self, Package};
 use crate::{commit, image, kernel_id, pretty, Error, ROOT};
 use serde_json::json;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 fn run(c: &mut Command) -> Result<(), Error> {
     let what = format!("{c:?}");
@@ -156,12 +156,18 @@ pub fn env(dir: &Path, lean: &str, module: &str, spec: Option<&str>, cache: bool
 pub fn pin(dir: &Path, lean: &str, module: &str, spec: Option<&str>, cache: bool) -> Result<String, Error> {
     let lean = Path::new(lean).canonicalize().map_err(|e| format!("{lean}: {e}"))?;
     let dir = new_dir(dir)?;
-    // The environment first: it is the faster one to fail.
+    // What the image needs, before the hours that an environment can take.
+    let docker = Command::new("docker").arg("info").stdout(Stdio::null()).stderr(Stdio::null()).status();
+    if !docker.is_ok_and(|s| s.success()) {
+        return Err("`docker info` fails: the image's build needs Docker. (`margin-lists env` does not.)".into());
+    }
     let (export, package) = export(&dir, &lean, module, spec, cache)?;
     let (env, index) = env::entry(&lean.to_string_lossy(), &export, package.as_ref(), &rebuild(module, spec, cache))?;
+    // Kept also if the image fails: for Mathlib, these took an hour.
+    std::fs::write(dir.join("env.index"), index.to_bytes()).map_err(|e| format!("env.index: {e}"))?;
+    std::fs::write(dir.join("env.json"), pretty(&json!(env)) + "\n").map_err(|e| format!("env.json: {e}"))?;
     let env = env.entry;
     std::fs::remove_file(&export).map_err(|e| e.to_string())?;
-    std::fs::write(dir.join("env.index"), index.to_bytes()).map_err(|e| format!("env.index: {e}"))?;
     let image = image(&dir, "", "1970-01-01T00:00:00Z")?;
     // `entry` ran the kernel of these sources, the guest's only one, on the nested blocks.
     let pair = [&image["image_id"], &env["env_root"]];
