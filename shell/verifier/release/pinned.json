@@ -1,0 +1,74 @@
+{
+  "checkers": [
+    {
+      "axioms": {
+        "allowed": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ]
+      },
+      "format_version": "ce1",
+      "guest_lock": "2c6b687884c1018e6b880f86e8a85902e2b82616ffc5d135c1b85ad786c87a5e",
+      "image_id": "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
+      "kernels": [
+        {
+          "config": "5cdabe1a454b09b36e673468dacf426eaeec4188d82f3f8d0e82005851fa8d53",
+          "name": "nanoda_lib",
+          "patches": "ded278a00dae2022854577e3e00c346ec7f00fcc282f64f60a7847febfbfc4a2",
+          "source": "7aa17cf6d5aca6a298db935f5a317076db2d1e25",
+          "version": "0.4.33"
+        }
+      ],
+      "margin": {
+        "commit": "c915b33ef85d233171998a751610dbcb3e4a2ccf",
+        "release": "research preview"
+      },
+      "rebuild": "MARGIN_REPRODUCIBLE=1 cargo build --release -p margin-guest-methods, in shell/zkvm",
+      "risc0": {
+        "control_root": "e6feef13db7aed4a731c7b0852de1f5c89b137726073f625d05333184d3a551d",
+        "version": "3.1.0"
+      },
+      "since": "2026-12-23T00:00:00Z",
+      "status": "accepted",
+      "status_reason": "",
+      "toolchain": {
+        "docker": "r0.1.97.0@sha256:7ae0a27fa72b10fb5c1066005bd949ae43dc4ead8a284f2d6572b99c82ab4468",
+        "rust": "1.97.0"
+      },
+      "verification": null
+    }
+  ],
+  "envs": [
+    {
+      "checked_by": [
+        "lean4@611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+      ],
+      "env_root": "9bb7dfec72449345562f760d5aee65b0c5a9122c7a699153619d3ce9e161f4c4",
+      "envbuild": {
+        "commit": "c915b33ef85d233171998a751610dbcb3e4a2ccf"
+      },
+      "exporter": {
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "name": "lean4export",
+        "version": "3.1.0"
+      },
+      "format_version": "ce1",
+      "lake_manifest": null,
+      "lean": {
+        "githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "version": "4.36.0"
+      },
+      "packages": [],
+      "rebuild": "leanexport Init",
+      "status": "accepted"
+    }
+  ],
+  "format": 2,
+  "pairs": [
+    [
+      "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
+      "9bb7dfec72449345562f760d5aee65b0c5a9122c7a699153619d3ce9e161f4c4"
+    ]
+  ]
+}

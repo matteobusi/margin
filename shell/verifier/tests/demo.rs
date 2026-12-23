@@ -90,3 +90,15 @@ fn accepted_and_refused() {
         assert_eq!(verify(&good, Some(&l), &extra, NOW, &receipt, &published), Err(why.into()), "{from}");
     }
 }
+
+#[test]
+fn accepted_with_the_entries_of_this_release() {
+    use margin_verifier::check::check_release;
+    let (receipt, published) = (file("receipt.bin"), file("published.bin"));
+    assert!(check_release(&receipt, &published).unwrap().contains("theorem double_comm†"));
+    for i in [0, published.len() / 2, published.len() - 1] {
+        let mut p = published.clone();
+        p[i] ^= 1;
+        assert!(check_release(&receipt, &p).is_err(), "byte {i}");
+    }
+}

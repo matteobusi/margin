@@ -53,6 +53,7 @@ which its checks do not read, and a reader sees `x0`, `x1`, …
 
 ## Proving a theorem of your project
 
+[`prove.sh`](../web/public/prove.sh) downloads a release's files and does it all. From source,
 `zkvm/margin/` does it in one command. It needs Lean, `rzup install`, and the guest that the trust
 lists name, `margin-guest.bin` (`margin-lists pin` or `image` builds it):
 
@@ -73,6 +74,10 @@ theorem needs is proved again, over Lean's `Init` (or `--env`).
 
 Without a GPU, a proof takes hours. `--prepare` stops before it, and says how to make it on another
 machine. **That machine sees the hidden proofs.**
+
+`margin verify NEW-DIR/publish` checks the receipt with the entries of this release
+(`verifier/release/`), compiled into the program. So does the website, with the same code
+(`verifier-wasm/`): there a reader also trusts the website.
 
 ## The trust lists
 

@@ -1,0 +1,15 @@
+{
+  "env_require": [
+    [
+      "lean4@611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+    ]
+  ],
+  "format": 2,
+  "list_key": null,
+  "min_sequence": 0,
+  "require": [
+    [
+      "nanoda_lib@0.4.33/7aa17cf6d5aca6a298db935f5a317076db2d1e25/ded278a00dae2022854577e3e00c346ec7f00fcc282f64f60a7847febfbfc4a2/5cdabe1a454b09b36e673468dacf426eaeec4188d82f3f8d0e82005851fa8d53"
+    ]
+  ]
+}

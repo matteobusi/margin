@@ -1,0 +1,19 @@
+# A workspace of its own, as only the website needs it.
+[workspace]
+
+[package]
+name = "margin-verifier-wasm"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "The verifier for a browser."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+margin-verifier = { path = "../verifier" }
+wasm-bindgen = "0.2"
+
+[profile.release]
+overflow-checks = true

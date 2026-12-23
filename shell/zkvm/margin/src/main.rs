@@ -14,10 +14,15 @@ const USAGE: &str = "usage:
   margin key NEW-FILE
   margin prove MODULE NAME... --guest GUEST --key FILE --out NEW-DIR
                [--project DIR] [--env MODULE] [--note TEXT] [--prepare]
+  margin prove-input GUEST INPUT RECEIPT
+  margin image GUEST
+  margin verify DIR
 
-`key` makes an owner's key. `prove` builds MODULE of the Lake project DIR (default: here), and proves
+`key` makes an owner's key. `verify` checks the receipt in DIR (`receipt.bin`, `published.bin`) with
+the programs and environments that this release names. `image` gives
+the image ID of a guest. `prove` builds MODULE of the Lake project DIR (default: here), and proves
 that the theorems NAME hold over Lean's module --env (default: Init). --prepare stops before the
-proof, to make it on another machine.";
+proof, to make it on another machine, or here with `prove-input`.";
 
 type Error = String;
 
@@ -144,7 +149,8 @@ fn prove(x: &Options) -> Result<(), Error> {
     println!("{}", shown::leaves(&published.leaves));
     let seen = |n: &String| published.leaves.iter().any(|l| show(&l.names[0]) == *n);
     let hidden: Vec<&str> = mine.iter().filter(|n| !seen(n)).map(|n| n.as_str()).collect();
-    println!("Hidden: all proofs{}{}", if hidden.is_empty() { "" } else { "; and also " }, hidden.join(", "));
+    let some = hidden[..hidden.len().min(20)].join(", ");
+    println!("Hidden: all proofs, and the {} other declarations that they need: {some}{}", hidden.len(), if hidden.len() > 20 { ", …" } else { "" });
     // Try it without a proof.
     let input = postcard::to_allocvec(&run).map_err(|e| e.to_string())?;
     let (journal, cycles) = margin_prove::execute(&guest, &input, &[])?;
@@ -167,11 +173,16 @@ fn prove(x: &Options) -> Result<(), Error> {
         return Ok(());
     }
     println!("Proving");
-    let r = margin_prove::prove(&guest, &input, &[])?;
-    r.verify(image).map_err(|e| format!("the receipt does not verify: {e}"))?;
-    at(&receipt, std::fs::write(&receipt, bincode::serialize(&r).map_err(|e| e.to_string())?))?;
+    prove_input(&guest, &input, &receipt)?;
     println!("Done. Publish the two files of {}", files.publish.display());
     Ok(())
+}
+
+fn prove_input(guest: &[u8], input: &[u8], out: &Path) -> Result<(), Error> {
+    let image = risc0_binfmt::compute_image_id(guest).map_err(|e| e.to_string())?;
+    let r = margin_prove::prove(guest, input, &[])?;
+    r.verify(image).map_err(|e| format!("the receipt does not verify: {e}"))?;
+    at(out, std::fs::write(out, bincode::serialize(&r).map_err(|e| e.to_string())?))
 }
 
 fn go() -> Result<(), Error> {
@@ -193,6 +204,24 @@ fn go() -> Result<(), Error> {
         ("key", [file]) if options.is_empty() && !prepare => {
             write_secret(Path::new(file), (hex(&random()?) + "\n").as_bytes())?;
             println!("{file}: keep it secret, make a copy, and use it only for Margin");
+            Ok(())
+        }
+        ("image", [guest]) if options.is_empty() && !prepare => {
+            let guest = at(Path::new(guest), std::fs::read(guest))?;
+            println!("{}", risc0_binfmt::compute_image_id(&guest).map_err(|e| e.to_string())?);
+            Ok(())
+        }
+        ("prove-input", [guest, input, out]) if options.is_empty() && !prepare => {
+            let read = |f: &str| at(Path::new(f), std::fs::read(f));
+            prove_input(&read(guest)?, &read(input)?, Path::new(out))
+        }
+        ("verify", [dir]) if options.is_empty() && !prepare => {
+            let file = |n: &str| {
+                let path = Path::new(dir).join(n);
+                at(&path, std::fs::read(&path))
+            };
+            let shown = margin_verifier::check::check_release(&file("receipt.bin")?, &file("published.bin")?);
+            println!("ACCEPTED\n\n{}", shown.map_err(|e| format!("REFUSED: {e}"))?);
             Ok(())
         }
         ("prove", [module, names @ ..]) if !names.is_empty() => prove(&Options {
