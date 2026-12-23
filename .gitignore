@@ -8,3 +8,4 @@ work/
 ._*
 !crates/kernel-nanoda/tests/data/*.bin
 !shell/demo/*.bin
+!shell/examples/*/*.bin

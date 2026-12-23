@@ -46,7 +46,8 @@ the Rust compiler; the lists of good programs and environments. [`docs/security.
 
 ## Try it
 
-**Check a receipt**: [in the browser](https://lean-margin.dev/#/examples), or
+**Check a receipt**: [in the browser](https://lean-margin.dev/#/examples), also of
+[real developments](shell/examples/README.md); or
 [on your computer](shell/demo/README.md), also without trust in any file of ours.
 
 **Make a receipt** of a theorem of your Lake project (Lean 4.35.0, 4.36.0 or 4.37.0-rc1; Linux on x86-64):
@@ -56,9 +57,9 @@ curl -fsSL https://lean-margin.dev/prove.sh | bash -s -- MODULE THEOREM
 ```
 
 It shows what a reader will see and tries the check, in a minute or two. The receipt itself needs an
-NVIDIA GPU with 24 GB: from half a minute to about an hour on an RTX 4090. Your project does not leave your
-computer. (This needs the files of the release `v0.1.0-preview.1`. Until it is published, build `margin`
-[from source](shell/README.md#proving-a-theorem-of-your-project).)
+NVIDIA GPU with 24 GB: from half a minute to an hour and a half on an RTX 4090. Your project does not leave your
+computer. You can also build all
+[from source](shell/README.md#proving-a-theorem-of-your-project).
 
 **Or ask your coding agent:**
 

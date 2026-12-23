@@ -3,6 +3,21 @@
     "title": "`double_comm`",
     "description": "A small theorem about a private development, over Lean's own library. The receipt shows the theorem and the definition of `double`. It does not show the lemma that the proof uses; the source is public here, so that you can compare. Its owner's key is a public test key.",
     "dir": "demo",
-    "source": "https://github.com/matteobusi/margin/blob/main/shell/prover/tests/Demo.lean"
+    "source": "https://github.com/matteobusi/margin/blob/main/shell/prover/tests/Demo.lean",
+    "from": "demo"
+  },
+  {
+    "title": "Margin's own soundness",
+    "description": "`MarginModel.Abstract.Refinement.soundness`: a verifier of Margin accepts only what the kernels checked, with an attacker in the model. A real development: the proof took 81 minutes on an RTX 4090. Its many definitions are shown too, also those from Mathlib. Signed with a test key.",
+    "dir": "soundness",
+    "from": "examples/soundness",
+    "source": "https://github.com/matteobusi/margin/blob/main/model/MarginModel/Abstract/Properties.lean"
+  },
+  {
+    "title": "Agreement in an authentication protocol",
+    "description": "`StrandsLean.Original.SimpleAuth.injective_agreement`, from StrandsLean, a library to prove security protocols correct. The proof took 76 minutes on an RTX 4090. Signed with a test key.",
+    "dir": "simple-auth",
+    "from": "examples/simple-auth",
+    "source": "https://github.com/matteobusi/strandslean"
   }
 ]

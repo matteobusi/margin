@@ -23,9 +23,9 @@ main() {
 TAG="v0.1.0-preview.1"
 BASE="${MARGIN_BASE:-https://github.com/matteobusi/margin/releases/download/$TAG}"
 R0VM_URL="https://github.com/risc0/risc0/releases/download/v3.1.0/cargo-risczero-x86_64-unknown-linux-gnu.tgz"
-SHA_MARGIN="@SHA_MARGIN@"
-SHA_PROVER="@SHA_PROVER@"
-SHA_GUEST="@SHA_GUEST@"
+SHA_MARGIN="ff141e39449fd55cc913b071affb84d5ef8778604daf197930d361982e1ae698"
+SHA_PROVER="bed2df38122c1b460acd3fb526302199044efbaee7414be0742e21f79e6e720f"
+SHA_GUEST="19b1deaf17d4d2ed0544fdf87ac98a25246f42dd04e1df9ea89b4817a077e885"
 SHA_R0VM_TGZ="415ca205d4408f5d768b9e4d623f2aac6b869329a6cf965f0c57a88a6dbb5871"
 # Lean versions whose `Init` this release accepts (shell/verifier/release/pinned.json).
 TOOLCHAINS="leanprover/lean4:v4.35.0 leanprover/lean4:v4.36.0 leanprover/lean4:v4.37.0-rc1"
@@ -100,7 +100,7 @@ mkdir -p "$(dirname "$out")"
 mv "$out.txt" "$out/shown.txt"
 local cycles; cycles="$(sed -n 's/^The guest accepts: \([0-9]*\) million cycles$/\1/p' "$out/shown.txt")"
 [ -n "$cycles" ] || die "no cycle count: please report this"
-echo "On an RTX 4090 the proof takes about $((cycles * 14 / 600 + 1)) minutes." >&2
+echo "On an RTX 4090 the proof takes about $((cycles * 2 / 60 + 1)) minutes." >&2
 [ "$check" = 0 ] || { say "Checked. No receipt was made. What a reader would see: $out/shown.txt"; return; }
 
 # ---- prove ----
@@ -109,7 +109,7 @@ if command -v nvidia-smi >/dev/null && nvidia-smi >/dev/null 2>&1; then gpu=1; f
 if [ "$gpu$cpu" = 00 ]; then
   say "Checked, but there is no NVIDIA GPU here, so no receipt was made."
   cat >&2 <<EOF
-To make it on another Linux machine with an NVIDIA GPU (24 GB; Ubuntu 24.04 or later), run this
+To make it on another Linux machine with an NVIDIA GPU (24 GB; Ubuntu 22.04 or later), run this
 script there; or see "On another machine" at https://lean-margin.dev/#/prove
 That machine will see your proof. $out/private holds it: do not publish that directory.
 --cpu makes the proof here, but it takes hours or days.

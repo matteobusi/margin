@@ -1,13 +1,15 @@
-// Before a build: copy the demo's receipt, and check that the pages, `prove.sh` and `agent.md` say
+// Before a build: copy the receipts of the examples, and check that the pages, `prove.sh` and `agent.md` say
 // what the release says.
 import fs from "node:fs";
 const at = (p) => new URL(p, import.meta.url);
 const text = (p) => fs.readFileSync(at(p), "utf8");
 const fail = (m) => { console.error(`prepare: ${m}`); process.exit(1); };
 
-fs.mkdirSync(at("../public/examples/demo"), { recursive: true });
-for (const f of ["receipt.bin", "published.bin"]) {
-  fs.copyFileSync(at(`../../shell/demo/${f}`), at(`../public/examples/demo/${f}`));
+for (const { dir, from } of JSON.parse(text("../public/examples/index.json"))) {
+  fs.mkdirSync(at(`../public/examples/${dir}`), { recursive: true });
+  for (const f of ["receipt.bin", "published.bin"]) {
+    fs.copyFileSync(at(`../../shell/${from}/${f}`), at(`../public/examples/${dir}/${f}`));
+  }
 }
 
 const sh = text("../public/prove.sh");

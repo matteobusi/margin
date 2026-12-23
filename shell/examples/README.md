@@ -1,0 +1,12 @@
+# Receipts of real developments
+
+Each was made with `margin prove` and an NVIDIA RTX 4090, over Lean 4.36.0's `Init`. The key is a throwaway test key,
+so they do not show who made them. The sources are public here, so that you can compare.
+
+| Directory | Theorem | Cycles | Proof |
+|---|---|---|---|
+| `soundness` | `MarginModel.Abstract.Refinement.soundness`: [Margin's own soundness](../../model/MarginModel/Abstract/Properties.lean), for any refinement of its model | 2,545 million | 81 minutes |
+| `simple-auth` | `StrandsLean.Original.SimpleAuth.injective_agreement`, of [StrandsLean](https://github.com/matteobusi/strandslean): agreement in an authentication protocol | 2,420 million | 76 minutes |
+
+Check one with `margin verify DIR`, or [in the browser](https://lean-margin.dev/#/examples). What they use from
+Mathlib and StrandsLean is shown as the owner's (†), as these are not environments yet: so the lists are long.

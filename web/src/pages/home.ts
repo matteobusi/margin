@@ -76,7 +76,7 @@ export function renderHome(root: HTMLElement) {
           "Receipts directly over a Mathlib release are planned."),
         faq("How long does it take?",
           "On an NVIDIA RTX 4090: about 33 seconds for a very small theorem, 15 minutes for the irrationality of √2, " +
-          "and about an hour for a real result on a security protocol, by the script’s estimate. Without such a GPU, " +
+          "and about 80 minutes for a real result on a security protocol. Without such a GPU, " +
           "the smallest theorem takes hours.",
           "Checking a receipt takes about a second."),
         faq("Can a coding agent do it for me?",
