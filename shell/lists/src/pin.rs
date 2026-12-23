@@ -6,9 +6,10 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+/// Run it. What it prints goes to the standard error: the standard output is for an entry.
 fn run(c: &mut Command) -> Result<(), Error> {
     let what = format!("{c:?}");
-    match c.status() {
+    match c.stdout(std::io::stderr()).status() {
         Ok(s) if s.success() => Ok(()),
         Ok(s) => Err(format!("{what}: {s}")),
         Err(e) => Err(format!("{what}: {e}")),
@@ -188,4 +189,16 @@ fn an_entry_says_how_it_was_made() {
     let source = rebuild("Mathlib", Some("https://x@y"), false);
     assert_eq!(source, "margin-lists pin NEW-DIR --lean LEAN --module Mathlib --package https://x@y");
     assert_eq!(rebuild("Mathlib", Some("https://x@y"), true), format!("{source} --cache yes"));
+}
+
+#[test]
+fn an_entry_has_the_output_alone() {
+    let own = std::env::args().next().unwrap();
+    if std::env::var_os("MARGIN_TEST_RUN").is_some() {
+        return run(Command::new("echo").arg("from-the-build")).unwrap();
+    }
+    let args = ["--exact", "pin::an_entry_has_the_output_alone", "--nocapture"];
+    let out = Command::new(own).args(args).env("MARGIN_TEST_RUN", "1").output().unwrap();
+    let has = |b: &[u8]| String::from_utf8_lossy(b).contains("from-the-build");
+    assert!(out.status.success() && has(&out.stderr) && !has(&out.stdout));
 }
