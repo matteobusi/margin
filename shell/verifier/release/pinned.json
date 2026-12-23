@@ -88,25 +88,25 @@
     },
     {
       "checked_by": [
-        "lean4@0b77e12952ad39077d80d8bd6b66d601f225c321"
+        "lean4@6be762c4573d467cf3159beda61a8e74cc269a36"
       ],
       "env_root": "ad55c8cfa768bd2a4a3d2c08964da8d2ff4e794faa8b30e7362764ab03295626",
       "envbuild": {
-        "commit": "c4185af5271463f8e795008b0073714315a2a651"
+        "commit": "4cc969d7b2ebbb4454c218b7c2a2898a1edc0e52"
       },
       "exporter": {
-        "commit": "0b77e12952ad39077d80d8bd6b66d601f225c321",
+        "commit": "6be762c4573d467cf3159beda61a8e74cc269a36",
         "name": "lean4export",
         "version": "3.1.0"
       },
       "format_version": "ce1",
       "lake_manifest": null,
       "lean": {
-        "githash": "0b77e12952ad39077d80d8bd6b66d601f225c321",
-        "version": "4.37.0-rc1"
+        "githash": "6be762c4573d467cf3159beda61a8e74cc269a36",
+        "version": "4.37.1"
       },
       "packages": [],
-      "rebuild": "leanexport Init",
+      "rebuild": "margin-lists pin NEW-DIR --lean LEAN --module Init",
       "status": "accepted"
     },
     {

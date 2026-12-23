@@ -147,6 +147,9 @@ fn declarations(x: &Options, files: &Files) -> Result<(Vec<Exported>, Env, Vec<N
         }
     };
     println!("The environment's root: {}", hex(&index.root()));
+    if lean::environment(&hex(&index.root())).is_err() {
+        eprintln!("WARNING: this release does not list this environment: its `margin verify` will refuse the receipt");
+    }
     let (env, own) = Env::split(index, all)?;
     let find = |(_, n): &(String, String)| match own.iter().flat_map(|x| &x.names).find(|m| show(m) == *n) {
         Some(m) => Ok(m.clone()),

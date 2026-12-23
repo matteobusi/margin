@@ -25,6 +25,8 @@ State: 2026-12-23. The plan that led here is in [`legacy/roadmap.md`](legacy/roa
 ## After
 
 - **More Lean versions.** Each needs an entry for its `Init`, from `margin-lists env`.
+- **Lean 4.38** adds literals of byte arrays to the kernel's language: it needs a nanoda that has them, and then a
+  new format of terms.
 - **More pairs of Lean and Mathlib**, each built also from source: the entry of v4.36.0 is of Mathlib's compiled files.
   An entry takes about 70 minutes and 14 GB of memory from these files, and hours more from source. A build runs code
   of the packages, so it wants a sandbox.

@@ -1,6 +1,6 @@
 **Research preview.** Show that a Lean kernel accepts your theorem, without showing its proof.
 
-In your Lake project (Lean 4.35.0, 4.36.0 or 4.37.0-rc1; Linux on x86-64; the proof needs an NVIDIA GPU with 24 GB):
+In your Lake project (Lean 4.35.0, 4.36.0, 4.37.0 or 4.37.1; Linux on x86-64; the proof needs an NVIDIA GPU with 24 GB):
 
 ```sh
 curl -fsSL https://lean-margin.dev/prove.sh | bash -s -- MODULE THEOREM

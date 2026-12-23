@@ -1,5 +1,5 @@
 /-
-`lean --run Show.lean IN OUT GITHASH MODULE...`: writes the terms of published declarations as a person
+`lean --run Show.lean IN OUT GITHASH,... MODULE...`: writes the terms of published declarations as a person
 writes Lean. IN holds the declarations (`lean.rs` makes it), and MODULE... is their environment.
 
 A text is given only if Lean reads it back as the same term. So what notation hides, as an implicit
@@ -166,10 +166,10 @@ def terms (j : Json) : Read (Array (Json × Option Json)) := do
     | _ => #[])
 
 def main (args : List String) : IO Unit := do
-  let input :: output :: githash :: modules := args
-    | throw <| .userError "usage: lean --run Show.lean IN OUT GITHASH MODULE..."
-  unless githash == Lean.githash do
-    throw <| .userError s!"this is Lean {Lean.versionString} ({Lean.githash}), not the {githash} of the environment"
+  let input :: output :: githashes :: modules := args
+    | throw <| .userError "usage: lean --run Show.lean IN OUT GITHASH,... MODULE..."
+  unless (githashes.splitOn ",").contains Lean.githash do
+    throw <| .userError s!"this is Lean {Lean.versionString} ({Lean.githash}), not {githashes} of the environment"
   initSearchPath (← findSysroot)
   unsafe enableInitializersExecution
   let mut env ← importModules (modules.toArray.map ({ module := ·.toName })) {} (loadExts := true)

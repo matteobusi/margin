@@ -25,6 +25,18 @@ x0, x1, … are bound variables: a receipt does not have their names.";
 const NODES: u64 = 4000;
 const HEIGHT: u32 = 200;
 
+/// Commits whose environment is that of the entry of another commit: Lean 4.37.0 (its kernel and `Init` are those of
+/// 4.37.1), and the Mathlib of each (they differ in the file that names Lean's version).
+const SAME: [(&str, &str); 2] = [
+    ("6be762c4573d467cf3159beda61a8e74cc269a36", "8ace68f13a4e75a6379035dc8cb6366221ca8c1d"),
+    ("58f6e1abecd1dd1ec62c854c5c1d0aa266502bcf", "b19a33db3379b26e9dd8e640ee93c4f0548fca0a"),
+];
+
+/// `commit`, and those that serve as well.
+fn serve(commit: &str) -> impl Iterator<Item = &str> {
+    [commit].into_iter().chain(SAME.iter().filter(move |(c, _)| *c == commit).map(|(_, same)| *same))
+}
+
 /// The environment of a receipt, as its entry names it.
 pub struct Environment {
     githash: String,
@@ -67,7 +79,7 @@ impl Environment {
         let all = std::fs::read(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
         let all: Value = serde_json::from_slice(&all).map_err(|e| format!("{}: {e}", manifest.display()))?;
         for (name, rev) in &self.packages {
-            let has = |p: &Value| p["name"] == name.as_str() && p["rev"] == rev.as_str();
+            let has = |p: &Value| p["name"] == name.as_str() && serve(rev).any(|r| p["rev"] == r);
             if !all["packages"].as_array().is_some_and(|l| l.iter().any(has)) {
                 return Err(format!("{} does not have {name} at {rev}\n{}", project.display(), self.words()));
             }
@@ -308,7 +320,7 @@ pub fn show(leaves: &[Leaf], env: &Environment, project: Option<&Path>, dir: &Pa
     std::fs::write(&script, SHOW).map_err(at)?;
     std::fs::write(&input, Value::from(decls).to_string()).map_err(at)?;
     let mut lean = env.lean(project)?;
-    lean.arg("--run").args([&script, &input, &output]).args([&env.githash, &env.module]);
+    lean.arg("--run").args([&script, &input, &output]).args([&serve(&env.githash).collect::<Vec<_>>().join(","), &env.module]);
     if !lean.status().map_err(|e| format!("lean: {e}"))?.success() {
         return Err("Lean did not show the declarations".into());
     }
@@ -343,9 +355,13 @@ mod tests {
 
     /// The declarations of `tests/Hostile.lean`, as a receipt would publish them, and as they are shown.
     #[test]
-    #[ignore = "needs Lean 4.36.0"]
+    #[ignore = "needs Lean 4.36.0, or the version in MARGIN_TEST_LEAN"]
     fn notation_does_not_mislead() {
-        let env = environment("9bb7dfec72449345562f760d5aee65b0c5a9122c7a699153619d3ce9e161f4c4").unwrap();
+        let version = std::env::var("MARGIN_TEST_LEAN").unwrap_or("4.36.0".into());
+        let all: Value = serde_json::from_slice(PINNED).unwrap();
+        let mut envs = all["envs"].as_array().unwrap().iter();
+        let entry = envs.find(|e| e["lean"]["version"] == version.as_str() && e["packages"] == json!([])).unwrap();
+        let env = environment(entry["env_root"].as_str().unwrap()).unwrap();
         let dir = dir("hostile");
         let lean = |args: &[&str]| {
             let out = env.lean(None).unwrap().args(args).current_dir(&dir).output().unwrap();

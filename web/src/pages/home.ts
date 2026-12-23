@@ -67,7 +67,7 @@ export function renderHome(root: HTMLElement) {
           "definitions it rests on. The command `margin show` has your own Lean write it with the usual notation. The owner’s names are marked with †, and numbered, because two names can look alike. " +
           "Margin proves the formal statement, not its reading in words."),
         faq("Which projects can I use it on?",
-          "Lake projects on Lean 4.35.0, Lean 4.36.0 or Lean 4.37.0-rc1, on Linux. The script tells you in a minute or two whether your theorem passes, and " +
+          "Lake projects on Lean 4.35.0, Lean 4.36.0, Lean 4.37.0 or Lean 4.37.1, on Linux. The script tells you in a minute or two whether your theorem passes, and " +
           "what a reader would see, before any long computation.",
           "`sorry`, `native_decide` and axioms of your own are refused."),
         faq("Does it work with Mathlib?",

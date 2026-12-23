@@ -30,7 +30,8 @@ SHA_PROVER=""
 SHA_GUEST="19b1deaf17d4d2ed0544fdf87ac98a25246f42dd04e1df9ea89b4817a077e885"
 SHA_R0VM_TGZ="415ca205d4408f5d768b9e4d623f2aac6b869329a6cf965f0c57a88a6dbb5871"
 # Lean versions whose `Init` this release accepts (shell/verifier/release/pinned.json).
-TOOLCHAINS="leanprover/lean4:v4.35.0 leanprover/lean4:v4.36.0 leanprover/lean4:v4.37.0-rc1"
+# (`Init` is the same in 4.37.0 and 4.37.1.)
+TOOLCHAINS="leanprover/lean4:v4.35.0 leanprover/lean4:v4.36.0 leanprover/lean4:v4.37.0 leanprover/lean4:v4.37.1"
 
 # Mathlib releases that this release accepts: commit, toolchain, name, SHA-256 of the file of hashes.
 MATHLIB="fc4f59e577feb1a4956671bc04ac18aaaf8cd842 leanprover/lean4:v4.36.0 v4.36.0 53b5a9bfb427dca11cd7edf4acbbd3e6ef41bf5a0e1219dd882c0f5487635bae"
