@@ -128,10 +128,12 @@ pub fn export(dir: &Path, lean: &Path, module: &str, spec: Option<&str>, cache: 
     Ok((file, Some(package)))
 }
 
-/// How to make an environment again, in words.
-pub fn rebuild(module: &str, spec: Option<&str>) -> String {
+/// How the environment was made, as the command that makes it again. An entry made with `cache` says
+/// so: Lean checks its proofs again, but that its definitions are those of the source is not checked.
+pub fn rebuild(module: &str, spec: Option<&str>, cache: bool) -> String {
     let package = spec.map(|s| format!(" --package {s}")).unwrap_or_default();
-    format!("margin-lists pin NEW-DIR --lean LEAN --module {module}{package}")
+    let cache = if cache { " --cache yes" } else { "" };
+    format!("margin-lists pin NEW-DIR --lean LEAN --module {module}{package}{cache}")
 }
 
 /// The environment's entry, and in the new directory `dir` its index. `file`: an export that is there
@@ -143,7 +145,7 @@ pub fn env(dir: &Path, lean: &str, module: &str, spec: Option<&str>, cache: bool
         Some(f) => (PathBuf::from(f), spec.map(|s| package(&dir.join("package"), s)).transpose()?),
         None => export(&dir, &path, module, spec, cache)?,
     };
-    let (s, index) = env::entry(&path.to_string_lossy(), &made, package.as_ref(), &rebuild(module, spec))?;
+    let (s, index) = env::entry(&path.to_string_lossy(), &made, package.as_ref(), &rebuild(module, spec, cache))?;
     std::fs::write(dir.join("env.index"), index.to_bytes()).map_err(|e| format!("env.index: {e}"))?;
     Ok(s)
 }
@@ -156,7 +158,7 @@ pub fn pin(dir: &Path, lean: &str, module: &str, spec: Option<&str>, cache: bool
     let dir = new_dir(dir)?;
     // The environment first: it is the faster one to fail.
     let (export, package) = export(&dir, &lean, module, spec, cache)?;
-    let (env, index) = env::entry(&lean.to_string_lossy(), &export, package.as_ref(), &rebuild(module, spec))?;
+    let (env, index) = env::entry(&lean.to_string_lossy(), &export, package.as_ref(), &rebuild(module, spec, cache))?;
     let env = env.entry;
     std::fs::remove_file(&export).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("env.index"), index.to_bytes()).map_err(|e| format!("env.index: {e}"))?;
@@ -173,4 +175,11 @@ pub fn pin(dir: &Path, lean: &str, module: &str, spec: Option<&str>, cache: bool
     write("config.json", &config)?;
     let text = |v: &serde_json::Value| v.as_str().unwrap_or_default().to_string();
     Ok(format!("image {}\nenvironment {}", text(pair[0]), text(pair[1])))
+}
+
+#[test]
+fn an_entry_says_how_it_was_made() {
+    let source = rebuild("Mathlib", Some("https://x@y"), false);
+    assert_eq!(source, "margin-lists pin NEW-DIR --lean LEAN --module Mathlib --package https://x@y");
+    assert_eq!(rebuild("Mathlib", Some("https://x@y"), true), format!("{source} --cache yes"));
 }

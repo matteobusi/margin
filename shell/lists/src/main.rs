@@ -24,7 +24,8 @@ const USAGE: &str = "usage:
   margin-lists pin NEW-DIR --lean LEAN --module MODULE [--package URL@COMMIT] [--cache yes]
 
 `--package`: MODULE is of that commit, for example of Mathlib. This runs the code of its packages.
-`--cache yes`: take Mathlib's build from its servers, in place of building it.";
+`--cache yes`: take Mathlib's build from its servers, in place of building it. The entry then says so:
+Lean checks all proofs again, but not that the definitions are those of the source.";
 
 /// The top directory of these sources.
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -216,6 +217,9 @@ fn go() -> Result<String, Error> {
         Some("yes") => true,
         Some(_) => return Err(USAGE.into()),
     };
+    if cache && option("--package").is_none() {
+        return Err("--cache needs --package".into());
+    }
     match command.as_str() {
         "env" => {
             let s = pin::env(path, need("--lean")?, need("--module")?, option("--package"), cache, option("--export"))?;
