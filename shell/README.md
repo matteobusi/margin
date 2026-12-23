@@ -89,6 +89,17 @@ give them their meaning. It only names the published declarations that cannot ch
 them too. So does the website, with the same code
 (`verifier-wasm/`): there a reader also trusts the website.
 
+`margin show NEW-DIR/publish` does the same check, and then has **your own Lean** write the statements
+as usual in Lean: `x0 + x1 = x1 + x0`. It needs `elan`, and gets the Lean version of the receipt's
+environment. If the environment has packages, give a Lake project that has them (`--project DIR`).
+
+- Usual notation leaves things out, and an owner could use that: with an odd instance, `2 + 2 = 5` can
+  be true. So `margin show` takes a text only if Lean reads it back as the same term. Otherwise it writes
+  more of the term, and at last all of it. An instance of the owner's is always written.
+- Lean's kernel checks the published definitions again. A theorem comes without its proof.
+- The published declarations are data: no code of the owner runs.
+- In addition to what `margin verify` needs, you trust your Lean and `zkvm/margin/src/{lean.rs,Show.lean}`.
+
 ## The trust lists
 
 `lists/` makes them (A6). It keeps one file for each entry, in a directory `DIR` with `images/`,

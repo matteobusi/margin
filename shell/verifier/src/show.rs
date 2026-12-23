@@ -45,9 +45,9 @@ pub fn text(s: &[u8]) -> String {
     String::from_utf8_lossy(s).chars().map(escape).collect()
 }
 
-/// A component that is not a plain identifier, or looks like a bound variable or a part, is in
-/// `«»`.
-fn component(s: &[u8]) -> String {
+/// A component of a name. One that is not a plain identifier, or looks like a bound variable or a part,
+/// is in `«»`.
+pub fn component(s: &[u8]) -> String {
     let t = String::from_utf8_lossy(s);
     let bound = t.strip_prefix(['x', 'y', 's']).is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
     let plain = !bound && t.chars().all(|c| c.is_alphanumeric() || "_'?!".contains(c));
@@ -82,11 +82,28 @@ fn number(digits: &[u8]) -> String {
     }
 }
 
-struct Printer {
+struct Printer<'a> {
+    /// Terms that are written already.
+    texts: &'a Texts,
     /// The number of each published name: its place among all of them, from 1.
     numbers: BTreeMap<Vec<u8>, usize>,
     /// How many parts have a name so far.
     parts: Cell<usize>,
+}
+
+/// Terms of the published declarations, by their address, as text in another form than this file's.
+pub type Texts = BTreeMap<*const Expr, String>;
+
+/// The terms that `d` shows, in order.
+pub fn terms(d: &Decl) -> Vec<&Expr> {
+    match d {
+        Decl::Axiom(c, _) | Decl::Thm(c, _) | Decl::Stmt(_, c) => vec![&c.ty],
+        Decl::Defn(c, v, ..) | Decl::Opaque(c, v, _) => vec![&c.ty, v],
+        Decl::Quot => vec![],
+        Decl::Induct(_, _, types, _) => {
+            types.iter().flat_map(|t| [&t.ty].into_iter().chain(t.ctors.iter().map(|c| &c.ty))).collect()
+        }
+    }
 }
 
 fn children(n: &Node) -> Vec<usize> {
@@ -181,19 +198,21 @@ fn listed(l: Vec<String>) -> String {
     if l.is_empty() { String::new() } else { format!("[{}]", l.join(", ")) }
 }
 
-fn bytes(n: &Name) -> Vec<u8> {
+/// A name as a key.
+pub fn bytes(n: &Name) -> Vec<u8> {
     postcard::to_allocvec(n).expect("a name is data")
 }
 
-impl Printer {
-    /// For these published declarations, in the order in which they are shown.
-    fn new(leaves: Vec<&Leaf>) -> Self {
-        let mut numbers = BTreeMap::new();
-        for (i, n) in leaves.iter().flat_map(|x| &x.names).enumerate() {
-            numbers.entry(bytes(n)).or_insert(i + 1);
-        }
-        Printer { numbers, parts: Cell::new(0) }
+/// The number of each name that these declarations define.
+fn numbered<'a>(leaves: impl Iterator<Item = &'a Leaf>) -> BTreeMap<Vec<u8>, usize> {
+    let mut numbers = BTreeMap::new();
+    for (i, n) in leaves.flat_map(|x| &x.names).enumerate() {
+        numbers.entry(bytes(n)).or_insert(i + 1);
     }
+    numbers
+}
+
+impl Printer<'_> {
 
     fn number(&self, n: &Name) -> Option<usize> {
         self.numbers.get(&bytes(n)).copied()
@@ -204,7 +223,10 @@ impl Printer {
     }
 
     fn expr(&self, e: &Expr) -> String {
-        self.term(&e.nodes, FULL)
+        match self.texts.get(&std::ptr::from_ref(e)) {
+            Some(s) => s.replace('\n', "\n    "),
+            None => self.term(&e.nodes, FULL),
+        }
     }
 
     /// The term, and below it its parts, if some have a name.
@@ -404,7 +426,15 @@ fn reach(from: &[usize], refs: &[Vec<usize>], stop: &[bool]) -> Vec<usize> {
     out
 }
 
-pub fn shown(leaves: &[Leaf]) -> Shown {
+/// The declarations of each list, by their places in `leaves`.
+struct Order {
+    /// `claims`, `meaning`, `proofs`, `decisions` and `theirs` of `Shown`.
+    lists: [Vec<usize>; 5],
+    /// For each claim, the places of what it rests on.
+    rests_on: Vec<Vec<usize>>,
+}
+
+fn order(leaves: &[Leaf]) -> Order {
     let mut defines = BTreeMap::new();
     for (i, x) in leaves.iter().enumerate() {
         for n in &x.names {
@@ -426,14 +456,29 @@ pub fn shown(leaves: &[Leaf]) -> Shown {
     let (proofs, decisions): (Vec<_>, Vec<_>) = (0..leaves.len()).filter(|i| aside[*i]).partition(theorem);
     let given: BTreeSet<usize> = [&claims, &meaning, &proofs, &decisions].into_iter().flatten().copied().collect();
     let theirs: Vec<usize> = (0..leaves.len()).filter(|i| !given.contains(i)).collect();
+    let rests_on = claims.iter().map(|c| reach(&[*c], &refs, &aside)).collect();
+    Order { lists: [claims, meaning, proofs, decisions, theirs], rests_on }
+}
 
-    let order = [&claims, &meaning, &proofs, &decisions, &theirs];
-    let p = Printer::new(order.into_iter().flatten().map(|i| &leaves[*i]).collect());
-    let entries = |l: &[usize]| l.iter().map(|i| p.entry(&leaves[*i])).collect::<Vec<_>>();
+/// The number that `shown` gives to each published name.
+pub fn numbers(leaves: &[Leaf]) -> BTreeMap<Vec<u8>, usize> {
+    numbered(order(leaves).lists.iter().flatten().map(|i| &leaves[*i]))
+}
+
+pub fn shown(leaves: &[Leaf]) -> Shown {
+    shown_with(leaves, &Texts::new())
+}
+
+/// `shown`, with these texts for the terms that they are of.
+pub fn shown_with(leaves: &[Leaf], texts: &Texts) -> Shown {
+    let Order { lists, rests_on } = order(leaves);
+    let numbers = numbered(lists.iter().flatten().map(|i| &leaves[*i]));
+    let p = Printer { texts, numbers, parts: Cell::new(0) };
     let names = |i: &usize| leaves[*i].names.first().map_or(String::new(), |n| p.global(n));
-    let rests_on = claims.iter().map(|c| reach(&[*c], &refs, &aside).iter().map(names).collect()).collect();
+    let rests_on = rests_on.iter().map(|l| l.iter().map(names).collect()).collect();
     // In this order: the numbers of the repeated parts go up.
-    let [claims, meaning, proofs, decisions, theirs] = order.map(|l| entries(l));
+    let [claims, meaning, proofs, decisions, theirs] =
+        lists.map(|l| l.iter().map(|i| p.entry(&leaves[*i])).collect::<Vec<_>>());
     Shown { claims, meaning, rests_on, proofs, decisions, theirs }
 }
 
@@ -589,7 +634,7 @@ mod tests {
     }
 
     fn shown_term(nodes: Vec<Node>, full: u64) -> String {
-        Printer::new(vec![]).term(&nodes, full)
+        Printer { texts: &Texts::new(), numbers: BTreeMap::new(), parts: Cell::new(0) }.term(&nodes, full)
     }
 
     fn c(s: &str) -> Node {

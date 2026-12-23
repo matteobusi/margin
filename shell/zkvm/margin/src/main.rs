@@ -1,6 +1,8 @@
 //! `margin`: from a Lean project to a receipt that shows the statements of some of its theorems,
 //! and hides the rest. Nothing here is trusted: a wrong run is one that the guest refuses. But it
 //! handles secrets, the owner's key and the hidden proofs: see `Files`.
+mod lean;
+
 use margin_core::ce::{allowed_axioms, builtin_names, name_eq, Name};
 use margin_prover::export::{lean_export, read, Exported};
 use margin_prover::env::Indexer;
@@ -19,9 +21,12 @@ const USAGE: &str = "usage:
   margin prove-input GUEST INPUT RECEIPT
   margin image GUEST
   margin verify DIR [--full]
+  margin show DIR [--full] [--project DIR]
 
 `key` makes an owner's key. `verify` checks the receipt in DIR (`receipt.bin`, `published.bin`) with
-the programs and environments that this release names. `image` gives
+the programs and environments that this release names. `show` does the same, and has your Lean write
+the statements as usual in Lean; if the environment has packages, --project is a Lake project that has
+them. `image` gives
 the image ID of a guest. `prove` builds each MODULE of the Lake project DIR (default: here), and
 proves that the theorems NAME hold, in one receipt; with --all, all theorems of these modules but the
 private ones. They hold over an environment: --env is the index that `margin-lists` makes of it
@@ -226,6 +231,25 @@ fn prove_input(guest: &[u8], input: &[u8], out: &Path) -> Result<(), Error> {
     at(out, std::fs::write(out, bincode::serialize(&r).map_err(|e| e.to_string())?))
 }
 
+/// The receipt in `dir`, checked, as the reader's Lean writes it.
+fn show_lean(dir: &Path, project: Option<&Path>, full: bool) -> Result<String, Error> {
+    let file = |n: &str| at(&dir.join(n), std::fs::read(dir.join(n)));
+    let published = file("published.bin")?;
+    let accepted = margin_verifier::check::check_release(&file("receipt.bin")?, &published);
+    let accepted = accepted.map_err(|e| format!("REFUSED: {e}"))?;
+    let Published { journal, leaves } = postcard::from_bytes(&published).map_err(|e| e.to_string())?;
+    let env = lean::environment(&hex(&journal.env))?;
+    let tmp = std::env::temp_dir().join(format!("margin-show-{}", hex(&random()?[..8])));
+    at(&tmp, std::fs::DirBuilder::new().mode(0o700).create(&tmp))?;
+    let shown = lean::show(&leaves, &env, project, &tmp);
+    at(&tmp, std::fs::remove_dir_all(&tmp))?;
+    let (shown, count) = shown?;
+    Ok(format!(
+        "ACCEPTED\n\n{}\n{}\nTerms: {} in usual notation, {} with all arguments, {} in full.\n\n{}",
+        accepted.report, lean::LEGEND, count.short, count.explicit, count.full, shown.words(full)
+    ))
+}
+
 fn go() -> Result<(), Error> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (command, args) = args.split_first().ok_or(USAGE)?;
@@ -235,7 +259,7 @@ fn go() -> Result<(), Error> {
         match a {
             "--prepare" => prepare = true,
             "--all" if command == "prove" => all = true,
-            "--full" if command == "verify" => full = true,
+            "--full" if command == "verify" || command == "show" => full = true,
             "--guest" | "--key" | "--out" | "--project" | "--env" | "--note" => options.push((a, it.next().ok_or(USAGE)?)),
             _ if a.starts_with('-') => return Err(USAGE.into()),
             _ => words.push(a),
@@ -265,6 +289,11 @@ fn go() -> Result<(), Error> {
             };
             let shown = margin_verifier::check::check_release(&file("receipt.bin")?, &file("published.bin")?);
             println!("ACCEPTED\n\n{}", shown.map_err(|e| format!("REFUSED: {e}"))?.words(full));
+            Ok(())
+        }
+        ("show", [dir]) if options.iter().all(|o| o.0 == "--project") && !prepare => {
+            let out = show_lean(Path::new(dir), option("--project").map(Path::new), full)?;
+            println!("{out}");
             Ok(())
         }
         ("prove", [modules, names @ ..]) if names.is_empty() == all => prove(&Options {

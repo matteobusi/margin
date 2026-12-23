@@ -2360,6 +2360,7 @@ dependencies = [
  "margin-verifier",
  "postcard",
  "risc0-binfmt",
+ "serde_json",
 ]
 
 [[package]]
