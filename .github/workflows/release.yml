@@ -45,10 +45,12 @@ jobs:
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
+      # Without NVCC_APPEND_FLAGS, RISC Zero builds for the GPU of this machine, which has none. `sm_86` is
+      # machine code for RTX 30 and 40 cards, and a portable form that the driver compiles for later ones.
       - name: Build the GPU prover in NVIDIA's image
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          docker run --rm -v "$PWD:/margin" -w /margin/shell/zkvm \
+          docker run --rm -e NVCC_APPEND_FLAGS=-arch=sm_86 -v "$PWD:/margin" -w /margin/shell/zkvm \
             nvidia/cuda:12.8.1-devel-ubuntu22.04@sha256:a99a1860ba8e2916e5c3e73b72ec4c4301653a84586e05bfc9a2aa2d58027e97 bash -euc '
               apt-get update -qq
               apt-get install -y -qq build-essential pkg-config libssl-dev protobuf-compiler clang libclang-dev curl git >/dev/null
