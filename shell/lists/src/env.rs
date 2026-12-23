@@ -187,12 +187,13 @@ pub struct Package {
 /// The entry, and the index for those who prove over it. `rebuild`: how to make the export again.
 pub fn entry(lean: &str, export: &Path, package: Option<&Package>, rebuild: &str) -> Result<(Source, Index), Error> {
     let file = std::fs::File::open(export).map_err(|e| format!("{}: {e}", export.display()))?;
-    let env = read_all(BufReader::new(file))?;
+    let mut env = read_all(BufReader::new(file))?;
     well_formed(&env)?;
     eprintln!("{} declarations; nanoda checks the nested blocks", env.decls.len());
     eprintln!("nanoda accepts the {} nested blocks; Lean checks all again", nested_blocks(&env)?);
+    // Lean needs as much memory as the expressions here, which no step after this one reads.
+    let meta = std::mem::take(&mut env.reader).meta;
     let githash = lean_agrees(lean, export, &env)?;
-    let meta = env.reader.meta;
     if meta["lean"]["githash"] != *githash {
         return Err(format!("this Lean is {githash}, but the export is of {}", meta["lean"]));
     }
