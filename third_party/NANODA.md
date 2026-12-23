@@ -44,4 +44,4 @@ it. `records::check_equivalent` checks exactly that, record by record. It runs:
 
 - in `tests/records.rs`, on what the checker hands the kernel for the test fixtures;
 - in `scripts/arena.sh`, on every Lean Kernel Arena test (column `records`);
-- with `examples/arena.rs equiv`, on Init and on Mathlib (see `docs/testing.md`).
+- with `examples/arena.rs equiv`, on Init and on Mathlib (see `docs/legacy/testing.md`).

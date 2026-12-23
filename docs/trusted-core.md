@@ -1,7 +1,7 @@
-# Trusted core and verification route (draft for DESIGN.md v2)
+# Trusted core and verification route (draft)
 
 Status: 2026-12-22. `margin-core` is written and proved (`core/README.md`). The code around it is
-written and tested (`shell/README.md`). Both are on branch `phase2/core`.
+written and tested (`shell/README.md`).
 
 ## Decisions
 
@@ -33,7 +33,7 @@ entry point and stack switch, profiling hooks, `envbuild`, the host CLI, the web
 
 - Charon/Aeneas's model of Rust and of the parts of `core`/`alloc` it uses;
 - rustc and LLVM (mitigated by reproducible builds);
-- the allocator and the guest's `unsafe` stack switch (`docs/guest-inventory.md`);
+- the allocator and the guest's `unsafe` stack switch (`docs/legacy/guest-inventory.md`);
 - the implementations of ML-DSA-87 and SHA-256;
 - the code in `shell/` that `shell/README.md` lists, the adapter of nanoda first.
 

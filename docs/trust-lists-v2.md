@@ -1,6 +1,7 @@
-# Trust lists, format 2 (draft for DESIGN.md v2)
+# Trust lists, format 2 (draft)
 
-Status: draft, 2026-12-16. Replaces the format in `spec/trust-lists.md` once implemented.
+Status: draft. `shell/lists` makes these lists and `shell/verifier` reads them. No list signed by the
+release key exists yet: the verifier uses the entries of the release (`shell/verifier/release/`).
 
 ## Role
 
@@ -342,7 +343,7 @@ What recheck still trusts, and the stolen-key caveat, are in `docs/protocol.md`
 | One list key: whoever has it can list any image or environment, and sign a release | The key is kept offline. A verifier that does not trust it uses `--recheck`, or pins entries it computed, with a release from before any theft or built from source at a commit the operator examined |
 | Rebuilding an environment runs the packages' build code | The build runs in a sandbox; the export is checked again by Lean's kernel in a new process |
 | RISC Zero's verifier checks the recursion control root that its library version ships with | The verifier checks the receipt's control root against the image entry's `risc0.control_root` |
-| The browser verifier runs WebAssembly, JavaScript and lists served by the website | Documented (`docs/security.md`); the page also shows the lists' `sequence` and `SHA-256`, to compare with the CLI |
+| The browser verifier runs WebAssembly, JavaScript and lists served by the website | Documented (`docs/security.md`). For now the website has no lists: it accepts the entries of the release, compiled into the verifier |
 | `prove.sh` checks the `margin` binary against checksums in the script, from the website; it checks the ML-DSA signature only if OpenSSL supports it | Documented; affects the prover's machine, not soundness |
 | The axiom policy is fixed in the guest | Shown in the entry (`axioms`) |
 | Unknown statuses, formats or fields | Refused |

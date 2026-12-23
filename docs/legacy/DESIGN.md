@@ -30,14 +30,14 @@ Prove that Lean kernels accept a Lean 4 development, without showing the proofs.
 
 | Topic | Document |
 |---|---|
-| Protocol: parties, run, journal v4, verification, properties, model | [docs/protocol.md](docs/protocol.md) |
-| Kernels: nanoda, con-ron, later con-leche and lean4lean | [docs/kernels.md](docs/kernels.md) |
-| Trusted core, verification route, input path | [docs/trusted-core.md](docs/trusted-core.md) |
-| Trust lists, format 2, kernel policy, implicit trust | [docs/trust-lists-v2.md](docs/trust-lists-v2.md) |
-| Large developments: modules, composition, clusters | [docs/composition.md](docs/composition.md), [docs/cluster.md](docs/cluster.md) |
-| Security notes and assumptions | [docs/security.md](docs/security.md) |
-| Road to production | [docs/roadmap.md](docs/roadmap.md) |
-| Normative formats (current release) | [spec/](spec/) |
+| Protocol: parties, run, journal v4, verification, properties, model | [docs/protocol.md](../protocol.md) |
+| Kernels: nanoda, con-ron, later con-leche and lean4lean | [docs/kernels.md](../kernels.md) |
+| Trusted core, verification route, input path | [docs/trusted-core.md](../trusted-core.md) |
+| Trust lists, format 2, kernel policy, implicit trust | [docs/trust-lists-v2.md](../trust-lists-v2.md) |
+| Large developments: modules, composition, clusters | [docs/composition.md](composition.md), [docs/cluster.md](cluster.md) |
+| Security notes and assumptions | [docs/security.md](security.md) |
+| Road to production | [docs/roadmap.md](roadmap.md) |
+| Normative formats (current release) | [spec/](../../spec/) |
 
 The drafts above describe the next design (journal v4). `spec/` describes what releases
 up to 0.0.9 implement (journal v3); it is updated as the drafts are implemented.

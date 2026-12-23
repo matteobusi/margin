@@ -8,7 +8,8 @@
 > show a false statement as proved. The receipt does not show that this was done. No release has
 > a fix. The new code (`../core`, `../shell`) excludes this.
 
-The website and `prove.sh` still use this code.
+The code is in `crates/`, `zkvm/` and `spec/`. Nothing current uses it: neither the website nor `prove.sh`.
+The other files of this directory describe it. [`roadmap.md`](roadmap.md) is the plan that led to the new code.
 
 ## Layout
 
@@ -27,8 +28,7 @@ scripts/          helper scripts (rename, etc.)
 
 ## Use
 
-The easy way: in your Lake project, run the script served by the website,
-<https://lean-margin.dev/prove.sh> ([`web/public/prove.sh`](../web/public/prove.sh)). It downloads `margin`, finds Lean's exporter,
+The easy way was a script, `web/public/prove.sh` up to commit `8e66769`. It downloaded `margin`, found Lean's exporter,
 gets the environment cache, creates an owner key in `~/.margin`, pre-checks, and proves:
 
 ```bash
@@ -80,4 +80,4 @@ Rename the project:
 scripts/rename.sh <slug> "Display Name"
 ```
 
-Architecture: [DESIGN.md](../DESIGN.md). Formats: [spec/](../spec/).
+Architecture: [DESIGN.md](DESIGN.md). Formats: [spec/](../../spec/).

@@ -1,6 +1,6 @@
-# Protocol (draft for DESIGN.md v2)
+# Protocol (draft)
 
-Status: draft, 2026-12-16. Not implemented.
+Status: draft. `core/` and `shell/` implement it. The formats are not frozen.
 
 This document uses ASD-STE100 (Simplified Technical English): short sentences, one
 topic in each sentence, and one meaning for each word. Names in `code` font are the

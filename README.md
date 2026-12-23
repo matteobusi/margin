@@ -7,16 +7,12 @@ kernel in a zero-knowledge virtual machine (RISC Zero). It gives a receipt that 
 statements and hides their proofs. Anyone can check the receipt.
 
 > **Status: research preview.** Margin is not ready for claims that matter. No external expert has
-> audited it, its formats will change (no receipt made now stays valid), and receipts have been made
-> only for a small demo without Mathlib.
+> audited it, and its formats will change: no receipt made now stays valid.
 
 > [!WARNING]
-> **Known flaw in v0.0.9 and earlier: do not rely on their receipts.** A malicious prover can
-> leave out a definition that an environment definition uses, and declare another one with the
-> same name. For example, a private `Real.pi` can take the place of the one that `Real.sin` uses.
-> The kernel then checks a statement that means something else than it seems to, so a receipt can
-> show a false statement as proved. The receipt does not show that this was done. No release has
-> a fix. The code in `core/` and `shell/` excludes this.
+> **Do not rely on receipts of versions 0.0.1 to 0.0.9.** With them, a dishonest prover can show a false
+> statement as proved ([known flaws](docs/security.md#known-flaws)). The code in `core/` and `shell/` is new, and
+> excludes this.
 
 ## What is proved
 
@@ -32,7 +28,7 @@ that decides what to accept is translated to Lean and proved to follow this mode
 
 **What you must still trust:** RISC Zero, SHA-256 and ML-DSA; the kernel (nanoda), its small adapter
 and the code around the core, which are tested but not proved; the translation to Lean (Aeneas) and
-the Rust compiler; the signed lists of good programs and environments.
+the Rust compiler; the lists of good programs and environments. [`docs/security.md`](docs/security.md) has the details.
 
 ## Where to look
 
@@ -42,6 +38,7 @@ the Rust compiler; the signed lists of good programs and environments.
 | how the protocol works | [`docs/protocol.md`](docs/protocol.md) |
 | the verified code | [`core/`](core/README.md) |
 | the code that is not verified, line by line | the table in [`shell/README.md`](shell/README.md) |
+| what you trust, and what a receipt shows | [`docs/security.md`](docs/security.md) |
 | what comes next | [`docs/roadmap.md`](docs/roadmap.md) |
 
 **The most useful thing to review** is the adapter that gives declarations to nanoda:
@@ -49,17 +46,37 @@ the Rust compiler; the signed lists of good programs and environments.
 
 ## Try it
 
-**[Check a receipt](shell/demo/README.md)**: one command, and then a full check from the sources.
+**Check a receipt**: [in the browser](https://lean-margin.dev/#/examples), or
+[on your computer](shell/demo/README.md), also without trust in any file of ours.
+
+**Make a receipt** of a theorem of your Lake project (Lean 4.36.0, Linux on x86-64):
+
+```sh
+curl -fsSL https://lean-margin.dev/prove.sh | bash -s -- MODULE THEOREM
+```
+
+It shows what a reader will see and tries the check, in a minute or two. The receipt itself needs an
+NVIDIA GPU with 24 GB: from half a minute to about an hour on an RTX 4090. Your project does not leave your
+computer. (This needs the files of the release `v0.1.0-preview.1`. Until it is published, build `margin`
+[from source](shell/README.md#proving-a-theorem-of-your-project).)
+
+**Or ask your coding agent:**
+
+```
+Read https://lean-margin.dev/agent.md and follow it to make a Margin receipt for the theorem THEOREM (module MODULE) of this project.
+```
+
+**Run the tests:**
 
 ```sh
 cd shell && cargo test --release                 # the checks, natively
 cd zkvm && cargo test --release                  # the same program in the zkVM, without a proof
 ```
 
-The second needs [`rzup install`](https://dev.risczero.com/api/zkvm/install). To make a proof and
-verify it, see "Running" in [`shell/README.md`](shell/README.md).
+The second needs [`rzup install`](https://dev.risczero.com/api/zkvm/install).
 
-The older command-line tool and the website are described in [docs/legacy.md](docs/legacy.md).
+`crates/`, `zkvm/` and `spec/` are the old code (versions up to 0.0.9), and
+[`docs/legacy/`](docs/legacy/README.md) describes it.
 
 ## License
 

@@ -32,4 +32,4 @@ as given, unchecked: the built-in lists of a release binary are covered by the r
 signature.
 
 Today `n = 1`: the maintainer, with the release key (`web/public/signers.json`). The
-threshold rises as independent rebuilders join (`docs/roadmap.md`, Phase 0.3).
+threshold rises as independent rebuilders join (`docs/legacy/roadmap.md`, Phase 0.3).

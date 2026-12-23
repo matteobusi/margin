@@ -1,4 +1,4 @@
-# Kernels (draft for DESIGN.md v2)
+# Kernels (draft)
 
 Status: draft, 2026-12-14.
 
