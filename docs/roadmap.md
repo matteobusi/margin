@@ -20,8 +20,7 @@ State: 2026-12-23. The plan that led here is in [`legacy/roadmap.md`](legacy/roa
 
 ## After
 
-- **More Lean versions.** Each needs an entry for its `Init`. 4.35.0 has passed the checks of
-  `margin-lists env`.
+- **More Lean versions.** Each needs an entry for its `Init`, from `margin-lists env`.
 - **Mathlib as an environment**, for a few recent pairs of Lean and Mathlib. Then a reader sees
   Mathlib's definitions as Mathlib's, and its lemmas are not proved again. It needs a builder that uses less
   memory (today about 40 to 65 GB for all of Mathlib, by our estimate), and a sandbox, as its build runs code.

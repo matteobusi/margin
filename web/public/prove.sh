@@ -28,7 +28,7 @@ SHA_PROVER="@SHA_PROVER@"
 SHA_GUEST="@SHA_GUEST@"
 SHA_R0VM_TGZ="415ca205d4408f5d768b9e4d623f2aac6b869329a6cf965f0c57a88a6dbb5871"
 # Lean versions whose `Init` this release accepts (shell/verifier/release/pinned.json).
-TOOLCHAINS="leanprover/lean4:v4.36.0"
+TOOLCHAINS="leanprover/lean4:v4.35.0 leanprover/lean4:v4.36.0 leanprover/lean4:v4.37.0-rc1"
 
 say() { printf '\n==> %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }

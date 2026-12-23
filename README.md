@@ -49,7 +49,7 @@ the Rust compiler; the lists of good programs and environments. [`docs/security.
 **Check a receipt**: [in the browser](https://lean-margin.dev/#/examples), or
 [on your computer](shell/demo/README.md), also without trust in any file of ours.
 
-**Make a receipt** of a theorem of your Lake project (Lean 4.36.0, Linux on x86-64):
+**Make a receipt** of a theorem of your Lake project (Lean 4.35.0, 4.36.0 or 4.37.0-rc1; Linux on x86-64):
 
 ```sh
 curl -fsSL https://lean-margin.dev/prove.sh | bash -s -- MODULE THEOREM

@@ -42,6 +42,29 @@
   "envs": [
     {
       "checked_by": [
+        "lean4@eb6cafb7290e8bd5f2937522d8d804f58f02bafc"
+      ],
+      "env_root": "c56ffd0b3c112d26ea62901a83e0da140ffbdce8baceb046755e3fc5583d33b2",
+      "envbuild": {
+        "commit": "c4185af5271463f8e795008b0073714315a2a651"
+      },
+      "exporter": {
+        "commit": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+        "name": "lean4export",
+        "version": "3.1.0"
+      },
+      "format_version": "ce1",
+      "lake_manifest": null,
+      "lean": {
+        "githash": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+        "version": "4.35.0"
+      },
+      "packages": [],
+      "rebuild": "leanexport Init",
+      "status": "accepted"
+    },
+    {
+      "checked_by": [
         "lean4@611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
       ],
       "env_root": "9bb7dfec72449345562f760d5aee65b0c5a9122c7a699153619d3ce9e161f4c4",
@@ -62,13 +85,44 @@
       "packages": [],
       "rebuild": "leanexport Init",
       "status": "accepted"
+    },
+    {
+      "checked_by": [
+        "lean4@0b77e12952ad39077d80d8bd6b66d601f225c321"
+      ],
+      "env_root": "ad55c8cfa768bd2a4a3d2c08964da8d2ff4e794faa8b30e7362764ab03295626",
+      "envbuild": {
+        "commit": "c4185af5271463f8e795008b0073714315a2a651"
+      },
+      "exporter": {
+        "commit": "0b77e12952ad39077d80d8bd6b66d601f225c321",
+        "name": "lean4export",
+        "version": "3.1.0"
+      },
+      "format_version": "ce1",
+      "lake_manifest": null,
+      "lean": {
+        "githash": "0b77e12952ad39077d80d8bd6b66d601f225c321",
+        "version": "4.37.0-rc1"
+      },
+      "packages": [],
+      "rebuild": "leanexport Init",
+      "status": "accepted"
     }
   ],
   "format": 2,
   "pairs": [
     [
       "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
+      "c56ffd0b3c112d26ea62901a83e0da140ffbdce8baceb046755e3fc5583d33b2"
+    ],
+    [
+      "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
       "9bb7dfec72449345562f760d5aee65b0c5a9122c7a699153619d3ce9e161f4c4"
+    ],
+    [
+      "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
+      "ad55c8cfa768bd2a4a3d2c08964da8d2ff4e794faa8b30e7362764ab03295626"
     ]
   ]
 }

@@ -43,7 +43,7 @@ export function renderProve(root: HTMLElement) {
 
     h("h2", {}, "What you need"),
     h("ul", {},
-      h("li", {}, "Linux on x86-64, and a Lake project on Lean 4.36.0."),
+      h("li", {}, "Linux on x86-64, and a Lake project on Lean 4.35.0, Lean 4.36.0 or Lean 4.37.0-rc1."),
       h("li", {}, "For the receipt itself, an NVIDIA GPU with 24 GB, and Ubuntu 24.04 or a system as recent. An RTX 4090 " +
         "takes from half a minute to about an hour. The check before it needs no GPU."),
       h("li", {}, "A theorem without ", c("sorry"), ", ", c("native_decide"), " or axioms of your own."),

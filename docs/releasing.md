@@ -6,6 +6,8 @@ environments that it accepts. So a release has an order.
 1. **The entries.** If the guest or the environments changed, run `margin-lists pin` (see
    [`../shell/README.md`](../shell/README.md)), and put its `config.json` and `pinned.json` in
    `shell/verifier/release/`. A second, clean build must give the same image ID.
+   For another Lean version, add its entry (`margin-lists env`) to `envs`, its pair to `pairs`, and its
+   kernel to the one clause of `env_require`.
 2. **The tag.** Set `TAG` in `web/public/prove.sh`, and the same name in `web/public/agent.md` and
    `docs/release-notes.md`. Push the tag. The workflow `release` builds the three files, checks the guest
    against the entry, and makes a **draft** pre-release. (Run by hand on a branch, it only builds.)
