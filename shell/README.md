@@ -62,6 +62,7 @@ cd zkvm && cargo install --path margin          # with a GPU: --features cuda
 margin key owner.key                            # once: your key, for Margin only
 cd YOUR-LAKE-PROJECT
 margin prove MODULE THEOREM --guest margin-guest.bin --key owner.key --out NEW-DIR
+margin prove MODULE,MODULE --all --guest …      # one receipt for all theorems of these modules
 ```
 
 It builds the module, shows what a reader will see and which names stay hidden, runs the guest without
@@ -69,8 +70,14 @@ a proof, and then proves. **Publish only `NEW-DIR/publish`; `NEW-DIR/private` ca
 proofs.** The module's name, the note (`--note`) and your key's hash are public.
 
 A reader sees the theorem and each definition that its statement needs. The project's lemmas that
-the proof uses are checked and stay hidden. Those of packages count as the project's: all that the
-theorem needs is proved again, over Lean's `Init` (or `--env`).
+the proof uses are checked and stay hidden. All that is not in the environment counts as the project's,
+and is proved again: also a package's declarations, over Lean's `Init`. With `--env INDEX`, the
+environment is another, for example Mathlib: `INDEX` is the `env.index` that `margin-lists` makes. It
+has only hashes. The declarations themselves come from the project, and must be the same.
+
+One receipt can show several theorems (`THEOREM THEOREM …`), of several modules. `--all` takes all that
+somebody wrote in these modules, except `private` ones. **The receipt proves each theorem that it
+shows. It does not say that they are all theorems of the module.**
 
 Without a GPU, a proof takes hours. `--prepare` stops before it, and says how to make it on another
 machine. **That machine sees the hidden proofs.**
@@ -85,7 +92,7 @@ machine. **That machine sees the hidden proofs.**
 `envs/` and `policy.json` (the default policy):
 
 ```sh
-margin-lists env EXPORT --lean LEAN --rebuild TEXT [--lake-manifest FILE]   > DIR/envs/NAME.json
+margin-lists env NEW-DIR --lean LEAN --module MODULE [--package URL@COMMIT] > DIR/envs/NAME.json
 margin-lists image NEW-DIR --release NAME --since INSTANT                   > DIR/images/NAME.json
 margin-lists make DIR --sequence N --not-after INSTANT                      # checkers, envs, manifest
 margin-lists sign DIR --key PRIVATE-KEY --public LIST-KEY.json              # manifest.sig.json
@@ -107,8 +114,19 @@ The private key is a file with the 32-byte seed in hexadecimal, or OpenSSL's PEM
 `image` builds the guest itself, in `NEW-DIR`: from the committed files alone, in RISC Zero's Docker
 image, which `zkvm/methods/docker-tag` names by its hash.
 
-**An environment's entry is right only if the exporter ran on a clean build.** The tool cannot see
-that: whoever signs must. It also trusts `prover/src/export.rs` to read each term as Lean does.
+`env` also writes the environment's index, `NEW-DIR/env.index`. The tool also trusts
+`prover/src/export.rs` to read each term as Lean does.
+
+**Environments of packages.** With `--package`, for example
+`https://github.com/leanprover-community/mathlib4@COMMIT`, MODULE is of that commit. The entry names it,
+and the commit of each package in its `lake-manifest.json`. The tool gets these commits and builds them
+from source. That takes hours for Mathlib. **It runs the code of the packages**: use a machine or an
+account that has no secrets.
+
+`--cache yes` takes Mathlib's build from its servers instead, and the entry says so (`rebuild`). Lean's
+kernel still checks every declaration again, so no wrong proof can come in. But that the definitions
+are those of the source is then not checked: a build from source, which must give the same root, does that.
+`--export FILE` uses an export that is there already: whoever signs must know that it is of a clean build.
 
 ## Without the signed lists
 
@@ -129,8 +147,8 @@ that program and environment. They do not expire, and know of no revocation.
 Give the program `lean` itself (`elan which lean`), of a Lean release that you trust: `config.json`
 accepts that release, and this commit's kernel. Edit it for another policy.
 
-Not here yet: environments with packages, as Mathlib. To build them runs their code, which needs a
-sandbox; and the export of all Mathlib does not fit in the memory of a common computer.
+For an environment of packages, run the command that its entry gives (`rebuild`), without `--cache yes`
+to trust only the sources. `pin` also writes `env.index`, to prove over that environment.
 
 ## Limits
 
@@ -138,7 +156,7 @@ sandbox; and the export of all Mathlib does not fit in the memory of a common co
 - The verifier shows every term whole. One that is long because it repeats its parts is shown with
   the parts written once, under names. It does not show what changes no meaning: the reducibility
   hint of a definition, and whether a `let` is a `have`.
-- One kernel, nanoda. Pins are for Lean's own modules only, without packages.
+- One kernel, nanoda.
 - The environment is opened with theorems as statements. A proof that unfolds a theorem
   of the environment is refused by nanoda.
 

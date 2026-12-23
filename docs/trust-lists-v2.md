@@ -153,9 +153,14 @@ shipped with a release.
 
 - `envbuild.commit`: the Margin code that computed the axiom sets, which `env_root`
   commits to.
-- `packages`: every Lake package of the environment, `{ "name", "rev" }` with `rev` a
-  commit (Mathlib, Batteries, Aesop, …); empty for Lean core alone. `lake_manifest`: the
-  `SHA-256` of `lake-manifest.json`, `null` when `packages` is empty.
+- `packages`: every Lake package of the environment, `{ "name", "url", "rev" }` with `rev` a
+  commit (Mathlib, Batteries, Aesop, …); empty for Lean core alone. The first is the one whose
+  module is the environment. `lake_manifest`: the `SHA-256` of its `lake-manifest.json`, which
+  gives the others; `null` when `packages` is empty.
+- `rebuild`: the command that made the environment. If it has `--cache yes`, the build of the
+  packages came from Mathlib's servers. Then Lean checked every proof again, but nobody checked
+  that the definitions are those of the sources. A build without it checks that: its root must be
+  the same.
 - `checked_by`: the exact IDs of the kernels that checked every declaration of the
   environment: Lean's C++ kernel (`lean4@<githash>`), which checks every declaration
   of the export again, in a new process, from the exported bytes that envbuild hashes
