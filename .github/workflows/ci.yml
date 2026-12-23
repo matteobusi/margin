@@ -22,5 +22,6 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
         working-directory: web
-      - run: npm run build
+      # A draft: `prove.sh` gets the release's hashes only after the release is built. `deploy` needs them.
+      - run: MARGIN_DRAFT=1 npm run build
         working-directory: web

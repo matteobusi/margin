@@ -1,28 +1,12 @@
 import { docPage, dropZone, h } from "../dom";
 import { resultView } from "../result";
-import { verifyPublished } from "../verifier";
+import { verify } from "../verifier";
 
 export function renderVerify(root: HTMLElement) {
-  let receipt: { name: string; bytes: Uint8Array } | null = null;
-  let claim: { name: string; text: string } | null = null;
+  const files: { receipt?: Uint8Array; published?: Uint8Array } = {};
   const chosen = h("p", { class: "note" });
   const out = h("div", { "aria-live": "polite" });
   const c = (s: string) => h("code", {}, s);
-
-  const run = async () => {
-    chosen.textContent = [receipt && `Receipt: ${receipt.name}`, claim && `Authorship claim: ${claim.name}`]
-      .filter(Boolean).join(" · ");
-    if (!receipt) {
-      out.replaceChildren(h("p", { class: "note" }, "Add the receipt as well."));
-      return;
-    }
-    out.replaceChildren(h("p", { class: "note" }, "Checking…"));
-    try {
-      out.replaceChildren(resultView(await verifyPublished(receipt.bytes, claim?.text)));
-    } catch (e) {
-      out.replaceChildren(h("p", { class: "status bad" }, String(e instanceof Error ? e.message : e)));
-    }
-  };
 
   docPage(root, {
     title: "Verify a receipt",
@@ -32,34 +16,51 @@ export function renderVerify(root: HTMLElement) {
       body: [h("a", { href: "#/examples" }, "Try an example receipt"), "."],
     },
   }).append(
-    dropZone("Drop a receipt here, with its authorship claim (.json) if it has one. Or click to choose files.", { multiple: true }, async (files) => {
-      for (const f of files) {
-        if (f.name.endsWith(".json")) claim = { name: f.name, text: await f.text() };
-        else receipt = { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
+    dropZone("Drop the two files here: receipt.bin and published.bin. Or click to choose them.", { multiple: true }, async (given) => {
+      out.replaceChildren();
+      for (const f of given) {
+        if (f.name.endsWith(".receipt")) {
+          out.replaceChildren(h("p", { class: "status bad" },
+            "This is a receipt of version 0.0.9 or earlier. Those versions have a known flaw: do not rely on it."));
+          return;
+        }
+        const kind = f.name.includes("published") ? "published" : "receipt";
+        files[kind] = new Uint8Array(await f.arrayBuffer());
       }
-      run();
+      const { receipt, published } = files;
+      if (!receipt || !published) {
+        chosen.textContent = receipt ? "Add published.bin as well." : "Add receipt.bin as well.";
+        return;
+      }
+      chosen.textContent = "Checking…";
+      try {
+        out.replaceChildren(resultView(await verify(receipt, published)));
+      } catch (e) {
+        out.replaceChildren(h("p", { class: "status bad" }, String(e instanceof Error ? e.message : e)));
+      }
+      chosen.textContent = "";
+      delete files.receipt;
+      delete files.published;
     }),
     chosen,
     out,
 
-    h("h2", {}, "What a valid receipt shows"),
+    h("h2", {}, "What “accepted” means"),
     h("p", {},
-      "A published checker (", h("a", { href: "checkers.json" }, "checkers.json"), ") accepted proofs of the listed " +
-      "theorems over a published version of Lean or Mathlib (", h("a", { href: "envs.json" }, "envs.json"),
-      "), using only the listed axioms. Both lists come from this site and its source code, never from the prover."),
+      "The kernel named in the result accepted a proof of each statement shown, over the Lean library shown, with only " +
+      "the axioms shown. The owner of the key shown approved it."),
 
     h("h2", {}, "Reading the statements"),
     h("p", {},
-      "Statements are printed as the kernel sees them. Bound variables are named x0, x1, … and notation is " +
+      "Statements are shown as the kernel sees them. Bound variables are ", c("x0"), ", ", c("x1"), ", … and notation is " +
       "unfolded, so ", c("LE.le … a b"), " means ", c("a ≤ b"), "."),
     h("p", {},
-      "To confirm that the receipt proves exactly the statement you have in mind, write it in your own .lean file " +
-      "with ", c("sorry"), " and compare with ", c("margin match"), ". ",
-      h("a", { href: "#/about" }, "Read the trust model"), "."),
+      "A name with † is the owner’s own, and its definition is shown too. Compare the numbers after †, as two names can " +
+      "look alike. All other names are Lean’s."),
 
-    h("h2", {}, "Authorship"),
+    h("h2", {}, "On your own computer"),
     h("p", {},
-      "An owner key is a pseudonym. A valid authorship claim shows that whoever signed it holds that key. It says " +
-      "who they are only if they have published the key somewhere tied to their name."),
+      "Here you also trust this website. To avoid that, use ", c("margin verify"), ", or compute everything yourself: see ",
+      h("a", { href: "https://github.com/matteobusi/margin/blob/main/shell/demo/README.md" }, "how to check a receipt"), "."),
   );
 }

@@ -23,9 +23,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: wasm32-unknown-unknown }
-      - name: Install wasm-bindgen (same version as Cargo.lock)
+      - name: Install wasm-bindgen (the version of the verifier's Cargo.lock)
         run: |
-          v=$(grep -A1 'name = "wasm-bindgen"$' Cargo.lock | grep version | cut -d'"' -f2)
+          v=$(grep -A1 'name = "wasm-bindgen"$' shell/verifier-wasm/Cargo.lock | grep version | cut -d'"' -f2)
           cargo install wasm-bindgen-cli --version "$v" --locked
       - uses: actions/setup-node@v4
         with: { node-version: 22 }

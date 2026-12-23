@@ -1,21 +1,14 @@
 import { h } from "./dom";
 import type { VerifyResult } from "./verifier";
 
-/** Render a verification result: verdict, authorship (if a claim was checked), report. */
+/** Render a verification result: the verdict, and what the receipt shows. */
 export function resultView(r: VerifyResult): HTMLElement {
-  const box = h("div", { class: `result ${r.valid ? "ok" : "bad"}` },
-    h("p", { class: "verdict" }, r.valid ? "Valid receipt." : "Invalid receipt."),
+  return h("div", { class: `result ${r.valid ? "ok" : "bad"}` },
+    h("p", { class: "verdict" }, r.valid ? "Accepted." : "Refused."),
     h("p", { class: "small" }, r.valid
-      ? "A published checker accepted proofs of the theorems below, over a published version of Lean or Mathlib. The proofs are not in the receipt."
-      : "Do not trust what this file claims."),
-  );
-  if (r.authorship) {
-    box.append(h("p", { class: `author small ${r.authorship.ok ? "ok" : "bad"}` },
-      h("b", {}, r.authorship.ok ? "Authorship claim valid. " : "Authorship claim rejected. "),
-      r.authorship.message));
-  }
-  box.append(h("pre", { class: "output" }, r.report));
-  return box;
+      ? "The kernel accepted proofs of the statements below, over the environment below. The proofs are not in the files."
+      : "Do not trust what these files claim. The verifier’s reason is below."),
+    h("pre", { class: "output" }, r.report));
 }
 
 /** A shell command with a copy link. The link copies whatever the block shows. */

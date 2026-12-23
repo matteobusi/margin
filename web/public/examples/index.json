@@ -1,9 +1,8 @@
 [
   {
-    "title": "double (a + b) = double (b + a) (core Lean)",
-    "description": "A small core-Lean theorem about a public definition `double`. Environment: Lean v4.36.0 Init. Anonymous receipt (no owner key). Checker 0.0.9.",
-    "receipt": "double_comm.receipt",
-    "statement": "double_comm.statement.lean",
-    "claims": ["double_comm"]
+    "title": "`double_comm`",
+    "description": "A small theorem about a private development, over Lean's own library. The receipt shows the theorem and the definition of `double`. It does not show the lemma that the proof uses; the source is public here, so that you can compare. Its owner's key is a public test key.",
+    "dir": "demo",
+    "source": "https://github.com/matteobusi/margin/blob/main/shell/prover/tests/Demo.lean"
   }
 ]
