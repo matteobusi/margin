@@ -42,9 +42,9 @@ jobs:
           "$margin" key "$RUNNER_TEMP/owner.key"
           "$margin" prove Demo double_comm --project margin/example --prepare --key "$RUNNER_TEMP/owner.key" \
             --guest "$(find target/riscv-guest -name margin-guest.bin | head -1)" --out "$RUNNER_TEMP/out"
-          ! grep -q secret_helper "$RUNNER_TEMP/out/publish/published.bin"
+          ! grep -q secret_helper "$RUNNER_TEMP/out/private/published.bin"
           elan toolchain install leanprover/lean4:v4.36.0
-          "$margin" show ../examples/simple-auth | grep -q ", 0 in full"
+          "$margin" show ../examples/simple-auth.margin | grep -q ", 0 in full"
           cargo test --release -p margin -- --ignored
   proof:
     runs-on: ubuntu-latest

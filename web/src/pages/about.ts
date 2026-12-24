@@ -36,7 +36,7 @@ export function renderAbout(root: HTMLElement) {
         a("shell/README.md", "the list, line by line"), "."),
       h("li", {}, "The Rust compiler, and the translation from Rust to Lean (Aeneas)."),
       h("li", {}, "The entries of this release: which programs are Margin’s, and which environments are Lean’s own library. ",
-        "Lean’s kernel checked each of these again."),
+        "Lean’s kernel checked each of these again. Mathlib’s are of the compiled files of its servers: we have not yet built it from source, to confirm its definitions."),
       h("li", {}, "Your reading of the statement."),
     ),
     h("p", {}, "You do not have to trust the prover, their computer, or the machine that made the proof."),
@@ -46,11 +46,6 @@ export function renderAbout(root: HTMLElement) {
       "On this website you also trust the website. With ", c("margin verify"), " you do not. And you can compute the entries of the release ",
       "yourself: build the program from its source, let Lean check its library again, and compare. It takes two commands, and " +
       "from some minutes to an hour. ", a("shell/demo/README.md", "How to do it"), "."),
-
-    h("h2", {}, "Earlier versions"),
-    h("p", {},
-      "Do not rely on receipts of versions 0.0.1 to 0.0.9. In the last of them, a dishonest prover could replace a definition that Lean’s library " +
-      "uses, and so show a false statement as proved. The new code excludes this: the model covers it."),
 
     h("h2", {}, "Related work"),
     h("p", {},

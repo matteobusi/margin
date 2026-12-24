@@ -21,7 +21,6 @@ export function renderProve(root: HTMLElement) {
   docPage(root, {
     title: "Create a receipt",
     lede: "One command, in the directory of your Lean project. It runs on your computer, and your project does not leave it.",
-    note: { label: "Research preview", body: ["Do not rely on Margin for claims that matter yet."] },
   }).append(
     h("div", { class: "builder" },
       h("label", { for: "module" }, "Module"), module,
@@ -56,7 +55,7 @@ export function renderProve(root: HTMLElement) {
 
     h("h2", {}, "Publish it"),
     h("p", {},
-      "Publish the two files in ", c("margin-out/THEOREM/publish"), ". Never publish ", c("margin-out/THEOREM/private"),
+      "Publish one file: ", c("margin-out/THEOREM/receipt.margin"), ". Never publish ", c("margin-out/THEOREM/private"),
       ": it can hold the proof."),
     h("p", {},
       "Keep ", c("~/.margin/owner.key"), " secret, and make a copy. The receipt shows the hash of its public key: the key is what ties " +

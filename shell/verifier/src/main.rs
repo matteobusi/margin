@@ -1,4 +1,4 @@
-//! `margin-verify CONFIG RECEIPT PUBLISHED [--lists DIR] [--pinned FILE] [--full]`; or without `CONFIG`:
+//! `margin-verify CONFIG FILE.margin [--lists DIR] [--pinned FILE] [--full]`; or without `CONFIG`:
 //! with the entries of this release.
 use margin_verifier::check::{check, hex, now, CONFIG, PINNED};
 use margin_verifier::lists::{read_lists, read_policy, Extra, ListFiles};
@@ -10,7 +10,7 @@ fn read(path: impl AsRef<Path>) -> Result<Vec<u8>, String> {
 }
 
 fn go() -> Result<String, String> {
-    let usage = "usage: margin-verify RECEIPT PUBLISHED [--full]\n       margin-verify CONFIG RECEIPT PUBLISHED [--lists DIR] [--pinned FILE] [--full]\n\n--full: also show the declarations that cannot change what the others say.";
+    let usage = "usage: margin-verify FILE.margin [--full]\n       margin-verify CONFIG FILE.margin [--lists DIR] [--pinned FILE] [--full]\n\n--full: also show the declarations that cannot change what the others say.";
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (mut files, mut lists, mut pinned, mut full) = (Vec::new(), None, None, false);
     let mut it = args.iter();
@@ -23,11 +23,11 @@ fn go() -> Result<String, String> {
             _ => files.push(a),
         }
     }
-    let (config, receipt, published) = match files[..] {
-        [config, receipt, published] => (read(config)?, receipt, published),
-        [receipt, published] if lists.is_none() && pinned.is_none() => {
+    let (config, file) = match files[..] {
+        [config, file] => (read(config)?, file),
+        [file] if lists.is_none() && pinned.is_none() => {
             pinned = Some(PINNED.into());
-            (CONFIG.into(), receipt, published)
+            (CONFIG.into(), file)
         }
         _ => return Err(usage.into()),
     };
@@ -48,7 +48,7 @@ fn go() -> Result<String, String> {
             Some(l)
         }
     };
-    Ok(check(&policy, lists.as_ref(), &extra, now()?, &read(receipt)?, &read(published)?)?.words(full))
+    Ok(check(&policy, lists.as_ref(), &extra, now()?, &read(file)?)?.words(full))
 }
 
 fn main() -> ExitCode {

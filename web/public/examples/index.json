@@ -2,29 +2,29 @@
   {
     "title": "`double_comm`",
     "description": "A small theorem about a private development, over Lean's own library. The receipt shows the theorem and the definition of `double`. It does not show the lemma that the proof uses; the source is public here, so that you can compare. Its owner's key is a public test key.",
-    "dir": "demo",
     "source": "https://github.com/matteobusi/margin/blob/main/shell/prover/tests/Demo.lean",
-    "from": "demo"
+    "name": "demo",
+    "from": "demo/receipt.margin"
   },
   {
     "title": "An irrational power that is rational",
     "description": "`irrational_rpow_rational`, over Mathlib v4.36.0: there are irrational numbers a and b such that a^b is rational. The receipt shows this one statement, in Mathlib's own terms, and hides the argument. The proof took 21 minutes on an RTX 4090; the source is public here, so that you can compare. Signed with a test key.",
-    "dir": "irrational-power",
-    "from": "examples/irrational-power",
-    "source": "https://github.com/matteobusi/margin/blob/main/shell/examples/irrational-power/project/Powers.lean"
+    "source": "https://github.com/matteobusi/margin/blob/main/shell/examples/irrational-power/Powers.lean",
+    "name": "irrational-power",
+    "from": "examples/irrational-power.margin"
   },
   {
     "title": "Margin's own soundness",
     "description": "`MarginModel.Abstract.Refinement.soundness`, over Mathlib v4.36.0: a verifier of Margin accepts only what the kernels checked, with an attacker in the model. A real development: the proof took 51 minutes on an RTX 4090. It shows all definitions of the model that the statement needs. Signed with a test key.",
-    "dir": "soundness",
-    "from": "examples/soundness",
-    "source": "https://github.com/matteobusi/margin/blob/main/model/MarginModel/Abstract/Properties.lean"
+    "source": "https://github.com/matteobusi/margin/blob/main/model/MarginModel/Abstract/Properties.lean",
+    "name": "soundness",
+    "from": "examples/soundness.margin"
   },
   {
     "title": "Agreement in an authentication protocol",
     "description": "`StrandsLean.Original.SimpleAuth.injective_agreement`, from StrandsLean, a library to prove security protocols correct. The proof took 76 minutes on an RTX 4090. Signed with a test key.",
-    "dir": "simple-auth",
-    "from": "examples/simple-auth",
-    "source": "https://github.com/matteobusi/strandslean"
+    "source": "https://github.com/matteobusi/strandslean",
+    "name": "simple-auth",
+    "from": "examples/simple-auth.margin"
   }
 ]

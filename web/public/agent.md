@@ -1,13 +1,13 @@
 # Make a Margin receipt: instructions for a coding agent
 
 You help a person show that Lean's kernel rules accept their theorem, without showing its proof. The
-result is a *receipt*: two files, `receipt.bin` and `published.bin`. Everybody who gets them can read the
+result is a *receipt*, one file `receipt.margin`. Everybody who gets it can read the
 theorem's statement and check that a proof exists. Margin is a **research preview**: say so.
 
 ## Rules
 
 1. **The proofs are private.** Never upload, paste, commit or send the project's sources, or anything in
-   `OUT/private`, `margin-out/*/private` or `~/.margin/owner.key`. Only `OUT/publish` is for others.
+   `OUT/private`, `margin-out/*/private` or `~/.margin/owner.key`. Only `OUT/receipt.margin` is for others.
 2. **Do not change the person's Lean code**, their toolchain or their dependencies to make this work, unless
    they agree to that change.
 3. **Ask before you** start a proof, rent a machine, copy the input to another machine, or publish
@@ -42,9 +42,9 @@ theorem's statement and check that a proof exists. Margin is a **research previe
 
    Without a GPU here, the script stops after the check. Then offer to run the same on a machine of
    theirs that has one. Do not choose `--cpu` for them: it takes hours for the smallest theorem.
-6. **Verify and report.** Run `~/.margin/v0.1.0-preview.2/margin verify margin-out/THEOREM/publish`. Report
-   `ACCEPTED` or the refusal, where the two files are, and that others can check them at
-   <https://lean-margin.dev/#/verify>. `margin show`, with the same directory, writes the receipt as usual in Lean
+6. **Verify and report.** Run `~/.margin/v0.1.0-preview.3/margin verify margin-out/THEOREM/receipt.margin`. Report
+   `ACCEPTED` or the refusal, where the file is, and that others can check it at
+   <https://lean-margin.dev/#/verify>. `margin show`, with the same file, writes the receipt as usual in Lean
    (over Mathlib, add `--project .`). Remind the person to make a copy of `~/.margin/owner.key`.
 
 ## When it refuses

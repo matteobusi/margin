@@ -13,28 +13,28 @@ shows how checking works; it does not show who made the receipt.
 In `shell/`, with Rust installed (no RISC Zero tools needed):
 
 ```sh
-cargo run --release --bin margin-verify -- demo/config.json demo/receipt.bin demo/published.bin --lists demo
+cargo run --release --bin margin-verify -- demo/config.json demo/receipt.margin --lists demo
 ```
 
-It must print `ACCEPTED`, the statements, and the axioms they use. Change one byte of `published.bin`
-or `receipt.bin`: it must print `REFUSED`. (The test `verifier/tests/demo.rs` tries more changes.)
+It must print `ACCEPTED`, the statements, and the axioms they use. Change one byte of `receipt.margin`:
+it must print `REFUSED`. (The test `verifier/tests/demo.rs` tries more changes.)
 
 Here you trust `config.json` and the lists, which say that the program (`image`) and the environment
 are good. They come from the prover, so this check alone is not enough.
 
 ## Full check
 
-Compute them yourself, and use no file of the prover but the receipt and the statements. You need
+Compute them yourself, and use no file of the prover but the receipt. You need
 Docker, [`rzup install`](https://dev.risczero.com/api/zkvm/install) and Lean 4.36.0 (through `elan`).
 Go to the commit that made the receipt, as the program of a later one can differ:
 
 ```sh
-git checkout $(git log -1 --format=%H -- shell/demo/receipt.bin)
+git checkout $(git log -1 --format=%H -- shell/demo/receipt.margin)
 cd shell
 cargo run --release --bin margin-lists -- pin ../../margin-pins --module Init \
   --lean "$(elan run leanprover/lean4:v4.36.0 lean --print-prefix)/bin/lean"
-cargo run --release --bin margin-verify -- ../../margin-pins/config.json demo/receipt.bin \
-  demo/published.bin --pinned ../../margin-pins/pinned.json
+cargo run --release --bin margin-verify -- ../../margin-pins/config.json demo/receipt.margin \
+  --pinned ../../margin-pins/pinned.json
 ```
 
 `pin` builds the program in Docker, and lets Lean's kernel check all of `Init` again. It writes to a new

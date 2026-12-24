@@ -2,15 +2,16 @@ import { h } from "./dom";
 import type { Accepted, Entry, VerifyResult } from "./verifier";
 
 /** An owner's name with its number, as `show.rs` writes it: `Foo.bar†12`, `«a b»†3`. */
-const OWN = /((?:«[^»]*»|[^\s()[\]{},«»†])+†(\d+))/;
+const OWN = /((?:«[^»]*»|[^\s()[\]{},«»†¬↑-])+†(\d+))/;
 
-/** The published declarations, each with links to those that it mentions. */
-function declarations(shown: Accepted): HTMLElement {
+/** The published declarations, in usual notation or in full, each with links to those that it mentions. */
+function declarations(shown: Accepted, full: boolean): HTMLElement {
+  const written = (e: Entry) => (full ? e.text : e.usual ?? e.text);
   const root = h("div", { class: "decls" });
   const all = [shown.claims, shown.meaning, shown.proofs, shown.decisions, shown.theirs].flat();
   const text = new Map<number, string>();
   const place = new Map<number, HTMLElement>();
-  for (const e of all) for (const n of e.numbers) text.set(n, e.text);
+  for (const e of all) for (const n of e.numbers) text.set(n, written(e));
 
   const go = (n: number) => {
     const to = place.get(n);
@@ -38,7 +39,7 @@ function declarations(shown: Accepted): HTMLElement {
     return out;
   };
   const entry = (e: Entry, on: string[] = []) => {
-    const el = h("pre", { class: "output decl", tabindex: "-1" }, ...linked(e.text));
+    const el = h("pre", { class: "output decl", tabindex: "-1" }, ...linked(written(e)));
     if (on.length) el.append("\n  rests on: ", ...linked(on.join(", ")));
     for (const n of e.numbers) place.set(n, el);
     return el;
@@ -67,17 +68,30 @@ export function resultView(r: VerifyResult): HTMLElement {
   if (!r.valid) {
     return h("div", { class: "result bad" },
       h("p", { class: "verdict" }, "Refused."),
-      h("p", { class: "small" }, "Do not trust what these files claim. The verifier’s reason is below."),
+      h("p", { class: "small" }, "Do not trust what this file claims. The verifier’s reason is below."),
       h("pre", { class: "output" }, r.reason));
   }
+  const legend = h("p", { class: "small" });
+  const decls = h("div", {});
+  const show = (full: boolean) => {
+    const other = h("button", { class: "link", type: "button" }, full ? "Show usual notation" : "Show everything in full");
+    other.addEventListener("click", () => show(!full));
+    legend.replaceChildren(
+      "Names with † are the owner’s: click one to see its definition. x0, x1, … are bound variables. ",
+      full
+        ? "Every term is in full; s1, s2, … are repeated parts of a term, written once below it. "
+        : "The notation is Lean’s. It leaves out types that the rest determines; the lines below a statement say what each symbol stands for. ",
+      other);
+    decls.replaceChildren(declarations(r.shown, full));
+  };
+  show(false);
   return h("div", { class: "result ok" },
     h("p", { class: "verdict" }, "Accepted."),
     h("p", { class: "small" },
-      "The kernel accepted proofs of the statements below, over the environment below. The proofs are not in the files."),
-    h("pre", { class: "output" }, r.shown.report),
-    h("p", { class: "small" }, "Names with † are the owner’s: click one to see its definition. x0, x1, … are bound variables; " +
-      "s1, s2, … are repeated parts of a term, written once below it."),
-    declarations(r.shown));
+      "The kernel accepted proofs of the statements below. The proofs are not in the file."),
+    h("details", {}, h("summary", {}, "Which library, which kernel, and whose key"), h("pre", { class: "output" }, r.shown.report)),
+    legend,
+    decls);
 }
 
 /** A shell command with a copy link. The link copies whatever the block shows. */

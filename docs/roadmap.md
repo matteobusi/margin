@@ -8,7 +8,8 @@ State: 2026-12-24. The plan that led here is in [`legacy/roadmap.md`](legacy/roa
 - The core in Rust, proved to follow the model; the code around it, tested.
 - Receipts over all of Lean's `Init`, and over Mathlib ([examples](../shell/examples/README.md)).
 - Mathlib v4.35.0, v4.36.0 and v4.37 as environments: a reader sees its definitions as Mathlib's, and its lemmas are not proved again.
-- One receipt for several theorems, and `margin show`, which writes a receipt as usual in Lean.
+- One receipt for several theorems, in one file `.margin`; `margin show`, which writes it as usual in Lean, and usual
+  notation on the website.
 - Signed lists, and how to do without them (`margin-lists`).
 - One command for a Lake project (`margin prove`, `prove.sh`), and a verifier in the browser.
 
@@ -30,8 +31,7 @@ State: 2026-12-24. The plan that led here is in [`legacy/roadmap.md`](legacy/roa
 - **More pairs of Lean and Mathlib**, each built also from source: the entries now are of Mathlib's compiled files.
   An entry takes about 70 minutes and 14 GB of memory from these files, and hours more from source. A build runs code
   of the packages, so it wants a sandbox.
-- **Easier to read**: the names of bound variables (which the owner says, and nothing checks), usual notation on the
-  website, and one file for a receipt.
+- **Easier to read**: the names of bound variables (which the owner says, and nothing checks).
 - **A second kernel**, con-ron, which has a proof ([`kernels.md`](kernels.md)).
 - **An external audit.** Margin should not carry claims that matter before it.
 - Modules that use other owners' modules, from the command line.

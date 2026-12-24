@@ -3,8 +3,6 @@ import { resultView } from "../result";
 import { verify } from "../verifier";
 
 export function renderVerify(root: HTMLElement) {
-  const files: { receipt?: Uint8Array; published?: Uint8Array } = {};
-  const chosen = h("p", { class: "note" });
   const out = h("div", { "aria-live": "polite" });
   const c = (s: string) => h("code", {}, s);
 
@@ -16,47 +14,30 @@ export function renderVerify(root: HTMLElement) {
       body: [h("a", { href: "#/examples" }, "Try an example receipt"), "."],
     },
   }).append(
-    dropZone("Drop the two files here: receipt.bin and published.bin. Or click to choose them.", { multiple: true }, async (given) => {
-      out.replaceChildren();
-      for (const f of given) {
-        if (f.name.endsWith(".receipt")) {
-          out.replaceChildren(h("p", { class: "status bad" },
-            "This is a receipt of version 0.0.9 or earlier. Those versions have a known flaw: do not rely on it."));
-          return;
-        }
-        const kind = f.name.includes("published") ? "published" : "receipt";
-        files[kind] = new Uint8Array(await f.arrayBuffer());
-      }
-      const { receipt, published } = files;
-      if (!receipt || !published) {
-        chosen.textContent = receipt ? "Add published.bin as well." : "Add receipt.bin as well.";
-        return;
-      }
-      chosen.textContent = "Checking…";
+    dropZone("Drop a receipt here, a file .margin. Or click to choose it.", { accept: ".margin" }, async ([file]) => {
+      if (!file) return;
+      out.replaceChildren(h("p", { class: "note" }, "Checking…"));
       try {
-        out.replaceChildren(resultView(await verify(receipt, published)));
+        out.replaceChildren(resultView(await verify(new Uint8Array(await file.arrayBuffer()))));
       } catch (e) {
         out.replaceChildren(h("p", { class: "status bad" }, String(e instanceof Error ? e.message : e)));
       }
-      chosen.textContent = "";
-      delete files.receipt;
-      delete files.published;
     }),
-    chosen,
     out,
 
     h("h2", {}, "What “accepted” means"),
     h("p", {},
-      "The kernel named in the result accepted a proof of each statement shown, over the Lean library shown, with only " +
-      "the axioms shown. The owner of the key shown approved it."),
+      "The kernel that the result names accepted a proof of each statement shown, over the library that it names, with only " +
+      "the axioms shown. The holder of the owner’s key approved it."),
 
     h("h2", {}, "Reading the statements"),
     h("p", {},
-      "Statements are shown as the kernel sees them. Bound variables are ", c("x0"), ", ", c("x1"), ", … and notation is " +
-      "unfolded, so ", c("LE.le … a b"), " means ", c("a ≤ b"), "."),
+      "Statements are in Lean’s usual notation, with ", c("x0"), ", ", c("x1"), ", … for the bound variables. What a symbol " +
+      "means can depend on the owner’s definitions, so a line below each statement says what it stands for: ",
+      c("+ is HAdd.hAdd with instHAdd ℕ instAddNat"), ". “Show everything in full” writes each term as the kernel sees it."),
     h("p", {},
       "A name with † is the owner’s own, and its definition is shown too. Compare the numbers after †, as two names can " +
-      "look alike. All other names are Lean’s."),
+      "look alike. All other names are of the library that the result names."),
 
     h("h2", {}, "On your own computer"),
     h("p", {},

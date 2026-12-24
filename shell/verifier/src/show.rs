@@ -28,6 +28,8 @@ use serde::Serialize;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 
+mod notation;
+
 /// A term of at most `FULL` nodes, written as a tree, is written in full.
 const FULL: u64 = 1000;
 /// A repeated part with fewer nodes is written each time.
@@ -89,6 +91,8 @@ struct Printer<'a> {
     numbers: BTreeMap<Vec<u8>, usize>,
     /// How many parts have a name so far.
     parts: Cell<usize>,
+    /// The same, in usual notation.
+    usual_parts: Cell<usize>,
 }
 
 /// Terms of the published declarations, by their address, as text in another form than this file's.
@@ -184,13 +188,11 @@ struct Term<'a> {
     out: String,
 }
 
-impl Term<'_> {
-    /// Bound variable `i`, below `bound` bound variables.
-    fn var(&self, i: u64, bound: u64) -> String {
-        match i.checked_sub(bound) {
-            None => format!("x{}", bound - 1 - i),
-            Some(i) => self.params.iter().position(|p| *p == i).map_or("<unbound>".into(), |k| format!("y{k}")),
-        }
+/// Bound variable `i`, below `bound` bound variables, in a part with these `params`.
+fn var(params: &[u64], i: u64, bound: u64) -> String {
+    match i.checked_sub(bound) {
+        None => format!("x{}", bound - 1 - i),
+        Some(i) => params.iter().position(|p| *p == i).map_or("<unbound>".into(), |k| format!("y{k}")),
     }
 }
 
@@ -251,7 +253,7 @@ impl Printer<'_> {
     fn child(&self, t: &mut Term, c: u32, bound: u64) {
         match t.parts.get(c as usize) {
             Some(Some(p)) => {
-                let args = listed(p.free.iter().map(|i| t.var(*i, bound)).collect());
+                let args = listed(p.free.iter().map(|i| var(t.params, *i, bound)).collect());
                 t.out += &format!("s{}{args}", p.number);
             }
             _ => self.node(t, c as usize, bound),
@@ -276,7 +278,7 @@ impl Printer<'_> {
         };
         match nodes.get(at) {
             None => t.out += "<no term>",
-            Some(Node::BVar(i)) => t.out += &t.var(*i, bound),
+            Some(Node::BVar(i)) => t.out += &var(t.params, *i, bound),
             Some(Node::Sort(Level::Zero)) => t.out += "Prop",
             Some(Node::Sort(l)) => t.out += &format!("Sort {}", level(l)),
             Some(Node::Const(n, us)) => {
@@ -313,23 +315,24 @@ impl Printer<'_> {
         }
     }
 
-    fn decl(&self, d: &Decl) -> String {
+    /// `d`, with its terms as `expr` writes them.
+    fn decl(&self, d: &Decl, expr: impl Fn(&Expr) -> String) -> String {
         let head = |kind: &str, c: &margin_core::ce::ConstVal| {
             let us = c.lparams.iter().map(name).collect::<Vec<_>>().join(", ");
             let us = if us.is_empty() { us } else { format!(".{{{us}}}") };
-            format!("{kind} {}{us} :\n    {}", self.global(&c.name), self.expr(&c.ty))
+            format!("{kind} {}{us} :\n    {}", self.global(&c.name), expr(&c.ty))
         };
         match d {
             Decl::Stmt(StmtKind::Thm, c) => head("theorem", c),
-            Decl::Defn(c, v, ..) => format!("{} :=\n    {}", head("def", c), self.expr(v)),
-            Decl::Opaque(c, v, ..) => format!("{} :=\n    {}", head("opaque", c), self.expr(v)),
+            Decl::Defn(c, v, ..) => format!("{} :=\n    {}", head("def", c), expr(v)),
+            Decl::Opaque(c, v, ..) => format!("{} :=\n    {}", head("opaque", c), expr(v)),
             Decl::Induct(us, params, types, _) => {
                 let us = us.iter().map(name).collect::<Vec<_>>().join(", ");
                 let mut out = format!("inductive (universes: {us}; parameters: {params})");
                 for t in types {
-                    out += &format!("\n  {} :\n    {}", self.global(&t.name), self.expr(&t.ty));
+                    out += &format!("\n  {} :\n    {}", self.global(&t.name), expr(&t.ty));
                     for Ctor { name, ty } in &t.ctors {
-                        out += &format!("\n  | {} :\n    {}", self.global(name), self.expr(ty));
+                        out += &format!("\n  | {} :\n    {}", self.global(name), expr(ty));
                     }
                 }
                 out
@@ -350,13 +353,26 @@ impl Printer<'_> {
         format!("\n  recursors, which the kernel makes from this: {}", made.join(", "))
     }
 
+    fn usual(&self, d: &Decl) -> Option<String> {
+        let symbols = notation::Symbols::default();
+        let all: Vec<_> = terms(d).into_iter().map(|e| notation::usual(self, e, &symbols, FULL)).collect::<Option<_>>()?;
+        let next = Cell::new(0);
+        let decl = self.decl(d, |_| {
+            next.set(next.get() + 1);
+            all[next.get() - 1].clone()
+        });
+        Some(decl + &symbols.lines())
+    }
+
     fn entry(&self, x: &Leaf) -> Entry {
         let axioms = x.axioms.iter().map(name).collect::<Vec<_>>().join(", ");
         let axioms = if axioms.is_empty() { "none" } else { &axioms };
+        let with = |decl: String| format!("{decl}{}\n  axioms: {axioms}", self.recursors(x));
         Entry {
             name: x.names.first().map_or(String::new(), |n| self.global(n)),
             numbers: x.names.iter().filter_map(|n| self.number(n)).collect(),
-            text: format!("{}{}\n  axioms: {axioms}", self.decl(&x.decl), self.recursors(x)),
+            text: with(self.decl(&x.decl, |e| self.expr(e))),
+            usual: self.usual(&x.decl).map(with),
         }
     }
 }
@@ -369,6 +385,8 @@ pub struct Entry {
     /// The numbers of all names that it defines.
     pub numbers: Vec<usize>,
     pub text: String,
+    /// The same in usual notation (`show/notation.rs`), if its terms are not too large for it.
+    pub usual: Option<String>,
 }
 
 /// What a reader sees of the published declarations: each is in one of the lists.
@@ -473,7 +491,7 @@ pub fn shown(leaves: &[Leaf]) -> Shown {
 pub fn shown_with(leaves: &[Leaf], texts: &Texts) -> Shown {
     let Order { lists, rests_on } = order(leaves);
     let numbers = numbered(lists.iter().flatten().map(|i| &leaves[*i]));
-    let p = Printer { texts, numbers, parts: Cell::new(0) };
+    let p = Printer { texts, numbers, parts: Cell::new(0), usual_parts: Cell::new(0) };
     let names = |i: &usize| leaves[*i].names.first().map_or(String::new(), |n| p.global(n));
     let rests_on = rests_on.iter().map(|l| l.iter().map(names).collect()).collect();
     // In this order: the numbers of the repeated parts go up.
@@ -634,7 +652,7 @@ mod tests {
     }
 
     fn shown_term(nodes: Vec<Node>, full: u64) -> String {
-        Printer { texts: &Texts::new(), numbers: BTreeMap::new(), parts: Cell::new(0) }.term(&nodes, full)
+        Printer { texts: &Texts::new(), numbers: BTreeMap::new(), parts: Cell::new(0), usual_parts: Cell::new(0) }.term(&nodes, full)
     }
 
     fn c(s: &str) -> Node {

@@ -15,6 +15,7 @@ use risc0_zkvm::{InnerReceipt, Receipt, SuccinctReceiptVerifierParameters};
 use serde::{Deserialize, Serialize};
 
 pub mod check;
+pub mod file;
 pub mod lists;
 pub mod show;
 use lists::{Extra, Lists, Policy, SignedLists};

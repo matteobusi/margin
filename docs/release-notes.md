@@ -14,8 +14,9 @@ curl -fsSL https://lean-margin.dev/prove.sh | bash -s -- MODULE THEOREM
   Mathlib, what a theorem uses from it is proved again, and shown as if it were yours.
 - The Mathlib entries are of the compiled files of Mathlib's servers. Lean's kernel checked all their proofs again; a
   build from source, which would confirm the definitions, is still to do.
+- A receipt is one file, `receipt.margin`. The website shows its statements in Lean's usual notation.
 - One receipt can show several theorems, or all those of a module: `MODULE --all`.
 
-Check a receipt: <https://lean-margin.dev/#/verify>, or `margin verify DIR`. `margin show DIR` writes it as usual in Lean, with your own
+Check a receipt: <https://lean-margin.dev/#/verify>, or `margin verify receipt.margin`. `margin show receipt.margin` writes it as usual in Lean, with your own
 Lean. What you trust:
 [`docs/security.md`](https://github.com/matteobusi/margin/blob/main/docs/security.md).

@@ -6,7 +6,10 @@ export interface Entry {
   name: string;
   /** The numbers after † of all names that it defines. */
   numbers: number[];
+  /** Every term in full. */
   text: string;
+  /** In usual notation; null if a term is too large for it. */
+  usual: string | null;
 }
 
 /** What an accepted receipt shows (`Accepted` in shell/verifier/src/check.rs). */
@@ -41,10 +44,10 @@ function load(): Promise<any> {
   return cached;
 }
 
-export async function verify(receipt: Uint8Array, published: Uint8Array): Promise<VerifyResult> {
+export async function verify(file: Uint8Array): Promise<VerifyResult> {
   const mod = await load();
   try {
-    return { valid: true, shown: JSON.parse(mod.check(receipt, published)) };
+    return { valid: true, shown: JSON.parse(mod.check(file)) };
   } catch (e) {
     return { valid: false, reason: e instanceof Error ? e.message : String(e) };
   }

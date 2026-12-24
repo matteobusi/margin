@@ -22,11 +22,11 @@
 set -euo pipefail
 
 main() {
-TAG="v0.1.0-preview.2"
+TAG="v0.1.0-preview.3"
 BASE="${MARGIN_BASE:-https://github.com/matteobusi/margin/releases/download/$TAG}"
 R0VM_URL="https://github.com/risc0/risc0/releases/download/v3.1.0/cargo-risczero-x86_64-unknown-linux-gnu.tgz"
-SHA_MARGIN="bd526789022da162d8412c6c98082bea4c879b0a35f867881e2aa6d4d52841b2"
-SHA_PROVER="bd3f333be948490e6cbf30c4349ee49514c54f799e3344944cc363f0aa867f93"
+SHA_MARGIN=""
+SHA_PROVER=""
 SHA_GUEST="19b1deaf17d4d2ed0544fdf87ac98a25246f42dd04e1df9ea89b4817a077e885"
 SHA_R0VM_TGZ="415ca205d4408f5d768b9e4d623f2aac6b869329a6cf965f0c57a88a6dbb5871"
 # Lean versions whose `Init` this release accepts (shell/verifier/release/pinned.json).
@@ -155,15 +155,16 @@ if [ "$gpu" = 1 ] && [ "$cpu" = 0 ]; then
   fetch "$BASE/margin-prove-cuda-linux-x86_64" "$SHA_PROVER" "$dir/margin-prove"
   chmod +x "$dir/margin-prove"
   MARGIN_SEGMENT_PO2="${MARGIN_SEGMENT_PO2:-21}" \
-    "$dir/margin-prove" "$dir/margin-guest.bin" "$out/private/input.bin" "$out/publish/receipt.bin" >&2
+    "$dir/margin-prove" "$dir/margin-guest.bin" "$out/private/input.bin" "$out/private/proof.bin" >&2
 else
-  "$dir/margin" prove-input "$dir/margin-guest.bin" "$out/private/input.bin" "$out/publish/receipt.bin" >&2
+  "$dir/margin" prove-input "$dir/margin-guest.bin" "$out/private/input.bin" "$out/private/proof.bin" >&2
 fi
-"$dir/margin" verify "$out/publish" > /dev/null
-rm -f "$out/private/input.bin"
-say "Done. Publish the two files of $out/publish"
-echo "To read it as usual in Lean: $dir/margin show${env_name:+ --project .} $out/publish" >&2
-echo "Anyone can check them at https://lean-margin.dev/#/verify or with \`margin verify\`." >&2
+"$dir/margin" pack "$out/private/proof.bin" "$out/private/published.bin" "$out/receipt.margin"
+"$dir/margin" verify "$out/receipt.margin" > /dev/null
+rm -r "$out/private"
+say "Done. Publish this file: $out/receipt.margin"
+echo "To read it as usual in Lean: $dir/margin show${env_name:+ --project .} $out/receipt.margin" >&2
+echo "Anyone can check it at https://lean-margin.dev/#/verify or with \`margin verify\`." >&2
 echo "Keep $key secret, and make a copy: it is what shows that the receipt is yours." >&2
 }
 

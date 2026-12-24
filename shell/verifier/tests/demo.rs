@@ -1,7 +1,7 @@
 //! The published demo (`../../demo`): accepted; and refused for each thing that is changed.
 use margin_core::ce::Name;
 use margin_verifier::lists::{read_lists, read_policy, Extra, ListFiles, Policy, SignedLists};
-use margin_verifier::{show, sign_lists, verify, Published};
+use margin_verifier::{file::split, show, sign_lists, verify, Published};
 use risc0_zkvm::Receipt;
 
 /// 2027-01-01, before the lists expire; and after.
@@ -50,8 +50,10 @@ fn accepted_and_refused() {
     let l = read_lists(&f, &mut extra).unwrap();
     let config = text("config.json");
     let good = policy(&config);
-    let receipt: Receipt = bincode::deserialize(&file("receipt.bin")).unwrap();
-    let published: Published = postcard::from_bytes(&file("published.bin")).unwrap();
+    let demo = file("receipt.margin");
+    let (receipt, published) = split(&demo).unwrap();
+    let receipt: Receipt = bincode::deserialize(receipt).unwrap();
+    let published: Published = postcard::from_bytes(published).unwrap();
 
     assert_eq!(verify(&good, Some(&l), &extra, NOW, &receipt, &published), Ok(()));
     let shown = show::leaves(&published.leaves);
@@ -94,11 +96,14 @@ fn accepted_and_refused() {
 #[test]
 fn accepted_with_the_entries_of_this_release() {
     use margin_verifier::check::check_release;
-    let (receipt, published) = (file("receipt.bin"), file("published.bin"));
-    assert!(check_release(&receipt, &published).unwrap().words(false).contains("theorem double_comm†1 "));
-    for i in [0, published.len() / 2, published.len() - 1] {
-        let mut p = published.clone();
-        p[i] ^= 1;
-        assert!(check_release(&receipt, &p).is_err(), "byte {i}");
+    let demo = file("receipt.margin");
+    let published = split(&demo).unwrap().1.len();
+    assert!(check_release(&demo).unwrap().words(false).contains("theorem double_comm†1 "));
+    // Of what is published, of RISC Zero's receipt, and of the file's head.
+    let end = demo.len();
+    for i in [end - published, end - published / 2, end - 1, 1000, end - published - 1, 17, 0] {
+        let mut d = demo.clone();
+        d[i] ^= 1;
+        assert!(check_release(&d).is_err(), "byte {i}");
     }
 }

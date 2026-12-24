@@ -7,5 +7,4 @@ web/public/wasm
 work/
 ._*
 !crates/kernel-nanoda/tests/data/*.bin
-!shell/demo/*.bin
-!shell/examples/*/*.bin
+web/public/examples/*.margin

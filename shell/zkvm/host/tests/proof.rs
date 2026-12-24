@@ -11,7 +11,7 @@ use margin_host::{image, prove, prove_tiny};
 use margin_prover::{build, export::read, name, show, Env, Job};
 use margin_run::sha256;
 use margin_verifier::lists::{read_lists, read_policy, Extra, ListFiles};
-use margin_verifier::{show as shown, sign_lists, verify, Published};
+use margin_verifier::{file, show as shown, sign_lists, verify, Published};
 use risc0_zkvm::{Receipt, SuccinctReceiptVerifierParameters};
 use std::path::Path;
 
@@ -179,6 +179,9 @@ fn demo(dir: &Path, make: Make) {
             r
         }
     };
+
+    let proof = bincode::serialize(&receipt).unwrap();
+    write("receipt.margin", &file::join(&proof, &postcard::to_allocvec(&published).unwrap()));
 
     // Verify.
     verify(&policy, Some(&l), &extra, NOW, &receipt, &published).unwrap();

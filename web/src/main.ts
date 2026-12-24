@@ -20,14 +20,12 @@ const routes: Record<string, Route> = {
   "/about": { title: `Trust model — ${BRAND.name}`, render: renderAbout },
 };
 
-// The landing page keeps its masthead pared back to a single in-page link; the other screens
-// get the full navigation.
-const homeNav: [string, string][] = [["#faq", "FAQ"]];
-const appNav: [string, string][] = [
+const navigation: [string, string][] = [
   ["#/examples", "Examples"],
   ["#/prove", "Create"],
   ["#/verify", "Verify"],
   ["#/about", "Trust model"],
+  ["#faq", "FAQ"],
 ];
 
 const root = document.getElementById("app")!;
@@ -57,7 +55,7 @@ function route() {
   document.title = r.title;
   document.body.dataset.route = key === "/" ? "home" : key.slice(1);
 
-  nav.replaceChildren(...(key === "/" ? homeNav : appNav).map(([href, label]) => {
+  nav.replaceChildren(...navigation.map(([href, label]) => {
     const a = h("a", { href }, label);
     if (href === `#${key}`) a.setAttribute("aria-current", "page");
     return a;

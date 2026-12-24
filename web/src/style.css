@@ -37,7 +37,8 @@ strong { font-weight: 600; }
 .page { width: min(1008px, calc(100% - 96px)); margin-inline: auto; }
 .masthead, .footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .masthead { min-height: 80px; flex-wrap: wrap; }
-.notice { box-sizing: border-box; margin-block: 8px 16px; padding: 12px 16px; border: 1px solid var(--red); background: var(--paper-deep); font-size: 16px; }
+.notice { color: var(--muted); font-size: 16px; }
+.notice strong { color: var(--ink); }
 .brand { display: inline-flex; gap: 8px; align-items: center; text-decoration: none; font-size: 30px; line-height: 1; }
 .mark { display: inline-flex; align-items: center; gap: 3px; color: var(--red); }
 .mark::before { content: ""; width: 9px; height: 9px; border: 1px solid currentColor; }
@@ -78,7 +79,10 @@ nav a[aria-current="page"] { color: var(--red); text-decoration-color: var(--red
   content: ""; position: absolute; inset: 0 auto auto 0; width: 56px; border-top: 1px solid var(--red);
 }
 .workflow p { margin-top: 12px; max-width: 57ch; }
-.faq { margin-top: 36px; }
+.workflow + .workflow, .faq { margin-top: 36px; }
+.workflow ul { margin: 12px 0 0; padding-left: 1.2em; max-width: 57ch; }
+.workflow li { margin: 6px 0; }
+.workflow li::marker { color: var(--red); }
 .faq h2 { margin-bottom: 12px; }
 .faq details { border-top: 1px solid var(--rule); }
 .faq details:last-child { border-bottom: 1px solid var(--rule); }

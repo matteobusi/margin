@@ -7,7 +7,7 @@ use margin_core::ce::{allowed_axioms, builtin_names, name_eq, Name};
 use margin_prover::export::{lean_export, read, Exported};
 use margin_prover::env::Indexer;
 use margin_prover::{build, show, Env, Index, Job};
-use margin_verifier::{show as shown, Published};
+use margin_verifier::{file, show as shown, Published};
 use std::io::{BufReader, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
@@ -18,20 +18,22 @@ const USAGE: &str = "usage:
   margin prove MODULE[,MODULE...] NAME... --guest GUEST --key FILE --out NEW-DIR
                [--project DIR] [--env INDEX] [--note TEXT] [--prepare]
   margin prove MODULE[,MODULE...] --all   (with the same options)
-  margin prove-input GUEST INPUT RECEIPT
+  margin prove-input GUEST INPUT PROOF
+  margin pack PROOF PUBLISHED FILE.margin
   margin image GUEST
-  margin verify DIR [--full]
-  margin show DIR [--full] [--project DIR]
+  margin verify FILE.margin [--full]
+  margin show FILE.margin [--full] [--project DIR]
 
-`key` makes an owner's key. `verify` checks the receipt in DIR (`receipt.bin`, `published.bin`) with
+`key` makes an owner's key. `verify` checks a receipt with
 the programs and environments that this release names. `show` does the same, and has your Lean write
 the statements as usual in Lean; if the environment has packages, --project is a Lake project that has
 them. `image` gives
 the image ID of a guest. `prove` builds each MODULE of the Lake project DIR (default: here), and
 proves that the theorems NAME hold, in one receipt; with --all, all theorems of these modules but the
 private ones. They hold over an environment: --env is the index that `margin-lists` makes of it
-(default: that of Lean's Init, made here). --prepare stops before the
-proof, to make it on another machine, or here with `prove-input`.";
+(default: that of Lean's Init, made here). The receipt is
+NEW-DIR/receipt.margin: publish only this file. --prepare stops before the proof, to make it on another
+machine, or here with `prove-input`; then `pack` makes the receipt.";
 
 type Error = String;
 
@@ -89,10 +91,10 @@ struct Options<'a> {
     prepare: bool,
 }
 
-/// `private/` holds the proofs; only `publish/` is for others.
+/// `private/` holds the proofs; only the receipt is for others.
 struct Files {
     private: PathBuf,
-    publish: PathBuf,
+    receipt: PathBuf,
 }
 
 /// The theorems to show: each name as Lean reads it, and as `show` writes it.
@@ -164,10 +166,8 @@ fn prove(x: &Options) -> Result<(), Error> {
     let guest = at(x.guest, std::fs::read(x.guest))?;
     let image = risc0_binfmt::compute_image_id(&guest).map_err(|e| format!("{}: {e}", x.guest.display()))?;
     at(x.out, std::fs::DirBuilder::new().mode(0o700).create(x.out))?;
-    let files = Files { private: x.out.join("private"), publish: x.out.join("publish") };
-    for d in [&files.private, &files.publish] {
-        at(d, std::fs::create_dir(d))?;
-    }
+    let files = Files { private: x.out.join("private"), receipt: x.out.join("receipt.margin") };
+    at(&files.private, std::fs::create_dir(&files.private))?;
     let (own, env, exports) = declarations(x, &files)?;
     let module = x.modules.join(", ");
     let mine: Vec<String> = own.iter().map(|x| show(&x.names[0])).collect();
@@ -207,40 +207,41 @@ fn prove(x: &Options) -> Result<(), Error> {
         return Err("the guest gave another journal".into());
     }
     println!("The guest accepts: {} million cycles", cycles.div_ceil(1_000_000));
-    let file = files.publish.join("published.bin");
-    at(&file, std::fs::write(&file, postcard::to_allocvec(&published).map_err(|e| e.to_string())?))?;
-    let receipt = files.publish.join("receipt.bin");
+    let published = postcard::to_allocvec(&published).map_err(|e| e.to_string())?;
     if x.prepare {
-        let file = files.private.join("input.bin");
-        write_secret(&file, &input)?;
+        let [input_file, proof, public] = ["input.bin", "proof.bin", "published.bin"].map(|f| files.private.join(f));
+        write_secret(&input_file, &input)?;
+        at(&public, std::fs::write(&public, published))?;
         println!(
-            "Now, on a machine that may see the proofs:\n  margin-prove {} {} {}",
+            "Now, on a machine that may see the proofs:\n  margin-prove {} {} {}\nand then:\n  margin pack {2} {} {}",
             x.guest.display(),
-            file.display(),
-            receipt.display()
+            input_file.display(),
+            proof.display(),
+            public.display(),
+            files.receipt.display()
         );
         return Ok(());
     }
     println!("Proving");
-    prove_input(&guest, &input, &receipt)?;
-    println!("Done. Publish the two files of {}", files.publish.display());
+    let proof = prove_input(&guest, &input)?;
+    at(&files.receipt, std::fs::write(&files.receipt, file::join(&proof, &published)))?;
+    println!("Done. Publish {}", files.receipt.display());
     Ok(())
 }
 
-fn prove_input(guest: &[u8], input: &[u8], out: &Path) -> Result<(), Error> {
+/// RISC Zero's receipt of a run.
+fn prove_input(guest: &[u8], input: &[u8]) -> Result<Vec<u8>, Error> {
     let image = risc0_binfmt::compute_image_id(guest).map_err(|e| e.to_string())?;
     let r = margin_prove::prove(guest, input, &[])?;
     r.verify(image).map_err(|e| format!("the receipt does not verify: {e}"))?;
-    at(out, std::fs::write(out, bincode::serialize(&r).map_err(|e| e.to_string())?))
+    bincode::serialize(&r).map_err(|e| e.to_string())
 }
 
-/// The receipt in `dir`, checked, as the reader's Lean writes it.
-fn show_lean(dir: &Path, project: Option<&Path>, full: bool) -> Result<String, Error> {
-    let file = |n: &str| at(&dir.join(n), std::fs::read(dir.join(n)));
-    let published = file("published.bin")?;
-    let accepted = margin_verifier::check::check_release(&file("receipt.bin")?, &published);
-    let accepted = accepted.map_err(|e| format!("REFUSED: {e}"))?;
-    let Published { journal, leaves } = postcard::from_bytes(&published).map_err(|e| e.to_string())?;
+/// The receipt, checked, as the reader's Lean writes it.
+fn show_lean(receipt: &Path, project: Option<&Path>, full: bool) -> Result<String, Error> {
+    let receipt = at(receipt, std::fs::read(receipt))?;
+    let accepted = margin_verifier::check::check_release(&receipt).map_err(|e| format!("REFUSED: {e}"))?;
+    let Published { journal, leaves } = postcard::from_bytes(file::split(&receipt)?.1).map_err(|e| e.to_string())?;
     let env = lean::environment(&hex(&journal.env))?;
     let tmp = std::env::temp_dir().join(format!("margin-show-{}", hex(&random()?[..8])));
     at(&tmp, std::fs::DirBuilder::new().mode(0o700).create(&tmp))?;
@@ -270,6 +271,7 @@ fn go() -> Result<(), Error> {
     }
     let option = |n: &str| options.iter().find(|o| o.0 == n).map(|o| o.1);
     let need = |n: &str| option(n).ok_or_else(|| format!("{n} is missing\n{USAGE}"));
+    let read = |f: &str| at(Path::new(f), std::fs::read(f));
     match (command.as_str(), &words[..]) {
         ("key", [file]) if options.is_empty() && !prepare => {
             write_secret(Path::new(file), (hex(&random()?) + "\n").as_bytes())?;
@@ -282,20 +284,18 @@ fn go() -> Result<(), Error> {
             Ok(())
         }
         ("prove-input", [guest, input, out]) if options.is_empty() && !prepare => {
-            let read = |f: &str| at(Path::new(f), std::fs::read(f));
-            prove_input(&read(guest)?, &read(input)?, Path::new(out))
+            at(Path::new(out), std::fs::write(out, prove_input(&read(guest)?, &read(input)?)?))
         }
-        ("verify", [dir]) if options.is_empty() && !prepare => {
-            let file = |n: &str| {
-                let path = Path::new(dir).join(n);
-                at(&path, std::fs::read(&path))
-            };
-            let shown = margin_verifier::check::check_release(&file("receipt.bin")?, &file("published.bin")?);
+        ("pack", [proof, published, out]) if options.is_empty() && !prepare => {
+            at(Path::new(out), std::fs::write(out, file::join(&read(proof)?, &read(published)?)))
+        }
+        ("verify", [receipt]) if options.is_empty() && !prepare => {
+            let shown = margin_verifier::check::check_release(&read(receipt)?);
             println!("ACCEPTED\n\n{}", shown.map_err(|e| format!("REFUSED: {e}"))?.words(full));
             Ok(())
         }
-        ("show", [dir]) if options.iter().all(|o| o.0 == "--project") && !prepare => {
-            let out = show_lean(Path::new(dir), option("--project").map(Path::new), full)?;
+        ("show", [receipt]) if options.iter().all(|o| o.0 == "--project") && !prepare => {
+            let out = show_lean(Path::new(receipt), option("--project").map(Path::new), full)?;
             println!("{out}");
             Ok(())
         }

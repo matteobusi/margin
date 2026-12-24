@@ -1,7 +1,7 @@
 //! From the bytes of a receipt to what a reader sees: for `margin-verify`, `margin verify` and the
 //! website.
 use crate::lists::{read_policy, Extra, Policy, SignedLists};
-use crate::{show, verify, Published};
+use crate::{file, show, verify, Published};
 use margin_run::Jr;
 
 /// What this release accepts without signed lists: its guest, over the environments that
@@ -52,15 +52,15 @@ impl Accepted {
     }
 }
 
-/// Whether to accept the receipt; if so, what it shows.
+/// Whether to accept the receipt, a file of `file::join`; if so, what it shows.
 pub fn check(
     policy: &Policy,
     lists: Option<&SignedLists>,
     extra: &Extra,
     now: u64,
-    receipt: &[u8],
-    published: &[u8],
+    file: &[u8],
 ) -> Result<Accepted, String> {
+    let (receipt, published) = file::split(file)?;
     let receipt = bincode::deserialize(receipt).map_err(|e| format!("the receipt: {e}"))?;
     let published: Published = postcard::from_bytes(published).map_err(|e| format!("the leaves: {e}"))?;
     verify(policy, lists, extra, now, &receipt, &published)?;
@@ -68,8 +68,8 @@ pub fn check(
 }
 
 /// `check`, with the entries of this release. They do not expire, so the time is not read.
-pub fn check_release(receipt: &[u8], published: &[u8]) -> Result<Accepted, String> {
+pub fn check_release(file: &[u8]) -> Result<Accepted, String> {
     let mut extra = Extra::default();
     let policy = read_policy(CONFIG, Some(PINNED), &mut extra)?;
-    check(&policy, None, &extra, 0, receipt, published)
+    check(&policy, None, &extra, 0, file)
 }

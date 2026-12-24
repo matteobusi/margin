@@ -33,7 +33,7 @@ The guest runs on a stack from the heap, with a guard zone below it. `zkvm/check
 checks that the two largest stack frames of the built guest are together smaller than the zone: run
 it on each guest that is released.
 
-Also trusted: `verifier/src/show.rs` (what a reader sees), the Rust compiler, RISC Zero.
+Also trusted: `verifier/src/show.rs` and, on the website, `verifier/src/show/notation.rs` (what a reader sees), the Rust compiler, RISC Zero.
 
 **Terms are tables** (`core/src/table.rs`), from Lean's export to nanoda and to the reader; no
 code writes one as a tree. A term has one valid table, and `decl_ok` (proved) accepts no other. The
@@ -66,7 +66,7 @@ margin prove MODULE,MODULE --all --guest …      # one receipt for all theorems
 ```
 
 It builds the module, shows what a reader will see and which names stay hidden, runs the guest without
-a proof, and then proves. **Publish only `NEW-DIR/publish`; `NEW-DIR/private` can hold the hidden
+a proof, and then proves. **Publish only `NEW-DIR/receipt.margin`; `NEW-DIR/private` can hold the hidden
 proofs.** The module's name, the note (`--note`) and your key's hash are public.
 
 A reader sees the theorem and each definition that its statement needs. The project's lemmas that
@@ -80,16 +80,24 @@ somebody wrote in these modules, except `private` ones. **The receipt proves eac
 shows. It does not say that they are all theorems of the module.**
 
 Without a GPU, a proof takes hours. `--prepare` stops before it, and says how to make it on another
-machine. **That machine sees the hidden proofs.**
+machine, and how to `pack` the result into a receipt. **That machine sees the hidden proofs.**
 
-`margin verify NEW-DIR/publish` checks the receipt with the entries of this release
+`margin verify NEW-DIR/receipt.margin` checks the receipt with the entries of this release
 (`verifier/release/`), compiled into the program. It shows the theorems first, then the definitions that
 give them their meaning. It only names the published declarations that cannot change that meaning
 (theorems used in definitions, ways to decide a statement, and what only these use): `--full` shows
-them too. So does the website, with the same code
+them too. The website runs the same code
 (`verifier-wasm/`): there a reader also trusts the website.
 
-`margin show NEW-DIR/publish` does the same check, and then has **your own Lean** write the statements
+The website first shows the terms **in usual notation** (`verifier/src/show/notation.rs`), and in full on request.
+It has no Lean to read a text back, so this form hides nothing that can change the meaning: a line below each
+declaration says what each symbol stands for, with its instance (`+ is HAdd.hAdd with instHAdd ℕ instAddNat`). It
+leaves out only types and universe levels that the rest determines, and how an `if` decides its condition. A
+test prints random terms and those of the published receipts, and a separate parser must find the same terms again.
+
+**A receipt is one file** (`verifier/src/file.rs`): RISC Zero's receipt, and what the owner publishes.
+
+`margin show NEW-DIR/receipt.margin` does the same check, and then has **your own Lean** write the statements
 as usual in Lean: `x0 + x1 = x1 + x0`. It needs `elan`, and gets the Lean version of the receipt's
 environment. If the environment has packages, give a Lake project that has them (`--project DIR`).
 
@@ -150,7 +158,7 @@ receipt, with Docker, `rzup install` and Lean:
 
 ```sh
 margin-lists pin NEW-DIR --lean LEAN --module Init
-margin-verify NEW-DIR/config.json RECEIPT PUBLISHED --pinned NEW-DIR/pinned.json
+margin-verify NEW-DIR/config.json FILE.margin --pinned NEW-DIR/pinned.json
 ```
 
 `NEW-DIR` must be outside the checkout. `pin` builds the guest, exports the module with all that it imports, and makes the same checks as
