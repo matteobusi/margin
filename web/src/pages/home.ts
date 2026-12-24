@@ -22,6 +22,10 @@ export function renderHome(root: HTMLElement) {
           h("a", { href: "#/verify" }, "Verify a receipt"),
         ),
       ),
+      h("aside", { class: "margin-note", "aria-label": "Project status" },
+        h("strong", {}, "Research preview"),
+        h("p", {}, "Not audited yet, and its formats will change."),
+      ),
     ),
 
     h("section", { class: "lower", "aria-label": "About Margin" },

@@ -21,6 +21,7 @@ export function renderProve(root: HTMLElement) {
   docPage(root, {
     title: "Create a receipt",
     lede: "One command, in the directory of your Lean project. It runs on your computer, and your project does not leave it.",
+    note: { label: "Research preview", body: ["Not audited yet, and its formats will change."] },
   }).append(
     h("div", { class: "builder" },
       h("label", { for: "module" }, "Module"), module,

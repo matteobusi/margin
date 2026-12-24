@@ -37,8 +37,6 @@ strong { font-weight: 600; }
 .page { width: min(1008px, calc(100% - 96px)); margin-inline: auto; }
 .masthead, .footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .masthead { min-height: 80px; flex-wrap: wrap; }
-.notice { color: var(--muted); font-size: 16px; }
-.notice strong { color: var(--ink); }
 .brand { display: inline-flex; gap: 8px; align-items: center; text-decoration: none; font-size: 30px; line-height: 1; }
 .mark { display: inline-flex; align-items: center; gap: 3px; color: var(--red); }
 .mark::before { content: ""; width: 9px; height: 9px; border: 1px solid currentColor; }
