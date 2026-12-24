@@ -8,7 +8,6 @@ export function renderAbout(root: HTMLElement) {
   docPage(root, {
     title: "Trust model",
     lede: "What a receipt guarantees, what it hides, and what you have to trust.",
-    note: { label: "Research preview", body: ["No external expert has audited Margin yet."] },
   }).append(
     h("h2", {}, "How a receipt is made"),
     h("p", {},

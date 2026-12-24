@@ -1,4 +1,4 @@
-import { h, withCode } from "../dom";
+import { h, marginNote, withCode } from "../dom";
 
 /** Paragraphs with `code`; an element is taken as it is. */
 function faq(question: string, ...answer: (string | HTMLElement)[]) {
@@ -22,10 +22,7 @@ export function renderHome(root: HTMLElement) {
           h("a", { href: "#/verify" }, "Verify a receipt"),
         ),
       ),
-      h("aside", { class: "margin-note", "aria-label": "Project status" },
-        h("strong", {}, "Research preview"),
-        h("p", {}, "Not audited yet, and its formats will change."),
-      ),
+      marginNote(),
     ),
 
     h("section", { class: "lower", "aria-label": "About Margin" },

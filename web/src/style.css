@@ -64,6 +64,7 @@ nav a[aria-current="page"] { color: var(--red); text-decoration-color: var(--red
   font-size: 16px;
   line-height: 1.45;
 }
+.margin-note p + strong { margin-top: 16px; }
 .margin-note strong { display: block; margin-bottom: 4px; color: var(--ink); font-size: 16px; font-weight: 600; }
 .intro h1 { max-width: 18ch; text-wrap: balance; font-size: clamp(44px, 5.4vw, 76px); line-height: 1.02; letter-spacing: -.04em; }
 .lede { max-width: 43ch; margin-top: 20px; font-size: clamp(19px, 2vw, 23px); line-height: 1.45; }

@@ -42,9 +42,17 @@ export function dropZone(
   return zone;
 }
 
+/** The project's status, in the margin of every page; below it, a note of the page's own. */
+export function marginNote(own?: { label: string; body: (Node | string)[] }): HTMLElement {
+  const note = (label: string, ...body: (Node | string)[]) => [h("strong", {}, label), h("p", {}, ...body)];
+  return h("aside", { class: "margin-note", "aria-label": "Project status" },
+    ...note("Research preview", "Not audited yet, and its formats will change."),
+    ...(own ? note(own.label, ...own.body) : []));
+}
+
 /**
- * The frame shared by the screens other than the landing page: a heading and lede with an optional
- * note in the margin, then a single reading column. Returns the column to fill.
+ * The frame shared by the screens other than the landing page: a heading and lede with the status, and an
+ * optional note, in the margin, then a single reading column. Returns the column to fill.
  */
 export function docPage(
   root: HTMLElement,
@@ -52,11 +60,8 @@ export function docPage(
 ): HTMLElement {
   const lede = typeof opts.lede === "string" ? [opts.lede] : opts.lede;
   const head = h("section", { class: "doc-head", "aria-labelledby": "page-title" },
-    h("div", {}, h("h1", { id: "page-title" }, opts.title), h("p", { class: "lede" }, ...lede)));
-  if (opts.note) {
-    head.append(h("aside", { class: "margin-note", "aria-label": opts.note.label },
-      h("strong", {}, opts.note.label), h("p", {}, ...opts.note.body)));
-  }
+    h("div", {}, h("h1", { id: "page-title" }, opts.title), h("p", { class: "lede" }, ...lede)),
+    marginNote(opts.note));
   const body = h("div", { class: "doc" });
   root.append(head, body);
   return body;
