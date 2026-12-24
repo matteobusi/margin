@@ -111,6 +111,75 @@
     },
     {
       "checked_by": [
+        "lean4@eb6cafb7290e8bd5f2937522d8d804f58f02bafc"
+      ],
+      "env_root": "2dc698bdd2bf0c150683def41a70c14bef05ed717274dd7a2ac6611bed566951",
+      "envbuild": {
+        "commit": "b51903995208435b6a292a76fe07a20b58406957"
+      },
+      "exporter": {
+        "commit": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+        "name": "lean4export",
+        "version": "3.1.0"
+      },
+      "format_version": "ce1",
+      "lake_manifest": "6fcb8417bf0d6056cebf3c9f9bacd4569f21f3b9c571c60649150b9118b55147",
+      "lean": {
+        "githash": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+        "version": "4.35.0"
+      },
+      "packages": [
+        {
+          "name": "mathlib",
+          "rev": "56a005855ea17e0b0958f73ec801ae140b0a1679",
+          "url": "https://github.com/leanprover-community/mathlib4"
+        },
+        {
+          "name": "plausible",
+          "rev": "dfa4f38190d07c37e315953e08b90fe2d95b3c24",
+          "url": "https://github.com/leanprover-community/plausible"
+        },
+        {
+          "name": "LeanSearchClient",
+          "rev": "d6b4c7be5be75ec4917c873ac50c756dc1436372",
+          "url": "https://github.com/leanprover-community/LeanSearchClient"
+        },
+        {
+          "name": "importGraph",
+          "rev": "a41f0e9a4dea23188ea9cc1c41ac9f8bbafe0b93",
+          "url": "https://github.com/leanprover-community/import-graph"
+        },
+        {
+          "name": "proofwidgets",
+          "rev": "df72b022e558978a1c50264cfc4d7fec86fa8e04",
+          "url": "https://github.com/leanprover-community/ProofWidgets4"
+        },
+        {
+          "name": "aesop",
+          "rev": "4a174c490d8707121c4a9290800489f105d85e07",
+          "url": "https://github.com/leanprover-community/aesop"
+        },
+        {
+          "name": "Qq",
+          "rev": "dce0ad79c486cb1fb504af04f953c3466b0c6db8",
+          "url": "https://github.com/leanprover-community/quote4"
+        },
+        {
+          "name": "batteries",
+          "rev": "66e469188fe07963e5cf666c7d4433f45b8131c5",
+          "url": "https://github.com/leanprover-community/batteries"
+        },
+        {
+          "name": "Cli",
+          "rev": "c24fe6078c630e89b489bffe59b3e20ac30d12c8",
+          "url": "https://github.com/leanprover/lean4-cli"
+        }
+      ],
+      "rebuild": "margin-lists pin NEW-DIR --lean LEAN --module Mathlib --package https://github.com/leanprover-community/mathlib4@56a005855ea17e0b0958f73ec801ae140b0a1679 --cache yes",
+      "status": "accepted"
+    },
+    {
+      "checked_by": [
         "lean4@611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
       ],
       "env_root": "702eabcd98c45bbc4cf99d93db29187540541dec1265ad33afb6cfb3caf621f3",
@@ -177,6 +246,75 @@
       ],
       "rebuild": "margin-lists pin NEW-DIR --lean LEAN --module Mathlib --package https://github.com/leanprover-community/mathlib4@fc4f59e577feb1a4956671bc04ac18aaaf8cd842 --cache yes",
       "status": "accepted"
+    },
+    {
+      "checked_by": [
+        "lean4@6be762c4573d467cf3159beda61a8e74cc269a36"
+      ],
+      "env_root": "df7e65d72c2dc2ea7056e33d18b9506ec578d22b53f61427bff8ce2f5514b6a9",
+      "envbuild": {
+        "commit": "b51903995208435b6a292a76fe07a20b58406957"
+      },
+      "exporter": {
+        "commit": "6be762c4573d467cf3159beda61a8e74cc269a36",
+        "name": "lean4export",
+        "version": "3.1.0"
+      },
+      "format_version": "ce1",
+      "lake_manifest": "9b9a15f25da3271e750132480ff2d3e7edcee3570b13cb7ef60e907bb5e55527",
+      "lean": {
+        "githash": "6be762c4573d467cf3159beda61a8e74cc269a36",
+        "version": "4.37.1"
+      },
+      "packages": [
+        {
+          "name": "mathlib",
+          "rev": "58f6e1abecd1dd1ec62c854c5c1d0aa266502bcf",
+          "url": "https://github.com/leanprover-community/mathlib4"
+        },
+        {
+          "name": "plausible",
+          "rev": "a8bf4891aaf66ddc65658bd750547a9bf92d24e9",
+          "url": "https://github.com/leanprover-community/plausible"
+        },
+        {
+          "name": "LeanSearchClient",
+          "rev": "bb1df0f7eae8bd95584b37b5f6bd33c6440d2e3c",
+          "url": "https://github.com/leanprover-community/LeanSearchClient"
+        },
+        {
+          "name": "importGraph",
+          "rev": "f0ec96a5dd1e6b3bc30b24b8d4a8654f44400fb4",
+          "url": "https://github.com/leanprover-community/import-graph"
+        },
+        {
+          "name": "proofwidgets",
+          "rev": "b73b2425e20b658d63cd5ae2ed30be6348834470",
+          "url": "https://github.com/leanprover-community/ProofWidgets4"
+        },
+        {
+          "name": "aesop",
+          "rev": "ca855b22e68cfea2e5c1c10cc7df40ed293e1cc2",
+          "url": "https://github.com/leanprover-community/aesop"
+        },
+        {
+          "name": "Qq",
+          "rev": "18f91fdfbd847b5caa9f53cab0431d61a070bb7e",
+          "url": "https://github.com/leanprover-community/quote4"
+        },
+        {
+          "name": "batteries",
+          "rev": "18769424d1fbdc9c879be31a1c59d2f3aa5622b1",
+          "url": "https://github.com/leanprover-community/batteries"
+        },
+        {
+          "name": "Cli",
+          "rev": "34f029c3662d55f9d83b8231c636030769aaa555",
+          "url": "https://github.com/leanprover/lean4-cli"
+        }
+      ],
+      "rebuild": "margin-lists pin NEW-DIR --lean LEAN --module Mathlib --package https://github.com/leanprover-community/mathlib4@58f6e1abecd1dd1ec62c854c5c1d0aa266502bcf --cache yes",
+      "status": "accepted"
     }
   ],
   "format": 2,
@@ -195,7 +333,15 @@
     ],
     [
       "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
+      "2dc698bdd2bf0c150683def41a70c14bef05ed717274dd7a2ac6611bed566951"
+    ],
+    [
+      "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
       "702eabcd98c45bbc4cf99d93db29187540541dec1265ad33afb6cfb3caf621f3"
+    ],
+    [
+      "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
+      "df7e65d72c2dc2ea7056e33d18b9506ec578d22b53f61427bff8ce2f5514b6a9"
     ]
   ]
 }

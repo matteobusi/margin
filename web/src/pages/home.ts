@@ -71,7 +71,7 @@ export function renderHome(root: HTMLElement) {
           "what a reader would see, before any long computation.",
           "`sorry`, `native_decide` and axioms of your own are refused."),
         faq("Does it work with Mathlib?",
-          "Yes. With Mathlib v4.36.0, a receipt is directly over Mathlib: readers see its definitions as Mathlib’s, and " +
+          "Yes. With Mathlib v4.35.0, v4.36.0, v4.37.0 or v4.37.1, a receipt is directly over Mathlib: readers see its definitions as Mathlib’s, and " +
           "nothing of it is proved again.",
           "With another version, what your theorem uses from Mathlib is proved again in the receipt, and Mathlib’s " +
           "definitions are shown as if they were yours. More versions are planned.",

@@ -13,7 +13,7 @@ issue that says only that you found one.
 | The kernel, nanoda: upstream at a pinned commit, with a patch of its input parser only | tests; its use by others | a second kernel; a proved kernel |
 | Margin's code around the proved core: [the table](../shell/README.md#trusted) | tests; it is short | an audit |
 | The Rust compiler, and Aeneas's translation of Rust to Lean | their use by others | |
-| The entries of the release: which programs and environments are good | Lean's kernel checked the environments again; the build of the program is reproducible. Mathlib's entry is of its servers' compiled files: that its definitions are those of the source is not confirmed yet | compute them: [how](../shell/demo/README.md#full-check) |
+| The entries of the release: which programs and environments are good | Lean's kernel checked the environments again; the build of the program is reproducible. Mathlib's entries are of its servers' compiled files: that their definitions are those of the source is not confirmed yet | compute them: [how](../shell/demo/README.md#full-check) |
 | The verifier that runs, and on the website also the website and its host | | `margin verify`, or a build from source |
 | The reader's own reading of the statement | the receipt shows all that it rests on | |
 

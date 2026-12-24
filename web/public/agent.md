@@ -59,9 +59,9 @@ theorem's statement and check that a proof exists. Margin is a **research previe
 
 ## Mathlib
 
-With Mathlib v4.36.0 (commit `fc4f59e577feb1a4956671bc04ac18aaaf8cd842` in `lake-manifest.json`), the receipt is
-over Mathlib: its definitions are shown as Mathlib's, and nothing of it is proved again. The first time, the script
-downloads 73 MB.
+With Mathlib v4.35.0, v4.36.0, v4.37.0 or v4.37.1 (exactly the commit of that tag, in `lake-manifest.json`), the
+receipt is over Mathlib: its definitions are shown as Mathlib's, and nothing of it is proved again. The first time, the script
+downloads about 75 MB.
 
 With another commit of Mathlib, the script says so and goes on. Then each declaration of Mathlib that the theorem
 needs is proved again, which costs more, and a reader sees Mathlib's definitions as if they were the person's.

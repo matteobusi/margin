@@ -10,9 +10,9 @@ curl -fsSL https://lean-margin.dev/prove.sh | bash -s -- MODULE THEOREM
   **do not rely on receipts of those versions**, which have known flaws.
 - No external expert has audited it. Do not use it for claims that matter.
 - The formats will change: no receipt made now stays valid.
-- One kernel (nanoda). A receipt is over Lean's `Init`, or over Mathlib v4.36.0 (`fc4f59e`). With another
+- One kernel (nanoda). A receipt is over Lean's `Init`, or over Mathlib v4.35.0, v4.36.0, v4.37.0 or v4.37.1. With another
   Mathlib, what a theorem uses from it is proved again, and shown as if it were yours.
-- The Mathlib entry is of the compiled files of Mathlib's servers. Lean's kernel checked all their proofs again; a
+- The Mathlib entries are of the compiled files of Mathlib's servers. Lean's kernel checked all their proofs again; a
   build from source, which would confirm the definitions, is still to do.
 - One receipt can show several theorems, or all those of a module: `MODULE --all`.
 

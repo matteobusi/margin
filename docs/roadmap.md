@@ -7,7 +7,7 @@ State: 2026-12-23. The plan that led here is in [`legacy/roadmap.md`](legacy/roa
 - The protocol's model in Lean, with an attacker, and its proofs.
 - The core in Rust, proved to follow the model; the code around it, tested.
 - Receipts over all of Lean's `Init`, and of a small theorem of Mathlib.
-- Mathlib v4.36.0 as an environment: a reader sees its definitions as Mathlib's, and its lemmas are not proved again.
+- Mathlib v4.35.0, v4.36.0 and v4.37 as environments: a reader sees its definitions as Mathlib's, and its lemmas are not proved again.
 - One receipt for several theorems, and `margin show`, which writes a receipt as usual in Lean.
 - Signed lists, and how to do without them (`margin-lists`).
 - One command for a Lake project (`margin prove`, `prove.sh`), and a verifier in the browser.
@@ -27,7 +27,7 @@ State: 2026-12-23. The plan that led here is in [`legacy/roadmap.md`](legacy/roa
 - **More Lean versions.** Each needs an entry for its `Init`, from `margin-lists env`.
 - **Lean 4.38** adds literals of byte arrays to the kernel's language: it needs a nanoda that has them, and then a
   new format of terms.
-- **More pairs of Lean and Mathlib**, each built also from source: the entry of v4.36.0 is of Mathlib's compiled files.
+- **More pairs of Lean and Mathlib**, each built also from source: the entries now are of Mathlib's compiled files.
   An entry takes about 70 minutes and 14 GB of memory from these files, and hours more from source. A build runs code
   of the packages, so it wants a sandbox.
 - **Easier to read**: the names of bound variables (which the owner says, and nothing checks), usual notation on the

@@ -33,8 +33,12 @@ SHA_R0VM_TGZ="415ca205d4408f5d768b9e4d623f2aac6b869329a6cf965f0c57a88a6dbb5871"
 # (`Init` is the same in 4.37.0 and 4.37.1.)
 TOOLCHAINS="leanprover/lean4:v4.35.0 leanprover/lean4:v4.36.0 leanprover/lean4:v4.37.0 leanprover/lean4:v4.37.1"
 
-# Mathlib releases that this release accepts: commit, toolchain, name, SHA-256 of the file of hashes.
-MATHLIB="fc4f59e577feb1a4956671bc04ac18aaaf8cd842 leanprover/lean4:v4.36.0 v4.36.0 53b5a9bfb427dca11cd7edf4acbbd3e6ef41bf5a0e1219dd882c0f5487635bae"
+# Mathlib releases that this release accepts: commit, toolchain, name of the environment, SHA-256 of its file of
+# hashes. (v4.37.0 and v4.37.1 differ only in the file that names Lean's version: they are one environment.)
+MATHLIB="56a005855ea17e0b0958f73ec801ae140b0a1679 leanprover/lean4:v4.35.0 v4.35.0 33317c19d02aabb895da99f49a8ced24bba1c45666c1693b46fbc82a185d1c3b
+fc4f59e577feb1a4956671bc04ac18aaaf8cd842 leanprover/lean4:v4.36.0 v4.36.0 53b5a9bfb427dca11cd7edf4acbbd3e6ef41bf5a0e1219dd882c0f5487635bae
+b19a33db3379b26e9dd8e640ee93c4f0548fca0a leanprover/lean4:v4.37.0 v4.37.1 ddc3acaabdc6f5458648471074dfa3c00a031932ef25296b729d616060f98b8f
+58f6e1abecd1dd1ec62c854c5c1d0aa266502bcf leanprover/lean4:v4.37.1 v4.37.1 ddc3acaabdc6f5458648471074dfa3c00a031932ef25296b729d616060f98b8f"
 
 say() { printf '\n==> %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -82,7 +86,7 @@ if [ -f lake-manifest.json ]; then
     if [ "$tool" = "$lean" ] && grep -q "\"$rev\"" lake-manifest.json; then env_name="$name" env_hash="$hash"; fi
   done <<< "$MATHLIB"
   if [ -z "$env_name" ] && grep -q '"mathlib"' lake-manifest.json; then
-    say "Note: this project does not use a Mathlib that this preview knows ($(cut -d' ' -f3 <<< "$MATHLIB" | paste -sd' '))."
+    say "Note: this project does not use a Mathlib that this preview knows ($(cut -d: -f2 <<< "$MATHLIB" | cut -d' ' -f1 | paste -sd' '))."
     echo "What the theorem uses from Mathlib is proved again, and shown as if it were yours." >&2
   fi
 fi

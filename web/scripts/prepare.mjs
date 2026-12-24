@@ -24,6 +24,10 @@ for (const e of packages) {
   const line = `${e.packages[0].rev} leanprover/lean4:v${e.lean.version} v${e.lean.version} `;
   if (e.packages[0].name !== "mathlib" || !sh.includes(line)) fail(`prove.sh does not have: ${line}`);
 }
+for (const l of sh.match(/^MATHLIB="([^"]*)"$/m)[1].split("\n")) {
+  if (!/^[0-9a-f]{40} leanprover\/lean4:v\S+ v\S+ [0-9a-f]{64}$/.test(l)) fail(`prove.sh: not a line of MATHLIB: ${l}`);
+  if (!packages.some((e) => `v${e.lean.version}` === l.split(" ")[2])) fail(`no entry for: ${l}`);
+}
 const tag = sh.match(/^TAG="(.*)"$/m)?.[1];
 if (!text("../public/agent.md").includes(`/${tag}/margin verify`)) fail(`agent.md does not name ${tag}`);
 for (const v of versions) {
