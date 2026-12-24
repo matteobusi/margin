@@ -199,6 +199,7 @@ with 8 threads needs about 7 hours for it. On an NVIDIA RTX 4090, after a build 
 | [the demo](demo/README.md), over Lean's `Init` | 58,544 | 18 million | 33 s |
 | Mathlib's `irrational_sqrt_two` | 1,160 | 648 million | 15 minutes |
 | [Margin's own `soundness`](examples/README.md), over `Init` | 58,544 | 2,545 million | 81 minutes |
+| the same, over Mathlib v4.36.0 | | 2,076 million | 51 minutes (another machine) |
 
 A run opens only the declarations that it needs, so a large environment costs little.
 

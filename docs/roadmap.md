@@ -1,12 +1,12 @@
 # Roadmap
 
-State: 2026-12-23. The plan that led here is in [`legacy/roadmap.md`](legacy/roadmap.md).
+State: 2026-12-24. The plan that led here is in [`legacy/roadmap.md`](legacy/roadmap.md).
 
 ## Done
 
 - The protocol's model in Lean, with an attacker, and its proofs.
 - The core in Rust, proved to follow the model; the code around it, tested.
-- Receipts over all of Lean's `Init`, and of a small theorem of Mathlib.
+- Receipts over all of Lean's `Init`, and over Mathlib ([examples](../shell/examples/README.md)).
 - Mathlib v4.35.0, v4.36.0 and v4.37 as environments: a reader sees its definitions as Mathlib's, and its lemmas are not proved again.
 - One receipt for several theorems, and `margin show`, which writes a receipt as usual in Lean.
 - Signed lists, and how to do without them (`margin-lists`).
