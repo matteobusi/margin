@@ -25,8 +25,8 @@ main() {
 TAG="v0.1.0-preview.2"
 BASE="${MARGIN_BASE:-https://github.com/matteobusi/margin/releases/download/$TAG}"
 R0VM_URL="https://github.com/risc0/risc0/releases/download/v3.1.0/cargo-risczero-x86_64-unknown-linux-gnu.tgz"
-SHA_MARGIN=""
-SHA_PROVER=""
+SHA_MARGIN="bd526789022da162d8412c6c98082bea4c879b0a35f867881e2aa6d4d52841b2"
+SHA_PROVER="bd3f333be948490e6cbf30c4349ee49514c54f799e3344944cc363f0aa867f93"
 SHA_GUEST="19b1deaf17d4d2ed0544fdf87ac98a25246f42dd04e1df9ea89b4817a077e885"
 SHA_R0VM_TGZ="415ca205d4408f5d768b9e4d623f2aac6b869329a6cf965f0c57a88a6dbb5871"
 # Lean versions whose `Init` this release accepts (shell/verifier/release/pinned.json).
