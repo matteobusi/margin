@@ -42,10 +42,10 @@ directory, `margin-pins`, next to the repository. It took 7 minutes on a laptop 
 time can take an hour. It must print:
 
 ```
-image db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62
+image bd00b9679b5faf314279ab17c8cebdaffac03ac947c754260289abb026aa493b
 environment 9bb7dfec72449345562f760d5aee65b0c5a9122c7a699153619d3ce9e161f4c4
 ```
 
 What remains to trust is in "Trusted" in [`../README.md`](../README.md).
 
-The lists expire on 2027-03-23: after that, the quick check refuses them. The pins do not expire.
+The lists expire on 2027-03-27: after that, the quick check refuses them. The pins do not expire.
