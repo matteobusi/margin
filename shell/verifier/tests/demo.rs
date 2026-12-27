@@ -116,12 +116,17 @@ fn receipts_of_older_releases_are_refused() {
     use margin_verifier::check::{check_release, CONFIG, PINNED};
     let old = include_bytes!("preview3.margin");
     let e = check_release(old).err().unwrap();
-    assert!(e.starts_with("ImageListed: ") && e.contains("revoked") && e.contains("GHSA-2hwm-f3w3-mqh4"), "{e}");
+    assert!(e.starts_with("ReceiptOK: ") && e.contains("revoked") && e.contains("GHSA-2hwm-f3w3-mqh4"), "{e}");
 
     let (receipt, published) = split(old).unwrap();
     let receipt: Receipt = bincode::deserialize(receipt).unwrap();
     let published: Published = postcard::from_bytes(published).unwrap();
+    // RISC Zero refuses the proof, and apart from that, no accepted entry has its program.
     assert!(receipt.verify(published.journal.self_id).is_err());
+    let policy = read_policy(CONFIG, Some(PINNED), &mut Extra::default()).unwrap();
+    let mine: Vec<_> = policy.pinned_images.iter().filter(|i| i.image == published.journal.self_id).collect();
+    assert!(!mine.is_empty() && mine.iter().all(|i| matches!(i.status, margin_core::data::Status::Revoked)));
+    assert!(policy.pairs.iter().all(|p| p.image != published.journal.self_id));
     // As if nobody had revoked it.
     let entries = String::from_utf8(PINNED.to_vec()).unwrap().replace("\"revoked\"", "\"accepted\"");
     let mut extra = Extra::default();

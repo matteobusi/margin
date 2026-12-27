@@ -9,6 +9,44 @@
         ]
       },
       "format_version": "ce1",
+      "guest_lock": "cbd142c6986a5f256ddf3867183b63975305dce3089960bea5069e990d1ab98f",
+      "image_id": "bd00b9679b5faf314279ab17c8cebdaffac03ac947c754260289abb026aa493b",
+      "kernels": [
+        {
+          "config": "5cdabe1a454b09b36e673468dacf426eaeec4188d82f3f8d0e82005851fa8d53",
+          "name": "nanoda_lib",
+          "patches": "ded278a00dae2022854577e3e00c346ec7f00fcc282f64f60a7847febfbfc4a2",
+          "source": "7aa17cf6d5aca6a298db935f5a317076db2d1e25",
+          "version": "0.4.33"
+        }
+      ],
+      "margin": {
+        "commit": "930e112cfc17d54e33973ad0ed275788651e4f71",
+        "release": "v0.1.0-preview.4"
+      },
+      "rebuild": "MARGIN_REPRODUCIBLE=1 cargo build --release -p margin-guest-methods, in shell/zkvm",
+      "risc0": {
+        "control_root": "361e9e5b78c94f38bce5bb51b4c8c0464ade2e6b1a57500bb857a33443d0d775",
+        "version": "3.2.0"
+      },
+      "since": "2026-12-27T00:00:00Z",
+      "status": "accepted",
+      "status_reason": "",
+      "toolchain": {
+        "docker": "r0.1.97.0@sha256:7ae0a27fa72b10fb5c1066005bd949ae43dc4ead8a284f2d6572b99c82ab4468",
+        "rust": "1.97.0"
+      },
+      "verification": null
+    },
+    {
+      "axioms": {
+        "allowed": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ]
+      },
+      "format_version": "ce1",
       "guest_lock": "2c6b687884c1018e6b880f86e8a85902e2b82616ffc5d135c1b85ad786c87a5e",
       "image_id": "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
       "kernels": [
@@ -22,7 +60,7 @@
       ],
       "margin": {
         "commit": "c915b33ef85d233171998a751610dbcb3e4a2ccf",
-        "release": "research preview"
+        "release": "v0.1.0-preview.1 to v0.1.0-preview.3"
       },
       "rebuild": "MARGIN_REPRODUCIBLE=1 cargo build --release -p margin-guest-methods, in shell/zkvm",
       "risc0": {
@@ -30,12 +68,46 @@
         "version": "3.1.0"
       },
       "since": "2026-12-23T00:00:00Z",
-      "status": "accepted",
-      "status_reason": "",
+      "status": "revoked",
+      "status_reason": "It used RISC Zero 3.1.0, with which a dishonest prover can make a receipt for a false statement (GHSA-2hwm-f3w3-mqh4). Its owner must make the receipt again, with v0.1.0-preview.4 or later.",
       "toolchain": {
         "docker": "r0.1.97.0@sha256:7ae0a27fa72b10fb5c1066005bd949ae43dc4ead8a284f2d6572b99c82ab4468",
         "rust": "1.97.0"
       },
+      "verification": null
+    },
+    {
+      "axioms": {
+        "allowed": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ]
+      },
+      "format_version": "ce1",
+      "guest_lock": "",
+      "image_id": "d4c8d32a8f336976f8bdcdc67c09db9e34f35d4da33e9aa2628338b2f79889c4",
+      "kernels": [
+        {
+          "config": "5cdabe1a454b09b36e673468dacf426eaeec4188d82f3f8d0e82005851fa8d53",
+          "name": "nanoda_lib",
+          "patches": "ded278a00dae2022854577e3e00c346ec7f00fcc282f64f60a7847febfbfc4a2",
+          "source": "7aa17cf6d5aca6a298db935f5a317076db2d1e25",
+          "version": "0.4.33"
+        }
+      ],
+      "margin": {
+        "release": "the demo of 2026-12-22"
+      },
+      "rebuild": "",
+      "risc0": {
+        "control_root": "e6feef13db7aed4a731c7b0852de1f5c89b137726073f625d05333184d3a551d",
+        "version": "3.1.0"
+      },
+      "since": "2026-12-22T00:00:00Z",
+      "status": "revoked",
+      "status_reason": "It used RISC Zero 3.1.0, with which a dishonest prover can make a receipt for a false statement (GHSA-2hwm-f3w3-mqh4). Its owner must make the receipt again, with v0.1.0-preview.4 or later.",
+      "toolchain": {},
       "verification": null
     }
   ],
@@ -320,27 +392,27 @@
   "format": 2,
   "pairs": [
     [
-      "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
+      "bd00b9679b5faf314279ab17c8cebdaffac03ac947c754260289abb026aa493b",
       "c56ffd0b3c112d26ea62901a83e0da140ffbdce8baceb046755e3fc5583d33b2"
     ],
     [
-      "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
+      "bd00b9679b5faf314279ab17c8cebdaffac03ac947c754260289abb026aa493b",
       "9bb7dfec72449345562f760d5aee65b0c5a9122c7a699153619d3ce9e161f4c4"
     ],
     [
-      "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
+      "bd00b9679b5faf314279ab17c8cebdaffac03ac947c754260289abb026aa493b",
       "ad55c8cfa768bd2a4a3d2c08964da8d2ff4e794faa8b30e7362764ab03295626"
     ],
     [
-      "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
+      "bd00b9679b5faf314279ab17c8cebdaffac03ac947c754260289abb026aa493b",
       "2dc698bdd2bf0c150683def41a70c14bef05ed717274dd7a2ac6611bed566951"
     ],
     [
-      "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
+      "bd00b9679b5faf314279ab17c8cebdaffac03ac947c754260289abb026aa493b",
       "702eabcd98c45bbc4cf99d93db29187540541dec1265ad33afb6cfb3caf621f3"
     ],
     [
-      "db63c237ddcb2a42be7f9b031014c7b8a1a1f466111066919561896876741b62",
+      "bd00b9679b5faf314279ab17c8cebdaffac03ac947c754260289abb026aa493b",
       "df7e65d72c2dc2ea7056e33d18b9506ec578d22b53f61427bff8ce2f5514b6a9"
     ]
   ]
