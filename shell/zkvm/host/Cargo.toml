@@ -14,7 +14,7 @@ margin-guest-methods = { path = "../methods" }
 margin-prove = { path = "../prove" }
 margin-run = { path = "../../run" }
 postcard = { version = "1", default-features = false, features = ["alloc"] }
-risc0-zkvm = { version = "=3.1.0", default-features = false, features = ["client"] }
+risc0-zkvm = { version = "=3.2.0", default-features = false, features = ["client"] }
 
 [dev-dependencies]
 margin-prover = { path = "../../prover" }

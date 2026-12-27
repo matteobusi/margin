@@ -107,7 +107,7 @@ shipped with a release.
     ],
     "axioms": { "allowed": ["Classical.choice", "Quot.sound", "propext"] },
     "guest_lock": "SHA-256 of the guest's Cargo.lock",
-    "risc0": { "version": "3.1.0", "control_root": "…" },
+    "risc0": { "version": "3.2.0", "control_root": "…" },
     "toolchain": { "rust": "1.97.0", "docker": "sha256:…" },
     "verification": null,
     "rebuild": "…"

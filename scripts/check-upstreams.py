@@ -3,6 +3,9 @@
 
   check-upstreams.py            every lockfile uses exactly the pinned versions, and every
                                 git pin appears where it is pinned (offline; CI runs it)
+  check-upstreams.py --advisories
+                                exit 1 if a security advisory affects a pinned version (network;
+                                CI runs it every day)
   check-upstreams.py --triage   list what upstream published since each pin (network),
                                 as Markdown, for a triage issue; exit 0
 
@@ -88,9 +91,39 @@ def in_range(version, spec):
     return True
 
 
+def advisories():
+    """The advisories that affect a pinned version, as Markdown lines. Of GitHub's database, and of the
+    upstream repositories themselves: RISC Zero's GHSA-2hwm-f3w3-mqh4 was only in the second."""
+    found = {}
+
+    def look(a, package, spec):
+        pins = pins_for(package) or []
+        hit = [p for p in pins if not spec or in_range(p, spec)]
+        if hit:
+            line = f"- **{package} {', '.join(hit)} affected**: [{a['ghsa_id']}]({a['html_url']}) ({a['severity']}) {a['summary']}"
+            if a["ghsa_id"] not in CFG["advisories_accepted"]:
+                found[(package, a["ghsa_id"])] = line
+
+    for name in sorted(CFG["crates"]):
+        for a in get_json(f"https://api.github.com/advisories?ecosystem=rust&affects={name}&per_page=100"):
+            for v in a["vulnerabilities"]:
+                if v["package"]["name"] == name:
+                    look(a, name, v["vulnerable_version_range"])
+    for repo in CFG["advisory_repos"]:
+        for a in get_json(f"https://api.github.com/repos/{repo}/security-advisories?per_page=100"):
+            for v in a["vulnerabilities"]:
+                if v["package"] and v["package"]["name"]:
+                    look(a, v["package"]["name"], v["vulnerable_version_range"])
+    return [found[k] for k in sorted(found)]
+
+
 def triage():
     print("# Upstream changes since the pins\n")
     print("Classify each item: soundness, security, needed, or none (third_party/UPSTREAMS.md).\n")
+    try:
+        print("\n".join(advisories()))
+    except Exception as e:  # noqa: BLE001
+        print(f"- could not query the advisories ({e})")
     for name in sorted(CFG["crates"]):
         pins = pins_for(name)
         try:
@@ -109,18 +142,6 @@ def triage():
             if yanked:
                 line += f" **pinned version yanked: {', '.join(yanked)}**."
             print(line)
-        try:
-            advisories = get_json(f"https://api.github.com/advisories?ecosystem=rust&affects={name}&per_page=100")
-        except Exception as e:  # noqa: BLE001
-            print(f"- **{name}**: could not query GitHub advisories ({e})")
-            continue
-        for a in advisories:
-            ranges = [v["vulnerable_version_range"] for v in a["vulnerabilities"]
-                      if v["package"]["name"] == name and v["vulnerable_version_range"]]
-            hit = [p for p in pins if any(in_range(p, r) for r in ranges)]
-            if hit:
-                print(f"- **{name} {', '.join(hit)} affected**: [{a['ghsa_id']}]({a['html_url']}) "
-                      f"({a['severity']}) {a['summary']}")
     for key, g in sorted(CFG["git"].items()):
         if not g["branch"]:
             continue
@@ -138,4 +159,12 @@ def triage():
 
 
 if __name__ == "__main__":
-    triage() if "--triage" in sys.argv[1:] else check()
+    if "--triage" in sys.argv[1:]:
+        triage()
+    elif "--advisories" in sys.argv[1:]:
+        # An error of the network also fails: no answer is not a good answer.
+        lines = advisories()
+        print("\n".join(lines) or "no advisory affects a pinned version")
+        sys.exit(1 if lines else 0)
+    else:
+        check()

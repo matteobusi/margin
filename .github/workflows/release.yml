@@ -13,6 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: No advisory affects a pinned upstream
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/check-upstreams.py && python3 scripts/check-upstreams.py --advisories
       - name: Build the guest in RISC Zero's Docker image
         working-directory: shell/zkvm
         env:

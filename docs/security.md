@@ -45,3 +45,4 @@ That such a receipt shows nothing more rests on RISC Zero's randomized padding, 
 | Versions | Flaw |
 |---|---|
 | 0.0.1 to 0.0.9 | **Do not rely on their receipts.** In the last ones, a dishonest prover can leave out a definition that the environment uses and declare another with the same name, so a receipt can show a false statement as proved. The new code excludes it: the model covers this attack |
+| 0.1.0-preview.1 to preview.3 | **Do not rely on their receipts, nor on what these versions accept.** Their RISC Zero, 3.1.0, had flaws with which a dishonest prover can make a receipt for a false statement ([GHSA-2hwm-f3w3-mqh4](https://github.com/risc0/risc0/security/advisories/GHSA-2hwm-f3w3-mqh4)). Since preview.4, Margin uses 3.2.0 and refuses all receipts of before |

@@ -11,6 +11,6 @@ margin-nanoda = { path = "../nanoda" }
 margin-prover = { path = "../prover" }
 margin-run = { path = "../run" }
 margin-verifier = { path = "../verifier" }
-risc0-zkvm = { version = "=3.1.0", default-features = false, features = ["std", "disable-dev-mode"] }
+risc0-zkvm = { version = "=3.2.0", default-features = false, features = ["std", "disable-dev-mode"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

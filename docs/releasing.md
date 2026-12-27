@@ -3,9 +3,12 @@
 `prove.sh` names each file that it downloads by its SHA-256, and the verifier names the program and the
 environments that it accepts. So a release has an order.
 
+0. **The upstreams.** `python3 scripts/check-upstreams.py --advisories` must find nothing. (CI also runs it every day.)
 1. **The entries.** If the guest or the environments changed, run `margin-lists pin` (see
    [`../shell/README.md`](../shell/README.md)), and put its `config.json` and `pinned.json` in
    `shell/verifier/release/`. A second, clean build must give the same image ID.
+   Keep the entries of older programs, after the new one. If an old program has a flaw, set its `status` to `revoked` and say
+   why in `status_reason`: the verifier shows it to whoever checks an old receipt.
    For another Lean version, add its entry (`margin-lists env`) to `envs`, its pair to `pairs`, and its
    kernel to the one clause of `env_require`. For a Mathlib, add also a line to `MATHLIB` in `prove.sh`.
 2. **The tag.** Set `TAG` in `web/public/prove.sh`, and the same name in `web/public/agent.md` and

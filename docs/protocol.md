@@ -1195,7 +1195,7 @@ and its leaves show only this:
 - `iface_size`, `owner`, `uses` (with the module names of other owners), `kernels`,
   `note`, `env_root`, the image ID and `module`.
 
-The receipt does not show the count of cycles or segments. In RISC Zero 3.1, the claim
+The receipt does not show the count of cycles or segments. In RISC Zero 3.2, the claim
 of a succinct receipt has no such field, its post-state is fixed, and the seal has a
 fixed size.
 

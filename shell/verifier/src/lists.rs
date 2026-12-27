@@ -172,8 +172,7 @@ struct CheckerJson {
     image_id: String,
     format_version: String,
     status: String,
-    #[serde(rename = "status_reason")]
-    _status_reason: String,
+    status_reason: String,
     since: String,
     #[serde(rename = "margin")]
     _margin: Value,
@@ -272,6 +271,8 @@ impl margin_core::real::Outside for Sha {
 pub struct Extra {
     /// The control root that the entry of each image names.
     pub control_roots: Vec<(Digest, Digest)>,
+    /// The images that an entry revokes, and why: for the message to a reader.
+    pub revoked: Vec<(Digest, String)>,
     /// What each environment is, in words.
     pub envs: Vec<(Digest, String)>,
 }
@@ -286,12 +287,16 @@ fn image_entry(c: &CheckerJson, extra: &mut Extra) -> Result<ImageEntry<Digest, 
     let axioms = if allowed { allowed_axioms().iter().map(name_hash::<Sha>).collect() } else { vec![] };
     let image = hex(&c.image_id)?;
     extra.control_roots.push((image, hex(&c.risc0.control_root)?));
+    let status = status(&c.status)?;
+    if matches!(status, Status::Revoked) {
+        extra.revoked.push((image, c.status_reason.clone()));
+    }
     Ok(ImageEntry {
         image,
         kernels: kernels.collect::<Result<_, _>>()?,
         format: format_version(&c.format_version)?,
         axioms,
-        status: status(&c.status)?,
+        status,
     })
 }
 

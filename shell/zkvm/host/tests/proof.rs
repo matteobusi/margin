@@ -36,7 +36,7 @@ fn lists(env_root: &[u8], image: &[u8]) -> ListFiles {
 "status": "accepted", "status_reason": "", "since": "2026-12-22T00:00:00Z", "margin": {{}},
 "kernels": [{{"name": "nanoda_lib", "version": "0.4.33", "source": "{source}", "patches": "{patches}", "config": "{config}"}}],
 "axioms": {{"allowed": ["Classical.choice", "Quot.sound", "propext"]}}, "guest_lock": "",
-"risc0": {{"version": "3.1.0", "control_root": "{root}"}}, "toolchain": {{}}, "verification": null, "rebuild": ""}}]}}"#,
+"risc0": {{"version": "3.2.0", "control_root": "{root}"}}, "toolchain": {{}}, "verification": null, "rebuild": ""}}]}}"#,
         hex(image)
     );
     let envs = format!(

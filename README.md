@@ -15,7 +15,7 @@ theorem irrational_rpow_rational†1 :
 This is all that [one of the examples](shell/examples/README.md) says about the theorem and its proof. It is over Mathlib.
 
 > **Research preview.** Not audited yet, and its formats will change: do not use it for claims that matter.
-> Receipts of versions 0.0.1 to 0.0.9 are not accepted any more, and
+> Receipts of all versions before v0.1.0-preview.4 are not accepted any more, and
 > [must not be relied on](docs/security.md#known-flaws).
 
 ## Try it

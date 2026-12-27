@@ -6,7 +6,7 @@ license = "MIT"
 
 [build-dependencies]
 risc0-binfmt = "=3.0.6"
-risc0-build = "=3.0.7"
+risc0-build = "=3.0.8"
 
 [package.metadata.risc0]
 methods = ["../guest", "../tiny"]

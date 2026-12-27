@@ -261,7 +261,7 @@ fn make_and_sign() {
         "since": "2026-12-22T00:00:00Z", "margin": {},
         "kernels": [{"name": "nanoda_lib", "version": "0.4.33", "source": hex(&k.source), "patches": hex(&k.patches), "config": hex(&k.config)}],
         "axioms": {"allowed": ["Classical.choice", "Quot.sound", "propext"]}, "guest_lock": "",
-        "risc0": {"version": "3.1.0", "control_root": "ab".repeat(32)}, "toolchain": {}, "verification": null, "rebuild": "",
+        "risc0": {"version": "3.2.0", "control_root": "ab".repeat(32)}, "toolchain": {}, "verification": null, "rebuild": "",
     });
     let env = |tested: &[String]| json!({"nested_blocks": tested, "entry": {
         "env_root": "ef".repeat(32), "format_version": "ce1", "status": "accepted",

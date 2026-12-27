@@ -1,0 +1,20 @@
+# Fails, and so sends a mail, if a security advisory affects a pinned upstream (third_party/upstreams.json).
+name: advisories
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  advisories:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check-upstreams.py
+      - env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/check-upstreams.py --advisories

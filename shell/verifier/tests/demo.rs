@@ -107,3 +107,27 @@ fn accepted_with_the_entries_of_this_release() {
         assert!(check_release(&d).is_err(), "byte {i}");
     }
 }
+
+/// A receipt that v0.1.0-preview.3 made, and accepted. Its RISC Zero (3.1.0) could be made to prove false
+/// statements (GHSA-2hwm-f3w3-mqh4), so no receipt of that time counts: its program is revoked, and
+/// RISC Zero's verifier refuses it too, whatever the entries say.
+#[test]
+fn receipts_of_older_releases_are_refused() {
+    use margin_verifier::check::{check_release, CONFIG, PINNED};
+    let old = include_bytes!("preview3.margin");
+    let e = check_release(old).err().unwrap();
+    assert!(e.starts_with("ImageListed: ") && e.contains("revoked") && e.contains("GHSA-2hwm-f3w3-mqh4"), "{e}");
+
+    let (receipt, published) = split(old).unwrap();
+    let receipt: Receipt = bincode::deserialize(receipt).unwrap();
+    let published: Published = postcard::from_bytes(published).unwrap();
+    assert!(receipt.verify(published.journal.self_id).is_err());
+    // As if nobody had revoked it.
+    let entries = String::from_utf8(PINNED.to_vec()).unwrap().replace("\"revoked\"", "\"accepted\"");
+    let mut extra = Extra::default();
+    let policy = read_policy(CONFIG, Some(entries.as_bytes()), &mut extra).unwrap();
+    assert_eq!(verify(&policy, None, &extra, NOW, &receipt, &published), Err("ReceiptOK".into()));
+    // Nor if the entry also named the new control root.
+    extra.control_roots.clear();
+    assert_eq!(verify(&policy, None, &extra, NOW, &receipt, &published), Err("ReceiptOK".into()));
+}

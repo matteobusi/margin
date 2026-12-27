@@ -18,7 +18,7 @@ fn checkers() -> String {
         "since": "2026-12-14T00:00:00Z", "margin": {{}},
         "kernels": [{{"name": "k", "version": "1", "source": "{c}", "patches": "{h}", "config": "{h}"}}],
         "axioms": {{"allowed": ["Classical.choice", "Quot.sound", "propext"]}}, "guest_lock": "",
-        "risc0": {{"version": "3.1.0", "control_root": "{h}"}}, "toolchain": {{}}, "verification": null, "rebuild": ""}}]}}"#
+        "risc0": {{"version": "3.2.0", "control_root": "{h}"}}, "toolchain": {{}}, "verification": null, "rebuild": ""}}]}}"#
     )
 }
 

@@ -63,7 +63,12 @@ pub fn check(
     let (receipt, published) = file::split(file)?;
     let receipt = bincode::deserialize(receipt).map_err(|e| format!("the receipt: {e}"))?;
     let published: Published = postcard::from_bytes(published).map_err(|e| format!("the leaves: {e}"))?;
-    verify(policy, lists, extra, now, &receipt, &published)?;
+    verify(policy, lists, extra, now, &receipt, &published).map_err(|e| {
+        match extra.revoked.iter().find(|(i, _)| *i == published.journal.self_id) {
+            Some((_, why)) => format!("{e}: the program that made this receipt is revoked. {why}"),
+            None => e,
+        }
+    })?;
     Ok(Accepted { report: report(&published.journal, extra), shown: show::shown(&published.leaves) })
 }
 

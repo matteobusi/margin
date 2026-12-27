@@ -8,6 +8,9 @@ curl -fsSL https://lean-margin.dev/prove.sh | bash -s -- MODULE THEOREM
 
 - This version is new code, built on a machine-checked model. It replaces versions 0.0.1 to 0.0.9:
   **do not rely on receipts of those versions**, which have known flaws.
+- **Receipts of preview.1 to preview.3 are no longer accepted: make them again, and do not check receipts with those
+  versions.** Their RISC Zero, 3.1.0, had [flaws](https://github.com/risc0/risc0/security/advisories/GHSA-2hwm-f3w3-mqh4)
+  with which a dishonest prover can make a receipt for a false statement. This version uses RISC Zero 3.2.0.
 - No external expert has audited it. Do not use it for claims that matter.
 - The formats will change: no receipt made now stays valid.
 - One kernel (nanoda). A receipt is over Lean's `Init`, or over Mathlib v4.35.0, v4.36.0, v4.37.0 or v4.37.1. With another

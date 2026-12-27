@@ -42,7 +42,7 @@ theorem's statement and check that a proof exists. Margin is a **research previe
 
    Without a GPU here, the script stops after the check. Then offer to run the same on a machine of
    theirs that has one. Do not choose `--cpu` for them: it takes hours for the smallest theorem.
-6. **Verify and report.** Run `~/.margin/v0.1.0-preview.3/margin verify margin-out/THEOREM/receipt.margin`. Report
+6. **Verify and report.** Run `~/.margin/v0.1.0-preview.4/margin verify margin-out/THEOREM/receipt.margin`. Report
    `ACCEPTED` or the refusal, where the file is, and that others can check it at
    <https://lean-margin.dev/#/verify>. `margin show`, with the same file, writes the receipt as usual in Lean
    (over Mathlib, add `--project .`). Remind the person to make a copy of `~/.margin/owner.key`.

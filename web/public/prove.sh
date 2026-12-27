@@ -22,13 +22,13 @@
 set -euo pipefail
 
 main() {
-TAG="v0.1.0-preview.3"
+TAG="v0.1.0-preview.4"
 BASE="${MARGIN_BASE:-https://github.com/matteobusi/margin/releases/download/$TAG}"
-R0VM_URL="https://github.com/risc0/risc0/releases/download/v3.1.0/cargo-risczero-x86_64-unknown-linux-gnu.tgz"
-SHA_MARGIN="03ba102098b09a2a356af376b1aa24f0a97f0645ce5999304c012f178ca93a33"
-SHA_PROVER="6c8d9eabda384add44b1495841899e6774f60cd75fa1b2e687f2271e09099a42"
-SHA_GUEST="19b1deaf17d4d2ed0544fdf87ac98a25246f42dd04e1df9ea89b4817a077e885"
-SHA_R0VM_TGZ="415ca205d4408f5d768b9e4d623f2aac6b869329a6cf965f0c57a88a6dbb5871"
+R0VM_URL="https://github.com/risc0/risc0/releases/download/v3.2.0/cargo-risczero-x86_64-unknown-linux-gnu.tgz"
+SHA_MARGIN=""
+SHA_PROVER=""
+SHA_GUEST=""
+SHA_R0VM_TGZ="76a7b1459ebbf5ec664f8ab4d7b8d69735eaa993ec0fa444156e581aec03dbfc"
 # Lean versions whose `Init` this release accepts (shell/verifier/release/pinned.json).
 # (`Init` is the same in 4.37.0 and 4.37.1.)
 TOOLCHAINS="leanprover/lean4:v4.35.0 leanprover/lean4:v4.36.0 leanprover/lean4:v4.37.0 leanprover/lean4:v4.37.1"
