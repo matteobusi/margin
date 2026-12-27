@@ -68,7 +68,7 @@ export function renderHome(root: HTMLElement) {
           "In a minute or two, a check tells you whether your theorem passes and what a reader would see.",
           "With another version of Mathlib it works too, but Mathlib’s definitions are then shown as if they were yours."),
         faq("How long does it take?",
-          "On an NVIDIA RTX 4090: half a minute for a very small theorem, 21 minutes for one about real numbers, and 51 minutes for " +
+          "On an NVIDIA RTX 4090: half a minute for a very small theorem, 32 minutes for one about real numbers, and 75 minutes for " +
           "Margin’s own soundness. Without such a GPU, it takes hours or days. Checking a receipt takes about a second."),
         faq("Does my proof leave my computer?",
           "No, if you make the receipt there. A machine that you rent for it sees the proof. Checking a receipt uploads nothing."),
