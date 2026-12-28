@@ -1,7 +1,7 @@
 # Test fixtures
 
 Prover inputs made by `margin prepare` from `Demo.lean` (Lean v4.36.0) over the Lean
-v4.36.0 `Init` environment (`env_root` `4294b723…`, see `web/public/envs.json`):
+v4.36.0 `Init` environment (`env_root` `4294b723…`, see `zkvm/host/lists/envs.json`):
 
 ```bash
 lean Demo.lean -o Demo.olean

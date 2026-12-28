@@ -5,7 +5,7 @@
 > `docs/protocol.md`; where the two differ, `docs/protocol.md` holds.
 
 An environment is the trusted library your proof builds on, committed to by `env_root`
-(see `spec/env_root.md`). Accepted environments are listed in `web/public/envs.json`.
+(see `spec/env_root.md`). Accepted environments are listed in `zkvm/host/lists/envs.json`.
 
 | Environment | env_root | Declarations |
 |---|---|---|

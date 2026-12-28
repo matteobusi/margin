@@ -155,7 +155,7 @@ def triage():
             for c in cmp["commits"]:
                 msg = c["commit"]["message"].splitlines()[0]
                 print(f"  - [`{c['sha'][:12]}`]({c['html_url']}) {msg}")
-    print("\nAlso check by hand: Lean kernel issues and release notes for the toolchains in envs.json.")
+    print("\nAlso check by hand: Lean kernel issues and release notes for the toolchains in shell/verifier/release/pinned.json.")
 
 
 if __name__ == "__main__":

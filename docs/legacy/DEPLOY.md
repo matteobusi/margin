@@ -1,7 +1,7 @@
 # Deploying the website
 
 The site is static: HTML, JS, the WASM verifier, and two trust lists
-(`web/public/checkers.json`, `web/public/envs.json`). No server code, no database.
+(`zkvm/host/lists/checkers.json`, `zkvm/host/lists/envs.json`). No server code, no database.
 
 ## Before the first public deploy
 
@@ -12,15 +12,15 @@ The site is static: HTML, JS, the WASM verifier, and two trust lists
    MARGIN_REPRODUCIBLE=1 cargo run --release -p margin-host --features kernel-nanoda -- image-id
    ```
 
-   Put the ID in `web/public/checkers.json` with status `experimental`. Anyone can
+   Put the ID in `zkvm/host/lists/checkers.json` with status `experimental`. Anyone can
    rebuild it with the same command and compare.
 2. Rebuild `env_root` for each supported Lean release and check it matches
-   `web/public/envs.json`.
+   `zkvm/host/lists/envs.json`.
 
 ## Release (binaries)
 
 1. Freeze the guest code. Build reproducibly and put the image ID in
-   `web/public/checkers.json` (step 1 above). A second clean build must print the same ID.
+   `zkvm/host/lists/checkers.json` (step 1 above). A second clean build must print the same ID.
 2. Tag `vX.Y.Z` and push the tag: `.github/workflows/release.yml` builds `margin` for Linux
    (guest built in Docker) and macOS (embedding the same guest binary), checks the image ID
    against `checkers.json`, and publishes binaries with checksums.

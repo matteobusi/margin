@@ -31,7 +31,7 @@ known flaws: do not use it.
 | ml-dsa | signatures of owners (guest) and of lists (verifier) | `0.1.2` | lockfiles | https://github.com/RustCrypto/signatures |
 | postcard, bincode | read the receipt's file and the guest's input | `1.2.0`, `1.3.3` | lockfiles | https://github.com/jamesmunns/postcard, https://github.com/bincode-org/bincode |
 | risc0 guest toolchain | compiles the guest | rzup `rust 1.97.0`, `cargo-risczero 3.2.0`, `r0vm 3.2.0`; reproducible builds in RISC Zero's pinned Docker image | `rzup`; image ID | https://github.com/risc0/risc0 |
-| Lean toolchains | build the environments; their `leanexport` writes the exports | per environment in `web/public/envs.json` | `envs.json` | https://github.com/leanprover/lean4 |
+| Lean toolchains | build the environments; their `leanexport` writes the exports | per environment in `shell/verifier/release/pinned.json` | `pinned.json` | https://github.com/leanprover/lean4 |
 | lean4export (deprecated) | writes exports for toolchains before v4.35.0 only (Mathlib 8f9d9cf, Lean v4.28.0) | `df81913eee5519d5a88ae5b0fd701b5298cc29ab` | `docs/legacy/environments.md` (legacy only) | https://github.com/leanprover/lean4export |
 
 ## Log

@@ -46,8 +46,8 @@ pub struct Cluster {
     pub key: String,
 }
 
-const DEFAULT_CHECKERS: &str = include_str!("../../../web/public/checkers.json");
-const DEFAULT_ENVS: &str = include_str!("../../../web/public/envs.json");
+const DEFAULT_CHECKERS: &str = include_str!("../lists/checkers.json");
+const DEFAULT_ENVS: &str = include_str!("../lists/envs.json");
 
 fn image_id_hex() -> String {
     hex::encode(Digest::from(MARGIN_GUEST_ID).as_bytes())
